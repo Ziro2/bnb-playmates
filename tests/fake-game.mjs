@@ -1,0 +1,40 @@
+// A tiny fake Bondage Club for tests: just enough of the game (Player, chat, inventory, the mod SDK with hook priorities)
+// and a fake Farmhand Companion hook at priority 10 that takes the farm bot's hidden "mark" wash, like the real one does.
+// Options: player = { name, pussy: "PussyLight1" | "Penis", pron, flat }, save = an old save to start from.
+export function fakeGame({ player = {}, save = null } = {}) {
+  const p = Object.assign({ name: "Zoe", pussy: "PussyLight1", pron: "SheHer", flat: false }, player);
+  return `window.__T = ${JSON.stringify({ p, save })};\n` + STUB_BODY;
+}
+const STUB_BODY = `
+window.LZString = { compressToBase64: s => btoa(unescape(encodeURIComponent(s))), decompressFromBase64: s => decodeURIComponent(escape(atob(s))) };
+const A = (g, n, extra) => Object.assign({ Asset: { Name: n, Description: n, Group: { Name: g }, Effect: [] } }, extra || {});
+window.mkChar = (mn, name, pussy, pron) => ({ MemberNumber: mn, Name: name, Nickname: name,
+  Appearance: [A("Pussy", pussy), A("Pronouns", pron), A("BodyUpper", "Normal")], ArousalSettings: { Active: "Hybrid", Progress: 10 },
+  HasPenis() { return /Penis/.test(this.Appearance.find(i => i.Asset.Group.Name === "Pussy").Asset.Name); },
+  HasVagina() { return !this.HasPenis(); }, IsPlayer() { return this.MemberNumber === 1; },
+  IsFlatChested() { const b = this.Appearance.find(i => i.Asset.Group.Name === "BodyUpper"); return !!b && /Flat/.test(b.Asset.Name); } });
+window.Player = mkChar(1, __T.p.name, __T.p.pussy, __T.p.pron); if (__T.p.flat) Player.Appearance.find(i => i.Asset.Group.Name === "BodyUpper").Asset.Name = "FlatSmall"; if (__T.save) localStorage.setItem("BnBPlaymates:1", JSON.stringify(__T.save)); Player.ExtensionSettings = {}; Player.FriendList = [2, 3];
+window.Bob = mkChar(2, "Bob", "Penis", "HeHim"); window.Amy = mkChar(3, "Amy", "PussyLight1", "SheHer");
+window.ChatRoomCharacter = [Player, Bob, Amy]; window.CurrentScreen = "ChatRoom"; window.ChatRoomData = { Name: "Test" };
+window.OUT = []; window.SENT = [];
+window.ServerSend = (t, d) => { SENT.push([t, d]); if (t === "ChatRoomChat" && d.Type === "Action") OUT.push("ROOM: " + JSON.stringify(d.Dictionary).slice(0, 400)); };
+window.ChatRoomSendLocal = (h) => OUT.push("LOCAL: " + h.replace(/<[^>]+>/g, ""));
+window.InventoryGet = (C, g) => C.Appearance.find(i => i.Asset.Group.Name === g) || null;
+window.InventoryRemove = (C, g) => { C.Appearance = C.Appearance.filter(i => i.Asset.Group.Name !== g); };
+window.ChatRoomCharacterUpdate = () => {}; window.ActivitySetArousal = (C, v) => { C.ArousalSettings.Progress = v; };
+window.ServerPlayerExtensionSettingsSync = () => {}; window.CommandCombine = (c) => { window.CMD = c[0]; };
+window.PreferenceRegisterExtensionSetting = () => {};
+// a mod SDK with priorities, and a fake Companion hook at priority 10 that swallows FarmhandMsg (like BnB does)
+const hooks = {};
+window.ChatRoomMessage = function (d) { window.LASTGAME = d; };
+window.ActivityOrgasmStart = function () {};
+function rebuild(fn) { const base = window["__orig_" + fn] || (window["__orig_" + fn] = window[fn]); const hs = (hooks[fn] || []).slice().sort((a, b) => b.p - a.p);
+  window[fn] = function (...args) { const run = (i, a) => i < hs.length ? hs[i].cb(a, (x) => run(i + 1, x)) : base.apply(this, a); return run(0, args); }; }
+window.bcModSdk = { registerMod: () => ({ hookFunction(fn, p, cb) { (hooks[fn] = hooks[fn] || []).push({ p, cb }); rebuild(fn); return () => {}; } }) };
+window.WASHED = 0; localStorage.setItem("farmhand-messes@1", JSON.stringify([1, 2, 3]));
+window.FarmhandCompanion = { version: "0.98.2" };
+bcModSdk.registerMod().hookFunction("ChatRoomMessage", 10, (args, next) => { const d = args[0];
+  if (d && d.Type === "Hidden" && d.Content === "FarmhandMsg") { if (d.Sender === 260239 && d.Dictionary.type === "mark" && d.Dictionary.wash) { WASHED++; localStorage.setItem("farmhand-messes@1", "[]"); } return; }
+  return next(args); });
+`;
+

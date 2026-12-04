@@ -1,41 +1,21 @@
 {
   "name": "bnb-playmates",
-  "version": "0.6.0",
-  "description": "Farmhand Companion integration for Bondage Club - modular structure",
-  "main": "dist/bnb-playmates.user.js",
+  "version": "0.6.1",
+  "private": true,
+  "description": "BnB Playmates: player-to-player RP add-on for Bondage Club that rides on BnB Farms' Farmhand Companion and Dispensary.",
+  "type": "module",
   "scripts": {
-    "build": "rollup -c",
-    "dev": "rollup -c -w",
-    "lint": "eslint src/**/*.js",
-    "test": "jest",
-    "prepublishOnly": "npm run build"
+    "build": "node tools/build.mjs",
+    "watch": "node tools/build.mjs --watch",
+    "test": "node tools/build.mjs && node tests/smoke.mjs",
+    "check": "node tools/build.mjs && node --check dist/bnb-playmates.user.js"
   },
-  "keywords": [
-    "userscript",
-    "tampermonkey",
-    "violentmonkey",
-    "bondage-club",
-    "farmhand-companion",
-    "kink",
-    "rp"
-  ],
-  "author": "yourusername",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/yourusername/bnb-playmates.git"
-  },
-  "bugs": {
-    "url": "https://github.com/yourusername/bnb-playmates/issues"
-  },
-  "homepage": "https://github.com/yourusername/bnb-playmates#readme",
   "devDependencies": {
-    " Rollup": "^4.0.0",
-    "@rollup/plugin-node-resolve": "^15.0.0",
-    "@rollup/plugin-commonjs": "^25.0.0",
-    "@rollup/plugin-json": "^6.0.0",
-    "@rollup/plugin-terser": "^0.4.0",
-    "eslint": "^8.0.0",
-    "jest": "^29.0.0"
-  }
+    "playwright": "^1.48.0"
+  },
+  "repository": { "type": "git", "url": "https://github.com/Ziro2/bnb-playmates.git" },
+  "bugs": { "url": "https://github.com/Ziro2/bnb-playmates/issues" },
+  "homepage": "https://github.com/Ziro2/bnb-playmates#readme",
+  "author": "Ziro2",
+  "license": "MIT"
 }

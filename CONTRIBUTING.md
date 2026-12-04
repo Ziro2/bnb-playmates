@@ -1,107 +1,71 @@
-# Contributing to BnB Playmates
+# Contributing
 
-Thank you for your interest in contributing to BnB Playmates! This project is designed to enhance the Bondage Club gaming experience by integrating with the Farmhand Companion browser extension.
+This applies to people and AI assistants alike. Read [docs/HANDOFF.md](docs/HANDOFF.md) first; it explains how
+everything fits together.
 
-## What is BnB Playmates?
+## Setup
 
-BnB Playmates is a userscript that provides Farmhand Companion integration for Bondage Club. It helps you find and manage playmates with features including:
-
-- Automatic belly stage tracking (0-8 scale)
-- Automatic breast stage tracking (0-8 scale)
-- Auto-action system for birth, cum, lose belly, lose breast
-- Playmate detection and management in Chat Room
-- Real-time player monitoring with MutationObserver
-
-## Requirements
-
-- A Bondage Club account
-- Farmhand Companion extension installed
-- Tampermonkey or Violentmonkey browser extension
-
-## How to Contribute
-
-### Reporting Issues
-
-If you encounter any bugs or have feature requests, please create an issue in the [GitHub issue tracker](https://github.com/yourusername/bnb-playmates/issues). When reporting issues, please include:
-
-- Your browser and version
-- Whether you're using Tampermonkey or Violentmonkey
-- Steps to reproduce the issue
-- Any error messages you see in the console
-
-### Contributing Code
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Make your changes
-4. Run tests (`npm test`)
-5. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-6. Push to the branch (`git push origin feature/AmazingFeature`)
-7. Open a pull request
-
-### Code Style
-
-Please follow these guidelines:
-
-- Use ES6+ syntax
-- Follow existing code patterns
-- Keep functions small and focused
-- Add JSDoc comments for new functions
-- Test in Bondage Club's chat room
-
-### Testing Your Changes
-
-1. Install Tampermonkey or Violentmonkey
-2. Go to `chrome://extensions` and enable Developer mode
-3. Click "Load unpacked" and select this repository
-4. Navigate to Bondage Club's chat room
-5. Test your changes
-
-## Development Setup
+You need Node 18 or newer. The build itself has no dependencies.
 
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/bnb-playmates.git
+git clone https://github.com/Ziro2/bnb-playmates.git
 cd bnb-playmates
-
-# Install dependencies
-npm install
-
-# Build the userscript
-npm run build
-
-# The output will be in dist/
+npm install                      # Playwright, for the test
+npx playwright install chromium  # once
 ```
 
-## API Reference
+## The loop
 
-### BnBPlaymates API
+1. Edit files in `src/parts/` (and `src/header.txt` for the userscript header). **Never edit `dist/` by hand.**
+2. `npm run build` (or `npm run watch`).
+3. `npm test`. All checks must pass.
+4. Try it in game: install `dist/bnb-playmates.user.js` in Violentmonkey (drag the file in, or use *Install from URL* with a
+   local server), then test with two accounts in a private room. `/pm trace live` shows what Playmates sees.
+5. Commit `src/` **and** `dist/` together. `dist/` is committed on purpose: it's what players install and what
+   auto-updates point at.
 
-The userscript exposes the following API:
+## Where things go
 
-- `BnBPlaymates.Settings` - Get and set configuration
-- `BnBPlaymates.Storage` - Manage playmate data
-- `BnBPlaymates.PlaymateManager` - Scan for playmates
-- `BnBPlaymates.Utils` - Utility functions
+| Part | What lives there |
+|---|---|
+| `00-core.js` | version, constants, tiny helpers (`clamp`, `rnd`, `pick`, `now`) |
+| `01-settings.js` | `DEFAULTS`, `freshState()`, `freshStats()`, saving and loading (and old-save migration) |
+| `02-game-helpers.js` | reading the game: characters, items, pronouns, chastity, plugs, **`anatomy()`**, consent, stat helpers |
+| `03-talking.js` | room narration, local notes, hidden messages, error notes and the activity trace |
+| `04-lines.js` | every narration line (`LINES`) and `line()`, which fills in names and pronouns |
+| `05-body.js` | belly fullness, stretch, milk, pregnancy, what's sent to BnB, leak lines (`leakLine`, `leakSoon`) |
+| `06-toys.js` | crafted toy keywords and what they do |
+| `07-receiving.js` | loads in/on you, squirts on you, milking, conceiving |
+| `08-stretch-and-clock.js` | hole stretching and the 5-second clock (draining, drips, milk, pregnancy, toys) |
+| `09-room.js` | reading activities and orgasms, penetration, act/body lines, your climax and theirs, talking to other Playmates |
+| `10-washing.js` | washing (game splatters and BnB's drawn messes) |
+| `11-bridge.js` | the `window.FarmhandDispensary` getter that feeds BnB's Companion |
+| `12-hooks.js` | mod SDK hooks |
+| `13-commands.js` | `/pm` commands and `/pm debug` |
+| `14-page.js` | the settings page (tabs, rows, buttons) |
+| `15-stats-page.js` | the Stats tab |
+| `99-start.js` | the public `window.BnBPlaymates`, boot and the clock loop |
 
-### Farmhand Bridge
+Add new parts with a number so they sort in the right place. Order matters only for top-level `const`s that another part
+uses *while the script is loading*. Functions can be used anywhere.
 
-The userscript integrates with Farmhand Companion's bridge API:
+## Rules that keep it working
 
-- `FarmhandBridge.send()` - Send events to the companion
-- `FarmhandBridge.detect()` - Get detected players
+- **Never load or patch BnB.** Read BnB, feed it through the bridge and the `farmhand-dispensary` event, and that's all.
+- **Consent first.** Anything that changes another player goes through their consent settings. A player without
+  Playmates is only ever narrated about, never changed.
+- **Don't spam the room.** Keep the 20-second room cooldown and the per-partner cooldowns. Use `{ ambient: true }` for
+  lines that can fall back to a local note.
+- **Nothing fails silently.** Wrap handlers in `try { } catch (e) { oops("where", e); }`.
+- **Old saves must keep working.** New saved fields get a default in `freshState()`/`freshStats()` and a merge in
+  `loadStore()`.
+- **New lines:** at least 4 per key. Start with `{n}` or a name and never depend on pronoun verb agreement (or add the verb
+  to `THEY_VERBS`).
 
-## Important Notes for Bondage Club
+## Releasing
 
-- This userscript only works on Bondage Club's chat room
-- Respect Bondage Club's rules and community guidelines
-- Do not use this for cheating or disrupting other players' experience
-- The script communicates with Farmhand Companion's bridge server
-
-## License
-
-Please see the [LICENSE](LICENSE) file for more information.
-
-## Contact
-
-For questions or concerns, please open an issue on GitHub.
+1. Bump `version` in `package.json`. That's the only place the version lives.
+2. Add a section at the top of `CHANGELOG.md`: what players notice, then **Notes** for developers if anything works in a
+   non-obvious way.
+3. `npm test`, then commit `src/`, `dist/`, `package.json` and `CHANGELOG.md` together and push to `main`.
+   Violentmonkey/Tampermonkey users get the update automatically.
