@@ -1,0 +1,41 @@
+{
+  "name": "bnb-playmates",
+  "version": "0.6.0",
+  "description": "Farmhand Companion integration for Bondage Club - modular structure",
+  "main": "dist/bnb-playmates.user.js",
+  "scripts": {
+    "build": "rollup -c",
+    "dev": "rollup -c -w",
+    "lint": "eslint src/**/*.js",
+    "test": "jest",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "userscript",
+    "tampermonkey",
+    "violentmonkey",
+    "bondage-club",
+    "farmhand-companion",
+    "kink",
+    "rp"
+  ],
+  "author": "yourusername",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/bnb-playmates.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yourusername/bnb-playmates/issues"
+  },
+  "homepage": "https://github.com/yourusername/bnb-playmates#readme",
+  "devDependencies": {
+    " Rollup": "^4.0.0",
+    "@rollup/plugin-node-resolve": "^15.0.0",
+    "@rollup/plugin-commonjs": "^25.0.0",
+    "@rollup/plugin-json": "^6.0.0",
+    "@rollup/plugin-terser": "^0.4.0",
+    "eslint": "^8.0.0",
+    "jest": "^29.0.0"
+  }
+}
