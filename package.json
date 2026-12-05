@@ -1,21 +1,33 @@
 {
   "name": "bnb-playmates",
-  "version": "0.6.1",
+  "version": "0.8.0",
   "private": true,
   "description": "BnB Playmates: player-to-player RP add-on for Bondage Club that rides on BnB Farms' Farmhand Companion and Dispensary.",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
     "watch": "node tools/build.mjs --watch",
-    "test": "node tools/build.mjs && node tests/smoke.mjs",
+    "test": "node tools/build.mjs && node tests/smoke.mjs && node tests/features.mjs && node tests/two-players.mjs",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:features": "node tests/features.mjs",
+    "test:two": "node tests/two-players.mjs",
     "check": "node tools/build.mjs && node --check dist/bnb-playmates.user.js"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "playwright": "^1.48.0"
   },
-  "repository": { "type": "git", "url": "https://github.com/Ziro2/bnb-playmates.git" },
-  "bugs": { "url": "https://github.com/Ziro2/bnb-playmates/issues" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ziro2/bnb-playmates.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ziro2/bnb-playmates/issues"
+  },
   "homepage": "https://github.com/Ziro2/bnb-playmates#readme",
   "author": "Ziro2",
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
 }

@@ -2,8 +2,9 @@
 
 This is for anyone (person or AI) continuing the work. It explains how the script fits together and why. For the
 day-to-day workflow see [CONTRIBUTING.md](../CONTRIBUTING.md); for what changed when, see [CHANGELOG.md](../CHANGELOG.md).
-The original feature spec was the "v0.5 build spec" PDF. Its bug fixes, body detection and Stats page are built
-(0.5 to 0.6); its more action lines and new functions are the next work (section 12 below).
+The original feature spec was the "v0.5 build spec" PDF. All of it is built: bug fixes, body detection and the Stats
+page (0.5 to 0.6), then the action table, moods and new mechanics (0.7), plus scenes, achievements and partner cards (0.8,
+all released together as 0.8.0). What's left is in section 15.
 
 ## 1. What it is
 
@@ -13,46 +14,52 @@ body detection and stats, all narrated in chat. It **rides on** [BnB Farms](http
 BnB's Farmhand Companion draws the belly, breasts and messes, and Playmates feeds it numbers. Playmates never loads,
 copies or patches BnB code.
 
-**Tools you need.** Node 18+ (build), a browser with Violentmonkey, two Bondage Club accounts for testing (a private room
-with both), the BnB Farms Companion installed for drawing tests, and optionally Playwright for `npm test`.
+**Tools you need.** Node 18+ and `npm install` (esbuild for the build, Playwright for the tests), a browser with
+Violentmonkey, two Bondage Club accounts for testing (a private room with both), and the BnB Farms Companion installed for
+drawing tests.
 
 ## 2. Layout and build
 
 ```
 src/header.txt          userscript header (__VERSION__ is filled in from package.json)
-src/parts/NN-name.js    the code, in pieces that share ONE scope
-tools/build.mjs         joins the parts (sorted by name) inside one (function () { "use strict"; … })()
+src/main.js             imports every part in number order (the esbuild entry point)
+src/parts/NN-name.js    one ES module per part, with its own imports and exports
+tools/build.mjs         esbuild → one IIFE, header on top, version filled in, node --check
 dist/bnb-playmates.user.js   the built file players install (committed; @updateURL points here)
-tests/smoke.mjs         browser smoke test against tests/fake-game.mjs
+tests/fake-game.mjs     a tiny fake Bondage Club (Player, chat, inventory, mod SDK with priorities, a fake Companion)
+tests/harness.mjs       opens a page with the fake game + the built script; relays messages for two-player tests
+tests/smoke.mjs         the basics · tests/features.mjs 0.7/0.8 features · tests/two-players.mjs two scripts talking
+.github/workflows/build.yml   build + all tests on push and PR; commits a rebuilt dist/ on main
 ```
 
-Why not ES modules and a bundler? The script was one 1,900-line IIFE whose sections already call each other freely.
-Joining parts in one scope keeps it byte-for-byte the same as before, with no dependencies. Moving to real modules
-(`import`/`export` plus esbuild, like BnB's own repo) is a fine later step: do it one part at a time, and keep the smoke
-test green.
+Until 0.6.1 the parts shared one scope and were simply joined. 0.8.0 turned them into real modules (a one-off tool
+worked out each part's imports from the code). Parts only define things; `99-start.js` starts the script. An imported
+variable can't be assigned, so the parts that own `nextFinish`, `sdk`, `traceLive`, `lastOut`, `scene`, `lastStage` and
+`lastPregStage` export setters (`setNextFinish()` …). esbuild turns top-level `let` into `var`, so in `99-start.js` the
+state variables are declared *before* `boot0()` runs (declared after, they'd be reset to their start values).
 
 The parts map is in CONTRIBUTING.md.
 
 ## 3. Boot
 
-`99-start.js`: puts up `window.BnBPlaymates` (version, status, stage, cups, openPage, safeword, wash, rinse) and installs
-the bridge **immediately** (so a Dispensary that loads later lands in our setter). Then it waits for `Player` and the
+`99-start.js`: unless `DUPLICATE` (another copy already runs), puts up `window.BnBPlaymates` (version, status, stage,
+cups, openPage, safeword, mood, recap, wash, rinse) and installs the bridge **immediately** (so a Dispensary that loads later lands in our setter). Then it waits for `Player` and the
 mod SDK (`window.bcModSdk`, which BnB brings) and runs `start()`:
 
 1. `loadStore()`
 2. `installHooks()`
 3. `commands()`
-4. `registerPage()`
-5. a 5-second loop running `tick()`, room-change hellos, cleanup of peers who left, and page refresh
+4. `registerPage()`, `finishClicks()` (the click listener for the finish buttons in chat)
+5. a 5-second loop running `tick()` (which now also runs soreness, balls, plugs, scenes and achievements), room-change hellos, cleanup of peers who left, and page refresh
 
-The duplicate guard is `window.__bnbPlaymates`.
+The duplicate guard is `window.__bnbPlaymates`, read into `DUPLICATE` in `00-core.js`.
 
 ## 4. Saved data
 
 `Player.ExtensionSettings.BnBPlaymates` holds LZString base64 JSON `{ s: settings, st: state }`, synced with
 `ServerPlayerExtensionSettingsSync`. A backup copy goes in localStorage `BnBPlaymates:<member number>`. Saving is debounced.
 
-- `S` = settings (`DEFAULTS` in `01-settings.js`). `ST` = state (`freshState()`). The current `ST.v` is **2**.
+- `S` = settings (`DEFAULTS` in `01-settings.js`). `ST` = state (`freshState()`). The current `ST.v` is **3**.
 - `ST.belly.{vulva,butt,stomach}` = `{ ml, by: {mn: ml}, kind: {cum|milk|slime|honey|water|piss: ml} }`, plus
   `ST.belly.air` (toy inflation).
 - `ST.gape.{butt,vulva}` = `{ open, trained }` on a 1 to 10 scale. `ST.stretch` = extra belly capacity (mL).
@@ -64,7 +71,11 @@ The duplicate guard is `window.__bnbPlaymates`.
   - `orgasms`, `ruined`
   - `fucked`, `pegged`, `toyed` (people you've done each to)
   - `washes`
-- `ST.partners` (mn → `{ name, n, last, what }`, max 40). `ST.log` (last 25 events).
+  - 0.8: `fisted, fingered, licked, spanked, bellyRubs, aftercareGot, aftercareGiven, scenes, bestSceneMl`
+- `ST.partners` (mn → `{ name, n, last, what, first, holes, acts, mlIn, mlOut }`, max 40); `ST.met` (every member
+  number ever played with). `ST.log` (last 25 events).
+- 0.7/0.8: `ST.sore` `{butt, vulva, throat, cheeks}` 0–10 and `ST.careUntil`; `ST.balls` 0–1; `ST.seal` `{hole: {until, by}}`
+  (a plug a partner put in); `ST.ach` `{id: time}`; `ST.lastRecap` / `ST.recaps`; `ST.moodsUsed`; `ST.dryOnce`.
 - **Migration:** `loadStore()` merges old saves into fresh defaults, including nested objects, and fixes non-numbers. Any new
   field needs a default there.
 
@@ -119,6 +130,7 @@ Hidden chat messages: `{ Type: "Hidden", Content: "BnBPMMsg", Dictionary: [{ BnB
 | `toy` | `key, act` | use your crafted toy (checked against your consent) |
 | `toyNo` | `why` (consent, none, cant, wash) | refused |
 | `wash` | `mode` | wash me (if you allow it) |
+| `mood` | `mood, at` | I picked a mood (0.8). `hello` also carries `mood, moodAt`; `load` can carry `plug: true` |
 
 ## 8. The BnB bridge (`11-bridge.js`)
 
@@ -170,6 +182,7 @@ fall back to a local note. Settings: `narrate` (room, local or off) and `fuckLin
 
 The page is registered with `PreferenceRegisterExtensionSetting`. Its tabs:
 - Stats (first)
+- Partners
 - Status
 - Room
 - Consent
@@ -186,12 +199,55 @@ The page is registered with `PreferenceRegisterExtensionSetting`. Its tabs:
 Settings rows are declared in `ROWS.<tab>` as `[key, label, help, type, options]`. Commands are `/pm …` (see the README
 and `13-commands.js`).
 
-## 12. Known gaps and next steps
+## 12. Moods and the action table (`16-moods-actions.js`)
 
-- **v0.7 (spec sections 5 and 6):**
-  - a table-driven line system for every action (fingers, fist, oral, breasts, spanking, belly rubs, climax variants)
-  - moods (Sweet / Dirty / Rough)
-  - pull out / stay in buttons, plug-it, balls that refill, belly reactions, aftercare, soreness
+- **Moods.** `S.mood` is sweet, dirty or rough, with `S.moodAt` = when it was picked. `moodWith(mn)` is the mood of my
+  scene with `mn`: whichever of us picked last (peers send theirs in `hello` and in a `mood` message). `mkey(key, mood)`
+  uses `key_sweet` / `key_rough` when that line exists; the plain key is the dirty one. Rough multiplies soreness by 1.4 and
+  keeps pleasure up when sore; Sweet multiplies soreness by 0.6.
+- **`ACTIONS`**: one entry per kind of touch: `{ id, grp (zone regex), name (activity regex), who (pussy|cock), key, narr,
+  fx: {arousal, sore, soreOn, gape}, stat, belly, care, cd, label }`. The first entry that matches the zone, the activity
+  and the receiver's body wins, so put specific entries first.
+- `actionSeen(f)` runs for every activity that isn't penetration (and isn't milking): the **receiver's own script** applies
+  the effects; the line follows the same rule as the act line (giver's script, or the receiver's if the giver has no
+  Playmates), or the reverse for `narr: "receiver"` (belly reactions, because only the receiver knows their belly).
+- Aftercare (`care: true`) only counts when the receiver is sore or had a scene in the last 20 minutes, so ordinary petting
+  stays silent.
+- `lastTouch` remembers what each person last did to me, and `onMyClimax()` uses it for `climax_*` lines (`CLIMAX_BY`).
+
+## 13. Soreness, balls, finishing, plugging (`17-sore-balls-finish.js`)
+
+- **Soreness:** `soreAdd(spot, x)` (lines when it crosses 4 and 8), `soreTick()` heals by `SORE_RECOVER` points per hour, three
+  times faster until `ST.careUntil`. Penetration adds 0.2 (rough 0.5) plus 0.1 per size above your trained size. Sore holes
+  pick `fuckin_<hole>_sore` lines in `bodyKey()`.
+- **Balls:** `ballsDrain()` on every real-cock climax leaves 15% (60% if ruined); `loadFactor(level)` = 0.15 + 0.85 ×
+  level; `ballsTick()` refills over `S.ballsRefill` hours. Under 25% the load uses the `*_dry` lines.
+- **Finish buttons:** `finishPrompt()` posts a local note with `data-pm-finish` buttons when arousal is 80+ while you're
+  inside someone with something that can cum (once per 3 min per partner). A capturing document click listener calls
+  `finishPick()`, which sets `nextFinish` `{mode, area, plug}`.
+- **Plugging:** a `load` with `plug: true` → `sealHole()` for the receiver's `S.sealMin` minutes. `plugged()` treats a sealed
+  hole as plugged, so leaking stops, held-in lines run and `plugWatch()` narrates the gush when it expires.
+
+## 14. Scenes, recaps, achievements, partner cards (`18-…`, `19-…`)
+
+- `sceneTouch(mn, what)` starts or extends the scene (penetration, actions, loads, climaxes call it); `sceneAdd()` counts
+  loads, mL and orgasms. `sceneTick()` ends it after `S.sceneIdle` minutes → `recapText()` → a local note (and the room, if
+  `recapRoom`), `ST.lastRecap`, `achCheck(scene)`. A scene with only one action and no load gives no recap.
+- `ACH` rows are `[id, title, how, test(stats, ST, scene)]`. `achCheck()` runs every tick and after loads and climaxes;
+  adding one is one row.
+- Partner cards read `ST.partners`; `partnerHit(mn, what, { hole, act, mlIn, mlOut })` fills them. The consent line uses
+  `allowed()`; `relationOf()` names the relationship.
+
+## 15. Known gaps and next steps
+
+- Activity names for touching in R134 (especially `ItemPenis`/`ItemGlans` and some held-item ones) still need checking
+  against `/pm trace` output from real games. Unknown names just get no line; add them to the `ACTIONS` regexes.
+- Moods use each player's own clock for "who picked last". Clocks a few minutes apart can pick the wrong one; resend with
+  `/pm mood`.
+- The finish buttons rely on `ChatRoomSendLocal` keeping HTML attributes; if a game update sanitizes them, fall back to
+  `/pm in|out|plug`.
+- Ideas: a partner-side recap exchange (send the other player your numbers), more achievements, tickling and feet
+  actions, an aftercare reminder after rough scenes.
 - BnB's drawn body ignores `grow().ass`. Ask BnB for it, and for a public `FarmhandCompanion.wash()`.
 - There's possible double narration with the Dispensary's own "breed me" lines when both handle the same load.
 - Inferred loads (partner without Playmates) use *your* load size setting. A separate "partner load size" setting would be better.

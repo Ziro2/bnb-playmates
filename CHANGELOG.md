@@ -2,6 +2,40 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.8.0 — 2026-12-05
+
+The rest of the spec (v0.7) and the social features (v0.8), in one release.
+
+**More of the RP**
+- **Lines for every kind of touch, not just penetration:** fingering, handjobs, fisting, eating out, blowjobs, rimming, spanking, nipple and breast play, belly rubs and pokes. They're all in one table (`ACTIONS`), so adding an action is one entry plus its lines. The giver's script narrates; when the giver doesn't run Playmates, the receiver's script does. Fisting and fingering stretch you, spanking makes your ass cheeks sore, and everything raises arousal.
+- **Moods: Sweet, Dirty or Rough.** Pick one with `/pm mood sweet|dirty|rough`, on the Narration tab or on the Stats tab. A scene uses whichever of the two players picked last, so changing yours changes the narration on both sides. Penetration, touching, climax and aftercare lines all have mood versions. Rough also makes soreness build faster (and hurt less); Sweet slower.
+- **Different climaxes:** cumming while someone fingers, fists, licks, sucks, strokes, spanks or plays with your nipples gets its own line.
+- **Pull out or stay in:** when you're close while inside someone, chat shows buttons: *Inside*, *Inside + plug them*, *Face*, *Chest*, *Belly/Back*. `/pm in`, `/pm out [area]` and `/pm plug` do the same.
+- **Plugging someone after you cum:** their hole is sealed for a while (their "Plug stays in" setting), so nothing leaks. When it comes out, it gushes. `/pm unplug` takes it out early.
+- **Balls that refill:** cumming empties them. Cum again soon and the load is small (down to 15%), with its own "drained" lines. They refill over 6 hours (setting). The Stats tab shows how full they are and when they'll be full again.
+- **Soreness and aftercare:** rough use, fisting, toys bigger than you're used to, and spanking make your ass, pussy, throat or ass cheeks sore, from 0 to 10. Sore holes get their own lines and give less pleasure (unless the mood is Rough). It heals over time. Aftercare (petting, hugs, cuddles, kisses after a scene) heals three times faster for half an hour, and gets a line. `/pm sore`.
+- **Belly reactions:** rubbing or poking a full, huge or pregnant belly gets a line about it sloshing, gurgling or kicking. Poking a stuffed, unplugged belly can make it spill.
+
+**Social and progress**
+- **Scene recaps:** a scene ends after 8 minutes with nothing happening, and you get a short summary: who, how long, what was done how often, loads in and out, who came, how far you were stretched, how sore you are, and whether there was aftercare. Each Playmates player gets their own recap. `/pm recap` shows the scene so far. An optional setting posts it to the room.
+- **Achievements:** 28 of them, such as *Strap Happy* (peg someone), *Bottomless* (1 L in one scene), *Popular* (10 different partners), *Gaping*, *Dairy Queen*, *Milked Dry* and *Mood Setter*. A note appears when you unlock one; they're all on the Stats tab. `/pm ach`.
+- **Partner cards:** a new Partners tab with a card per person: your relationship (owner, lover, friend…), whether your consent settings let them use you, how many times, first and last time, favourite holes, how much cum went each way, what you do most, and Whitelist / Block / Forget buttons.
+- **Stats tab:** new Soreness, Touching (with mood buttons), Scenes and Achievements cards. The Balls card is real now.
+
+**For developers**
+- The parts are real ES modules now (`import`/`export`), bundled by **esbuild** from `src/main.js`. Nothing in game changes because of this.
+- **GitHub Actions** builds and runs every test on each push and pull request, and commits a rebuilt `dist/` on `main` if it's out of date.
+- **More tests:** `tests/features.mjs` covers everything above. `tests/two-players.mjs` runs two Playmates players in two browser pages, relaying messages the way the server does: hello, mood, load + plug, no double loads, balls, aftercare, washing, scenes.
+
+**NOTES 0.8.0**
+
+- Saved state `ST.v = 3`. New: `sore {butt, vulva, throat, cheeks}`, `careUntil`, `balls` (0–1), `seal {hole: {until, by}}`, `ach {id: time}`, `met` (member numbers ever played with), `lastRecap`, `recaps`, `moodsUsed`, `dryOnce`. New stats: `fisted, fingered, licked, spanked, bellyRubs, aftercareGot, aftercareGiven, scenes, bestSceneMl`. Partner entries gained `first, holes, acts, mlIn, mlOut`. `loadStore()` fills all of these in for old saves.
+- New network messages: `mood {mood, at}`. `hello` carries `mood, moodAt`, and `load` can carry `plug: true`. Old versions ignore both.
+- Moods: `moodWith(mn)` = whichever of us picked last (`S.moodAt` vs the peer's `moodAt`). Lines: `mkey(key, mood)` uses `key_sweet` / `key_rough` when they exist; the plain key is "dirty".
+- A virtual plug is `sealed(hole)`, which `plugged()` checks for the player, so leaking, held-in lines and the gush when it comes out (`plugWatch`) all just work.
+- Variables that more than one module assigns have setters (`setNextFinish`, `setSdk`, `setTraceLive`, `setLastOut`, `setScene`, `setLastStage`, `setLastPregStage`), because an imported binding can't be assigned.
+- Two installed copies: `DUPLICATE` in `00-core.js`; `99-start.js` doesn't boot the second one.
+
 ## 0.6.1 — 2026-12-05
 
 The project moved into a proper repository. **Nothing changes in game.**

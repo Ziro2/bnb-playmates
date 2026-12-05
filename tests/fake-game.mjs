@@ -1,24 +1,29 @@
 // A tiny fake Bondage Club for tests: just enough of the game (Player, chat, inventory, the mod SDK with hook priorities)
 // and a fake Farmhand Companion hook at priority 10 that takes the farm bot's hidden "mark" wash, like the real one does.
-// Options: player = { name, pussy: "PussyLight1" | "Penis", pron, flat }, save = an old save to start from.
+// Options: player = { mn, name, pussy: "PussyLight1" | "Penis", pron, flat }, save = an old save to start from.
+// Date.now() runs SKEW ms ahead (tests move time forward with window.SKEW += ...). Local notes are also put in the page
+// as real HTML (in #chat) so tests can click buttons in them.
 export function fakeGame({ player = {}, save = null } = {}) {
-  const p = Object.assign({ name: "Zoe", pussy: "PussyLight1", pron: "SheHer", flat: false }, player);
+  const p = Object.assign({ mn: 1, name: "Zoe", pussy: "PussyLight1", pron: "SheHer", flat: false }, player);
   return `window.__T = ${JSON.stringify({ p, save })};\n` + STUB_BODY;
 }
 const STUB_BODY = `
+{ const n0 = Date.now.bind(Date); window.SKEW = 0; Date.now = () => n0() + window.SKEW; }
 window.LZString = { compressToBase64: s => btoa(unescape(encodeURIComponent(s))), decompressFromBase64: s => decodeURIComponent(escape(atob(s))) };
 const A = (g, n, extra) => Object.assign({ Asset: { Name: n, Description: n, Group: { Name: g }, Effect: [] } }, extra || {});
 window.mkChar = (mn, name, pussy, pron) => ({ MemberNumber: mn, Name: name, Nickname: name,
   Appearance: [A("Pussy", pussy), A("Pronouns", pron), A("BodyUpper", "Normal")], ArousalSettings: { Active: "Hybrid", Progress: 10 },
   HasPenis() { return /Penis/.test(this.Appearance.find(i => i.Asset.Group.Name === "Pussy").Asset.Name); },
-  HasVagina() { return !this.HasPenis(); }, IsPlayer() { return this.MemberNumber === 1; },
+  HasVagina() { return !this.HasPenis(); }, IsPlayer() { return this === window.Player; },
   IsFlatChested() { const b = this.Appearance.find(i => i.Asset.Group.Name === "BodyUpper"); return !!b && /Flat/.test(b.Asset.Name); } });
-window.Player = mkChar(1, __T.p.name, __T.p.pussy, __T.p.pron); if (__T.p.flat) Player.Appearance.find(i => i.Asset.Group.Name === "BodyUpper").Asset.Name = "FlatSmall"; if (__T.save) localStorage.setItem("BnBPlaymates:1", JSON.stringify(__T.save)); Player.ExtensionSettings = {}; Player.FriendList = [2, 3];
-window.Bob = mkChar(2, "Bob", "Penis", "HeHim"); window.Amy = mkChar(3, "Amy", "PussyLight1", "SheHer");
-window.ChatRoomCharacter = [Player, Bob, Amy]; window.CurrentScreen = "ChatRoom"; window.ChatRoomData = { Name: "Test" };
+window.Player = mkChar(__T.p.mn, __T.p.name, __T.p.pussy, __T.p.pron); if (__T.p.flat) Player.Appearance.find(i => i.Asset.Group.Name === "BodyUpper").Asset.Name = "FlatSmall"; if (__T.save) localStorage.setItem("BnBPlaymates:" + __T.p.mn, JSON.stringify(__T.save)); Player.ExtensionSettings = {};
+const cast = { 1: () => mkChar(1, "Zoe", "PussyLight1", "SheHer"), 2: () => mkChar(2, "Bob", "Penis", "HeHim"), 3: () => mkChar(3, "Amy", "PussyLight1", "SheHer") };
+window.Zoe = __T.p.mn === 1 ? Player : cast[1](); window.Bob = __T.p.mn === 2 ? Player : cast[2](); window.Amy = __T.p.mn === 3 ? Player : cast[3]();
+Player.FriendList = [1, 2, 3].filter((x) => x !== __T.p.mn);
+window.ChatRoomCharacter = [Zoe, Bob, Amy]; window.CurrentScreen = "ChatRoom"; window.ChatRoomData = { Name: "Test" };
 window.OUT = []; window.SENT = [];
 window.ServerSend = (t, d) => { SENT.push([t, d]); if (t === "ChatRoomChat" && d.Type === "Action") OUT.push("ROOM: " + JSON.stringify(d.Dictionary).slice(0, 400)); };
-window.ChatRoomSendLocal = (h) => OUT.push("LOCAL: " + h.replace(/<[^>]+>/g, ""));
+window.ChatRoomSendLocal = (h) => { OUT.push("LOCAL: " + h.replace(/<[^>]+>/g, "")); let c = document.getElementById("chat"); if (!c) { c = document.createElement("div"); c.id = "chat"; document.body.appendChild(c); } c.insertAdjacentHTML("beforeend", h); };
 window.InventoryGet = (C, g) => C.Appearance.find(i => i.Asset.Group.Name === g) || null;
 window.InventoryRemove = (C, g) => { C.Appearance = C.Appearance.filter(i => i.Asset.Group.Name !== g); };
 window.ChatRoomCharacterUpdate = () => {}; window.ActivitySetArousal = (C, v) => { C.ArousalSettings.Progress = v; };

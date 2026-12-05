@@ -2,7 +2,7 @@
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
 // @version      __VERSION__
-// @description  Player-to-player RP for Bondage Club: cum inside/on, squirting, breeding, belly and breast fullness, stretching, crafted toys. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
+// @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
 // @supportURL   https://github.com/Ziro2/bnb-playmates/issues
@@ -32,5 +32,5 @@
 //  • The game's mod SDK (window.bcModSdk, which BnB already brings): our hooks join theirs instead of patching twice.
 //  • Without the Companion everything still works (lines, stats, breeding, toys); you just don't get the drawing.
 //
-// BUILT FILE: don't edit this. The source is in src/parts/ at https://github.com/Ziro2/bnb-playmates (npm run build).
+// BUILT FILE: don't edit this. The source is the ES modules in src/ at https://github.com/Ziro2/bnb-playmates (npm run build).
 // What changed in each version: CHANGELOG.md. How it all works: docs/HANDOFF.md.

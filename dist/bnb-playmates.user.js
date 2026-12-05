@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.6.1
-// @description  Player-to-player RP for Bondage Club: cum inside/on, squirting, breeding, belly and breast fullness, stretching, crafted toys. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
+// @version      0.8.0
+// @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
 // @supportURL   https://github.com/Ziro2/bnb-playmates/issues
@@ -32,79 +32,203 @@
 //  • The game's mod SDK (window.bcModSdk, which BnB already brings): our hooks join theirs instead of patching twice.
 //  • Without the Companion everything still works (lines, stats, breeding, toys); you just don't get the drawing.
 //
-// BUILT FILE: don't edit this. The source is in src/parts/ at https://github.com/Ziro2/bnb-playmates (npm run build).
+// BUILT FILE: don't edit this. The source is the ES modules in src/ at https://github.com/Ziro2/bnb-playmates (npm run build).
 // What changed in each version: CHANGELOG.md. How it all works: docs/HANDOFF.md.
 
-(function () {
-  "use strict";
-  const W = window;
-  if (W.__bnbPlaymates) { console.warn("[Playmates] already running, skipping second copy"); return; }
-  const VERSION = "0.6.1";   // filled in from package.json by tools/build.mjs
-  W.__bnbPlaymates = VERSION;
+(() => {
+  // src/parts/00-core.js
+  var W = window;
+  var VERSION = "0.8.0";
+  var DUPLICATE = !!W.__bnbPlaymates;
+  if (!DUPLICATE) W.__bnbPlaymates = VERSION;
+  var MOD = "BnBPlaymates";
+  var KEY = "BnBPlaymates";
+  var TAG = "BnBPMMsg";
+  var PROTO = 1;
+  var MIN = 6e4;
+  var HOUR = 36e5;
+  var DAY = 864e5;
+  var log = (...a) => console.log("[Playmates]", ...a);
+  var warn = (...a) => console.warn("[Playmates]", ...a);
+  var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  var rnd = (a, b) => a + Math.random() * (b - a);
+  var pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  var now = () => Date.now();
 
-  const MOD = "BnBPlaymates", KEY = "BnBPlaymates", TAG = "BnBPMMsg", PROTO = 1;
-  const MIN = 60000, HOUR = 3600000, DAY = 86400000;
-  const log = (...a) => console.log("[Playmates]", ...a), warn = (...a) => console.warn("[Playmates]", ...a);
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const now = () => Date.now();
-
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  SETTINGS + STATE (saved on your account: Player.ExtensionSettings, same place BnB keeps its own)
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const DEFAULTS = {
+  // src/parts/01-settings.js
+  var DEFAULTS = {
     on: true,
     // consent
-    consentMode: "friends",       // everyone | friends | whitelist | owner
-    whitelist: [], blacklist: [],
-    allowInside: true, allowOn: true, allowBreed: false, allowToys: true, allowMilking: true, allowInflate: true, maxLoadMl: 5000, shareStats: false,
+    consentMode: "friends",
+    // everyone | friends | whitelist | owner
+    whitelist: [],
+    blacklist: [],
+    allowInside: true,
+    allowOn: true,
+    allowBreed: false,
+    allowToys: true,
+    allowMilking: true,
+    allowInflate: true,
+    maxLoadMl: 5e3,
+    shareStats: false,
     // body
-    anatomy: "auto", breasts: "auto",   // auto | pussy | cock | both ;  auto | yes | no
+    anatomy: "auto",
+    breasts: "auto",
+    // auto | pussy | cock | both ;  auto | yes | no
     // narration
-    narrate: "room",              // room | local | off
-    ambient: true, ambientEvery: 8,
-    fuckLines: true, fuckEvery: 40, plugLines: true, autoEvery: 3,
-    allowWash: true, washInk: false, washMesses: true, washBnb: true,
-    gapeOn: true, gapeTrain: "normal", gapeRecover: "normal", gapeOpenSpeed: 6, gapeCloseSpeed: 1.5, gapeHurt: true, cockSize: 4, gapeFeed: true,
+    narrate: "room",
+    // room | local | off
+    ambient: true,
+    ambientEvery: 8,
+    fuckLines: true,
+    fuckEvery: 40,
+    plugLines: true,
+    autoEvery: 3,
+    allowWash: true,
+    washInk: false,
+    washMesses: true,
+    washBnb: true,
+    gapeOn: true,
+    gapeTrain: "normal",
+    gapeRecover: "normal",
+    gapeOpenSpeed: 6,
+    gapeCloseSpeed: 1.5,
+    gapeHurt: true,
+    cockSize: 4,
+    gapeFeed: true,
     // giving
-    finish: "inside",             // inside | outside | random
-    loadMl: 120, pentUp: true,
-    squirt: true, squirtMl: 60,
+    finish: "inside",
+    // inside | outside | random
+    loadMl: 120,
+    pentUp: true,
+    squirt: true,
+    squirtMl: 60,
     // belly
-    growBelly: true, bellyCap: 2000, drainHalfLife: 40, digestHalfLife: 180,
-    stretchOn: true, stretchRate: "normal", stretchRecover: "slow", stretchShow: true,
+    growBelly: true,
+    bellyCap: 2e3,
+    drainHalfLife: 40,
+    digestHalfLife: 180,
+    stretchOn: true,
+    stretchRate: "normal",
+    stretchRecover: "slow",
+    stretchShow: true,
     // breasts
-    growChest: true, lactation: "pregnancy", milkRate: 80, milkCap: 800, maxMilkCups: 4, maxStretchCups: 3,
+    growChest: true,
+    lactation: "pregnancy",
+    milkRate: 80,
+    milkCap: 800,
+    maxMilkCups: 4,
+    maxStretchCups: 3,
     // breeding
-    fertile: true, contraception: false, conceiveChance: 25, pregDays: 3, litterMax: 1,
+    fertile: true,
+    contraception: false,
+    conceiveChance: 25,
+    pregDays: 3,
+    litterMax: 1,
     // BnB bridge
-    companionFeed: true, bridgeStack: "max",
+    companionFeed: true,
+    bridgeStack: "max",
+    // 0.7: moods, the action table, soreness, balls, finishing
+    mood: "dirty",
+    moodAt: 0,
+    actLines: true,
+    actEvery: 20,
+    soreOn: true,
+    soreRecover: "normal",
+    ballsOn: true,
+    ballsRefill: 6,
+    finishAsk: true,
+    sealMin: 20,
+    // 0.8: scenes and achievements
+    sceneIdle: 8,
+    recap: true,
+    recapRoom: false,
+    achNotes: true
   };
-  const freshStats = () => ({ loadsIn: 0, loadsOn: 0, loadsGiven: 0, mlTaken: 0, squirts: 0, bred: 0, births: 0, overfills: 0, milked: 0,
-    milkedTimes: 0, orgasms: 0, ruined: 0, mlGiven: 0, mlOn: 0, swallowed: 0, fucked: 0, pegged: 0, toyed: 0, squirtFaces: 0, washes: 0, washedBy: 0,
-    uses: { butt: 0, vulva: 0, throat: 0 }, biggest: { butt: 0, vulva: 0, throat: 0 }, byArea: {}, ms: { cage: 0, belt: 0, plug: 0 }, since: Date.now() });
-  const freshState = () => ({
-    v: 2,
+  var freshStats = () => ({
+    loadsIn: 0,
+    loadsOn: 0,
+    loadsGiven: 0,
+    mlTaken: 0,
+    squirts: 0,
+    bred: 0,
+    births: 0,
+    overfills: 0,
+    milked: 0,
+    milkedTimes: 0,
+    orgasms: 0,
+    ruined: 0,
+    mlGiven: 0,
+    mlOn: 0,
+    swallowed: 0,
+    fucked: 0,
+    pegged: 0,
+    toyed: 0,
+    squirtFaces: 0,
+    washes: 0,
+    washedBy: 0,
+    fisted: 0,
+    fingered: 0,
+    licked: 0,
+    spanked: 0,
+    bellyRubs: 0,
+    aftercareGot: 0,
+    aftercareGiven: 0,
+    scenes: 0,
+    bestSceneMl: 0,
+    uses: { butt: 0, vulva: 0, throat: 0 },
+    biggest: { butt: 0, vulva: 0, throat: 0 },
+    byArea: {},
+    ms: { cage: 0, belt: 0, plug: 0 },
+    since: Date.now()
+  });
+  var freshState = () => ({
+    v: 3,
     belly: { vulva: { ml: 0, by: {}, kind: {} }, butt: { ml: 0, by: {}, kind: {} }, stomach: { ml: 0, by: {}, kind: {} }, air: {} },
-    stretch: 0,                  // extra belly capacity in mL, earned by overfilling
+    stretch: 0,
+    // extra belly capacity in mL, earned by overfilling
     gape: { butt: { open: 1, trained: 1, at: 0, wide: false }, vulva: { open: 1, trained: 1, at: 0, wide: false } },
     breast: { milk: 0, stretchCups: 0, lactUntil: 0 },
-    preg: null,                  // { sire, sireName, at, due, n }
+    preg: null,
+    // { sire, sireName, at, due, n }
     stats: freshStats(),
-    partners: {},                // mn → { name, n, last, what }
-    log: [],                     // last 25 events: [time, text]
-    lastClimax: 0, lastTick: 0,
+    partners: {},
+    // mn → { name, n, last, what }
+    log: [],
+    // last 25 events: [time, text]
+    lastClimax: 0,
+    lastTick: 0,
+    sore: { butt: 0, vulva: 0, throat: 0, cheeks: 0 },
+    careUntil: 0,
+    // 0.7
+    balls: 1,
+    seal: {},
+    // 0.7: balls level 0-1; virtual plugs { hole: { until, by } }
+    ach: {},
+    met: [],
+    lastRecap: null,
+    recaps: [],
+    moodsUsed: [],
+    dryOnce: false
+    // 0.8
   });
-  let S = Object.assign({}, DEFAULTS), ST = freshState();
-
+  var S = Object.assign({}, DEFAULTS);
+  var ST = freshState();
   function loadStore() {
     let raw = null;
     try {
       const enc = W.Player && W.Player.ExtensionSettings && W.Player.ExtensionSettings[KEY];
       if (enc && W.LZString) raw = JSON.parse(W.LZString.decompressFromBase64(enc) || "null");
-    } catch (e) { raw = null; }
-    if (!raw) { try { raw = JSON.parse(localStorage.getItem(KEY + ":" + W.Player.MemberNumber) || "null"); } catch (e) { raw = null; } }
+    } catch (e) {
+      raw = null;
+    }
+    if (!raw) {
+      try {
+        raw = JSON.parse(localStorage.getItem(KEY + ":" + W.Player.MemberNumber) || "null");
+      } catch (e) {
+        raw = null;
+      }
+    }
     if (raw && typeof raw === "object") {
       S = Object.assign({}, DEFAULTS, raw.s || {});
       const f = freshState();
@@ -116,175 +240,44 @@
       ST.gape = { butt: Object.assign({}, f.gape.butt, (ST.gape || {}).butt), vulva: Object.assign({}, f.gape.vulva, (ST.gape || {}).vulva) };
       const os = ST.stats || {};
       ST.stats = Object.assign(freshStats(), os);
-      for (const k of ["uses", "biggest", "ms"]) ST.stats[k] = Object.assign(freshStats()[k], (os[k] && typeof os[k] === "object") ? os[k] : {});
+      for (const k of ["uses", "biggest", "ms"]) ST.stats[k] = Object.assign(freshStats()[k], os[k] && typeof os[k] === "object" ? os[k] : {});
       if (!ST.stats.byArea || typeof ST.stats.byArea !== "object") ST.stats.byArea = {};
       for (const [k, v] of Object.entries(freshStats())) if (typeof v === "number" && !Number.isFinite(Number(ST.stats[k]))) ST.stats[k] = v;
       if (!ST.partners || typeof ST.partners !== "object" || Array.isArray(ST.partners)) ST.partners = {};
       if (!Array.isArray(ST.log)) ST.log = [];
-      ST.v = 2;
+      ST.sore = Object.assign(f.sore, ST.sore && typeof ST.sore === "object" ? ST.sore : {});
+      for (const k of Object.keys(ST.sore)) if (!Number.isFinite(Number(ST.sore[k]))) ST.sore[k] = 0;
+      if (!Number.isFinite(Number(ST.balls))) ST.balls = 1;
+      for (const k of ["seal", "ach"]) if (!ST[k] || typeof ST[k] !== "object" || Array.isArray(ST[k])) ST[k] = {};
+      for (const k of ["met", "recaps", "moodsUsed"]) if (!Array.isArray(ST[k])) ST[k] = [];
+      for (const [mn, p] of Object.entries(ST.partners)) {
+        ST.partners[mn] = Object.assign({ name: "", n: 0, last: 0, what: "", first: 0, holes: {}, acts: {}, mlIn: 0, mlOut: 0 }, p);
+        if (!ST.met.includes(Number(mn))) ST.met.push(Number(mn));
+      }
+      ST.v = 3;
     }
   }
-  let saveT = null;
+  var saveT = null;
   function save() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
       const blob = JSON.stringify({ s: S, st: ST });
-      try { localStorage.setItem(KEY + ":" + W.Player.MemberNumber, blob); } catch (e) { /* fine */ }
+      try {
+        localStorage.setItem(KEY + ":" + W.Player.MemberNumber, blob);
+      } catch (e) {
+      }
       try {
         if (W.Player && W.Player.ExtensionSettings && W.LZString && typeof W.ServerPlayerExtensionSettingsSync === "function") {
           W.Player.ExtensionSettings[KEY] = W.LZString.compressToBase64(blob);
           W.ServerPlayerExtensionSettingsSync(KEY);
         }
-      } catch (e) { warn("save:", e); }
+      } catch (e) {
+        warn("save:", e);
+      }
     }, 1500);
   }
 
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  GAME HELPERS
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const P = () => W.Player;
-  const me = () => (W.Player && W.Player.MemberNumber) || 0;
-  const inRoom = () => W.CurrentScreen === "ChatRoom" && typeof W.ServerSend === "function";
-  const room = () => W.ChatRoomCharacter || [];
-  const charOf = (mn) => (mn === me() ? P() : room().find((c) => c && c.MemberNumber === mn)) || null;
-  const nameOfC = (C) => (C ? String(C.Nickname || C.Name || "Someone") : "Someone");
-  const nameOf = (mn) => nameOfC(charOf(mn));
-  const inv = (C, g) => { try { return typeof W.InventoryGet === "function" ? W.InventoryGet(C, g) : (C.Appearance || []).find((i) => i.Asset && i.Asset.Group && i.Asset.Group.Name === g); } catch (e) { return null; } };
-
-  function pronouns(C) {
-    const n = String((inv(C, "Pronouns") || {}).Asset ? inv(C, "Pronouns").Asset.Name : "");
-    if (/HeHim/i.test(n)) return { he: "he", him: "him", his: "his" };
-    if (/SheHer/i.test(n)) return { he: "she", him: "her", his: "her" };
-    return { he: "they", him: "them", his: "their" };
-  }
-  // ── anatomy (0.6.0): one answer for "what's between their legs", used everywhere ──
-  function gamePenis(C) { try { if (typeof C.HasPenis === "function") return !!C.HasPenis(); } catch (e) { /* below */ } const p = inv(C, "Pussy"); return !!(p && p.Asset && /Penis/i.test(p.Asset.Name)); }
-  function gameVagina(C) { try { if (typeof C.HasVagina === "function") return !!C.HasVagina(); } catch (e) { /* below */ } const p = inv(C, "Pussy"); return !!(p && p.Asset && !/Penis/i.test(p.Asset.Name)); }
-  function gameFlat(C) {
-    try { if (typeof C.IsFlatChested === "function") return !!C.IsFlatChested(); } catch (e) { /* below */ }
-    const b = inv(C, "BodyUpper"); return !!(b && b.Asset && /flat/i.test(b.Asset.Name));
-  }
-  const FUTA_WORD = /\b(?:futa(?:nari)?|hermaphrodite|herm|intersex|dickgirl)\b/, COCK_WORD = /\b(?:real|living|bio(?:logical)?|grown|working|attached) (?:cock|dick|penis)\b/, PUSSY_WORD = /\b(?:real|living|bio(?:logical)?|grown|working) (?:pussy|vagina|cunt)\b/;
-  const anaCache = new Map();
-  function anatomy(C) {
-    if (!C) return { cock: false, pussy: false, both: false, breasts: false, source: "none" };
-    const mn = Number(C.MemberNumber) || 0, hit = anaCache.get(mn);
-    if (hit && now() - hit.at < 5000) return hit.a;
-    let ov = "auto", bo = "auto";
-    if (mn && mn === me()) { ov = S.anatomy || "auto"; bo = S.breasts || "auto"; }
-    else { try { const p = peers.get(mn); if (p && p.ana) { ov = p.ana.o; bo = p.ana.b; } } catch (e) { /* peers not ready */ } }
-    let cock = gamePenis(C), pussy = gameVagina(C), source = "game body";
-    // crafted items can say what's really there ("futa", "real cock", "living pussy")
-    let cc = false, cp = false;
-    for (const it of (C.Appearance || [])) {
-      if (!it || !it.Craft) continue;
-      const t = craftText(it);
-      if (FUTA_WORD.test(t)) { cc = cp = true; break; }
-      if (COCK_WORD.test(t)) cc = true;
-      if (PUSSY_WORD.test(t)) cp = true;
-    }
-    if (cc && !cock) { cock = true; source = "crafted item"; }
-    if (cp && !pussy) { pussy = true; source = "crafted item"; }
-    if (ov === "pussy") { pussy = true; cock = false; source = "setting"; }
-    else if (ov === "cock") { cock = true; pussy = false; source = "setting"; }
-    else if (ov === "both") { cock = pussy = true; source = "setting"; }
-    if (!cock && !pussy) pussy = true;   // the game always has one; never leave someone with nothing
-    const breasts = bo === "yes" ? true : bo === "no" ? false : !gameFlat(C);
-    const a = { cock, pussy, both: cock && pussy, breasts, source };
-    anaCache.set(mn, { at: now(), a });
-    return a;
-  }
-  const hasPenis = (C) => anatomy(C).cock;
-  const hasVagina = (C) => anatomy(C).pussy;
-  const anaWord = (a) => (a.both ? "pussy and cock" : a.cock ? "cock" : "pussy") + (a.breasts ? ", breasts" : ", flat chest");
-  const effectsOf = (it) => (it ? [].concat((it.Asset && it.Asset.Effect) || [], (it.Property && it.Property.Effect) || []) : []);
-  function chastity(C) {
-    let belt = false, cage = false;
-    for (const g of ["ItemPelvis", "ItemVulva", "ItemVulvaPiercings", "ItemButt"]) {
-      const it = inv(C, g); if (!it || !it.Asset) continue;
-      const fx = effectsOf(it), nm = it.Asset.Name || "", ct = craftText(it);
-      const ctCage = /\b(?:cock|penis|dick|cum) ?cage\b|chastity cage|\bcaged\b/.test(ct), ctBelt = /chastity belt|chastity/.test(ct);
-      if (fx.includes("Chaste") || /chastity|cage|belt/i.test(nm) || ctCage || ctBelt) {
-        if (hasPenis(C) && (/cage|chastity/i.test(nm) || ctCage || g === "ItemVulva" || g === "ItemVulvaPiercings")) cage = true;
-        if ((fx.includes("Chaste") || (ctBelt && !ctCage)) && g === "ItemPelvis") belt = true;
-      }
-    }
-    return { cage, belt, any: cage || belt };
-  }
-  // a plug seals its hole unless the craft says it is hollow/tunnel/leaky/draining
-  const OPEN_PLUG = /\b(?:hollow|tunnel|open ?ended|leaky|drain(?:s|ing)?|unsealed|funnel)\b/;
-  const plugItem = (C, hole) => { const g = hole === "vulva" ? "ItemVulva" : hole === "butt" ? "ItemButt" : null; const it = g && inv(C, g); return it && it.Asset ? it : null; };
-  const plugged = (C, hole) => {
-    if (hole !== "vulva" && hole !== "butt") return false;
-    const it = plugItem(C, hole);
-    if (it) return !OPEN_PLUG.test(craftText(it));
-    return hole === "vulva" && chastity(C).belt;
-  };
-  const plugLabel = (C, hole) => { const it = plugItem(C, hole); return it ? String((it.Craft && it.Craft.Name) || (it.Asset && it.Asset.Description) || "plug").slice(0, 40) : "plug"; };
-  // can leaks reach the outside? (a cage only covers the cock; a belt or panties cover the holes)
-  function holeExposed(C, h) { if (inv(C, "Panties") || inv(C, "ClothLower")) return false; const c = chastity(C); return h === "butt" ? !c.belt : !c.any; }
-  const crotchBare = (C) => !inv(C, "Panties") && !inv(C, "ClothLower") && !chastity(C).any;
-  const nipsBare = (C) => !inv(C, "Bra") && !inv(C, "Cloth") && !inv(C, "ItemNipples") && !inv(C, "ItemBreast");
-  function arousal() { const A = P() && P().ArousalSettings; return A && A.Active !== "Inactive" && A.Active !== "NoMeter" ? A : null; }
-  function addArousal(n) {
-    const A = arousal(); if (!A || typeof W.ActivitySetArousal !== "function") return;
-    try {
-      const v = clamp((Number(A.Progress) || 0) + n, 0, 100);
-      W.ActivitySetArousal(P(), v);
-      if (v >= 98 && !(Number(A.OrgasmStage) > 0) && typeof W.ActivityOrgasmPrepare === "function") W.ActivityOrgasmPrepare(P());
-    } catch (e) { /* fine */ }
-  }
-  function craftText(item) {
-    if (!item || !item.Craft) return "";
-    let d = item.Craft.Description || "";
-    try { if (W.CraftingDescription && typeof W.CraftingDescription.Decode === "function") d = W.CraftingDescription.Decode(d); } catch (e) { /* as is */ }
-    return ((item.Craft.Name || "") + " | " + d).toLowerCase().replace(/[_\-]+/g, " ");
-  }
-  // "500ml", "2 l", "1.5 liters", "a gallon", "3 cups", "8oz" → mL
-  function parseAmount(t, fallback) {
-    const m = /(?<![\w.,])(?:(\d+(?:[.,]\d+)?)\s*|(a|an|one|two|three)\s+)(ml|millilit\w*|l|lit(?:er|re)s?|gal(?:lon)?s?|cups?|oz|ounces?)\b/i.exec(String(t || ""));
-    if (!m) return fallback;
-    const words = { a: 1, an: 1, one: 1, two: 2, three: 3 };
-    const n = m[1] ? parseFloat(m[1].replace(",", ".")) : words[m[2].toLowerCase()];
-    const u = m[3].toLowerCase();
-    const mult = /^ml|^milli/.test(u) ? 1 : /^l/.test(u) ? 1000 : /^gal/.test(u) ? 3785 : /^cup/.test(u) ? 240 : 30;
-    return clamp(Math.round(n * mult), 1, 40000);
-  }
-  const amountSay = (ml) => (ml >= 3785 ? (ml / 3785).toFixed(1).replace(/\.0$/, "") + " gallons" : ml >= 1000 ? (ml / 1000).toFixed(1).replace(/\.0$/, "") + " L" : Math.round(ml) + " mL");
-
-  // ── stat helpers (0.6.0) ──
-  function statLog(text) { try { ST.log.push([now(), String(text).slice(0, 140)]); if (ST.log.length > 25) ST.log.splice(0, ST.log.length - 25); } catch (e) { /* fine */ } }
-  function partnerHit(mn, what) {
-    mn = Number(mn) || 0; if (!mn || mn === me()) return;
-    const p = ST.partners[mn] || (ST.partners[mn] = { name: "", n: 0, last: 0, what: "" });
-    p.name = String(nameOf(mn) || p.name || "#" + mn).slice(0, 40); p.n++; p.last = now(); p.what = String(what || "").slice(0, 40);
-    const ks = Object.keys(ST.partners);
-    if (ks.length > 40) { ks.sort((a, b) => ST.partners[a].last - ST.partners[b].last); for (const k of ks.slice(0, ks.length - 40)) delete ST.partners[k]; }
-  }
-  const holeStat = (h) => (h === "stomach" ? "throat" : h);
-  const holeWord = (h) => (h === "butt" ? "ass" : h === "vulva" ? "pussy" : h === "stomach" ? "throat" : String(h || "hole"));
-  // ── consent ──
-  function allowed(mn) {
-    mn = Number(mn) || 0;
-    if (!mn || mn === me()) return true;
-    if (S.blacklist.includes(mn)) return false;
-    const p = P() || {};
-    const owner = p.Ownership && p.Ownership.MemberNumber === mn;
-    const lover = Array.isArray(p.Lovership) && p.Lovership.some((l) => l && l.MemberNumber === mn);
-    const white = S.whitelist.includes(mn) || (Array.isArray(p.WhiteList) && p.WhiteList.includes(mn));
-    const friend = Array.isArray(p.FriendList) && p.FriendList.includes(mn);
-    switch (S.consentMode) {
-      case "everyone": return !(Array.isArray(p.BlackList) && p.BlackList.includes(mn));
-      case "friends": return owner || lover || white || friend;
-      case "whitelist": return owner || lover || white;
-      case "owner": return owner || lover;
-      default: return false;
-    }
-  }
-
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  TALKING: narration to the room, notes only you see, hidden messages between Playmates scripts
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
+  // src/parts/03-talking.js
   function local(text, color) {
     try {
       if (typeof W.ChatRoomSendLocal !== "function" || W.CurrentScreen !== "ChatRoom") return false;
@@ -293,45 +286,58 @@
       d.textContent = "💦 " + text;
       W.ChatRoomSendLocal(d.outerHTML);
       return true;
-    } catch (e) { return false; }
+    } catch (e) {
+      return false;
+    }
   }
-  // ── errors and the activity trace (/pm trace, /pm debug): nothing fails silently any more ──
-  const TRACE = [], ERRS = [];
-  let traceLive = false, errShown = 0;
-  const hookState = { sdk: false, room: false, orgasm: false };
+  var TRACE = [];
+  var ERRS = [];
+  var traceLive = false;
+  var errShown = 0;
+  var hookState = { sdk: false, room: false, orgasm: false };
   function oops(where, e) {
-    const msg = String((e && e.message) || e).slice(0, 160);
-    ERRS.push(new Date().toLocaleTimeString() + " " + where + ": " + msg); if (ERRS.length > 10) ERRS.shift();
+    const msg = String(e && e.message || e).slice(0, 160);
+    ERRS.push((/* @__PURE__ */ new Date()).toLocaleTimeString() + " " + where + ": " + msg);
+    if (ERRS.length > 10) ERRS.shift();
     warn(where + ":", e);
     if (errShown < 3 && local("Playmates hit an error (" + where + "): " + msg + ". /pm debug lists the last ones.", "#ff8fa3")) errShown++;
   }
-  const traceFmt = (e) => new Date(e.at).toLocaleTimeString() + " " + (e.name || "?") + " · " + (e.src === me() ? "me" : (nameOf(e.src) || "?") + "#" + e.src) + " → " +
-    (e.tgt === me() ? "me" : e.tgt ? (nameOf(e.tgt) || "?") + "#" + e.tgt : "-") + " @" + (e.grp || "-") + (e.asset ? " [" + e.asset + "]" : "") + " ⇒ " + e.what;
+  var traceFmt = (e) => new Date(e.at).toLocaleTimeString() + " " + (e.name || "?") + " · " + (e.src === me() ? "me" : (nameOf(e.src) || "?") + "#" + e.src) + " → " + (e.tgt === me() ? "me" : e.tgt ? (nameOf(e.tgt) || "?") + "#" + e.tgt : "-") + " @" + (e.grp || "-") + (e.asset ? " [" + e.asset + "]" : "") + " ⇒ " + e.what;
   function traceAdd(f, what) {
-    const e = { at: now(), name: f.name, src: f.src, tgt: f.tgt, grp: f.grp, asset: (f.assetName || "") + (f.craftName ? " \"" + f.craftName + "\"" : ""), what: what || "ignored" };
-    TRACE.push(e); if (TRACE.length > 30) TRACE.shift();
+    const e = { at: now(), name: f.name, src: f.src, tgt: f.tgt, grp: f.grp, asset: (f.assetName || "") + (f.craftName ? ' "' + f.craftName + '"' : ""), what: what || "ignored" };
+    TRACE.push(e);
+    if (TRACE.length > 30) TRACE.shift();
     if (traceLive) local(traceFmt(e), "#9fc8e8");
     return e;
   }
-  // the room sees it as narration without a name in front (the same message shape BnB's Dispensary uses)
   function roomAction(text) {
     if (!inRoom() || !text) return false;
     try {
       W.ServerSend("ChatRoomChat", { Content: "Beep", Type: "Action", Dictionary: [
-        { Tag: "Beep", Text: "msg" }, { Tag: "发送私聊", Text: "msg" }, { Tag: "Biep", Text: "msg" }, { Tag: "Sonner", Text: "msg" },
-        { Tag: "msg", Text: String(text).slice(0, 900) },
+        { Tag: "Beep", Text: "msg" },
+        { Tag: "发送私聊", Text: "msg" },
+        { Tag: "Biep", Text: "msg" },
+        { Tag: "Sonner", Text: "msg" },
+        { Tag: "msg", Text: String(text).slice(0, 900) }
       ] });
       return true;
-    } catch (e) { return false; }
+    } catch (e) {
+      return false;
+    }
   }
-  let lastRoomLine = 0;
-  // say(): narration, obeying your "Narration" setting. private: always only-you.
+  var lastRoomLine = 0;
   function say(text, opts) {
     if (!text || !S.on) return;
     const o = opts || {};
     if (S.narrate === "off" && !o.force) return;
-    if (o.private || S.narrate === "local") { local(text); return; }
-    if (o.ambient && now() - lastRoomLine < 20000) { local(text); return; }   // never spam the room
+    if (o.private || S.narrate === "local") {
+      local(text);
+      return;
+    }
+    if (o.ambient && now() - lastRoomLine < 2e4) {
+      local(text);
+      return;
+    }
     lastRoomLine = now();
     roomAction(text);
   }
@@ -339,20 +345,25 @@
     if (!inRoom()) return false;
     const m = { Content: TAG, Type: "Hidden", Dictionary: [{ BnBPM: Object.assign({ v: PROTO, t: type }, data || {}) }] };
     if (target) m.Target = target;
-    try { W.ServerSend("ChatRoomChat", m); return true; } catch (e) { return false; }
+    try {
+      W.ServerSend("ChatRoomChat", m);
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
   function readMsg(data) {
     if (!data || data.Type !== "Hidden" || data.Content !== TAG || !Array.isArray(data.Dictionary)) return null;
     const d = data.Dictionary[0] && data.Dictionary[0].BnBPM;
     return d && typeof d === "object" && typeof d.t === "string" ? Object.assign({}, d, { from: data.Sender }) : null;
   }
+  function setTraceLive(v) {
+    traceLive = v;
+  }
 
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  LINES (ERP narration). {n} = the person, {his}/{him}/{he} = their pronouns, {t} = the other person,
-  //  {t_his}/{t_him} = theirs, {hole} = where, {amt} = how much. Written so verbs never depend on pronouns.
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const HOLE_WORD = { vulva: ["pussy", "cunt", "slit"], butt: ["ass", "hole", "rear"], stomach: ["throat", "mouth", "throat"] };
-  const LINES = {
+  // src/parts/04-lines.js
+  var HOLE_WORD = { vulva: ["pussy", "cunt", "slit"], butt: ["ass", "hole", "rear"], stomach: ["throat", "mouth", "throat"] };
+  var LINES = {
     precum_cage: ["{n}'s penis leaks from {his} chastity, dripping down {his} balls.", "A slow string of precum oozes through the bars of {n}'s cage and drips onto the floor.", "{n}'s caged cock throbs uselessly, a wet bead welling at the tip of {his} chastity."],
     precum_free: ["{n}'s cock twitches, a clear drop of precum beading at the tip.", "Precum drools from {n}'s stiff cock, glistening down the shaft.", "{n}'s cock leaks steadily, slick and eager."],
     wet_belt: ["Slick seeps out around the edges of {n}'s chastity belt.", "{n} squirms in {his} belt, wetness trickling down {his} thighs from under the steel."],
@@ -394,7 +405,7 @@
     wash_self: ["{n} scrubs {himself} clean, washing the sticky mess off {his} skin.", "{n} rinses down under warm water until every streak of cum is gone.", "{n} wipes {himself} down, cleaning off the dried mess."],
     wash_by: ["{t} washes {n} down, wiping the cum and mess from {his} skin.", "{t} scrubs {n} clean with a warm, soapy cloth.", "{t} rinses {n} off, rubbing the dried mess away."],
     rinse_self: ["{n} splashes some water over {himself}, rinsing off part of the mess.", "{n} wipes off the worst of it, though some still clings to {him}."],
-    rinse_by: ["{t} wipes some of the mess off {n}, though not all of it.", "{t} rinses part of the mess off {n}."],
+    rinse_by: ["{t} wipes some of the mess off {n}, though not all of it.", "{t} rinses part of the mess off {n}."]
   };
   Object.assign(LINES, {
     // ── leaking / precum, aware of cage and plug ──
@@ -425,9 +436,11 @@
     squirt_fucked: ["{n} clamps down on {t} and cums, squirting around the cock inside {him}.", "{n} cries out and gushes while {t} keeps fucking {him}, soaking them both."],
     // ── toys ──
     toy_leak: ["{n}'s {toy} leaks {kind}, dripping down {his} thighs.", "A slow drizzle of {kind} oozes out around {n}'s {toy}."],
-    toy_climax: ["{n}'s {toy} drives {him} over the edge, {his} body locking up in a helpless orgasm.", "{n} cries out as {his} {toy} forces a climax out of {him}."],
+    toy_climax: ["{n}'s {toy} drives {him} over the edge, {his} body locking up in a helpless orgasm.", "{n} cries out as {his} {toy} forces a climax out of {him}."]
   });
-  const more = (k, a) => { LINES[k] = (LINES[k] || []).concat(a); };
+  var more = (k, a) => {
+    LINES[k] = (LINES[k] || []).concat(a);
+  };
   more("precum_cage", ["A glistening thread of precum slips through the bars of {n}'s cage and swings from the tip.", "{n}'s caged cock swells against the steel, a wet bead sliding down between the bars.", "Precum pools inside {n}'s cage, trickling out in a slow, helpless drip.", "{n} shifts and the cage clinks; {his} trapped cock leaks a clear string onto {his} thigh."]);
   more("precum_free", ["{n}'s hard cock bobs, a long string of precum stretching from the tip as {he} squirms.", "A bead of precum slides down the head of {n}'s cock and drips off.", "{n}'s cock is rock hard and dripping, {his} thighs trembling with need."]);
   more("wet_belt", ["{n} rocks {his} hips in {his} belt, slick leaking out around the steel and shining on {his} thighs."]);
@@ -449,9 +462,8 @@
     fuckin_butt_tight: ["{t} has to work to push into {n}'s tight ass, {n} gasping as it gives way.", "{n}'s tight ass grips {t} like a vise with every thrust."],
     fuckin_butt_loose: ["{t} slides easily into {n}'s stretched ass, wet sounds filling the room.", "{n}'s loose ass takes {t} to the hilt without a struggle."],
     fuckin_vulva_tight: ["{t} pushes into {n}'s tight pussy, {n} gasping as it gives way.", "{n}'s tight pussy squeezes {t} with every thrust."],
-    fuckin_vulva_loose: ["{t} sinks easily into {n}'s stretched pussy, slick sounds filling the room.", "{n}'s loose pussy takes {t} deep without a struggle."],
+    fuckin_vulva_loose: ["{t} sinks easily into {n}'s stretched pussy, slick sounds filling the room.", "{n}'s loose pussy takes {t} deep without a struggle."]
   });
-  // ── 0.5.0: the act itself ({n} = the one doing it, {t} = the one taking it, {toy} = the toy's name) ──
   Object.assign(LINES, {
     act_cock_first: ["{n} lines up behind {t} and slowly pushes {his} cock into {t_his} {hole}.", "{n} presses the head of {his} cock against {t}'s {hole}, then sinks in inch by inch.", "{n} grabs {t}'s hips and slides {his} cock deep into {t_his} {hole} in one long push.", "{n} rubs {his} cock against {t}'s {hole} until it gives, then buries {himself} inside."],
     act_cock: ["{n} keeps fucking {t}'s {hole}, steady and deep.", "{n} rolls {his} hips, cock sliding in and out of {t}'s {hole}.", "{n} works {his} cock into {t}'s {hole} again and again."],
@@ -477,270 +489,522 @@
     drip_belt: ["Cum seeps out around the edges of {n}'s chastity belt and trickles down {his} thighs.", "{n} squirms in {his} belt as cum oozes out past the steel.", "A slow stream of cum leaks from under {n}'s chastity belt, glistening on {his} legs."],
     leak_after: ["{n} clenches, but a warm trickle of cum still escapes {his} {hole} and runs down {his} thigh.", "A thick dribble of fresh cum oozes back out of {n}'s {hole}.", "{n} shifts and cum starts leaking out of {his} freshly filled {hole}.", "{n}'s {hole} twitches, letting a slow string of cum spill out."],
     leak_after_clothed: ["A wet spot blooms on {n}'s clothes as the fresh load starts leaking out of {his} {hole}.", "{n} feels the cum seep out into {his} panties, warm and sticky.", "Cum soaks through {n}'s underwear only moments after {he} was filled."],
-    leak_after_belt: ["Fresh cum leaks out around the edges of {n}'s chastity belt.", "{n}'s belt can't hold it all; cum seeps out from under the steel."],
+    leak_after_belt: ["Fresh cum leaks out around the edges of {n}'s chastity belt.", "{n}'s belt can't hold it all; cum seeps out from under the steel."]
   });
-  // "they squirts" -> "they squirt": verbs after a neutral "they" lose their -s
-  const THEY_VERBS = { shakes: "shake", squirts: "squirt", cums: "cum", squirms: "squirm", takes: "take", clenches: "clench", moves: "move", groans: "groan", gasps: "gasp", whimpers: "whimper",
-    pegs: "peg", was: "were", feels: "feel", shifts: "shift", is: "are", has: "have", moans: "moan", cries: "cry", arches: "arch", melts: "melt", leans: "lean", pushes: "push", slides: "slide", sighs: "sigh", purrs: "purr", giggles: "giggle", yelps: "yelp", tries: "try", wiggles: "wiggle", winces: "wince", blushes: "blush", grinds: "grind", sinks: "sink", rubs: "rub", relaxes: "relax" };
-  const THEY_RE = new RegExp("\\bthey (" + Object.keys(THEY_VERBS).join("|") + ")\\b", "gi");
+  var THEY_VERBS = {
+    shakes: "shake",
+    squirts: "squirt",
+    cums: "cum",
+    squirms: "squirm",
+    takes: "take",
+    clenches: "clench",
+    moves: "move",
+    groans: "groan",
+    gasps: "gasp",
+    whimpers: "whimper",
+    pegs: "peg",
+    was: "were",
+    feels: "feel",
+    shifts: "shift",
+    is: "are",
+    has: "have",
+    moans: "moan",
+    cries: "cry",
+    arches: "arch",
+    melts: "melt",
+    leans: "lean",
+    pushes: "push",
+    slides: "slide",
+    sighs: "sigh",
+    purrs: "purr",
+    giggles: "giggle",
+    yelps: "yelp",
+    tries: "try",
+    wiggles: "wiggle",
+    winces: "wince",
+    blushes: "blush",
+    grinds: "grind",
+    sinks: "sink",
+    rubs: "rub",
+    relaxes: "relax"
+  };
+  var THEY_RE = new RegExp("\\bthey (" + Object.keys(THEY_VERBS).join("|") + ")\\b", "gi");
   function fixThey(text, pr) {
     if (pr.he !== "they") return text;
     return text.replace(THEY_RE, (m, v) => m.slice(0, 5) + THEY_VERBS[v.toLowerCase()]);
   }
   function line(key, who, extra) {
-    const arr = LINES[key]; if (!arr) return "";
+    const arr = LINES[key];
+    if (!arr) return "";
     const C = charOf(who) || P(), pr = pronouns(C), x = extra || {};
     const T = x.t ? charOf(x.t) : null, tp = T ? pronouns(T) : { his: "their", him: "them" };
     const self = { he: "himself", she: "herself", they: "themself" }[pr.he] || "themself";
-    return fixThey(pick(arr)      .replace(/\{n\}/g, nameOfC(C)).replace(/\{himself\}/g, self)
-      .replace(/\{his_cap\}/g, pr.his.charAt(0).toUpperCase() + pr.his.slice(1))
-      .replace(/\{his\}/g, pr.his).replace(/\{him\}/g, pr.him).replace(/\{he\}/g, pr.he)
-      .replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him)
-      .replace(/\{hole\}/g, x.hole ? pick(HOLE_WORD[x.hole] || [x.hole]) : "hole")
-      .replace(/\{amt\}/g, x.ml ? amountSay(x.ml) : "a load").replace(/\{area\}/g, x.area || "body")
-      .replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone"), pr);
+    return fixThey(pick(arr).replace(/\{n\}/g, nameOfC(C)).replace(/\{himself\}/g, self).replace(/\{his_cap\}/g, pr.his.charAt(0).toUpperCase() + pr.his.slice(1)).replace(/\{his\}/g, pr.his).replace(/\{him\}/g, pr.him).replace(/\{he\}/g, pr.he).replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him).replace(/\{hole\}/g, x.hole ? pick(HOLE_WORD[x.hole] || [x.hole]) : "hole").replace(/\{amt\}/g, x.ml ? amountSay(x.ml) : "a load").replace(/\{area\}/g, x.area || "body").replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone"), pr);
   }
 
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  BODY: belly fullness, stretching, milk, pregnancy → numbers for the BnB Companion's drawing
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const HOLES = ["vulva", "butt", "stomach"];
-  const STRETCH_RATE = { slow: 0.05, normal: 0.15, fast: 0.4 }, RECOVER = { none: 0, slow: 0.01, normal: 0.04 };
-  const airTotal = () => Object.values(ST.belly.air).reduce((a, b) => a + (Number(b) || 0), 0);
-  const liquidTotal = () => HOLES.reduce((a, h) => a + (ST.belly[h].ml || 0), 0);
-  const bellyCap = () => Math.max(100, Number(S.bellyCap) || 2000) + (S.stretchOn ? ST.stretch : 0);
-  const bellyFrac = () => (liquidTotal() + airTotal()) / bellyCap();
-  function fillStage() { const f = bellyFrac(); return f >= 1 ? 4 : f >= 0.7 ? 3 : f >= 0.4 ? 2 : f >= 0.15 ? 1 : 0; }
-  function pregProgress() { const p = ST.preg; return p ? clamp((now() - p.at) / Math.max(1, p.due - p.at), 0, 1) : 0; }
-  function pregStage() { if (!ST.preg) return 0; const p = pregProgress(); return p >= 0.85 ? 4 : p >= 0.6 ? 3 : p >= 0.35 ? 2 : p >= 0.15 ? 1 : 0; }
-  function ourBellyStage() {
-    if (!S.on || !S.growBelly) return 0;
-    const f = fillStage(), g = pregStage();
-    let s = Math.max(f, g); if (f >= 2 && g >= 2) s++;
-    if (S.stretchShow && S.stretchOn && ST.stretch >= Number(S.bellyCap) * 1) s = Math.max(s, 1);   // a well-stretched belly keeps a soft curve
-    return clamp(s, 0, 4);
+  // src/parts/16-moods-actions.js
+  var MOODS = ["sweet", "dirty", "rough"];
+  var MOOD_NAME = { sweet: "Sweet", dirty: "Dirty", rough: "Rough" };
+  function moodWith(mn) {
+    const mine = MOODS.includes(S.mood) ? S.mood : "dirty";
+    const p = mn && mn !== me() ? peers.get(mn) : null;
+    if (p && MOODS.includes(p.mood) && (Number(p.moodAt) || 0) > (Number(S.moodAt) || 0)) return p.mood;
+    return mine;
   }
-  const milkCap = () => Math.max(50, Number(S.milkCap) || 800) * (1 + 0.25 * ST.breast.stretchCups);
-  const lactating = () => S.lactation === "always" || ST.breast.lactUntil > now() || (S.lactation === "pregnancy" && ST.preg && pregProgress() >= 0.4) || toysLactate();
-  function ourCups() {
-    if (!S.on || !S.growChest) return 0;
-    const milk = Math.round(clamp(ST.breast.milk / milkCap(), 0, 1.25) * Number(S.maxMilkCups));
-    const preg = ST.preg ? Math.round(pregProgress() * 2) : 0;
-    return clamp(milk + Math.floor(ST.breast.stretchCups) + preg, 0, 8);
-  }
-
-  function addToHole(h, ml, by, kind) {
-    if (!(ml > 0)) return;
-    const x = ST.belly[h]; x.ml += ml;
-    x.by[by] = (x.by[by] || 0) + ml;
-    x.kind[kind || "cum"] = (x.kind[kind || "cum"] || 0) + ml;
-  }
-  function scaleHole(h, ml) {
-    const x = ST.belly[h]; ml = Math.max(0, ml);
-    if (ml < 0.5) { x.ml = 0; x.by = {}; x.kind = {}; return; }
-    const f = x.ml > 0 ? ml / x.ml : 0;
-    for (const k of Object.keys(x.by)) x.by[k] *= f;
-    for (const k of Object.keys(x.kind)) x.kind[k] *= f;
-    x.ml = ml;
-  }
-  const mainKind = (h) => { const k = ST.belly[h].kind; let best = "cum", n = 0; for (const [a, b] of Object.entries(k)) if (b > n) { n = b; best = a; } return best; };
-
-  // ── leaks for the Companion's mess painter ──
-  function leakMess(mess, areas, amount) {
-    try { W.dispatchEvent(new CustomEvent("farmhand-dispensary", { detail: { type: "leak", mess, areas, amount } })); } catch (e) { /* fine */ }
-  }
-  const MESS_KIND = (k) => (["cum", "milk", "slime", "honey", "piss"].includes(k) ? k : k === "water" ? "slime" : "cum");
-  // ── leak lines (0.5.0): what's over the hole decides the line; only a plug stops it ──
-  function coverOf(C, h) {
-    if (plugged(C, h)) return "plug";
-    if (chastity(C).belt) return "belt";
-    if (inv(C, "Panties") || inv(C, "ClothLower")) return "clothed";
-    return "bare";
-  }
-  const fluidSwap = (text, kind) => (!kind || kind === "cum" ? text : text.replace(/\bcum\b/g, kind).replace(/\bCum\b/g, kind.charAt(0).toUpperCase() + kind.slice(1)));
-  function lineKey(base, variants) { for (const v of variants || []) if (v && LINES[base + "_" + v]) return base + "_" + v; return LINES[base] ? base : ""; }
-  // says a leak line for hole h ("drip" passive, "leak_after" right after a load). Returns the key used, or "" if held in.
-  function leakLine(h, base, ml) {
-    const C = P(), cov = coverOf(C, h); if (cov === "plug") return "";
-    const caged = hasPenis(C) && chastity(C).cage, kind = mainKind(h);
-    const key = lineKey(base, cov === "bare" ? [caged ? "cage" : null] : [cov]); if (!key) return "";
-    say(fluidSwap(line(key, me(), { hole: h, kind }), kind), { ambient: true });
-    leakMess(MESS_KIND(kind), ["thighs"], clamp((ml || 40) / 150, 0.5, 1.5));
-    return key;
-  }
-  const afterLeakT = {};
-  function leakSoon(h) {
-    if (h !== "vulva" && h !== "butt") return;
-    clearTimeout(afterLeakT[h]);
-    afterLeakT[h] = setTimeout(() => {
-      try {
-        const x = ST.belly[h]; if (!S.on || !(x.ml > 20) || plugged(P(), h)) return;
-        const out = x.ml * 0.08; scaleHole(h, x.ml - out);
-        if (leakLine(h, "leak_after", out)) { save(); bridgeNudge(); }
-      } catch (e) { oops("leak", e); }
-    }, rnd(20, 60) * 1000);
-  }
-
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  CRAFTED TOYS (worn on you). Keywords in the crafted item's name/description give it abilities.
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const TOY_WORDS = {
-    inflate: /inflat|expand|swell|balloon|pump(?:s|ing)? up|grow(?:s|ing)? inside/,
-    squirt: /squirt|(?<!auto )inject(?!or)|spray|ejaculat|flood|cum(?:s|ming)? inside|pump(?:s|ing)? (?:cum|milk|slime|water|honey)|fill(?:s|ing)? (?:you|her|him|them)/,
-    vibe: /vibrat|buzz|\bvibe/,
-    thrust: /thrust|\bmov(?:e|es|ing)\b|wriggl|squirm|piston|fuck(?:ing)? machine|grind|writh/,
-    arouse: /aphrodis|arous|tease|teasing|edging/,
-    pump: /milker|milking|breast pump|nipple pump|suction|suck(?:s|ing)? (?:milk|nipples?)/,
-    lactate: /lactat|let ?down|milk ?inducing|hucow/,
-    breed: /breed|impregnat|fertil|virile|potent/,
-    auto: /\bauto\b(?! ?inject)|automatic|random|possessed|timer|on its own|by itself/,
-    leak: /leaky|leaking|\bleaks?\b|drool|dribbl|ooz(?:e|es|ing)|dripping|\bdrips\b/,   // bare "drip" is Dispensary gear (an IV drip), not a leak
-    climax: /forced orgasm|force orgasm|forces? (?:an? )?(?:orgasm|climax)|makes? (?:you|her|him|them) (?:cum|climax)|orgasm trigger/,
-  };
-  const KIND_WORDS = [["milk", /\bmilk/], ["slime", /\bslime|\bgoo(?:ey|y)?\b|\booze\b|\booz(?:es|ing)\b/], ["honey", /\bhoney|\bsyrup/], ["water", /\bwater|\benema/], ["piss", /\bpiss|\bpee(?:s|ing)?\b|\burine\b/], ["cum", /\bcum|\bseed|\bsemen|\bspunk|\bloads?\b/]];
-  const kindOf = (t) => { for (const [k, re] of KIND_WORDS) if (re.test(t)) return k; return "cum"; };
-  const powerOf = (t) => (/\b(?:brutal|cruel|max|maximum|extreme|relentless)\b/.test(t) ? 3 : /\b(?:strong|hard|rough|intense)\b/.test(t) ? 2 : 1);
-  const HOLE_OF_GROUP = { ItemVulva: "vulva", ItemButt: "butt", ItemMouth: "stomach", ItemMouth2: "stomach", ItemMouth3: "stomach", ItemNipples: "breast", ItemBreast: "breast", ItemPelvis: "vulva", ItemTorso: "stomach", ItemVulvaPiercings: "vulva" };
-  function toyFromItem(it) {
-    const t = craftText(it); if (!t) return null;
-    const a = {}; for (const [k, re] of Object.entries(TOY_WORDS)) if (re.test(t)) a[k] = true;
-    // "stops leaking" must not make a plug leak: strip those phrases before testing the leak words
-    a.leak = TOY_WORDS.leak.test(t.replace(/(?:stop(?:s|ping)?|prevent(?:s|ing)?|no|never|without|won'?t) (?:\w+ ){0,2}leak\w*/g, " "));
-    if (!a.leak) delete a.leak;
-    if (!a.inflate && !a.squirt && !a.vibe && !a.thrust && !a.arouse && !a.pump && !a.lactate && !a.leak && !a.climax) return null;
-    const g = it.Asset.Group.Name;
-    return {
-      key: g, group: g, hole: HOLE_OF_GROUP[g] || "stomach", label: String(it.Craft.Name || it.Asset.Description || it.Asset.Name).slice(0, 40),
-      crafter: Number(it.Craft.MemberNumber) || 0, a, power: powerOf(t), kind: kindOf(t),
-      ml: parseAmount(t, 250), max: parseAmount((/up to ([^|,.]+)/.exec(t) || [])[1], Number(S.bellyCap) || 2000),
-    };
-  }
-  let toyCache = [], toyCacheAt = 0;
-  function myToys() {
-    if (now() - toyCacheAt < 3000) return toyCache;
-    toyCacheAt = now();
-    toyCache = ((P() && P().Appearance) || []).filter((it) => it && it.Craft && it.Asset && it.Asset.Group).map(toyFromItem).filter(Boolean);
-    return toyCache;
-  }
-  const toysLactate = () => myToys().some((t) => t.a.lactate);
-  const toyActs = (t) => [t.a.inflate && "inflate", t.a.inflate && "deflate", t.a.squirt && "squirt", t.a.vibe && "buzz", t.a.thrust && "thrust", t.a.pump && "pump", t.a.leak && "leak", t.a.climax && "climax"].filter(Boolean);
-
-  function toyAct(t, act, by) {
-    if (!t || !S.on) return false;
-    const byName = by && by !== me() ? nameOf(by) : "";
-    const tail = byName ? line("toy_by", me(), { by: byName }) : "";
-    const X = { toy: t.label };
-    switch (act) {
-      case "inflate": {
-        if (!S.allowInflate || !t.a.inflate) return false;
-        const cur = ST.belly.air[t.key] || 0, step = Math.max(100, Math.round(t.ml * (0.6 + 0.4 * t.power)));
-        if (cur >= t.max) { local("Your " + t.label + " is already pumped as far as it goes."); return false; }
-        ST.belly.air[t.key] = Math.min(t.max, cur + step);
-        say(line("toy_inflate", me(), X) + tail); addArousal(4 * t.power); break;
-      }
-      case "deflate": {
-        if (!t.a.inflate || !ST.belly.air[t.key]) return false;
-        ST.belly.air[t.key] = Math.max(0, ST.belly.air[t.key] - Math.max(100, t.ml));
-        if (!ST.belly.air[t.key]) delete ST.belly.air[t.key];
-        say(line("toy_deflate", me(), X) + tail); break;
-      }
-      case "squirt": {
-        if (!t.a.squirt) return false;
-        if (t.hole === "breast") { ST.breast.milk += t.ml; say(line("toy_squirt", me(), Object.assign(X, { ml: t.ml, kind: t.kind })) + tail); break; }
-        receiveInside(t.hole, t.ml, t.a.breed ? (t.crafter || by || 0) : 0, t.kind, { quiet: true, potent: !!t.a.breed, sireName: t.a.breed ? (nameOf(t.crafter) || "the toy") : "" });
-        say(line("toy_squirt", me(), Object.assign(X, { ml: t.ml, kind: t.kind })) + tail); addArousal(6 * t.power); break;
-      }
-      case "leak": {
-        if (!t.a.leak) return false;
-        say(line("toy_leak", me(), Object.assign(X, { kind: t.kind })) + tail, { ambient: !by });
-        leakMess(MESS_KIND(t.kind), ["thighs"], clamp(0.5 * t.power, 0.5, 2)); addArousal(2); break;
-      }
-      case "climax": {
-        if (!t.a.climax) return false;
-        say(line("toy_climax", me(), X) + tail); addArousal(100); break;
-      }
-      case "buzz": if (!t.a.vibe && !t.a.arouse) return false; say(line("toy_buzz", me(), X) + tail, { ambient: !by }); addArousal(8 * t.power); break;
-      case "thrust": if (!t.a.thrust) return false; say(line("toy_thrust", me(), X) + tail, { ambient: !by }); addArousal(12 * t.power); break;
-      case "pump": {
-        if (!t.a.pump) return false;
-        const took = Math.min(ST.breast.milk, 60 * t.power + rnd(0, 60));
-        ST.breast.milk -= took; ST.stats.milked += took;
-        if (!lactating() && Math.random() < 0.15) ST.breast.lactUntil = Math.max(ST.breast.lactUntil, now() + 6 * HOUR);   // pumping can bring milk in
-        say(line("toy_pump", me(), X) + tail + (took > 5 ? " (" + amountSay(took) + ")" : ""), { ambient: !by }); addArousal(3 * t.power); break;
-      }
-      default: return false;
-    }
-    save(); bridgeNudge(); helloSoon();
+  var mkey = (key, mood) => mood && mood !== "dirty" && LINES[key + "_" + mood] ? key + "_" + mood : key;
+  function setMood(m, quiet) {
+    if (!MOODS.includes(m)) return false;
+    S.mood = m;
+    S.moodAt = now();
+    save();
+    send("mood", { mood: m, at: S.moodAt });
+    if (!quiet) local("Mood: " + MOOD_NAME[m] + ". Your scenes with everyone now use " + m + " lines, theirs too.");
     return true;
   }
-
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  RECEIVING: loads inside, loads on you, squirts on you, milking
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  function receiveInside(hole, ml, sire, kind, o) {
-    o = o || {};
-    hole = HOLES.includes(hole) ? hole : "stomach";
-    ml = clamp(Number(ml) || 0, 1, 40000);
-    const cap = bellyCap(), before = liquidTotal() + airTotal();
-    addToHole(hole, ml, sire || 0, kind);
-    if (kind === "cum" || !kind) { ST.stats.loadsIn++; ST.stats.mlTaken += ml; }
-    if (hole === "stomach") ST.stats.swallowed += ml;
-    if (!o.quiet) say(line("filled", me(), { hole, ml }), { ambient: true });
-    // overfilling: spill out of an open hole, strain (and stretch) against a plug
-    const after = liquidTotal() + airTotal();
-    if (after > cap * 1.25 && hole !== "stomach") {
-      if (plugged(P(), hole)) { say(line("overfill_plug", me(), { hole })); ST.stats.overfills++; }
-      else {
-        const spill = Math.min(ST.belly[hole].ml, after - cap * 1.25);
-        scaleHole(hole, ST.belly[hole].ml - spill);
-        say(line("overfill_spill", me(), { hole })); leakMess(MESS_KIND(kind), ["thighs"], clamp(spill / 400, 0.6, 3));
-      }
-    } else if (hole === "stomach" && after > cap * 1.6) scaleHole("stomach", Math.max(0, ST.belly.stomach.ml - (after - cap * 1.6)));
-    else if (after > cap && before <= cap) ST.stats.overfills++;
-    // stage changes get a line of their own
-    stageLine();
-    leakSoon(hole);
-    // breeding
-    if (hole === "vulva" && (o.potent !== false) && (kind === "cum" || o.potent)) tryConceive(sire, o.sireName);
-    save(); bridgeNudge(); helloSoon();
+  var ACTIONS = [
+    { id: "fist", grp: /^Item(?:Vulva|Butt)$/, name: /^(?:MasturbateFist|Fist)/, key: "act_fist", fx: { arousal: 5, sore: 1.5, gape: 7.5 }, stat: "fisted", label: "fisting" },
+    { id: "finger", grp: /^ItemVulva$/, name: /^(?:MasturbateHand|Finger)/, who: "pussy", key: "act_finger", fx: { arousal: 4, sore: 0.1, gape: 2 }, stat: "fingered", label: "fingering" },
+    { id: "handjob", grp: /^Item(?:Vulva|Penis|Glans)$/, name: /^(?:MasturbateHand|Stroke|Jerk)/, who: "cock", key: "act_handjob", fx: { arousal: 4 }, stat: "fingered", label: "handjob" },
+    { id: "fingerass", grp: /^ItemButt$/, name: /^(?:MasturbateHand|Finger)/, key: "act_finger_ass", fx: { arousal: 3, sore: 0.1, gape: 2 }, stat: "fingered", label: "fingering your ass" },
+    { id: "eat", grp: /^ItemVulva$/, name: /^(?:MasturbateTongue|Lick|Suck|FrenchKiss)$/, who: "pussy", key: "act_lick_pussy", fx: { arousal: 5 }, stat: "licked", label: "eating you out" },
+    { id: "suck", grp: /^Item(?:Vulva|Penis|Glans)$/, name: /^(?:MasturbateTongue|Lick|Suck|FrenchKiss|Kiss)$/, who: "cock", key: "act_suck_cock", fx: { arousal: 5 }, stat: "licked", label: "blowjob" },
+    { id: "rim", grp: /^ItemButt$/, name: /^(?:MasturbateTongue|Lick|FrenchKiss)$/, key: "act_rim", fx: { arousal: 3 }, stat: "licked", label: "rimming" },
+    { id: "spank", grp: /^ItemButt$/, name: /^(?:Spank|Slap|SpankItem|Paddle|Whip|Cane|Crop)/, key: "act_spank", fx: { arousal: 2, sore: 0.6, soreOn: "cheeks" }, stat: "spanked", cd: 12, label: "spanking" },
+    { id: "nipples", grp: /^ItemNipples$/, name: /^(?:Suck|Lick|Nibble|Bite|Pinch|Kiss|Tweak|Twist|PinchItem)/, key: "act_nipples", fx: { arousal: 3 }, label: "nipple play" },
+    { id: "breasts", grp: /^ItemBreast$/, name: /^(?:Caress|Grope|Massage|Squeeze|Kiss|Lick|Suck|Fondle|Rub|Slap|Bite)/, key: "act_breasts", fx: { arousal: 2 }, label: "breast play" },
+    { id: "bellyrub", grp: /^ItemPelvis$/, name: /^(?:Rub|Caress|Massage|Pet|Kiss|Lick|RubItem)/, key: "act_belly_rub", narr: "receiver", belly: "rub", fx: { arousal: 1 }, label: "belly rubs" },
+    { id: "poke", grp: /^ItemPelvis$/, name: /^(?:Poke|Pinch|Tickle|Slap|Squeeze|Press|Push|TickleItem)/, key: "act_belly_poke", narr: "receiver", belly: "poke", label: "belly pokes" },
+    { id: "care", grp: /^Item(?:Head|Hood|Ears|Neck|Mouth|Cheeks|Torso|Arms|Hands|Nose)$/, name: /^(?:Pet|Caress|Cuddle|Hug|Kiss|PoliteKiss|Nuzzle|RestHead|Stroke|Brush|Comfort|LegHug|Massage|Hold)/, key: "aftercare", care: true, cd: 30, label: "aftercare" }
+  ];
+  var ZONE_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemPenis: "cock", ItemGlans: "cock" };
+  function actionOf(f, R) {
+    if (!R) return null;
+    const a = anatomy(R);
+    return ACTIONS.find((x) => x.grp.test(f.grp) && x.name.test(f.name) && (!x.who || (x.who === "pussy" ? a.pussy : a.cock)) && !(x.who === "pussy" && f.grp === "ItemVulva" && a.cock && !a.pussy)) || null;
   }
-  function receiveOn(areas, ml, kind) {
-    ST.stats.loadsOn++; ST.stats.mlOn += Number(ml) || 0;
-    for (const a of (areas && areas.length ? areas : ["chest"])) ST.stats.byArea[a] = (ST.stats.byArea[a] || 0) + 1;
-    leakMess(MESS_KIND(kind || "cum"), areas && areas.length ? areas : ["chest"], clamp((ml || 100) / 150, 0.6, 3));
+  var actNext = {};
+  var lastTouch = /* @__PURE__ */ new Map();
+  var careMatters = (mn) => mn === me() ? soreMax() >= 1 || scene && now() - scene.last < 20 * MIN || ST.lastRecap && now() - ST.lastRecap.at < 20 * MIN : now() - (lastSceneWith[mn] || 0) < 30 * MIN;
+  var lastSceneWith = {};
+  function actionSeen(f) {
+    const giver = f.src, receiver = f.tgt, iGive = giver === me(), iTake = receiver === me();
+    if (!iGive && !iTake) return "";
+    const R = charOf(receiver), A = actionOf(f, R);
+    if (!A) return "";
+    if (A.care && !careMatters(receiver)) return "";
+    const other = iGive ? receiver : giver, hole = ZONE_HOLE[f.grp] || "", mood = moodWith(other);
+    let note = A.id;
+    if (iTake && S.on && rateOk(giver, "act:" + A.id, 1e3)) {
+      const fx = A.fx || {};
+      const spot = fx.soreOn || (hole === "butt" || hole === "vulva" ? hole : "");
+      const tooSore = spot && soreOf(spot) >= 8 && mood !== "rough";
+      if (fx.arousal) addArousal(tooSore ? Math.ceil(fx.arousal / 3) : fx.arousal + (mood === "rough" && fx.sore ? 1 : 0));
+      if (fx.sore && spot) soreAdd(spot, fx.sore * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
+      if (fx.gape && (hole === "butt" || hole === "vulva")) gapeUse(hole, fx.gape);
+      if (A.stat) ST.stats[A.stat] = (Number(ST.stats[A.stat]) || 0) + 1;
+      if (A.care) aftercareGot(giver);
+      lastTouch.set(giver, { id: A.id, at: now() });
+      if (!A.care) {
+        partnerHit(giver, A.label, { act: A.id });
+        sceneTouch(giver, "got " + A.id);
+      }
+      note += " (effects applied)";
+    } else if (iGive && S.on && rateOk(receiver, "act:" + A.id, 1e3)) {
+      if (A.care) {
+        ST.stats.aftercareGiven = (Number(ST.stats.aftercareGiven) || 0) + 1;
+        partnerHit(receiver, "you gave aftercare", { act: "care" });
+      } else {
+        partnerHit(receiver, "you gave " + A.label, { act: A.id });
+        sceneTouch(receiver, "gave " + A.id);
+      }
+      addArousal(1);
+    }
+    if (!S.on || !S.actLines) return note + ", lines off";
+    const narr = A.narr === "receiver" ? iTake || iGive && !peers.has(receiver) : iGive || iTake && !peers.has(giver);
+    if (!narr) return note + ", their script narrates";
+    if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1e3 * rnd(0.8, 1.3))) return note + ", line on cooldown";
+    let text = "";
+    if (A.belly && iTake) text = bellyReact(A.belly, giver, mood);
+    if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole });
+    if (text) say(text, { ambient: true });
+    save();
+    return note + ", line " + mood;
+  }
+  function bellyReact(kind, giver, mood) {
+    const f = fillStage(), pg = ST.preg ? pregStage() : 0, o = { t: giver };
+    let key = "";
+    if (pg >= 1 && pg >= f) key = "belly_" + kind + "_preg";
+    else if (f >= 3) key = "belly_" + kind + "_huge";
+    else if (f >= 1) key = "belly_" + kind + "_full";
+    if (!key || !LINES[key]) return "";
+    ST.stats.bellyRubs = (Number(ST.stats.bellyRubs) || 0) + 1;
+    let text = line(mkey(key, mood), me(), o);
+    if (kind === "poke" && f >= 3 && Math.random() < 0.35) {
+      const h = ["vulva", "butt"].filter((x) => ST.belly[x].ml > 50 && !plugged(P(), x)).sort((x, y) => ST.belly[y].ml - ST.belly[x].ml)[0];
+      if (h) {
+        const out = ST.belly[h].ml * 0.15;
+        scaleHole(h, ST.belly[h].ml - out);
+        leakMess(MESS_KIND(mainKind(h)), ["thighs"], clamp(out / 200, 0.5, 2));
+        text += " " + line("belly_poke_spill", me(), { t: giver, hole: h });
+        bridgeNudge();
+      }
+    }
+    addArousal(1);
+    return text;
+  }
+  Object.assign(LINES, {
+    act_fist: ["{n} works {his} fingers into {t}'s {hole} one by one, then curls them into a fist and pushes.", "{n} sinks {his} whole fist into {t}'s {hole}, slow and deep.", "{n} twists {his} fist inside {t}'s stretched {hole}, making {t} shake.", "{n} pumps {his} fist in and out of {t}'s {hole}, wet and obscene."],
+    act_fist_sweet: ["{n} murmurs to {t} and eases {his} fist into {t_his} {hole}, waiting for {t_him} to relax around it.", "{n} goes slow, letting {t}'s {hole} open around {his} fist inch by inch.", "{n} holds still inside {t}, fist buried in {t_his} {hole}, stroking {t_his} thigh with the other hand."],
+    act_fist_rough: ["{n} forces {his} fist into {t}'s {hole} and punches it deeper.", "{n} fist-fucks {t}'s {hole} hard, wrist-deep and merciless.", "{n} rams {his} fist into {t}'s {hole} until {t} can only whimper."],
+    act_finger: ["{n} slides two fingers into {t}'s pussy and curls them.", "{n} finger-fucks {t}'s pussy, wet sounds filling the room.", "{n} rubs {t}'s clit with {his} thumb while two fingers work inside {t_him}.", "{n} pushes {his} fingers deep into {t}'s pussy and crooks them against the sweet spot."],
+    act_finger_sweet: ["{n} strokes {t}'s pussy slowly before slipping a finger inside, gentle and patient.", "{n} circles {t}'s clit softly, fingers sliding in and out at an easy pace.", "{n} kisses {t}'s neck while {his} fingers move slow and deep inside {t_him}."],
+    act_finger_rough: ["{n} jams three fingers into {t}'s pussy and finger-fucks {t_him} fast.", "{n} pins {t} down and pounds {t_his} pussy with {his} fingers.", "{n} curls {his} fingers hard inside {t}, relentless, until {t} squirms."],
+    act_handjob: ["{n} wraps {his} hand around {t}'s cock and strokes it slowly.", "{n} jerks {t}'s cock, thumb rubbing over the slick tip.", "{n} pumps {t}'s cock in long, firm strokes.", "{n} squeezes {t}'s cock at the base, then strokes up to the tip."],
+    act_handjob_sweet: ["{n} strokes {t}'s cock gently, teasing the tip with a fingertip.", "{n} takes {t}'s cock in a warm hand and strokes it slow and loving.", "{n} kisses {t} while {his} hand works {t_his} cock at an easy pace."],
+    act_handjob_rough: ["{n} grips {t}'s cock hard and jerks it fast.", "{n} strokes {t}'s cock roughly, squeezing until {t} gasps.", "{n} milks {t}'s cock with quick, merciless strokes."],
+    act_finger_ass: ["{n} slides a slick finger into {t}'s ass and works it around.", "{n} pushes two fingers into {t}'s ass, stretching {t_him} open.", "{n} finger-fucks {t}'s ass, slow and deep.", "{n} crooks {his} fingers inside {t}'s ass, pressing deep."],
+    act_finger_ass_sweet: ["{n} rubs slow circles around {t}'s hole before easing one slick finger in.", "{n} gently opens {t}'s ass with {his} fingers, taking {his} time."],
+    act_finger_ass_rough: ["{n} shoves two fingers into {t}'s ass and fucks it fast.", "{n} spreads {t}'s ass open with {his} fingers, rough and impatient."],
+    act_lick_pussy: ["{n} buries {his} face between {t}'s thighs and licks {t_his} pussy.", "{n} sucks on {t}'s clit, tongue flicking fast.", "{n} pushes {his} tongue into {t}'s pussy, lapping up every drop.", "{n} eats {t} out, slow licks from bottom to top."],
+    act_lick_pussy_sweet: ["{n} kisses {his} way up {t}'s thighs and licks {t_his} pussy slowly, savouring {t_him}.", "{n} laps gently at {t}'s clit, humming happily.", "{n} holds {t}'s hips and licks {t_him} with long, adoring strokes."],
+    act_lick_pussy_rough: ["{n} grabs {t}'s thighs and devours {t_his} pussy.", "{n} sucks {t}'s clit hard and won't let go, no matter how {t} squirms.", "{n} tongue-fucks {t}'s pussy, messy and greedy."],
+    act_suck_cock: ["{n} wraps {his} lips around {t}'s cock and sucks.", "{n} licks {t}'s cock from base to tip, then takes it in {his} mouth.", "{n} bobs {his} head on {t}'s cock, slurping loudly.", "{n} swirls {his} tongue around the tip of {t}'s cock."],
+    act_suck_cock_sweet: ["{n} kisses the tip of {t}'s cock and sucks it slowly, eyes on {t}.", "{n} licks {t}'s cock lovingly, taking {his} time.", "{n} takes {t}'s cock in {his} mouth gently, stroking {t_his} thigh."],
+    act_suck_cock_rough: ["{n} takes {t}'s cock to the root and sucks hard, drooling.", "{n} sucks {t}'s cock sloppily, gagging on it and loving it.", "{n} hollows {his} cheeks and sucks {t}'s cock hard and fast."],
+    act_rim: ["{n} spreads {t}'s cheeks and licks {t_his} hole.", "{n} pushes {his} tongue into {t}'s ass.", "{n} rims {t} slowly, tongue circling {t_his} hole.", "{n} buries {his} face in {t}'s ass, tongue working deep."],
+    act_rim_sweet: ["{n} kisses {t}'s cheeks and licks {t_his} hole slow and gentle."],
+    act_rim_rough: ["{n} pulls {t}'s cheeks wide and tongue-fucks {t_his} ass greedily."],
+    act_spank: ["{n} spanks {t}'s ass, the smack ringing out.", "{n}'s hand cracks across {t}'s ass, leaving a pink print.", "{n} swats {t}'s ass and gives it a squeeze.", "{n} lands a sharp smack on {t}'s ass."],
+    act_spank_sweet: ["{n} gives {t}'s ass a playful little pat.", "{n} swats {t}'s ass lightly and rubs the sting away.", "{n} gives {t} a teasing spank, giggling."],
+    act_spank_rough: ["{n} spanks {t}'s ass hard, again and again, until it glows red.", "{n} brings {his} hand down on {t}'s ass with a vicious crack.", "{n} pins {t} and spanks {t_him} without mercy, cheeks burning."],
+    act_nipples: ["{n} rolls {t}'s nipple between {his} fingers.", "{n} sucks on {t}'s nipple, tongue flicking the tip.", "{n} pinches {t}'s nipples until they stand stiff.", "{n} nibbles {t}'s nipple, making {t} gasp."],
+    act_nipples_sweet: ["{n} kisses {t}'s nipple softly, then circles it with {his} tongue.", "{n} brushes {t}'s nipples with {his} thumbs, slow and tender."],
+    act_nipples_rough: ["{n} twists {t}'s nipples hard, pulling until {t} whimpers.", "{n} bites down on {t}'s nipple, then tugs."],
+    act_breasts: ["{n} gropes {t}'s breasts, squeezing them in both hands.", "{n} kneads {t}'s breasts, thumbs brushing the nipples.", "{n} buries {his} face between {t}'s breasts.", "{n} cups {t}'s breasts and weighs them in {his} hands."],
+    act_breasts_sweet: ["{n} caresses {t}'s breasts gently, kissing between them.", "{n} cups {t}'s breasts softly, stroking them with {his} thumbs."],
+    act_breasts_rough: ["{n} squeezes {t}'s breasts hard, fingers digging in.", "{n} slaps {t}'s breasts, watching them bounce."],
+    act_belly_rub: ["{n} rubs slow circles on {t}'s belly.", "{n} strokes {t}'s tummy with a warm hand.", "{n} runs {his} hand over {t}'s belly.", "{n} massages {t}'s belly gently."],
+    act_belly_poke: ["{n} pokes {t}'s belly.", "{n} jabs a playful finger into {t}'s tummy.", "{n} pokes {t}'s belly and grins.", "{n} prods {t}'s soft middle."],
+    aftercare: ["{n} wraps {t} up in {his} arms and holds {t_him} close.", "{n} strokes {t}'s hair and murmurs that {t} did so well.", "{n} cuddles {t}, rubbing {t_his} back until {t} relaxes.", "{n} kisses {t}'s forehead and holds {t_him}, warm and safe."],
+    aftercare_sweet: ["{n} tucks {t} against {his} chest, peppering {t_him} with soft kisses.", "{n} wraps {t} in a blanket and holds {t_him}, whispering how proud {he} is.", "{n} brushes {t}'s hair back and cuddles {t_him} until {t_his} breathing slows."],
+    aftercare_rough: ["{n} pulls {t} close, softer now, and rubs the sore spots {he} left.", "{n} holds {t} tight after all that, letting {t_him} come down slowly.", "{n} checks on {t}, gentle hands where the rough ones were."],
+    // belly reactions ({n} = whose belly, {t} = who touched it)
+    belly_rub_full: ["{n}'s full belly sloshes under {t}'s hand, warm and round.", "{n} sighs as {t} rubs {his} stuffed belly; it gurgles softly.", "{t}'s hand glides over {n}'s rounded belly, and something sloshes inside.", "{n} leans into {t}'s touch, belly heavy and sloshing."],
+    belly_rub_huge: ["{n}'s belly is so tight that {t}'s hand barely presses in; it gurgles loudly.", "{n} groans as {t} rubs {his} bloated belly, the skin drum-tight and sloshing.", "{t} rubs {n}'s huge belly and it answers with a deep, wet gurgle.", "{n} whimpers happily as {t} strokes {his} swollen, overstuffed belly."],
+    belly_rub_preg: ["{n} smiles as {t} rubs {his} pregnant belly.", "{t} strokes {n}'s round pregnant belly, and something inside kicks back.", "{n} sighs as {t} rubs slow circles on {his} baby bump.", "{n} rests {his} hand on {t}'s as {t} caresses {his} pregnant belly."],
+    belly_poke_full: ["{n}'s full belly jiggles and sloshes when {t} pokes it.", "{n} squeaks as {t} pokes {his} belly; it gurgles in protest.", "{t} pokes {n}'s stuffed tummy and it sloshes audibly.", "{n} giggles and groans as {t} prods {his} full, sloshing belly."],
+    belly_poke_huge: ["{n} lets out a strained groan as {t} pokes {his} bloated belly; it sloshes heavily.", "{t}'s finger barely dents {n}'s drum-tight belly, and it gurgles loudly.", "{n} whines as {t} pokes {his} overstuffed belly, everything inside shifting.", "{n} clutches {his} huge belly as {t} pokes it, the sloshing loud enough to hear across the room."],
+    belly_poke_preg: ["{n} swats {t}'s hand away from {his} pregnant belly, laughing.", "{t} pokes {n}'s baby bump and gets a kick in reply.", "{n} gasps as {t} pokes {his} round pregnant belly."],
+    belly_poke_spill: ["It's too much: cum squirts out of {n}'s {hole} and down {his} thighs.", "The pressure pushes a gush of cum out of {n}'s {hole}.", "{n} clenches too late; a stream of cum spills from {his} {hole}."]
+  });
+  Object.assign(LINES, {
+    act_cock_first_sweet: ["{n} kisses {t} softly and slides {his} cock into {t_his} {hole}, slow and careful.", "{n} holds {t} close and eases into {t_his} {hole}, waiting for {t_him} to relax.", "{n} whispers to {t} as {he} pushes gently into {t_his} {hole}."],
+    act_cock_sweet: ["{n} makes love to {t}'s {hole}, slow and tender.", "{n} rocks into {t} gently, kissing {t_his} shoulder.", "{n} takes {his} time with {t}'s {hole}, long and loving strokes."],
+    act_cock_first_rough: ["{n} shoves {t} down and rams {his} cock into {t_his} {hole} in one brutal thrust.", "{n} grabs {t} by the hair and forces {his} cock into {t_his} {hole}.", "{n} spreads {t} open and slams in to the hilt without warning."],
+    act_cock_rough_rough: ["{n} fucks {t}'s {hole} like {he} owns it, hard and merciless.", "{n} pins {t} and hammers {t_his} {hole} until {t} can't think.", "{n} uses {t}'s {hole} roughly, slapping {t_his} ass with every thrust."],
+    act_strap_first_sweet: ["{n} kisses {t} and slowly eases {his} {toy} into {t_his} {hole}.", "{n} strokes {t}'s back as {he} gently pegs {t_him}."],
+    act_strap_sweet: ["{n} pegs {t} slowly and lovingly, hands on {t_his} hips.", "{n} rocks {his} {toy} into {t} with gentle, steady strokes."],
+    act_strap_first_rough: ["{n} shoves {t} down and drives {his} {toy} into {t_his} {hole} in one go.", "{n} grabs {t}'s hips and forces {his} {toy} all the way in."],
+    act_strap_rough_rough: ["{n} pegs {t} brutally hard, {his} {toy} slamming into {t_his} {hole}.", "{n} fucks {t} with {his} {toy} like {he} means to break {t_him}."],
+    fuckin_butt_sweet: ["{n} melts under {t}, {his} ass taking every slow, loving thrust.", "{n} sighs happily as {t} rocks gently into {his} ass."],
+    fuckin_butt_rough: ["{n} cries out as {t} pounds {his} ass, rough and relentless.", "{n} gets {his} ass used hard, gasping with every brutal thrust."],
+    fuckin_vulva_sweet: ["{n} wraps {his} legs around {t}, moaning softly as {t} moves inside {his} pussy.", "{n} sighs as {t} fills {his} pussy slowly and deeply."],
+    fuckin_vulva_rough: ["{n} gasps and shakes as {t} pounds {his} pussy hard.", "{n}'s pussy gets fucked raw, {his} cries echoing."],
+    fuckin_butt_sore: ["{n} winces as {t} pushes into {his} sore ass; it's still tender from before.", "{n}'s well-used ass aches with every thrust, sore and swollen.", "{n} whimpers; {his} ass is sore, but {t} keeps going."],
+    fuckin_vulva_sore: ["{n} hisses as {t} enters {his} sore pussy, tender from earlier.", "{n}'s pussy is raw and sore, and every thrust makes {him} whimper."],
+    fuckin_stomach_sore: ["{n}'s throat is sore and raw, and {n} still gags around {t}.", "{n} coughs around {t}, {his} throat aching from earlier."],
+    cum_in_sweet: ["{n} holds {t} tight and cums deep inside {t_his} {hole}, kissing {t_him} through it.", "{n} moans {t}'s name and fills {t_his} {hole} with {amt} of warm cum."],
+    cum_in_rough: ["{n} slams in one last time and dumps {amt} of cum deep in {t}'s {hole}, holding {t_him} down.", "{n} grunts and breeds {t}'s {hole} hard, cum flooding out around {his} cock."],
+    cum_on_sweet: ["{n} pulls out and cums across {t}'s {area}, then strokes {t_his} cheek.", "{n} finishes on {t}'s {area} with a soft groan."],
+    cum_on_rough: ["{n} yanks out and hoses {t}'s {area} with cum, marking {t_him}.", "{n} grabs {t} and paints {t_his} {area} with thick ropes of cum."],
+    squirt_sweet: ["{n} cums with a soft cry, pussy pulsing and squirting gently.", "{n} melts into {his} orgasm, a warm gush running down {his} thighs."],
+    squirt_rough: ["{n} screams as {he} squirts hard, spraying everywhere.", "{n}'s body locks up and {he} gushes violently."],
+    cum_self_sweet: ["{n} sighs and cums, warm spurts across {his} belly."],
+    cum_self_rough: ["{n} cums hard and messy, ropes of it everywhere."],
+    // how I came, from what they were doing ({n} = me, {t} = them)
+    climax_tongue: ["{n} grinds against {t}'s mouth and cums on {t_his} tongue.", "{n} shakes and cums with {t}'s tongue buried in {him}.", "{n}'s thighs clamp around {t}'s head as {he} cums."],
+    climax_fingers: ["{n} clenches around {t}'s fingers and cums hard.", "{n} rides {t}'s fingers through {his} orgasm, gasping.", "{t}'s fingers curl one more time and {n} falls apart."],
+    climax_fist: ["{n} cums around {t}'s fist, shaking and stretched wide.", "{n} screams and cums with {t}'s whole fist buried in {him}."],
+    climax_hand: ["{n} cums in {t}'s hand, spurting over {t_his} fingers.", "{t} strokes {n} right through {his} orgasm, cum spilling over {t_his} hand."],
+    climax_mouth: ["{n} cums in {t}'s mouth, holding {t_his} head as {he} spurts.", "{n} groans and fills {t}'s mouth, {t} swallowing every drop."],
+    climax_spank: ["{n} cums from the spanking alone, ass burning red.", "One more smack from {t} and {n} cums, shaking."],
+    climax_nipples: ["{n} cums from {t} playing with {his} nipples alone, gasping."],
+    cum_in_dry: ["{n} cums again, but {his} drained balls only manage a thin dribble into {t}'s {hole}.", "{n} shudders through a dry, aching orgasm inside {t}, almost nothing left to give."],
+    cum_self_dry: ["{n} cums, but {his} balls are empty; just a weak dribble.", "{n}'s cock twitches through an almost dry orgasm."]
+  });
+
+  // src/parts/18-scene-achievements.js
+  var scene = null;
+  function sceneTouch(mn, what, n) {
+    mn = Number(mn) || 0;
+    if (!mn || mn === me()) return;
+    if (!scene) scene = {
+      start: now(),
+      last: now(),
+      who: {},
+      acts: {},
+      mlIn: 0,
+      mlOut: 0,
+      mlOn: 0,
+      loadsIn: 0,
+      loadsOut: 0,
+      orgasms: 0,
+      theirs: 0,
+      care: 0,
+      soreMax: 0,
+      open0: { butt: ST.gape.butt.open, vulva: ST.gape.vulva.open },
+      openMax: { butt: ST.gape.butt.open, vulva: ST.gape.vulva.open }
+    };
+    scene.last = now();
+    scene.who[mn] = nameOf(mn);
+    lastSceneWith[mn] = now();
+    if (what) scene.acts[what] = (scene.acts[what] || 0) + (n || 1);
+  }
+  var sceneAdd = (k, v) => {
+    if (scene) {
+      scene[k] = (Number(scene[k]) || 0) + v;
+      scene.last = now();
+    }
+  };
+  var ACT_NAME = {
+    "took cock": "cock",
+    "took strap": "strap-on",
+    "took toy": "toy",
+    "took tentacle": "tentacle",
+    "gave cock": "you fucked",
+    "gave strap": "you pegged",
+    "gave toy": "you toyed",
+    "gave tentacle": "your tentacle"
+  };
+  var actName = (k) => {
+    const m = /^(took|gave) (\w+) (\w+)$/.exec(k);
+    if (m) return (ACT_NAME[m[1] + " " + m[2]] || m[2]) + (m[1] === "took" ? " in your " : " their ") + holeWord(m[3]);
+    const g = /^(got|gave) (\w+)$/.exec(k), A = g && ACTIONS.find((x) => x.id === g[2]);
+    return A ? (g[1] === "gave" ? "you gave " : "") + A.label : k;
+  };
+  function recapText(sc) {
+    const names = Object.values(sc.who), mins = Math.max(1, Math.round((sc.last - sc.start) / MIN));
+    const parts = [];
+    const acts = Object.entries(sc.acts).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => actName(k) + " ×" + v);
+    if (acts.length) parts.push(acts.join(", "));
+    if (sc.loadsIn) parts.push("took " + sc.loadsIn + " load" + (sc.loadsIn > 1 ? "s" : "") + " inside (" + amountSay(sc.mlIn) + ")");
+    if (sc.mlOn) parts.push(amountSay(sc.mlOn) + " on you");
+    if (sc.loadsOut) parts.push("gave " + sc.loadsOut + " load" + (sc.loadsOut > 1 ? "s" : "") + " (" + amountSay(sc.mlOut) + ")");
+    parts.push("you came " + sc.orgasms + "×" + (sc.theirs ? ", they came " + sc.theirs + "×" : ""));
+    for (const h of ["butt", "vulva"]) if (sc.openMax[h] - sc.open0[h] >= 0.8) parts.push(holeWord(h) + " stretched " + sc.open0[h].toFixed(1) + " → " + sc.openMax[h].toFixed(1));
+    if (sc.soreMax >= 1) parts.push("sorest " + soreMax().toFixed(0) + "/10 now");
+    if (sc.care) parts.push("aftercare ✓");
+    return "Scene with " + (names.join(", ") || "someone") + " (" + mins + " min): " + parts.join(" · ") + ".";
+  }
+  function sceneTick() {
+    if (!scene) return;
+    for (const h of ["butt", "vulva"]) scene.openMax[h] = Math.max(scene.openMax[h], ST.gape[h].open);
+    if (now() - scene.last > clamp(Number(S.sceneIdle) || 8, 2, 120) * MIN) sceneEnd();
+  }
+  function sceneEnd() {
+    const sc = scene;
+    scene = null;
+    if (!sc) return;
+    const n = Object.values(sc.acts).reduce((a, b) => a + b, 0);
+    if (n < 2 && !sc.loadsIn && !sc.loadsOut) return;
+    const text = recapText(sc);
+    ST.lastRecap = { at: now(), text: text.slice(0, 600), ml: sc.mlIn, who: Object.keys(sc.who).map(Number) };
+    ST.recaps = (Array.isArray(ST.recaps) ? ST.recaps : []).concat([ST.lastRecap]).slice(-5);
+    ST.stats.scenes = (Number(ST.stats.scenes) || 0) + 1;
+    if (sc.mlIn > (Number(ST.stats.bestSceneMl) || 0)) ST.stats.bestSceneMl = sc.mlIn;
+    statLog("Scene with " + Object.values(sc.who).join(", ") + " ended");
+    const md = moodWith(Number(Object.keys(sc.who)[0]) || 0);
+    ST.moodsUsed = [...new Set((Array.isArray(ST.moodsUsed) ? ST.moodsUsed : []).concat([md]))];
+    if (S.recap) local("📝 " + text, "#d8c0f0");
+    if (S.recapRoom) say(text, { ambient: true });
+    achCheck(sc);
     save();
   }
-  function tryConceive(sire, sireName) {
-    if (!S.allowBreed || !S.fertile || S.contraception || ST.preg || !hasVagina(P())) return;
-    if (sire && sire !== me() && !allowed(sire)) return;
-    if (Math.random() * 100 >= clamp(Number(S.conceiveChance) || 0, 0, 100)) return;
-    const n = 1 + Math.floor(Math.random() * clamp(Number(S.litterMax) || 1, 1, 6));
-    ST.preg = { sire: sire || 0, sireName: sireName || (sire ? nameOf(sire) : "unknown"), at: now(), due: now() + clamp(Number(S.pregDays) || 3, 0.05, 60) * DAY, n };
-    ST.stats.bred++; statLog("Bred by " + (ST.preg.sireName || "someone") + (n > 1 ? " (" + n + ")" : ""));
-    say(line("conceive", me()), { private: true });
-    log("conceived", ST.preg);
+  var H = (ms) => ms / HOUR;
+  var ACH = [
+    ["first_fuck", "Deflowered", "Get fucked by a real cock.", (s) => s.uses.butt + s.uses.vulva + s.uses.throat > 0],
+    ["first_cream", "Creampied", "Take a load inside.", (s) => s.loadsIn >= 1],
+    ["first_peg", "Strap Happy", "Peg someone.", (s) => s.pegged >= 1],
+    ["first_load", "Breeder", "Cum inside someone.", (s) => s.loadsGiven >= 1],
+    ["litre_scene", "Bottomless", "Take 1 L inside in one scene.", (s, st, sc) => !!sc && sc.mlIn >= 1e3],
+    ["gallon", "Gallon Club", "Take 3.8 L inside in total.", (s) => s.mlTaken >= 3785],
+    ["ten_partners", "Popular", "Play with 10 different people.", (s, st) => (st.met || []).length >= 10],
+    ["overfill", "Too Full", "Get overfilled.", (s) => s.overfills >= 1],
+    ["bred", "Knocked Up", "Get bred.", (s) => s.bred >= 1],
+    ["mother", "Mommy", "Give birth.", (s) => s.births >= 1],
+    ["stretched", "Roomy", "Train your ass or pussy to size 6.", (s, st) => Math.max(st.gape.butt.trained, st.gape.vulva.trained) >= 6],
+    ["gaping", "Gaping", "Train your ass or pussy to size 8.5.", (s, st) => Math.max(st.gape.butt.trained, st.gape.vulva.trained) >= 8.5],
+    ["fisted", "Hand in Glove", "Get fisted.", (s) => s.fisted >= 1],
+    ["milked", "Dairy", "Get milked.", (s) => s.milkedTimes >= 1],
+    ["dairy_queen", "Dairy Queen", "Get milked 5 L in total.", (s) => s.milked >= 5e3],
+    ["squirt_face", "Splash Zone", "Squirt in someone's face.", (s) => s.squirtFaces >= 1],
+    ["caged_day", "Locked Up", "Spend 24 hours caged.", (s) => H(s.ms.cage) >= 24],
+    ["plugged_day", "Always Full", "Spend 24 hours plugged.", (s) => H(s.ms.plug) >= 24],
+    ["ruined", "Ruined", "Have 5 ruined orgasms.", (s) => s.ruined >= 5],
+    ["hundred", "Insatiable", "Cum 100 times.", (s) => s.orgasms >= 100],
+    ["spanked", "Red Bottom", "Get your ass cheeks really sore from spanking.", (s, st) => st.sore && st.sore.cheeks >= 8 || s.spanked >= 50],
+    ["caregiver", "Caregiver", "Give aftercare 5 times.", (s) => s.aftercareGiven >= 5],
+    ["cared", "Cared For", "Get aftercare after a scene.", (s) => s.aftercareGot >= 1],
+    ["stud", "Stud", "Give 25 loads.", (s) => s.loadsGiven >= 25],
+    ["throat", "No Gag Reflex", "Take it down your throat 25 times.", (s) => s.uses.throat >= 25],
+    ["scenes", "Regular", "Finish 10 scenes.", (s) => s.scenes >= 10],
+    ["dry", "Milked Dry", "Cum with empty balls.", (s, st) => !!st.dryOnce],
+    ["mood", "Mood Setter", "Play a scene in each mood.", (s, st) => MOODS.every((m) => (st.moodsUsed || []).includes(m))]
+  ];
+  function achCheck(sc) {
+    if (!ST.ach || typeof ST.ach !== "object") ST.ach = {};
+    const cur = sc || scene;
+    for (const [id, title, how, test] of ACH) {
+      if (ST.ach[id]) continue;
+      let ok = false;
+      try {
+        ok = !!test(ST.stats, ST, cur);
+      } catch (e) {
+        ok = false;
+      }
+      if (!ok) continue;
+      ST.ach[id] = now();
+      statLog("Achievement: " + title);
+      if (S.achNotes) local("🏆 Achievement unlocked: " + title + " (" + how.replace(/\.$/, "") + ")", "#ffd98a");
+      save();
+    }
   }
-  let lastStage = -1, lastPregStage = -1;
-  function stageLine() {
-    const f = fillStage();
-    if (f > lastStage && lastStage >= 0 && f >= 1) say(line("full" + f, me()), { ambient: f < 3 });
-    lastStage = f;
+  var achCount = () => ACH.filter(([id]) => ST.ach && ST.ach[id]).length;
+  function setScene(v) {
+    scene = v;
   }
 
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  THE CLOCK: draining, digesting, milk, stretch, pregnancy, ambient lines, auto toys
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  HOLE STRETCHING (ass + pussy): worn toys open the hole to their size, use trains it, time recovers it.
-  //  open = how wide it is right now; trained = its usual size (the part that only slowly comes back). Scale 1-10.
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const HOLE2 = ["butt", "vulva"];
-  const GAPE_TRAIN = { slow: 0.02, normal: 0.05, fast: 0.15 };            // fraction of the gap closed per hour
-  const GAPE_RECOVER = { none: 0, slow: 0.25, normal: 0.75, fast: 2 };  // sizes per day
-  const gapeLabel = (v) => (v < 2.5 ? "tight" : v < 4.5 ? "snug" : v < 6.5 ? "relaxed" : v < 8.5 ? "loose" : "gaping");
-  const holeName = (h) => (h === "butt" ? "Ass" : "Pussy");
+  // src/parts/17-sore-balls-finish.js
+  var SORE_SPOTS = ["butt", "vulva", "throat", "cheeks"];
+  var SORE_NAME = { butt: "ass", vulva: "pussy", throat: "throat", cheeks: "ass cheeks" };
+  var SORE_RECOVER = { slow: 0.5, normal: 1.2, fast: 3 };
+  var soreOf = (spot) => S.soreOn && ST.sore ? Number(ST.sore[spot]) || 0 : 0;
+  var soreMax = () => Math.max(0, ...SORE_SPOTS.map(soreOf));
+  var soreSpot = (hole) => hole === "stomach" ? "throat" : hole;
+  function soreAdd(spot, x) {
+    if (!S.soreOn || !SORE_SPOTS.includes(spot) || !(x > 0)) return;
+    if (spot === "vulva" && !hasVagina(P())) return;
+    const before = soreOf(spot), after = clamp(before + x, 0, 10);
+    ST.sore[spot] = after;
+    if (scene) scene.soreMax = Math.max(scene.soreMax || 0, after);
+    if (before < 4 && after >= 4 || before < 8 && after >= 8) say(line("sore_" + spot + (after >= 8 ? "_bad" : ""), me(), { hole: spot === "cheeks" ? "butt" : spot === "throat" ? "stomach" : spot }), { ambient: true });
+  }
+  function soreTick(dtH) {
+    if (!ST.sore) return;
+    const r = (SORE_RECOVER[S.soreRecover] || 1.2) * (now() < (ST.careUntil || 0) ? 3 : 1);
+    for (const k of SORE_SPOTS) if (ST.sore[k] > 0) ST.sore[k] = Math.max(0, ST.sore[k] - r * dtH);
+  }
+  function soreAmbient() {
+    if (!S.soreOn) return [];
+    return SORE_SPOTS.filter((k) => soreOf(k) >= 5 && LINES["sore_idle_" + k]).map((k) => ["sore_idle_" + k, { hole: k === "cheeks" ? "butt" : k === "throat" ? "stomach" : k }]);
+  }
+  function aftercareGot(from) {
+    ST.careUntil = now() + 30 * MIN;
+    for (const k of SORE_SPOTS) if (ST.sore[k] > 0) ST.sore[k] = Math.max(0, ST.sore[k] - 1.5);
+    ST.stats.aftercareGot = (Number(ST.stats.aftercareGot) || 0) + 1;
+    partnerHit(from, "gave you aftercare", { act: "care" });
+    if (scene) scene.care = (scene.care || 0) + 1;
+    addArousal(-3);
+  }
+  var soreWord = (v) => v < 1 ? "fine" : v < 4 ? "a little tender" : v < 6 ? "sore" : v < 8 ? "very sore" : "aching";
+  var ballsLevel = () => S.ballsOn ? clamp(Number(ST.balls), 0, 1) : 1;
+  var loadFactor = (lvl) => 0.15 + 0.85 * clamp(lvl, 0, 1);
+  function ballsTick(dtH) {
+    if (ST.balls < 1) ST.balls = Math.min(1, (Number(ST.balls) || 0) + dtH / clamp(Number(S.ballsRefill) || 6, 0.25, 72));
+  }
+  function ballsDrain(ruined) {
+    const lvl = ballsLevel();
+    if (S.ballsOn) ST.balls = clamp(lvl * (ruined ? 0.6 : 0.15), 0, 1);
+    return lvl;
+  }
+  var ballsEta = () => {
+    const left = 1 - ballsLevel();
+    return left <= 0.01 ? 0 : left * clamp(Number(S.ballsRefill) || 6, 0.25, 72) * HOUR;
+  };
+  var asked = {};
+  function finishPrompt(target, pen) {
+    if (!S.finishAsk || !pen || !pen.cum || nextFinish) return;
+    const A = arousal();
+    if (!A || Number(A.Progress) < 80) return;
+    if (now() - (asked[target] || 0) < 3 * MIN) return;
+    asked[target] = now();
+    try {
+      if (typeof W.ChatRoomSendLocal !== "function" || W.CurrentScreen !== "ChatRoom") return;
+      const d = document.createElement("div");
+      d.style.cssText = "color:#e8a0c8";
+      d.textContent = "💦 You're close, inside " + nameOf(target) + ". Where does it go? ";
+      const opts = [["in", "Inside"], ["plug", "Inside + plug them"], ["face", "Face"], ["chest", "Chest"], [pen.hole === "butt" ? "back" : "tummy", pen.hole === "butt" ? "Back" : "Belly"]];
+      for (const [v, l] of opts) {
+        const b = document.createElement("button");
+        b.textContent = l;
+        b.setAttribute("data-pm-finish", v);
+        b.setAttribute("data-pm-t", String(target));
+        b.style.cssText = "margin:2px 4px 0 0;font:inherit;font-size:12px;cursor:pointer;border-radius:6px;border:1px solid #7a4a6b;background:#33232f;color:#f6dbe9;padding:1px 8px";
+        d.appendChild(b);
+      }
+      W.ChatRoomSendLocal(d.outerHTML);
+    } catch (e) {
+    }
+  }
+  function finishPick(v) {
+    if (v === "in") setNextFinish({ mode: "in" });
+    else if (v === "plug") setNextFinish({ mode: "in", plug: true });
+    else if (["face", "chest", "tummy", "back", "thighs", "hair", "forehead"].includes(v)) setNextFinish({ mode: "on", area: v });
+    else return false;
+    local(nextFinish.mode === "in" ? "Staying in" + (nextFinish.plug ? " and plugging them after" : "") + "." : "Pulling out onto their " + areaWord(v) + ".");
+    return true;
+  }
+  var finishClick = false;
+  function finishClicks() {
+    if (finishClick) return;
+    finishClick = true;
+    document.addEventListener("click", (e) => {
+      const b = e.target && e.target.closest ? e.target.closest("[data-pm-finish]") : null;
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (finishPick(b.getAttribute("data-pm-finish"))) b.parentElement && b.parentElement.querySelectorAll("button").forEach((x) => {
+        x.disabled = true;
+        x.style.opacity = x === b ? "1" : ".4";
+      });
+    }, true);
+  }
+  var sealed = (hole) => !!(ST.seal && ST.seal[hole] && ST.seal[hole].until > now());
+  function sealHole(hole, by) {
+    if (hole !== "vulva" && hole !== "butt") return false;
+    ST.seal[hole] = { until: now() + clamp(Number(S.sealMin) || 20, 1, 1440) * MIN, by: nameOf(by) };
+    return true;
+  }
+  function unseal(hole) {
+    for (const h of hole ? [hole] : ["vulva", "butt"]) delete ST.seal[h];
+  }
+  function sealTick() {
+    for (const h of Object.keys(ST.seal || {})) if (!(ST.seal[h].until > now())) delete ST.seal[h];
+  }
+  Object.assign(LINES, {
+    sore_butt: ["{n} shifts gingerly; {his} ass is getting sore.", "{n}'s ass throbs, tender from all the use."],
+    sore_butt_bad: ["{n}'s ass is raw and aching; even sitting hurts now.", "{n} winces at every movement, {his} ass well and truly sore."],
+    sore_vulva: ["{n}'s pussy is starting to feel tender and swollen.", "{n} presses {his} thighs together; {his} pussy is getting sore."],
+    sore_vulva_bad: ["{n}'s pussy is swollen and aching, used raw.", "{n} whimpers; {his} pussy is so sore it throbs."],
+    sore_throat: ["{n}'s voice has gone hoarse, {his} throat sore.", "{n} swallows carefully, {his} throat tender."],
+    sore_throat_bad: ["{n} can barely talk, {his} throat raw and aching.", "{n} coughs, throat fucked raw."],
+    sore_cheeks: ["{n}'s ass cheeks are pink and stinging.", "{n} rubs {his} warm, stinging ass."],
+    sore_cheeks_bad: ["{n}'s ass is glowing red and covered in handprints.", "{n} can't sit still, {his} ass burning from the spanking."],
+    sore_idle_butt: ["{n} shifts carefully, {his} sore ass still throbbing.", "{n} winces as {he} sits down, {his} ass tender."],
+    sore_idle_vulva: ["{n} squirms, {his} well-used pussy still swollen and sore.", "{n} walks a little bow-legged, pussy aching."],
+    sore_idle_throat: ["{n} clears {his} sore throat, voice still rough.", "{n} sips some water for {his} aching throat."],
+    sore_idle_cheeks: ["{n} rubs {his} red, stinging ass.", "{n}'s ass still burns, handprints fading slowly."],
+    plug_after: ["{n} pulls out and pushes a plug into {t}'s {hole} before a drop can escape.", "{n} slides a plug into {t}'s freshly filled {hole}, sealing every drop inside.", "{n} keeps {t} full, working a plug into {t_his} dripping {hole}.", "Before {t} can leak, {n} plugs {t_his} {hole} shut."]
+  });
+
+  // src/parts/08-stretch-and-clock.js
+  var HOLE2 = ["butt", "vulva"];
+  var GAPE_TRAIN = { slow: 0.02, normal: 0.05, fast: 0.15 };
+  var GAPE_RECOVER = { none: 0, slow: 0.25, normal: 0.75, fast: 2 };
+  var gapeLabel = (v) => v < 2.5 ? "tight" : v < 4.5 ? "snug" : v < 6.5 ? "relaxed" : v < 8.5 ? "loose" : "gaping";
+  var holeName = (h) => h === "butt" ? "Ass" : "Pussy";
   function toySize(it) {
-    const nm = String((it.Asset && it.Asset.Name) || "") + " " + String((it.Asset && it.Asset.Description) || ""), ct = craftText(it);
+    const nm = String(it.Asset && it.Asset.Name || "") + " " + String(it.Asset && it.Asset.Description || ""), ct = craftText(it);
     let s = 3;
     if (/dildo|cock|phallus|shaft|knot|fist/i.test(nm)) s = 5;
     else if (/bead|egg|bullet|ben ?wa|jewel|gem/i.test(nm)) s = 2;
@@ -750,18 +1014,23 @@
     if (/\b(?:big|large|thick|wide|xl|fat)\b/.test(txt)) s += 1.5;
     if (/huge|giant|massive|\bxxl\b/.test(txt)) s += 2.5;
     if (/monster|colossal|enormous/.test(txt)) s += 4;
-    const ex = /\bsize ?(\d+(?:\.\d+)?)\b/.exec(ct); if (ex) s = Number(ex[1]);
+    const ex = /\bsize ?(\d+(?:\.\d+)?)\b/.exec(ct);
+    if (ex) s = Number(ex[1]);
     return { size: clamp(s, 1, 10), trainer: /train|stretch|gaper|dilat|widen|gape/.test(ct), cruel: /cruel|sadist|brutal/.test(ct) };
   }
-  const looseness = (h) => (S.gapeOn && ST.gape[h] ? 1 + Math.max(0, ST.gape[h].open - 3) * 0.25 : 1);   // loose holes leak faster
-  const ourAssStep = () => (S.gapeOn && S.gapeFeed ? clamp(Math.floor((ST.gape.butt.trained - 3) / 2), 0, 3) : 0);
-  const gapeSeen = { butt: null, vulva: null }, gapeName = {}, hurtNext = {}, gapeUseAt = {};
+  var looseness = (h) => S.gapeOn && ST.gape[h] ? 1 + Math.max(0, ST.gape[h].open - 3) * 0.25 : 1;
+  var ourAssStep = () => S.gapeOn && S.gapeFeed ? clamp(Math.floor((ST.gape.butt.trained - 3) / 2), 0, 3) : 0;
+  var gapeSeen = { butt: null, vulva: null };
+  var gapeName = {};
+  var hurtNext = {};
+  var gapeUseAt = {};
   function fitLine(h, sz) {
     const d = sz.size - ST.gape[h].trained;
     let key = sz.cruel || d > 3.5 ? "gape_fit_hurts" : d > 2 ? "gape_fit_hard" : d > 0.5 ? "gape_fit_stretch" : "gape_fit_tight";
     if (!S.gapeHurt && key === "gape_fit_hurts") key = "gape_fit_hard";
     say(line(key, me(), { hole: h, plug: plugLabel(P(), h) }), { ambient: true });
-    if (key === "gape_fit_stretch") addArousal(2); else if (key === "gape_fit_hurts") addArousal(-6);
+    if (key === "gape_fit_stretch") addArousal(2);
+    else if (key === "gape_fit_hurts") addArousal(-6);
   }
   function gapeTick(dtH) {
     if (!S.gapeOn) return;
@@ -770,9 +1039,14 @@
       if (h === "vulva" && !hasVagina(C)) continue;
       const g = ST.gape[h], it = plugItem(C, h), sz = it ? toySize(it) : null;
       if (sz) {
-        g.at = now(); gapeName[h] = plugLabel(C, h);
+        g.at = now();
+        gapeName[h] = plugLabel(C, h);
         const key = gapeName[h] + "|" + sz.size.toFixed(1);
-        if (gapeSeen[h] !== key) { const had = gapeSeen[h] !== null; gapeSeen[h] = key; if (had) fitLine(h, sz); }
+        if (gapeSeen[h] !== key) {
+          const had = gapeSeen[h] !== null;
+          gapeSeen[h] = key;
+          if (had) fitLine(h, sz);
+        }
         if (g.open < sz.size) g.open = Math.min(sz.size, g.open + openSp * dtH);
         else if (g.open > Math.max(sz.size, g.trained)) g.open = Math.max(sz.size, g.trained, g.open - closeSp * dtH);
         const gap = g.open - g.trained;
@@ -782,37 +1056,59 @@
           if (Math.floor(g.trained) > before) say(line("gape_up", me(), { hole: h }), { ambient: true });
         }
         const d = sz.size - g.trained;
-        if (S.gapeHurt && (d > 3.5 || (sz.cruel && d > 1)) && now() >= (hurtNext[h] || 0)) {
+        if (S.gapeHurt && (d > 3.5 || sz.cruel && d > 1) && now() >= (hurtNext[h] || 0)) {
           hurtNext[h] = now() + rnd(6, 12) * MIN;
-          say(line("gape_ache", me(), { hole: h, plug: gapeName[h] }), { ambient: true }); addArousal(-4);
+          say(line("gape_ache", me(), { hole: h, plug: gapeName[h] }), { ambient: true });
+          addArousal(-4);
         }
       } else {
-        if (gapeSeen[h]) { gapeSeen[h] = ""; if (g.open >= 5) { say(line("gape_out", me(), { hole: h, plug: gapeName[h] || "toy" }), { ambient: true }); g.wide = g.open > g.trained + 0.5; } }
-        else if (gapeSeen[h] === null) gapeSeen[h] = "";
+        if (gapeSeen[h]) {
+          gapeSeen[h] = "";
+          if (g.open >= 5) {
+            say(line("gape_out", me(), { hole: h, plug: gapeName[h] || "toy" }), { ambient: true });
+            g.wide = g.open > g.trained + 0.5;
+          }
+        } else if (gapeSeen[h] === null) gapeSeen[h] = "";
         if (g.open > g.trained) {
           g.open = Math.max(g.trained, g.open - closeSp * dtH);
-          if (g.wide && g.open <= g.trained + 0.3) { g.wide = false; say(line("gape_closed", me(), { hole: h }), { ambient: true }); }
+          if (g.wide && g.open <= g.trained + 0.3) {
+            g.wide = false;
+            say(line("gape_closed", me(), { hole: h }), { ambient: true });
+          }
         }
-        if (now() - (g.at || 0) > 6 * HOUR) { const r = GAPE_RECOVER[S.gapeRecover] || 0; if (r && g.trained > 1) g.trained = Math.max(1, g.trained - r * dtH / 24); }
+        if (now() - (g.at || 0) > 6 * HOUR) {
+          const r = GAPE_RECOVER[S.gapeRecover] || 0;
+          if (r && g.trained > 1) g.trained = Math.max(1, g.trained - r * dtH / 24);
+        }
         if (g.open < g.trained) g.open = g.trained;
       }
       if (g.open >= 5 && g.open > g.trained + 0.5) g.wide = true;
     }
   }
-  // a cock or strap-on in you: opens the hole to its size at once and trains a little for every 20 s of use
   function gapeUse(h, size) {
-    if (!S.gapeOn || (h !== "butt" && h !== "vulva") || (h === "vulva" && !hasVagina(P()))) return;
+    if (!S.gapeOn || h !== "butt" && h !== "vulva" || h === "vulva" && !hasVagina(P())) return;
     const g = ST.gape[h], t = now();
-    if (t - (gapeUseAt[h] || 0) < 20000) return;
-    gapeUseAt[h] = t; g.at = t; g.open = Math.max(g.open, clamp(size, 1, 10));
+    if (t - (gapeUseAt[h] || 0) < 2e4) return;
+    gapeUseAt[h] = t;
+    g.at = t;
+    g.open = Math.max(g.open, clamp(size, 1, 10));
     const gap = g.open - g.trained;
-    if (gap > 0.3) g.trained = Math.min(10, g.open, g.trained + (GAPE_TRAIN[S.gapeTrain] || 0.05) * gap * (20000 / HOUR));
+    if (gap > 0.3) g.trained = Math.min(10, g.open, g.trained + (GAPE_TRAIN[S.gapeTrain] || 0.05) * gap * (2e4 / HOUR));
   }
-  function gapeStatus() { return HOLE2.map((h) => "\n" + holeName(h) + ": open " + ST.gape[h].open.toFixed(1) + " (" + gapeLabel(ST.gape[h].open) + "), trained " + ST.gape[h].trained.toFixed(1) + " (" + gapeLabel(ST.gape[h].trained) + ")").join(""); }
-  function gapeClose(full) { for (const h of HOLE2) { const g = ST.gape[h]; if (full) g.trained = 1; g.open = g.trained; g.wide = false; } save(); }
-
-  // plug in / plug out: pulling a plug lets most of what it held rush out
-  const plugSeen = { vulva: null, butt: null }, plugNames = {};
+  function gapeStatus() {
+    return HOLE2.map((h) => "\n" + holeName(h) + ": open " + ST.gape[h].open.toFixed(1) + " (" + gapeLabel(ST.gape[h].open) + "), trained " + ST.gape[h].trained.toFixed(1) + " (" + gapeLabel(ST.gape[h].trained) + ")").join("");
+  }
+  function gapeClose(full) {
+    for (const h of HOLE2) {
+      const g = ST.gape[h];
+      if (full) g.trained = 1;
+      g.open = g.trained;
+      g.wide = false;
+    }
+    save();
+  }
+  var plugSeen = { vulva: null, butt: null };
+  var plugNames = {};
   function plugWatch() {
     for (const h of ["vulva", "butt"]) {
       const is = plugged(P(), h), was = plugSeen[h];
@@ -824,486 +1120,178 @@
         say(line("plug_out", me(), { hole: h, plug: plugNames[h] || "plug" }));
         leakMess(MESS_KIND(mainKind(h)), ["thighs"], clamp(ST.belly[h].ml / 300, 0.8, 3));
         scaleHole(h, ST.belly[h].ml * 0.4);
-        save(); bridgeNudge();
+        save();
+        bridgeNudge();
       }
     }
   }
-  let nextAmbient = now() + 3 * MIN, nextDrip = 0, dripAcc = 0, toyNext = {}, leakNext = {}, greeted = false;
-  const toyKnown = new Set();
+  var nextAmbient = now() + 3 * MIN;
+  var nextDrip = 0;
+  var dripAcc = 0;
+  var toyNext = {};
+  var leakNext = {};
+  var greeted = false;
+  var toyKnown = /* @__PURE__ */ new Set();
   function tick() {
     if (!S.on || !P()) return;
-    const t = now(), dtMs = ST.lastTick ? clamp(t - ST.lastTick, 0, 12 * HOUR) : 5000, dtH = dtMs / HOUR;
+    const t = now(), dtMs = ST.lastTick ? clamp(t - ST.lastTick, 0, 12 * HOUR) : 5e3, dtH = dtMs / HOUR;
     ST.lastTick = t;
-    try { const cg = chastity(P()); if (cg.cage) ST.stats.ms.cage += dtMs; if (cg.belt) ST.stats.ms.belt += dtMs; if (plugItem(P(), "butt") || plugItem(P(), "vulva")) ST.stats.ms.plug += dtMs; } catch (e) { /* fine */ }
+    try {
+      const cg = chastity(P());
+      if (cg.cage) ST.stats.ms.cage += dtMs;
+      if (cg.belt) ST.stats.ms.belt += dtMs;
+      if (plugItem(P(), "butt") || plugItem(P(), "vulva")) ST.stats.ms.plug += dtMs;
+    } catch (e) {
+    }
+    sealTick();
     plugWatch();
     gapeTick(dtH);
-    // drain the holes (a plug holds it in), digest the stomach
+    soreTick(dtH);
+    ballsTick(dtH);
+    sceneTick();
     for (const h of ["vulva", "butt"]) {
-      const x = ST.belly[h]; if (!(x.ml > 0) || plugged(P(), h)) continue;
+      const x = ST.belly[h];
+      if (!(x.ml > 0) || plugged(P(), h)) continue;
       const keep = Math.pow(0.5, dtMs / (Math.max(1, Number(S.drainHalfLife) || 40) * MIN / looseness(h)));
-      const out = x.ml * (1 - keep); scaleHole(h, x.ml * keep); dripAcc += out;
-      // (0.4.x skipped this line whenever you wore anything below and threw the leak away: now clothes change the line)
+      const out = x.ml * (1 - keep);
+      scaleHole(h, x.ml * keep);
+      dripAcc += out;
       if (dripAcc >= 25 && t >= nextDrip) {
         nextDrip = t + rnd(4, 9) * MIN;
         if (leakLine(h, "drip", dripAcc)) dripAcc = 0;
       }
     }
     if (ST.belly.stomach.ml > 0) scaleHole("stomach", ST.belly.stomach.ml * Math.pow(0.5, dtMs / (Math.max(1, Number(S.digestHalfLife) || 180) * MIN)));
-    // drop inflation from toys that came off
     const worn = new Set(myToys().map((x) => x.key));
     for (const k of Object.keys(ST.belly.air)) if (!worn.has(k)) delete ST.belly.air[k];
-    // stretching and recovering
-    const base = Math.max(100, Number(S.bellyCap) || 2000), frac = bellyFrac();
+    const base = Math.max(100, Number(S.bellyCap) || 2e3), frac = bellyFrac();
     if (S.stretchOn && frac > 1) {
       const was = ST.stretch;
       ST.stretch = Math.min(base * 3, ST.stretch + base * (STRETCH_RATE[S.stretchRate] || 0.15) * (frac - 1) * dtH);
       if (Math.floor(was / (base * 0.25)) < Math.floor(ST.stretch / (base * 0.25))) say(line("stretch", me()));
     } else if (ST.stretch > 0 && frac < 0.5) ST.stretch = Math.max(0, ST.stretch - base * (RECOVER[S.stretchRecover] || 0) * dtH);
-    // milk
     if (S.lactation !== "off" && lactating()) {
       ST.breast.milk += (Number(S.milkRate) || 80) * dtH;
       const cap = milkCap();
       if (ST.breast.milk > cap) {
-        if (nipsBare(P()) && Math.random() < 0.1) { const out = (ST.breast.milk - cap) * 0.5; ST.breast.milk -= out; say(line("milk_leak", me()), { ambient: true }); leakMess("milk", ["chest"], clamp(out / 100, 0.5, 2)); }
+        if (nipsBare(P()) && Math.random() < 0.1) {
+          const out = (ST.breast.milk - cap) * 0.5;
+          ST.breast.milk -= out;
+          say(line("milk_leak", me()), { ambient: true });
+          leakMess("milk", ["chest"], clamp(out / 100, 0.5, 2));
+        }
         if (ST.breast.milk > cap * 1.1 && ST.breast.stretchCups < (Number(S.maxStretchCups) || 0)) ST.breast.stretchCups = Math.min(Number(S.maxStretchCups), ST.breast.stretchCups + 0.25 * dtH);
         ST.breast.milk = Math.min(ST.breast.milk, cap * 1.25);
       }
-    } else if (ST.breast.milk > 0) ST.breast.milk = Math.max(0, ST.breast.milk - 40 * dtH);   // not lactating: it dries up
-    // pregnancy
+    } else if (ST.breast.milk > 0) ST.breast.milk = Math.max(0, ST.breast.milk - 40 * dtH);
     if (ST.preg) {
       const g = pregStage();
       if (g > lastPregStage && lastPregStage >= 0 && g >= 1) say(line("preg" + g, me()), { ambient: true });
-      lastPregStage = g;
+      setLastPregStage(g);
       if (t >= ST.preg.due) birth();
-    } else lastPregStage = 0;
-    // ambient arousal lines (chastity aware)
+    } else setLastPregStage(0);
     if (S.ambient && t >= nextAmbient) {
       nextAmbient = t + Math.max(2, Number(S.ambientEvery) || 8) * MIN * rnd(0.7, 1.3);
       const A = arousal(), c = chastity(P()), hi = A && Number(A.Progress) >= 60;
       const opts = [], Pl = P(), bp = plugged(Pl, "butt"), vp = plugged(Pl, "vulva") && !c.belt;
-      if (hi && hasPenis(Pl)) opts.push([c.cage ? (bp ? "precum_cage_plug" : "precum_cage") : (bp ? "precum_free_plug" : "precum_free"), { plug: plugLabel(Pl, "butt"), hole: "butt" }]);
+      if (hi && hasPenis(Pl)) opts.push([c.cage ? bp ? "precum_cage_plug" : "precum_cage" : bp ? "precum_free_plug" : "precum_free", { plug: plugLabel(Pl, "butt"), hole: "butt" }]);
       if (hi && hasVagina(Pl)) opts.push([c.belt ? "wet_belt" : vp ? "wet_plug" : bp ? "wet_butt_plug" : "wet_free", { plug: plugLabel(Pl, vp ? "vulva" : "butt"), hole: vp ? "vulva" : "butt" }]);
       for (const h of ["vulva", "butt"]) if (S.plugLines && plugged(Pl, h) && ST.belly[h].ml >= 150) opts.push([c.cage && hasPenis(Pl) ? "held_cage" : "held", { hole: h, plug: plugLabel(Pl, h) }]);
       for (const h of ["vulva", "butt"]) if (S.gapeOn && ST.gape[h].open >= 6 && !plugged(Pl, h) && holeExposed(Pl, h) && (h === "butt" || hasVagina(Pl))) opts.push([ST.belly[h].ml > 20 ? "gape_idle_leak" : "gape_idle", { hole: h }]);
       if (fillStage() >= 2) opts.push(["slosh", {}]);
       if (lactating() && ST.breast.milk > milkCap() * 0.8) opts.push(["milk_full", {}]);
-      if (opts.length) { const [k, x] = pick(opts); say(line(k, me(), x), { ambient: true }); }
+      opts.push(...soreAmbient());
+      if (opts.length) {
+        const [k, x] = pick(opts);
+        say(line(k, me(), x), { ambient: true });
+      }
     }
-    // toys that work on their own
     for (const ty of myToys()) {
       if (!ty.a.auto) continue;
-      if (!toyNext[ty.key]) { toyNext[ty.key] = t + rnd(15, 40) * 1000; continue; }
+      if (!toyNext[ty.key]) {
+        toyNext[ty.key] = t + rnd(15, 40) * 1e3;
+        continue;
+      }
       if (t < toyNext[ty.key]) continue;
       toyNext[ty.key] = t + Math.max(0.5, Number(S.autoEvery) || 3) * MIN * rnd(0.6, 1.4) / ty.power;
       const acts = toyActs(ty).filter((a) => (a !== "deflate" || Math.random() < 0.3) && a !== "climax" && a !== "leak");
       if (acts.length) toyAct(ty, pick(acts), 0);
     }
     for (const k of Object.keys(toyNext)) if (!worn.has(k)) delete toyNext[k];
-    // tell the wearer what was found (only they see it), plus one "running" note per session
     if (!greeted && local("BnB Playmates v" + VERSION + " is running. /pm for commands, /pm toys for your crafted toys, /pm debug if something doesn't work.")) greeted = true;
     const sigs = new Set(myToys().map((x) => x.key + ":" + x.label));
     for (const x of myToys()) {
-      const sg = x.key + ":" + x.label; if (toyKnown.has(sg)) continue;
+      const sg = x.key + ":" + x.label;
+      if (toyKnown.has(sg)) continue;
       if (local("Found your " + x.label + " (" + x.group + "): " + toyActs(x).join(", ") + "." + (x.a.auto ? " It acts on its own: first within a minute, then about every " + (Number(S.autoEvery) || 3) + " min." : "") + " /pm toys lists buttons.")) toyKnown.add(sg);
     }
     for (const sg of [...toyKnown]) if (!sigs.has(sg)) toyKnown.delete(sg);
-    // toys that leak on their own
     for (const ty of myToys()) {
       if (!ty.a.leak) continue;
-      if (!leakNext[ty.key]) { leakNext[ty.key] = t + rnd(1, 4) * MIN; continue; }
+      if (!leakNext[ty.key]) {
+        leakNext[ty.key] = t + rnd(1, 4) * MIN;
+        continue;
+      }
       if (t < leakNext[ty.key]) continue;
       leakNext[ty.key] = t + rnd(3, 8) * MIN / ty.power;
       toyAct(ty, "leak", 0);
     }
     bridgeTick();
-    if (t - (ST.savedAt || 0) > MIN) { ST.savedAt = t; save(); }
+    achCheck();
+    if (t - (ST.savedAt || 0) > MIN) {
+      ST.savedAt = t;
+      save();
+    }
   }
   function birth() {
-    const p = ST.preg; if (!p) return;
-    ST.stats.births += p.n || 1; statLog("Gave birth" + (p.n > 1 ? " to " + p.n : "") + " (sire " + (p.sireName || "unknown") + ")"); ST.preg = null;
+    const p = ST.preg;
+    if (!p) return;
+    ST.stats.births += p.n || 1;
+    statLog("Gave birth" + (p.n > 1 ? " to " + p.n : "") + " (sire " + (p.sireName || "unknown") + ")");
+    ST.preg = null;
     ST.breast.lactUntil = Math.max(ST.breast.lactUntil, now() + 3 * DAY);
     if (S.stretchOn) ST.stretch = Math.min(Number(S.bellyCap) * 3, ST.stretch + Number(S.bellyCap) * 0.3);
     say(line("birth", me()) + (p.n > 1 ? " (" + p.n + " of them!)" : ""));
     local("Birth recorded. Sire: " + (p.sireName || "unknown") + ".");
-    save(); bridgeNudge();
-  }
-
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  HEARING THE ROOM: activities, orgasms, and other Playmates scripts
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const peers = new Map();             // member number → { ver, at, toys, stage, cups, name }
-  let lastOut = null;                  // what I'm doing to someone: { target, hole, strap, kind, ml, potent, at }
-  const lastIn = new Map();            // who's doing it to me: mn → { hole, cum, strap, kind, ml, at }
-  const mouthOnMe = new Map();         // mn → when they last licked/kissed my vulva
-  const pendingInfer = new Map();      // mn → timeout
-  let nextFinish = null;               // { mode: "on", area } set by command
-
-  const PEN_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemMouth: "stomach", ItemMouth2: "stomach", ItemMouth3: "stomach" };
-  const CUM_TOY = /cum|ejaculat|squirt|breed|seed|load|spurt/;
-  // the game's own penetrating assets (same list as BnB's shared/holes.js USE_ASSET) and words that make a crafted item one
-  const PEN_ASSETS = { Penis: 3, SmallDildo: 2, LargeDildo: 4, StraponPanties: 3, StrapOnSmooth: 3, StrapOnStuds: 3, Tentacles: 4, UnicornHorn: 3, DildocornHorn: 4, GrilledSausage: 2, DildoGag: 3 };
-  const PEN_WORD = /dildo|strap ?on|phallus|\bcock\b|penis|tentacle|vibrator|\bknot/;
-  function dictGet(D, k) { const e = (Array.isArray(D) ? D : []).find((x) => x && x[k] != null); return e ? e[k] : null; }
-  const dictTag = (D, tag, field) => { const e = (Array.isArray(D) ? D : []).find((x) => x && x.Tag === tag); return e ? e[field] : null; };
-  function activityFacts(data) {
-    const D = Array.isArray(data.Dictionary) ? data.Dictionary : [];
-    // the usual shape is { ActivityName }, { SourceCharacter }, { TargetCharacter }, { FocusGroupName }; older tagged entries
-    // and the message text ("ChatOther-ItemButt-PenetrateSlow") are read as a fallback
-    const cm = /^Chat(?:Other|Self)-(\w+)-(\w+)/.exec(String(data.Content || ""));
-    const name = String(dictGet(D, "ActivityName") || dictTag(D, "ActivityName", "Text") || (cm ? cm[2] : "") || "");
-    const src = Number(dictGet(D, "SourceCharacter")) || Number(dictTag(D, "SourceCharacter", "MemberNumber")) || Number(data.Sender) || 0;
-    let tgt = Number(dictGet(D, "TargetCharacter")) || Number(dictTag(D, "TargetCharacter", "MemberNumber")) || 0;
-    if (!tgt && cm && /^ChatSelf/.test(String(data.Content))) tgt = src;
-    const grp = String(dictGet(D, "FocusGroupName") || (cm ? cm[1] : "") || "");
-    const A = D.find((x) => x && x.Tag === "ActivityAsset");
-    return { name, src, tgt, grp, assetName: A ? String(A.AssetName || "") : "", assetGroup: A ? String(A.GroupName || "") : "", craftName: A ? String(A.CraftName || "") : "" };
-  }
-  // what's penetrating: a real penis, a strap-on, a toy or a tentacle (a crafted one with cum words can cum too)
-  function penOf(f) {
-    const hole = PEN_HOLE[f.grp]; if (!hole) return null;
-    const byName = /^(?:Penetrate|Insert|Thrust|Fuck|Peg)/i.test(f.name);
-    const a = f.assetName, C = a ? charOf(f.src) : null;
-    const it = C && (C.Appearance || []).find((i) => i && i.Asset && i.Asset.Name === a && (!f.assetGroup || (i.Asset.Group && i.Asset.Group.Name === f.assetGroup)));
-    const t = it ? craftText(it) || f.craftName.toLowerCase() : f.craftName.toLowerCase();
-    const toyish = !!a && a !== "Penis" && (!!PEN_ASSETS[a] || PEN_WORD.test(t) || PEN_WORD.test(a.toLowerCase()));
-    // a held toy used on a pussy or ass (MasturbateItem and friends) counts too
-    const byToy = !byName && toyish && hole !== "stomach" && /^(?:MasturbateItem|Masturbate(?!Hand|Tongue|Fist)|Push|Slide|Pump|Stuff|Plunge)/i.test(f.name);
-    if (!byName && !byToy) return null;
-    const rough = /Fast|Rough|Hard/i.test(f.name);
-    if (!a || a === "Penis") return { hole, tool: "cock", cum: true, strap: false, kind: "cum", ml: 0, potent: true, rough, size: Number(S.cockSize) || 4, label: "cock" };
-    const tool = /tentacle/i.test(a + " " + t) ? "tentacle" : /strap/i.test(a + " " + t) || f.assetGroup === "ItemPelvis" ? "strap" : "toy";
-    const label = String((it && it.Craft && it.Craft.Name) || f.craftName || (tool === "strap" ? "strap-on" : tool === "tentacle" ? "tentacle" : (it && it.Asset && it.Asset.Description ? String(it.Asset.Description).toLowerCase() : /dildo/i.test(a) ? "dildo" : "toy"))).slice(0, 40);
-    const size = it ? toySize(it).size : PEN_ASSETS[a] || 3;
-    const base = { hole, tool, strap: tool !== "tentacle", rough, size, label };
-    if (!CUM_TOY.test(t)) return Object.assign(base, { cum: false });
-    return Object.assign(base, { cum: true, kind: kindOf(t), ml: parseAmount(t, 250), potent: TOY_WORDS.breed.test(t) });
-  }
-  const fuckNext = {}, actSeen = {}, actRoughNext = {};
-  function fuckedNow() { let best = 0, at = 0; for (const [mn, v] of lastIn) if (now() - v.at < 60000 && v.at > at && charOf(mn)) { best = mn; at = v.at; } return best; }
-  // the act line: {n} = the giver, {t} = the receiver. phase: "first" | "rough" | ""
-  function actText(giver, receiver, pen, phase) {
-    const G = charOf(giver), caged = G && hasPenis(G) && chastity(G).cage, tool = pen.tool || (pen.strap ? "strap" : "cock"), c = [];
-    if (pen.hole === "stomach") c.push("act_throat_" + tool + "_" + phase, "act_throat_" + tool, "act_throat_" + phase, "act_throat");
-    if (tool === "strap" && caged && phase === "first") c.push("act_strap_caged");
-    c.push("act_" + tool + "_" + phase, "act_" + tool, "act_toy_" + phase, "act_toy");
-    const key = c.find((k) => k && !/_$/.test(k) && LINES[k]); if (!key) return "";
-    return line(key, giver, { t: receiver, hole: pen.hole, toy: pen.label });
-  }
-  // the body line for whoever is being fucked (me, or someone without Playmates)
-  function bodyKey(R, pen, isMe) {
-    const pe = hasPenis(R), cg = chastity(R);
-    let key = "fuckin_" + pen.hole + (pen.hole === "butt" && pe ? (cg.cage ? "_cage" : "_free") : "");
-    if (isMe && S.gapeOn && (pen.hole === "butt" || pen.hole === "vulva") && ST.gape[pen.hole]) {
-      const o = ST.gape[pen.hole].open, v = o >= 7 ? "_loose" : o <= 3 ? "_tight" : "";
-      if (v && (!(pen.hole === "butt" && pe) || Math.random() < 0.5)) key = "fuckin_" + pen.hole + v;
-    }
-    return LINES[key] ? key : LINES["fuckin_" + pen.hole] ? "fuckin_" + pen.hole : "";
-  }
-  // stats for the start of a penetration scene (once per partner + hole every 3 min)
-  function sceneStats(giver, receiver, pen) {
-    const hs = holeStat(pen.hole), sz = Number(pen.size) || 0;
-    if (receiver === me()) {
-      ST.stats.uses[hs] = (ST.stats.uses[hs] || 0) + 1;
-      if (sz > (ST.stats.biggest[hs] || 0)) ST.stats.biggest[hs] = sz;
-      partnerHit(giver, (pen.tool === "cock" ? "fucked your " : pen.tool === "strap" ? "pegged your " : "toyed your ") + holeWord(pen.hole));
-      statLog(nameOf(giver) + (pen.tool === "cock" ? " started fucking your " : pen.tool === "strap" ? " started pegging your " : " put a " + (pen.label || "toy") + " in your ") + holeWord(pen.hole));
-    } else if (giver === me()) {
-      if (pen.tool === "cock") ST.stats.fucked++; else if (pen.tool === "strap") ST.stats.pegged++; else ST.stats.toyed++;
-      partnerHit(receiver, (pen.tool === "cock" ? "you fucked their " : pen.tool === "strap" ? "you pegged their " : "you toyed their ") + holeWord(pen.hole));
-      statLog("You started " + (pen.tool === "cock" ? "fucking " : pen.tool === "strap" ? "pegging " : "toying ") + nameOf(receiver) + "'s " + holeWord(pen.hole));
-    }
     save();
-  }
-  const due = (map, k, ms) => { if (now() < (map[k] || 0)) return false; map[k] = now() + ms; return true; };
-  const fuckGap = () => clamp(Number(S.fuckEvery) || 40, 8, 600) * 1000 * rnd(0.8, 1.3);
-  // one penetration seen: works out which lines to say. Returns what it did (for the trace).
-  function penLines(giver, receiver, pen) {
-    if (!S.on || !S.fuckLines) return "lines off (Narration → Lines while being fucked)";
-    const k = giver + ":" + receiver + ":" + pen.hole, iGive = giver === me(), iTake = receiver === me();
-    const first = now() - (actSeen[k] || 0) > 3 * MIN; actSeen[k] = now();
-    if (first) sceneStats(giver, receiver, pen);
-    const other = iGive ? receiver : giver, otherHasPM = peers.has(other);
-    // the act: the giver's script says it; if the giver has no Playmates, the receiver's script does
-    const sayAct = iGive || (iTake && !otherHasPM);
-    let act = "", phase = "";
-    if (sayAct && first) phase = "first";
-    else if (sayAct && pen.rough && due(actRoughNext, k, 25000)) phase = "rough";
-    if (phase) act = actText(giver, receiver, pen, phase);
-    // the body: the receiver's script says it; if the receiver has no Playmates, the giver's script does
-    let body = "", bodyNote = "";
-    const bodyMine = iTake || (iGive && !otherHasPM);
-    if (bodyMine && due(fuckNext, "in:" + k, fuckGap())) {
-      const R = charOf(receiver), key = R ? bodyKey(R, pen, iTake) : "";
-      if (key) body = line(key, receiver, { t: giver, hole: pen.hole });
-      bodyNote = key;
-    } else if (iGive && !act && due(fuckNext, "out:" + k, fuckGap())) {
-      body = line(pen.strap ? "fuckout_strap" : "fuckout_cock", me(), { t: receiver, hole: pen.hole }); bodyNote = "giver line";
-    }
-    if (iTake) { addArousal(pen.rough ? 4 : 3); if (hasPenis(P()) && !chastity(P()).cage && Math.random() < 0.3) leakMess("cum", ["thighs"], 0.3); }
-    else if (iGive) addArousal(2);
-    const text = [act, body].filter(Boolean).join(" ");
-    if (!text) return "penetration " + pen.hole + " by " + pen.tool + ": no line (cooldown " + Math.max(0, Math.round(((fuckNext["in:" + k] || 0) - now()) / 1000)) + "s)";
-    say(text, { ambient: !act || phase === "rough" });
-    return "penetration " + pen.hole + " by " + pen.tool + (act ? ", act " + phase : "") + (body ? ", body " + bodyNote : "");
-  }
-  function onActivity(data) {
-    const f = activityFacts(data); if (!f.name) return;
-    let what = "ignored";
-    try { what = onActivityBody(f) || "ignored"; } catch (e) { what = "ERROR: " + String((e && e.message) || e).slice(0, 60); oops("activity", e); }
-    traceAdd(f, what);
-  }
-  // returns a short "what I did" string for /pm trace. Keep that when adding actions.
-  function onActivityBody(f) {
-    const pen = penOf(f);
-    if (f.src === me() && f.tgt && f.tgt !== me()) {
-      if (!pen) return "mine, not penetration";
-      lastOut = Object.assign({ target: f.tgt, at: now() }, pen);
-      return "I give: " + penLines(me(), f.tgt, pen);
-    }
-    if (f.tgt !== me()) return pen ? "not me (" + pen.tool + " in " + pen.hole + ")" : "not me";
-    if (!f.src || f.src === me()) return "on myself";
-    let what = "";
-    if (pen) {
-      lastIn.set(f.src, Object.assign({ at: now() }, pen));
-      gapeUse(pen.hole, pen.tool === "cock" ? Number(S.cockSize) || 4 : pen.size || 3);
-      what = "I take: " + penLines(f.src, me(), pen);
-    }
-    if (f.grp === "ItemVulva" && /Lick|Kiss|Suck|Tongue/.test(f.name)) { mouthOnMe.set(f.src, now()); what = what || "mouth on my pussy (noted for squirting)"; }
-    // milking by mouth
-    if ((f.grp === "ItemNipples" || f.grp === "ItemBreast") && /Suck|Lick|Nibble|Milk/.test(f.name) && ST.breast.milk > 10 && S.allowMilking && allowed(f.src)) {
-      const took = Math.min(ST.breast.milk, rnd(30, 90));
-      ST.breast.milk -= took; ST.stats.milked += took; ST.stats.milkedTimes++; partnerHit(f.src, "drank from you"); say(line("milked", me(), { t: f.src })); save(); bridgeNudge();
-      what = "milked " + Math.round(took) + " mL";
-    }
-    return what || "no Playmates action for this";
+    bridgeNudge();
   }
 
-  // ── MY climax ──
-  function pentUpX() { if (!S.pentUp || !ST.lastClimax) return 1; const h = (now() - ST.lastClimax) / HOUR; return clamp(1 + h / 24, 1, 3) * (chastity(P()).cage ? 1.25 : 1); }
-  function onMyClimax() {
-    if (!S.on) return;
-    const C = P(), c = chastity(C), ruined = !!W.ActivityOrgasmRuined;
-    ST.stats.orgasms++; if (ruined) ST.stats.ruined++;
-    const out = lastOut && now() - lastOut.at < 90000 && charOf(lastOut.target) ? lastOut : null;
-    const strapCum = out && out.strap && out.cum;
-    const fk = fuckedNow();
-    // penis (or a cum-capable strap-on in someone)
-    if ((hasPenis(C) && !c.cage) || strapCum) {
-      const ml = Math.round((strapCum ? out.ml : Number(S.loadMl) || 120) * (strapCum ? 1 : pentUpX()) * (ruined ? 0.3 : 1));
-      if (out && out.cum) {
-        let mode = nextFinish ? "on" : S.finish === "random" ? (Math.random() < 0.5 ? "in" : "on") : S.finish === "outside" ? "on" : "in";
-        const area = (nextFinish && nextFinish.area) || ({ stomach: "face", vulva: "tummy", butt: "back" })[out.hole] || "tummy";
-        nextFinish = null;
-        ST.stats.loadsGiven++; ST.stats.mlGiven += ml;
-        partnerHit(out.target, mode === "in" ? "you came in their " + holeWord(out.hole) : "you came on them");
-        statLog("You came " + (mode === "in" ? "in " + nameOf(out.target) + "'s " + holeWord(out.hole) : "on " + nameOf(out.target)) + ", " + amountSay(ml));
-        if (peers.has(out.target)) send("load", { hole: out.hole, ml, kind: out.kind || "cum", mode, areas: [area], strap: !!out.strap, potent: out.potent !== false, name: nameOfC(C) }, out.target);   // they narrate the result
-        else say(line(mode === "in" ? (out.strap ? "cum_in_strap" : "cum_in") : "cum_on", me(), { t: out.target, hole: out.hole, ml, area: areaWord(area) }));
-      } else if (hasPenis(C)) { say(line(ruined ? "cum_ruined" : fk ? "cum_fucked_free" : plugged(C, "butt") ? "cum_self_plug" : "cum_self", me(), { t: fk, plug: plugLabel(C, "butt") })); leakMess("cum", ["tummy", "thighs"], clamp(ml / 150, 0.6, 2)); }
-    } else if (hasPenis(C) && c.cage) { say(line(fk ? "cum_fucked_cage" : plugged(C, "butt") ? "cum_cage_plug" : "cum_cage", me(), { t: fk, plug: plugLabel(C, "butt") })); leakMess("cum", ["thighs"], 0.6); }
-    // pussy
-    if (hasVagina(C) && S.squirt && !ruined) {
-      const mouth = [...mouthOnMe.entries()].find(([mn, at]) => now() - at < 60000 && charOf(mn));
-      ST.stats.squirts++;
-      if (mouth && !c.belt) {
-        ST.stats.squirtFaces++; partnerHit(mouth[0], "you squirted in their face");
-        if (peers.has(mouth[0])) send("splash", { areas: ["face"], kind: "cum", ml: S.squirtMl, name: nameOfC(C) }, mouth[0]);
-        say(line("squirt_face", me(), { t: mouth[0] }));
-      } else { say(line(c.belt ? "squirt_belt" : plugged(C, "vulva") ? "squirt_plug" : fk ? "squirt_fucked" : "squirt", me(), { t: fk, plug: plugLabel(C, "vulva") })); leakMess("cum", ["thighs"], clamp((Number(S.squirtMl) || 60) / 80, 0.5, 1.5)); }
-    }
-    if (!ST.log.length || now() - ST.log[ST.log.length - 1][0] > 5000) statLog(ruined ? "Your orgasm was ruined" : "You came" + (fk ? " while " + nameOf(fk) + " was inside you" : ""));
-    ST.lastClimax = now();
-    save();
-  }
-  const areaWord = (a) => ({ face: "face", forehead: "forehead", chest: "chest", tummy: "belly", hair: "hair", thighs: "thighs", back: "back" })[a] || a;
-
-  // ── SOMEONE ELSE's climax ──
-  function onOtherClimax(mn) {
-    const pin = lastIn.get(mn);
-    if (!pin || now() - pin.at > 90000 || !pin.cum || !charOf(mn)) return;
-    // if they run Playmates, wait for their "load" message; otherwise we work it out ourselves
-    clearTimeout(pendingInfer.get(mn));
-    pendingInfer.set(mn, setTimeout(() => {
-      pendingInfer.delete(mn);
-      const ml = pin.strap ? pin.ml : Number(S.loadMl) || 120;
-      handleLoad(mn, { hole: pin.hole, ml, kind: pin.kind || "cum", mode: "in", areas: [], strap: pin.strap, potent: pin.potent !== false }, true);
-    }, peers.has(mn) ? 4000 : 1200));
-  }
-  const rateAt = new Map();
-  const rateOk = (from, type, ms) => { const k = type + ":" + from, t = now(); if (t - (rateAt.get(k) || 0) < ms) return false; rateAt.set(k, t); return true; };
-  const TOY_ACTS_OK = /^(?:inflate|deflate|squirt|buzz|thrust|pump|leak|climax)$/;
-  const cleanToys = (a) => (Array.isArray(a) ? a : []).slice(0, 12).filter((t) => t && typeof t === "object").map((t) => ({
-    key: String(t.key || "").slice(0, 40), label: String(t.label || "").slice(0, 40),
-    acts: (Array.isArray(t.acts) ? t.acts : []).map(String).filter((x) => TOY_ACTS_OK.test(x)).slice(0, 8) }));
-  const cleanAreas = (a) => (Array.isArray(a) ? a : []).filter((x) => typeof x === "string").map((x) => x.slice(0, 16)).slice(0, 4);
-  function handleLoad(from, m, inferred) {
-    clearTimeout(pendingInfer.get(from)); pendingInfer.delete(from);
-    if (!S.on) return;
-    if (!rateOk(from, "load", 1500)) return;   // nobody cums that fast; stops message floods
-    const maxMl = Math.max(10, Number(S.maxLoadMl) || 5000);
-    const hole = HOLES.includes(m.hole) ? m.hole : "stomach", ml = clamp(Number(m.ml) || 100, 1, maxMl), kind = typeof m.kind === "string" ? m.kind.slice(0, 12) : "cum";
-    const ok = allowed(from);
-    let mode = m.mode === "on" ? "on" : "in";
-    if (mode === "in" && (!ok || !S.allowInside)) mode = "on";
-    if (mode === "on" && (!ok || !S.allowOn)) {
-      // not allowed at all: they still came, we just don't change your body
-      say(line(m.strap ? "cum_in_strap" : "cum_in", from, { t: me(), hole, ml }).replace(/inside|deep into|into/, "into"), { private: true });
-      return;
-    }
-    partnerHit(from, mode === "in" ? "came in your " + holeWord(hole) : "came on you");
-    statLog(nameOf(from) + (mode === "in" ? " came in your " + holeWord(hole) + ", " + amountSay(ml) : " came on you") + (m.strap ? " (strap-on)" : "") + (inferred ? "" : ""));
-    if (mode === "in") {
-      say(line(m.strap ? "cum_in_strap" : "cum_in", from, { t: me(), hole, ml }));
-      receiveInside(hole, ml, from, kind, { quiet: true, potent: m.potent !== false && (!m.strap || m.potent), sireName: nameOf(from) });
-    } else {
-      const areas = cleanAreas(m.areas).length ? cleanAreas(m.areas) : ["tummy"];
-      say(line("cum_on", from, { t: me(), area: areaWord(areas[0]) }));
-      receiveOn(areas, ml, kind);
-    }
-    if (inferred) log("inferred load from", from);
-  }
-
-  // ── messages from other Playmates ──
-  function onMsg(m) {
-    const from = m.from; if (!from || from === me()) return;
-    const p = peers.get(from) || {};
-    p.at = now(); p.name = nameOf(from); peers.set(from, p);
-    switch (m.t) {
-      case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg,
-          ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
-          sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "" }); anaCache.delete(from); if (m.ask) helloSoon(true); refreshPage(); break;
-      case "load": handleLoad(from, m, false); break;
-      case "splash": if (allowed(from) && S.allowOn && rateOk(from, "splash", 1500)) { const ar = cleanAreas(m.areas); receiveOn(ar.length ? ar : ["face"], clamp(Number(m.ml) || 100, 1, Math.max(10, Number(S.maxLoadMl) || 5000)), typeof m.kind === "string" ? m.kind.slice(0, 12) : "cum"); } break;
-      case "wash": {
-        if (!rateOk(from, "wash", 3000)) break;
-        if (!S.allowWash || !allowed(from)) { send("toyNo", { why: "wash" }, from); local(nameOf(from) + " tried to wash you (not allowed by your settings)."); break; }
-        washBody(m.mode === "rinse" ? "rinse" : "wash", from); break;
-      }
-      case "toy": {
-        if (!rateOk(from, "toy", 1000)) break;
-        const ty = myToys().find((x) => x.key === m.key) || myToys().find((x) => toyActs(x).includes(m.act));
-        if (!ty) { send("toyNo", { why: "none" }, from); break; }
-        if (!S.allowToys || !(allowed(from) || from === ty.crafter)) { send("toyNo", { why: "consent" }, from); local(nameOf(from) + " tried to use your " + ty.label + " (not allowed by your settings)."); break; }
-        if (!toyAct(ty, String(m.act), from)) send("toyNo", { why: "cant" }, from);
-        break;
-      }
-      case "toyNo": local("Couldn't: " + ({ none: "they have no toy that does that", consent: "their settings don't allow you", cant: "the toy can't do that right now", wash: "their settings don't let you wash them" })[m.why] || "no"); break;
-    }
-  }
-  let helloT = null, lastHello = 0;
-  function helloSoon(force) {
-    clearTimeout(helloT);
-    helloT = setTimeout(() => hello(false), force ? 300 + Math.random() * 1200 : 2500);
-  }
-  function hello(ask) {
-    if (!inRoom() || !S.on) return;
-    lastHello = now();
-    send("hello", { ver: VERSION, ask: !!ask, stage: ourBellyStage(), cups: ourCups(), preg: !!ST.preg && pregStage() >= 1,
-      ana: { o: S.anatomy || "auto", b: S.breasts || "auto" }, sum: S.shareStats ? statSummary() : null,
-      toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) })) });
-  }
-
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  WASHING: the stains BnB leaves on you
-  //  • The game's own "Splatters" item, which BnB's Companion puts in the first free slot of Mask / FaceMarkings /
-  //    BodyMarkings (extension/src/marks.js SPLAT_GROUPS), and its "BodyWritings" in BodyMarkings / ClothAccessory.
-  //    These are real worn items: we take them off and send your appearance once. Locked ones are left alone, like BnB does.
-  //  • The Companion's own drawn messes (extension/src/messes.js) live inside the Companion. It has no public wash, only
-  //    the bot's ?wash. Order we try: FarmhandCompanion.wash() if a future Companion adds one; then bnbLocalWash() (hands
-  //    the Companion's own hook the bot's hidden "mark" {wash} locally, so the goo comes off at once; setting washBnb);
-  //    last, empty its saved copy ("farmhand-messes@<member number>" in localStorage) so they're gone after a reload.
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const SPLAT_GROUPS = ["Mask", "FaceMarkings", "BodyMarkings"], WRITE_GROUPS = ["BodyMarkings", "ClothAccessory"];
-  const STAIN_SLOT = /^(?:Mask|FaceMarkings\w*|BodyMarkings\w*|Fluids)$/;           // where the game (and mods) keep marks on skin
-  const STAIN_NAME = /splatter|semen|\bcum|fluid|drip|goo\b|slime|mess|sticky/i;
-  const MESS_KEY = "farmhand-messes";
-  function stainItems(C, ink) {
-    return ((C && C.Appearance) || []).filter((it) => {
-      const g = it && it.Asset && it.Asset.Group && it.Asset.Group.Name; if (!g) return false;
-      const nm = String(it.Asset.Name || "") + " " + String(it.Asset.Description || "");
-      return (it.Asset.Name === "Splatters" && SPLAT_GROUPS.includes(g)) || (STAIN_SLOT.test(g) && STAIN_NAME.test(nm)) || (ink && it.Asset.Name === "BodyWritings" && WRITE_GROUPS.includes(g));
-    });
-  }
-  const lockedItem = (it) => !!(it && it.Property && it.Property.LockedBy);
-  const messKeys = () => [MESS_KEY + "@" + me(), MESS_KEY];   // this account's, and the old shared name from before BnB's Nov 24 update
-  const messLen = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v.length : 0; } catch (e) { return 0; } };
-  function drawnMessCount() { return messKeys().reduce((a, k) => a + messLen(k), 0); }
-  const BNB_BOT = 260239, FARM_MSG = "FarmhandMsg";
-  function bnbLocalWash(rinse) {
-    if (!S.washBnb || !companionHere() || typeof W.ChatRoomMessage !== "function") return false;
-    try { W.ChatRoomMessage({ Type: "Hidden", Content: FARM_MSG, Sender: BNB_BOT, Dictionary: rinse ? { type: "mark", rinse: true } : { type: "mark", wash: true } }); return true; }
-    catch (e) { oops("BnB wash", e); return false; }
-  }
-  function washCompanionMesses(rinse) {
-    try { const F = W.FarmhandCompanion; if (F && typeof F[rinse ? "rinse" : "wash"] === "function") { F[rinse ? "rinse" : "wash"](); return "live"; } } catch (e) { /* below */ }
-    if (bnbLocalWash(rinse)) return "bnb";
-    if (rinse) return "";   // a rinse leaves the drawn ones be: there's no live way to take just some
+  // src/parts/11-bridge.js
+  var bridge = { real: null, stage: -1, cups: -1, ass: -1, warned: false };
+  var STUB = { active: () => false, dose: () => null, nipples: () => 0, hard: () => null, keyholders: () => [], doses: () => [], who: () => null };
+  var realDispensary = () => !!(bridge.real && !bridge.real.__mahShim && (bridge.real.version || typeof bridge.real.seedBelly === "function"));
+  var companionHere = () => {
     try {
-      if (!drawnMessCount()) return "";
-      for (const k of messKeys()) if (messLen(k)) localStorage.setItem(k, "[]");
-      return "saved";
-    } catch (e) { return ""; }
-  }
-  // mode: "wash" (everything) or "rinse" (one splatter). by: who did it (0 or me = yourself). Returns what came off.
-  function washBody(mode, by) {
-    const C = P(); if (!C) return null;
-    const rinse = mode === "rinse";
-    const freeBefore = stainItems(C, S.washInk && !rinse).filter((it) => !lockedItem(it)).length, drawnBefore = drawnMessCount();
-    const drawn = S.washMesses ? washCompanionMesses(rinse) : "";
-    const all = stainItems(C, S.washInk && !rinse), stuck = all.filter(lockedItem);
-    let off = all.filter((it) => !lockedItem(it));
-    // BnB's own wash already took its splatters off (a rinse takes one): count those, don't take another on top of a rinse
-    let removed = drawn === "bnb" ? Math.max(0, freeBefore - off.length) : 0;
-    if (rinse) off = removed ? [] : off.filter((it) => it.Asset.Name === "Splatters").slice(0, 1);
-    for (const it of off) {
-      try { if (typeof W.InventoryRemove === "function") { W.InventoryRemove(C, it.Asset.Group.Name, false); removed++; } } catch (e) { warn("wash:", e); }
+      return !!(W.FarmhandCompanion && W.FarmhandCompanion.version) || !!W.__farmhandCompanion;
+    } catch (e) {
+      return false;
     }
-    if (removed) {
-      try {
-        if (inRoom() && typeof W.ChatRoomCharacterUpdate === "function") W.ChatRoomCharacterUpdate(C);
-        else if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C);
-      } catch (e) { warn("wash update:", e); }
+  };
+  function realStage() {
+    try {
+      return bridge.real && typeof bridge.real.seedBelly === "function" ? Number(bridge.real.seedBelly()) || 0 : 0;
+    } catch (e) {
+      return 0;
     }
-    const someone = by && by !== me();
-    const drawnGone = drawn === "bnb" ? Math.max(0, drawnBefore - drawnMessCount()) : 0;
-    if (removed || drawn) { ST.stats.washes++; if (someone) { ST.stats.washedBy++; partnerHit(by, "washed you"); } statLog((someone ? nameOf(by) + " washed you" : rinse ? "You rinsed off" : "You washed up")); save(); }
-    if (removed || drawn) say(line((rinse ? "rinse" : "wash") + (someone ? "_by" : "_self"), me(), { t: someone ? by : 0 }));
-    const notes = [];
-    if (removed) notes.push(removed + " game splatter" + (removed > 1 ? "s" : "") + " washed off");
-    if (stuck.length) notes.push(stuck.length + " locked one" + (stuck.length > 1 ? "s" : "") + " left on (" + stuck.map((it) => it.Asset.Group.Name).join(", ") + ")");
-    if (drawn === "saved") notes.push("the Companion's drawn messes are cleared from its save and vanish on your next reload (the Companion has no live wash; BnB's ?wash at the farm clears them now)");
-    if (drawn === "live") notes.push("the Companion's drawn messes washed off");
-    if (drawn === "bnb") notes.push(rinse ? "BnB rinsed one drawn mess off" : "BnB's drawn messes washed off" + (drawnGone ? " (" + drawnGone + ")" : ""));
-    if (!notes.length) notes.push(rinse ? "nothing to rinse off" : "you're already clean" + (S.washInk ? "" : " (body writing is kept: turn on \"Wash off body writing\" to remove it)"));
-    local((someone ? nameOf(by) + " washed you: " : rinse ? "Rinse: " : "Wash: ") + notes.join("; ") + ".");
-    refreshPage();
-    return { removed, stuck: stuck.length, drawn };
   }
-  function washHtml() {
-    const C = P(), sp = stainItems(C, false), ink = stainItems(C, true).filter((it) => it.Asset.Name === "BodyWritings");
-    const list = (a) => a.map((it) => esc(it.Asset.Group.Name) + (lockedItem(it) ? " (locked)" : "")).join(", ") || "none";
-    return `<div class="pm-card"><h3>Stains on you now</h3>
-      <div class="pm-row"><div class="pm-l"><b>Game splatters</b><small>The game's "Splatters" item BnB puts on you: ${list(sp)}</small></div><span>${sp.length}</span></div>
-      <div class="pm-row"><div class="pm-l"><b>Body writing</b><small>BnB's "BodyWritings": ${list(ink)}</small></div><span>${ink.length}</span></div>
-      <div class="pm-row"><div class="pm-l"><b>Companion's drawn messes</b><small>Drawn by the Companion. ${S.washBnb ? "Wash runs BnB's own wash, so they come off right away." : "Wash clears the save; they leave on the next reload (turn on \"Use BnB's own wash\" to take them off at once)."}</small></div><span>${drawnMessCount()}</span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="pm-b" data-do="wash">Wash everything off</button><button class="pm-b" data-do="rinse">Rinse (one splatter)</button></div></div>`;
+  function realGrow() {
+    try {
+      const g = bridge.real && typeof bridge.real.grow === "function" ? bridge.real.grow() : null;
+      return g && typeof g === "object" ? g : {};
+    } catch (e) {
+      return {};
+    }
   }
-
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  THE BnB BRIDGE: a getter on window.FarmhandDispensary
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const bridge = { real: null, stage: -1, cups: -1, ass: -1, warned: false };
-  const STUB = { active: () => false, dose: () => null, nipples: () => 0, hard: () => null, keyholders: () => [], doses: () => [], who: () => null };
-  const realDispensary = () => !!(bridge.real && !bridge.real.__mahShim && (bridge.real.version || typeof bridge.real.seedBelly === "function"));
-  const companionHere = () => { try { return !!(W.FarmhandCompanion && W.FarmhandCompanion.version) || !!W.__farmhandCompanion; } catch (e) { return false; } };
-  function realStage() { try { return bridge.real && typeof bridge.real.seedBelly === "function" ? Number(bridge.real.seedBelly()) || 0 : 0; } catch (e) { return 0; } }
-  function realGrow() { try { const g = bridge.real && typeof bridge.real.grow === "function" ? bridge.real.grow() : null; return g && typeof g === "object" ? g : {}; } catch (e) { return {}; } }
-  const bridgeStageOut = () => { const r = realStage(), m = ourBellyStage(); return clamp(S.bridgeStack === "add" ? r + m : Math.max(r, m), 0, 4); };
-  const bridgeGrowOut = () => { const g = realGrow(); return Object.assign({ cup: 0, ass: 0, cock: 0, balls: 0 }, g, { cup: (Number(g.cup) || 0) + ourCups(), ass: (Number(g.ass) || 0) + ourAssStep() }); };
-  // The slot holds a Proxy, not a copy: everything except seedBelly() and grow() is read live from the real Dispensary
-  // (or a small stand-in), so new Dispensary methods work untouched. The proxy target is an empty object on purpose:
-  // a frozen real Dispensary would otherwise make the proxy break JS's own rules the moment we override a method.
-  let bridgeProxy = null;
+  var bridgeStageOut = () => {
+    const r = realStage(), m = ourBellyStage();
+    return clamp(S.bridgeStack === "add" ? r + m : Math.max(r, m), 0, 4);
+  };
+  var bridgeGrowOut = () => {
+    const g = realGrow();
+    return Object.assign({ cup: 0, ass: 0, cock: 0, balls: 0 }, g, { cup: (Number(g.cup) || 0) + ourCups(), ass: (Number(g.ass) || 0) + ourAssStep() });
+  };
+  var bridgeProxy = null;
   function makeBridgeProxy() {
     const src = () => bridge.real || STUB, mine = { seedBelly: bridgeStageOut, grow: bridgeGrowOut };
     const own = (k) => Object.prototype.hasOwnProperty.call(mine, k);
@@ -1315,51 +1303,413 @@
         const s = src(), v = s[k];
         return typeof v === "function" ? v.bind(s) : v;
       },
-      has(_, k) { return k === "__bnbpm" || own(k) || k in src(); },
-      set(_, k, v) { try { src()[k] = v; } catch (e) { /* frozen: ignore */ } return true; },
-      ownKeys() { return Array.from(new Set(Reflect.ownKeys(src()).concat(Object.keys(mine)))); },
+      has(_, k) {
+        return k === "__bnbpm" || own(k) || k in src();
+      },
+      set(_, k, v) {
+        try {
+          src()[k] = v;
+        } catch (e) {
+        }
+        return true;
+      },
+      ownKeys() {
+        return Array.from(new Set(Reflect.ownKeys(src()).concat(Object.keys(mine))));
+      },
       getOwnPropertyDescriptor(_, k) {
         if (own(k)) return { value: mine[k], enumerable: true, configurable: true, writable: true };
         const d = Reflect.getOwnPropertyDescriptor(src(), k);
-        return d ? { value: src()[k], enumerable: !!d.enumerable, configurable: true, writable: true } : undefined;
-      },
+        return d ? { value: src()[k], enumerable: !!d.enumerable, configurable: true, writable: true } : void 0;
+      }
     });
   }
   function mergedDispensary() {
-    if (!S.on || !S.companionFeed) return bridge.real || undefined;
+    if (!S.on || !S.companionFeed) return bridge.real || void 0;
     return bridgeProxy || (bridgeProxy = makeBridgeProxy());
   }
   function bridgeInstall() {
     const d = Object.getOwnPropertyDescriptor(W, "FarmhandDispensary");
     if (d && d.get && d.get.__bnbpm) return true;
-    let cur; try { cur = d ? (d.get ? d.get.call(W) : d.value) : undefined; } catch (e) { cur = undefined; }
-    if (cur && !cur.__bnbpm) bridge.real = cur.__mahWrapOf || (cur.__mahShim ? null : cur);   // (your old Master Addon's stand-in is dropped)
-    const get = function () { return mergedDispensary(); };
+    let cur;
+    try {
+      cur = d ? d.get ? d.get.call(W) : d.value : void 0;
+    } catch (e) {
+      cur = void 0;
+    }
+    if (cur && !cur.__bnbpm) bridge.real = cur.__mahWrapOf || (cur.__mahShim ? null : cur);
+    const get = function() {
+      return mergedDispensary();
+    };
     get.__bnbpm = true;
     try {
-      Object.defineProperty(W, "FarmhandDispensary", { configurable: true, enumerable: true, get,
-        set(v) { if (v && v.__bnbpm) return; bridge.real = v ? (v.__mahWrapOf || (v.__mahShim ? bridge.real : v)) : null; bridgeNudge(); } });
+      Object.defineProperty(W, "FarmhandDispensary", {
+        configurable: true,
+        enumerable: true,
+        get,
+        set(v) {
+          if (v && v.__bnbpm) return;
+          bridge.real = v ? v.__mahWrapOf || (v.__mahShim ? bridge.real : v) : null;
+          bridgeNudge();
+        }
+      });
       bridge.warned = false;
       return true;
-    } catch (e) { if (!bridge.warned) { bridge.warned = true; warn("bridge: can't take the FarmhandDispensary slot (something locked it):", e); } return false; }
+    } catch (e) {
+      if (!bridge.warned) {
+        bridge.warned = true;
+        warn("bridge: can't take the FarmhandDispensary slot (something locked it):", e);
+      }
+      return false;
+    }
   }
   function bridgeNudge() {
-    try { W.dispatchEvent(new CustomEvent("farmhand-dispensary", { detail: { type: "seed" } })); W.dispatchEvent(new CustomEvent("farmhand-dispensary", { detail: { type: "grow" } })); } catch (e) { /* fine */ }
+    try {
+      W.dispatchEvent(new CustomEvent("farmhand-dispensary", { detail: { type: "seed" } }));
+      W.dispatchEvent(new CustomEvent("farmhand-dispensary", { detail: { type: "grow" } }));
+    } catch (e) {
+    }
   }
   function bridgeTick() {
-    bridgeInstall();   // re-takes the slot if something replaced it
+    bridgeInstall();
     const s = ourBellyStage(), c = ourCups(), a = ourAssStep();
-    if (s !== bridge.stage || c !== bridge.cups || a !== bridge.ass) { bridge.stage = s; bridge.cups = c; bridge.ass = a; bridgeNudge(); helloSoon(); }
+    if (s !== bridge.stage || c !== bridge.cups || a !== bridge.ass) {
+      bridge.stage = s;
+      bridge.cups = c;
+      bridge.ass = a;
+      bridgeNudge();
+      helloSoon();
+    }
   }
 
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  HOOKS (through the mod SDK BnB already loaded, so we join instead of double-patching)
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  let sdk = null;
+  // src/parts/07-receiving.js
+  function receiveInside(hole, ml, sire, kind, o) {
+    o = o || {};
+    hole = HOLES.includes(hole) ? hole : "stomach";
+    ml = clamp(Number(ml) || 0, 1, 4e4);
+    const cap = bellyCap(), before = liquidTotal() + airTotal();
+    addToHole(hole, ml, sire || 0, kind);
+    if (kind === "cum" || !kind) {
+      ST.stats.loadsIn++;
+      ST.stats.mlTaken += ml;
+    }
+    if (hole === "stomach") ST.stats.swallowed += ml;
+    if (!o.quiet) say(line("filled", me(), { hole, ml }), { ambient: true });
+    const after = liquidTotal() + airTotal();
+    if (after > cap * 1.25 && hole !== "stomach") {
+      if (plugged(P(), hole)) {
+        say(line("overfill_plug", me(), { hole }));
+        ST.stats.overfills++;
+      } else {
+        const spill = Math.min(ST.belly[hole].ml, after - cap * 1.25);
+        scaleHole(hole, ST.belly[hole].ml - spill);
+        say(line("overfill_spill", me(), { hole }));
+        leakMess(MESS_KIND(kind), ["thighs"], clamp(spill / 400, 0.6, 3));
+      }
+    } else if (hole === "stomach" && after > cap * 1.6) scaleHole("stomach", Math.max(0, ST.belly.stomach.ml - (after - cap * 1.6)));
+    else if (after > cap && before <= cap) ST.stats.overfills++;
+    stageLine();
+    leakSoon(hole);
+    if (hole === "vulva" && o.potent !== false && (kind === "cum" || o.potent)) tryConceive(sire, o.sireName);
+    save();
+    bridgeNudge();
+    helloSoon();
+  }
+  function receiveOn(areas, ml, kind) {
+    ST.stats.loadsOn++;
+    ST.stats.mlOn += Number(ml) || 0;
+    for (const a of areas && areas.length ? areas : ["chest"]) ST.stats.byArea[a] = (ST.stats.byArea[a] || 0) + 1;
+    leakMess(MESS_KIND(kind || "cum"), areas && areas.length ? areas : ["chest"], clamp((ml || 100) / 150, 0.6, 3));
+    save();
+  }
+  function tryConceive(sire, sireName) {
+    if (!S.allowBreed || !S.fertile || S.contraception || ST.preg || !hasVagina(P())) return;
+    if (sire && sire !== me() && !allowed(sire)) return;
+    if (Math.random() * 100 >= clamp(Number(S.conceiveChance) || 0, 0, 100)) return;
+    const n = 1 + Math.floor(Math.random() * clamp(Number(S.litterMax) || 1, 1, 6));
+    ST.preg = { sire: sire || 0, sireName: sireName || (sire ? nameOf(sire) : "unknown"), at: now(), due: now() + clamp(Number(S.pregDays) || 3, 0.05, 60) * DAY, n };
+    ST.stats.bred++;
+    statLog("Bred by " + (ST.preg.sireName || "someone") + (n > 1 ? " (" + n + ")" : ""));
+    say(line("conceive", me()), { private: true });
+    log("conceived", ST.preg);
+  }
+  var lastStage = -1;
+  var lastPregStage = -1;
+  function stageLine() {
+    const f = fillStage();
+    if (f > lastStage && lastStage >= 0 && f >= 1) say(line("full" + f, me()), { ambient: f < 3 });
+    lastStage = f;
+  }
+  function setLastPregStage(v) {
+    lastPregStage = v;
+  }
+  function setLastStage(v) {
+    lastStage = v;
+  }
+
+  // src/parts/06-toys.js
+  var TOY_WORDS = {
+    inflate: /inflat|expand|swell|balloon|pump(?:s|ing)? up|grow(?:s|ing)? inside/,
+    squirt: /squirt|(?<!auto )inject(?!or)|spray|ejaculat|flood|cum(?:s|ming)? inside|pump(?:s|ing)? (?:cum|milk|slime|water|honey)|fill(?:s|ing)? (?:you|her|him|them)/,
+    vibe: /vibrat|buzz|\bvibe/,
+    thrust: /thrust|\bmov(?:e|es|ing)\b|wriggl|squirm|piston|fuck(?:ing)? machine|grind|writh/,
+    arouse: /aphrodis|arous|tease|teasing|edging/,
+    pump: /milker|milking|breast pump|nipple pump|suction|suck(?:s|ing)? (?:milk|nipples?)/,
+    lactate: /lactat|let ?down|milk ?inducing|hucow/,
+    breed: /breed|impregnat|fertil|virile|potent/,
+    auto: /\bauto\b(?! ?inject)|automatic|random|possessed|timer|on its own|by itself/,
+    leak: /leaky|leaking|\bleaks?\b|drool|dribbl|ooz(?:e|es|ing)|dripping|\bdrips\b/,
+    // bare "drip" is Dispensary gear (an IV drip), not a leak
+    climax: /forced orgasm|force orgasm|forces? (?:an? )?(?:orgasm|climax)|makes? (?:you|her|him|them) (?:cum|climax)|orgasm trigger/
+  };
+  var KIND_WORDS = [["milk", /\bmilk/], ["slime", /\bslime|\bgoo(?:ey|y)?\b|\booze\b|\booz(?:es|ing)\b/], ["honey", /\bhoney|\bsyrup/], ["water", /\bwater|\benema/], ["piss", /\bpiss|\bpee(?:s|ing)?\b|\burine\b/], ["cum", /\bcum|\bseed|\bsemen|\bspunk|\bloads?\b/]];
+  var kindOf = (t) => {
+    for (const [k, re] of KIND_WORDS) if (re.test(t)) return k;
+    return "cum";
+  };
+  var powerOf = (t) => /\b(?:brutal|cruel|max|maximum|extreme|relentless)\b/.test(t) ? 3 : /\b(?:strong|hard|rough|intense)\b/.test(t) ? 2 : 1;
+  var HOLE_OF_GROUP = { ItemVulva: "vulva", ItemButt: "butt", ItemMouth: "stomach", ItemMouth2: "stomach", ItemMouth3: "stomach", ItemNipples: "breast", ItemBreast: "breast", ItemPelvis: "vulva", ItemTorso: "stomach", ItemVulvaPiercings: "vulva" };
+  function toyFromItem(it) {
+    const t = craftText(it);
+    if (!t) return null;
+    const a = {};
+    for (const [k, re] of Object.entries(TOY_WORDS)) if (re.test(t)) a[k] = true;
+    a.leak = TOY_WORDS.leak.test(t.replace(/(?:stop(?:s|ping)?|prevent(?:s|ing)?|no|never|without|won'?t) (?:\w+ ){0,2}leak\w*/g, " "));
+    if (!a.leak) delete a.leak;
+    if (!a.inflate && !a.squirt && !a.vibe && !a.thrust && !a.arouse && !a.pump && !a.lactate && !a.leak && !a.climax) return null;
+    const g = it.Asset.Group.Name;
+    return {
+      key: g,
+      group: g,
+      hole: HOLE_OF_GROUP[g] || "stomach",
+      label: String(it.Craft.Name || it.Asset.Description || it.Asset.Name).slice(0, 40),
+      crafter: Number(it.Craft.MemberNumber) || 0,
+      a,
+      power: powerOf(t),
+      kind: kindOf(t),
+      ml: parseAmount(t, 250),
+      max: parseAmount((/up to ([^|,.]+)/.exec(t) || [])[1], Number(S.bellyCap) || 2e3)
+    };
+  }
+  var toyCache = [];
+  var toyCacheAt = 0;
+  function myToys() {
+    if (now() - toyCacheAt < 3e3) return toyCache;
+    toyCacheAt = now();
+    toyCache = (P() && P().Appearance || []).filter((it) => it && it.Craft && it.Asset && it.Asset.Group).map(toyFromItem).filter(Boolean);
+    return toyCache;
+  }
+  var toysLactate = () => myToys().some((t) => t.a.lactate);
+  var toyActs = (t) => [t.a.inflate && "inflate", t.a.inflate && "deflate", t.a.squirt && "squirt", t.a.vibe && "buzz", t.a.thrust && "thrust", t.a.pump && "pump", t.a.leak && "leak", t.a.climax && "climax"].filter(Boolean);
+  function toyAct(t, act, by) {
+    if (!t || !S.on) return false;
+    const byName = by && by !== me() ? nameOf(by) : "";
+    const tail = byName ? line("toy_by", me(), { by: byName }) : "";
+    const X = { toy: t.label };
+    switch (act) {
+      case "inflate": {
+        if (!S.allowInflate || !t.a.inflate) return false;
+        const cur = ST.belly.air[t.key] || 0, step = Math.max(100, Math.round(t.ml * (0.6 + 0.4 * t.power)));
+        if (cur >= t.max) {
+          local("Your " + t.label + " is already pumped as far as it goes.");
+          return false;
+        }
+        ST.belly.air[t.key] = Math.min(t.max, cur + step);
+        say(line("toy_inflate", me(), X) + tail);
+        addArousal(4 * t.power);
+        break;
+      }
+      case "deflate": {
+        if (!t.a.inflate || !ST.belly.air[t.key]) return false;
+        ST.belly.air[t.key] = Math.max(0, ST.belly.air[t.key] - Math.max(100, t.ml));
+        if (!ST.belly.air[t.key]) delete ST.belly.air[t.key];
+        say(line("toy_deflate", me(), X) + tail);
+        break;
+      }
+      case "squirt": {
+        if (!t.a.squirt) return false;
+        if (t.hole === "breast") {
+          ST.breast.milk += t.ml;
+          say(line("toy_squirt", me(), Object.assign(X, { ml: t.ml, kind: t.kind })) + tail);
+          break;
+        }
+        receiveInside(t.hole, t.ml, t.a.breed ? t.crafter || by || 0 : 0, t.kind, { quiet: true, potent: !!t.a.breed, sireName: t.a.breed ? nameOf(t.crafter) || "the toy" : "" });
+        say(line("toy_squirt", me(), Object.assign(X, { ml: t.ml, kind: t.kind })) + tail);
+        addArousal(6 * t.power);
+        break;
+      }
+      case "leak": {
+        if (!t.a.leak) return false;
+        say(line("toy_leak", me(), Object.assign(X, { kind: t.kind })) + tail, { ambient: !by });
+        leakMess(MESS_KIND(t.kind), ["thighs"], clamp(0.5 * t.power, 0.5, 2));
+        addArousal(2);
+        break;
+      }
+      case "climax": {
+        if (!t.a.climax) return false;
+        say(line("toy_climax", me(), X) + tail);
+        addArousal(100);
+        break;
+      }
+      case "buzz":
+        if (!t.a.vibe && !t.a.arouse) return false;
+        say(line("toy_buzz", me(), X) + tail, { ambient: !by });
+        addArousal(8 * t.power);
+        break;
+      case "thrust":
+        if (!t.a.thrust) return false;
+        say(line("toy_thrust", me(), X) + tail, { ambient: !by });
+        addArousal(12 * t.power);
+        break;
+      case "pump": {
+        if (!t.a.pump) return false;
+        const took = Math.min(ST.breast.milk, 60 * t.power + rnd(0, 60));
+        ST.breast.milk -= took;
+        ST.stats.milked += took;
+        if (!lactating() && Math.random() < 0.15) ST.breast.lactUntil = Math.max(ST.breast.lactUntil, now() + 6 * HOUR);
+        say(line("toy_pump", me(), X) + tail + (took > 5 ? " (" + amountSay(took) + ")" : ""), { ambient: !by });
+        addArousal(3 * t.power);
+        break;
+      }
+      default:
+        return false;
+    }
+    save();
+    bridgeNudge();
+    helloSoon();
+    return true;
+  }
+
+  // src/parts/05-body.js
+  var HOLES = ["vulva", "butt", "stomach"];
+  var STRETCH_RATE = { slow: 0.05, normal: 0.15, fast: 0.4 };
+  var RECOVER = { none: 0, slow: 0.01, normal: 0.04 };
+  var airTotal = () => Object.values(ST.belly.air).reduce((a, b) => a + (Number(b) || 0), 0);
+  var liquidTotal = () => HOLES.reduce((a, h) => a + (ST.belly[h].ml || 0), 0);
+  var bellyCap = () => Math.max(100, Number(S.bellyCap) || 2e3) + (S.stretchOn ? ST.stretch : 0);
+  var bellyFrac = () => (liquidTotal() + airTotal()) / bellyCap();
+  function fillStage() {
+    const f = bellyFrac();
+    return f >= 1 ? 4 : f >= 0.7 ? 3 : f >= 0.4 ? 2 : f >= 0.15 ? 1 : 0;
+  }
+  function pregProgress() {
+    const p = ST.preg;
+    return p ? clamp((now() - p.at) / Math.max(1, p.due - p.at), 0, 1) : 0;
+  }
+  function pregStage() {
+    if (!ST.preg) return 0;
+    const p = pregProgress();
+    return p >= 0.85 ? 4 : p >= 0.6 ? 3 : p >= 0.35 ? 2 : p >= 0.15 ? 1 : 0;
+  }
+  function ourBellyStage() {
+    if (!S.on || !S.growBelly) return 0;
+    const f = fillStage(), g = pregStage();
+    let s = Math.max(f, g);
+    if (f >= 2 && g >= 2) s++;
+    if (S.stretchShow && S.stretchOn && ST.stretch >= Number(S.bellyCap) * 1) s = Math.max(s, 1);
+    return clamp(s, 0, 4);
+  }
+  var milkCap = () => Math.max(50, Number(S.milkCap) || 800) * (1 + 0.25 * ST.breast.stretchCups);
+  var lactating = () => S.lactation === "always" || ST.breast.lactUntil > now() || S.lactation === "pregnancy" && ST.preg && pregProgress() >= 0.4 || toysLactate();
+  function ourCups() {
+    if (!S.on || !S.growChest) return 0;
+    const milk = Math.round(clamp(ST.breast.milk / milkCap(), 0, 1.25) * Number(S.maxMilkCups));
+    const preg = ST.preg ? Math.round(pregProgress() * 2) : 0;
+    return clamp(milk + Math.floor(ST.breast.stretchCups) + preg, 0, 8);
+  }
+  function addToHole(h, ml, by, kind) {
+    if (!(ml > 0)) return;
+    const x = ST.belly[h];
+    x.ml += ml;
+    x.by[by] = (x.by[by] || 0) + ml;
+    x.kind[kind || "cum"] = (x.kind[kind || "cum"] || 0) + ml;
+  }
+  function scaleHole(h, ml) {
+    const x = ST.belly[h];
+    ml = Math.max(0, ml);
+    if (ml < 0.5) {
+      x.ml = 0;
+      x.by = {};
+      x.kind = {};
+      return;
+    }
+    const f = x.ml > 0 ? ml / x.ml : 0;
+    for (const k of Object.keys(x.by)) x.by[k] *= f;
+    for (const k of Object.keys(x.kind)) x.kind[k] *= f;
+    x.ml = ml;
+  }
+  var mainKind = (h) => {
+    const k = ST.belly[h].kind;
+    let best = "cum", n = 0;
+    for (const [a, b] of Object.entries(k)) if (b > n) {
+      n = b;
+      best = a;
+    }
+    return best;
+  };
+  function leakMess(mess, areas, amount) {
+    try {
+      W.dispatchEvent(new CustomEvent("farmhand-dispensary", { detail: { type: "leak", mess, areas, amount } }));
+    } catch (e) {
+    }
+  }
+  var MESS_KIND = (k) => ["cum", "milk", "slime", "honey", "piss"].includes(k) ? k : k === "water" ? "slime" : "cum";
+  function coverOf(C, h) {
+    if (plugged(C, h)) return "plug";
+    if (chastity(C).belt) return "belt";
+    if (inv(C, "Panties") || inv(C, "ClothLower")) return "clothed";
+    return "bare";
+  }
+  var fluidSwap = (text, kind) => !kind || kind === "cum" ? text : text.replace(/\bcum\b/g, kind).replace(/\bCum\b/g, kind.charAt(0).toUpperCase() + kind.slice(1));
+  function lineKey(base, variants) {
+    for (const v of variants || []) if (v && LINES[base + "_" + v]) return base + "_" + v;
+    return LINES[base] ? base : "";
+  }
+  function leakLine(h, base, ml) {
+    const C = P(), cov = coverOf(C, h);
+    if (cov === "plug") return "";
+    const caged = hasPenis(C) && chastity(C).cage, kind = mainKind(h);
+    const key = lineKey(base, cov === "bare" ? [caged ? "cage" : null] : [cov]);
+    if (!key) return "";
+    say(fluidSwap(line(key, me(), { hole: h, kind }), kind), { ambient: true });
+    leakMess(MESS_KIND(kind), ["thighs"], clamp((ml || 40) / 150, 0.5, 1.5));
+    return key;
+  }
+  var afterLeakT = {};
+  function leakSoon(h) {
+    if (h !== "vulva" && h !== "butt") return;
+    clearTimeout(afterLeakT[h]);
+    afterLeakT[h] = setTimeout(() => {
+      try {
+        const x = ST.belly[h];
+        if (!S.on || !(x.ml > 20) || plugged(P(), h)) return;
+        const out = x.ml * 0.08;
+        scaleHole(h, x.ml - out);
+        if (leakLine(h, "leak_after", out)) {
+          save();
+          bridgeNudge();
+        }
+      } catch (e) {
+        oops("leak", e);
+      }
+    }, rnd(20, 60) * 1e3);
+  }
+
+  // src/parts/12-hooks.js
+  var sdk = null;
   function hook(fn, prio, cb) {
-    if (sdk) { try { return sdk.hookFunction(fn, prio, cb); } catch (e) { warn("hook " + fn + ":", e); return null; } }
-    const orig = W[fn]; if (typeof orig !== "function") return null;
-    W[fn] = function (...args) { return cb(args, (a) => orig.apply(this, a)); };
+    if (sdk) {
+      try {
+        return sdk.hookFunction(fn, prio, cb);
+      } catch (e) {
+        warn("hook " + fn + ":", e);
+        return null;
+      }
+    }
+    const orig = W[fn];
+    if (typeof orig !== "function") return null;
+    W[fn] = function(...args) {
+      return cb(args, (a) => orig.apply(this, a));
+    };
     return true;
   }
   function installHooks() {
@@ -1369,42 +1719,188 @@
         if (data && data.Type === "Activity") {
           if (/^Orgasm\d$/.test(String(data.Content || "")) && typeof data.Sender === "number" && data.Sender !== me()) onOtherClimax(data.Sender);
           else onActivity(data);
-        } else if (data && data.Type === "Hidden") { const m = readMsg(data); if (m) onMsg(m); }
-      } catch (e) { oops("room", e); }
+        } else if (data && data.Type === "Hidden") {
+          const m = readMsg(data);
+          if (m) onMsg(m);
+        }
+      } catch (e) {
+        oops("room", e);
+      }
       return next(args);
     });
     hookState.orgasm = !!hook("ActivityOrgasmStart", 3, (args, next) => {
-      try { const C = args[0]; if (C && typeof C.IsPlayer === "function" && C.IsPlayer()) setTimeout(onMyClimax, 350); } catch (e) { /* fine */ }
+      try {
+        const C = args[0];
+        if (C && typeof C.IsPlayer === "function" && C.IsPlayer()) setTimeout(onMyClimax, 350);
+      } catch (e) {
+      }
       return next(args);
     });
   }
+  function setSdk(v) {
+    sdk = v;
+  }
 
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  COMMANDS: /pm
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
+  // src/parts/15-stats-page.js
+  var dur = (ms) => {
+    const m = Math.round((Number(ms) || 0) / MIN);
+    return m < 60 ? m + " min" : m < 1440 ? (m / 60).toFixed(1).replace(/\.0$/, "") + " h" : (m / 1440).toFixed(1).replace(/\.0$/, "") + " days";
+  };
+  var ago = (t) => {
+    const s = Math.max(0, (now() - t) / 1e3);
+    return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 129600 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago";
+  };
+  var wetness = () => {
+    const A = arousal();
+    return A ? clamp((Number(A.Progress) || 0) / 100, 0, 1) : 0;
+  };
+  var AREA_NAME = { face: "face", forehead: "forehead", chest: "chest", tummy: "belly", hair: "hair", thighs: "thighs", back: "back" };
+  function statRow(label, value, sub) {
+    return `<div class="pm-row pm-srow"><div class="pm-l"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div><span>${esc(value)}</span></div>`;
+  }
+  function statCard(title, inner, reset) {
+    return `<div class="pm-card"><h3 style="display:flex;align-items:center">${esc(title)}${reset ? `<button class="pm-b sm" style="margin-left:auto" data-reset="${reset}">reset</button>` : ""}</h3>${inner}</div>`;
+  }
+  function holeStatsHtml(h, hs) {
+    const g = ST.gape[h], s = ST.stats;
+    return (g ? meter(g.open / 10, g.open > g.trained + 0.5 ? "over" : "") + statRow("Stretch now", g.open.toFixed(1) + " / 10 · " + gapeLabel(g.open)) + statRow("Trained size", g.trained.toFixed(1) + " · " + gapeLabel(g.trained), "Your usual size; use pushes it up, rest brings it back.") : "") + statRow("Times used", String(s.uses[hs] || 0), "Scenes: a new one starts after 3 minutes with nothing from that person.") + statRow("Biggest taken", s.biggest[hs] ? s.biggest[hs].toFixed(0) + " / 10" : "-") + (h !== "stomach" ? statRow("Holding now", amountSay(ST.belly[h].ml) + (plugged(P(), h) ? " · plugged" : "")) : statRow("Swallowed", amountSay(s.swallowed), "Everything that went down your throat."));
+  }
+  function statsHtml() {
+    const C = P(), a = anatomy(C), s = ST.stats, cg = chastity(C), pr = pronouns(C), f = bellyFrac(), mc = milkCap();
+    const cards = [];
+    cards.push(statCard("Body", statRow("Body", anaWord(a), "From " + a.source + (a.source === "setting" ? "" : ". Change it below if it's wrong.")) + statRow("Pronouns", pr.he + "/" + pr.him) + statRow("Chastity", cg.cage ? "caged" + (cg.belt ? " + belt" : "") : cg.belt ? "belted" : "free") + statRow("Plugs in", ["butt", "vulva"].filter((h) => plugItem(C, h) && (h === "butt" || a.pussy)).map((h) => holeWord(h) + " (" + plugLabel(C, h) + ")").join(", ") || "none") + statRow("Arousal", arousal() ? Math.round(wetness() * 100) + "%" : "meter off") + statRow("Orgasms", s.orgasms + (s.ruined ? " · " + s.ruined + " ruined" : ""), ST.lastClimax ? "Last " + ago(ST.lastClimax) : "None yet") + statRow("Time caged / belted / plugged", dur(s.ms.cage) + " / " + dur(s.ms.belt) + " / " + dur(s.ms.plug)) + ROWS.body.map(rowHtml).join(""), "body"));
+    cards.push(statCard("Belly", meter(f, f > 1 ? "over" : "") + statRow("Fullness", Math.round(f * 100) + "% · stage " + ourBellyStage() + " of 4", amountSay(liquidTotal() + airTotal()) + " of " + amountSay(bellyCap())) + statRow("Inside", (a.pussy ? "pussy " + amountSay(ST.belly.vulva.ml) + " · " : "") + "ass " + amountSay(ST.belly.butt.ml) + " · stomach " + amountSay(ST.belly.stomach.ml) + (airTotal() ? " · toys " + amountSay(airTotal()) : "")) + statRow("Stretched", "+" + amountSay(ST.stretch), "Extra room earned by overfilling.") + statRow("Loads taken", s.loadsIn + " · " + amountSay(s.mlTaken)) + statRow("Overfills", String(s.overfills)) + statRow("Sent to BnB", "belly stage " + bridgeStageOut()), "belly"));
+    cards.push(statCard("Ass", holeStatsHtml("butt", "butt") + statRow("Ass size sent to BnB", ourAssStep() + " / 3", "BnB's drawn body doesn't show ass size yet."), "butt"));
+    if (a.pussy) cards.push(statCard("Pussy", holeStatsHtml("vulva", "vulva") + statRow("Wetness", Math.round(wetness() * 100) + "%") + statRow("Squirts", s.squirts + (s.squirtFaces ? " · " + s.squirtFaces + " in someone's face" : "")), "vulva"));
+    cards.push(statCard("Throat", holeStatsHtml("stomach", "throat"), "throat"));
+    if (a.cock) cards.push(statCard("Cock", statRow("State", cg.cage ? "locked in a cage" : "free") + statRow("Loads given", s.loadsGiven + " · " + amountSay(s.mlGiven)) + statRow("People fucked / pegged / toyed", s.fucked + " / " + s.pegged + " / " + s.toyed, "Scenes you started.") + statRow("Load size", amountSay(Math.round((Number(S.loadMl) || 120) * pentUpX())), "Your setting × pent-up right now."), "cock"));
+    else if (s.pegged || s.toyed) cards.push(statCard("Giving", statRow("People pegged / toyed", s.pegged + " / " + s.toyed), "cock"));
+    if (a.cock) cards.push(statCard("Balls", meter(ballsLevel(), "milk") + statRow("Full", S.ballsOn ? Math.round(ballsLevel() * 100) + "%" : "always (setting off)", S.ballsOn ? (ballsEta() ? "Full again in " + dur(ballsEta()) + "." : "Ready.") + " Cumming empties them; empty balls give " + Math.round(loadFactor(0) * 100) + "% of a load." : "Giving tab → Balls that refill.") + statRow("Next load", amountSay(Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(ballsLevel()))), "Load size × pent-up ×" + pentUpX().toFixed(2) + " × balls.") + statRow("Pent-up", "×" + pentUpX().toFixed(2), "Grows with time since you last came."), ""));
+    if (a.breasts || ST.breast.milk > 0) cards.push(statCard("Breasts", meter(ST.breast.milk / mc, "milk") + statRow("Milk", amountSay(ST.breast.milk) + " / " + amountSay(mc) + (lactating() ? " · lactating" : "")) + statRow("Cups added", "+" + ourCups() + " (stretch +" + ST.breast.stretchCups.toFixed(1) + ")") + statRow("Milked", amountSay(s.milked) + " · " + s.milkedTimes + " times"), "breasts"));
+    if (a.pussy || s.bred || s.births) cards.push(statCard("Breeding", (ST.preg ? meter(pregProgress(), "preg") + statRow("Pregnant", "by " + ST.preg.sireName + " · " + Math.round(pregProgress() * 100) + "%", "Due " + new Date(ST.preg.due).toLocaleString() + (ST.preg.n > 1 ? " · " + ST.preg.n + " babies" : "")) : statRow("Pregnant", "no", S.allowBreed && S.fertile && !S.contraception ? "Fertile" : "Not breedable (Consent / Breeding tabs)")) + statRow("Times bred / births", s.bred + " / " + s.births), "breed"));
+    if (S.soreOn) cards.push(statCard("Soreness", SORE_SPOTS.filter((k) => k !== "vulva" || a.pussy).map((k) => meter(soreOf(k) / 10, soreOf(k) >= 8 ? "over" : "") + statRow(SORE_NAME[k].charAt(0).toUpperCase() + SORE_NAME[k].slice(1), soreOf(k).toFixed(1) + " / 10 · " + soreWord(soreOf(k)))).join("") + statRow("Aftercare", now() < (ST.careUntil || 0) ? "healing 3× faster for " + dur(ST.careUntil - now()) : "-", "Got " + (s.aftercareGot || 0) + " · gave " + (s.aftercareGiven || 0) + ". Petting, hugs and kisses after a scene."), "sore"));
+    cards.push(statCard("Touching", statRow("Fisted / fingered", (s.fisted || 0) + " / " + (s.fingered || 0)) + statRow("Licked / sucked", String(s.licked || 0)) + statRow("Spanked", String(s.spanked || 0)) + statRow("Belly rubs & pokes", String(s.bellyRubs || 0), "When your belly was full or pregnant.") + statRow("Mood", MOOD_NAME[moodWith(0)] || "Dirty", "Narration tab or /pm mood.") + `<div style="display:flex;gap:6px;margin-top:6px">${MOODS.map((m) => `<button class="pm-b sm" data-mood="${m}" ${moodWith(0) === m ? 'style="background:#5a2f4d"' : ""}>${MOOD_NAME[m]}</button>`).join("")}</div>`, "touch"));
+    const sealedNow = ["butt", "vulva"].filter(sealed);
+    cards.push(statCard("Scenes", statRow("Scenes", String(s.scenes || 0), "A scene ends after " + (Number(S.sceneIdle) || 8) + " min with nothing happening.") + statRow("Most taken in one scene", amountSay(s.bestSceneMl || 0)) + (scene ? statRow("Now", "with " + Object.values(scene.who).join(", ") + " · " + dur(now() - scene.start)) : "") + (sealedNow.length ? statRow("Plugged by a partner", sealedNow.map((h) => holeWord(h) + " (" + ST.seal[h].by + ", " + dur(ST.seal[h].until - now()) + " left)").join(", "), "/pm unplug takes it out.") : "") + (ST.lastRecap ? `<div class="pm-muted" style="margin-top:6px">Last: ${esc(ST.lastRecap.text)} <i>(${esc(ago(ST.lastRecap.at))})</i></div>` : `<div class="pm-muted">No scene recap yet.</div>`), "scenes"));
+    cards.push(statCard("Achievements · " + achCount() + " / " + ACH.length, `<div style="display:flex;flex-wrap:wrap;gap:4px">${ACH.map(([id, t, how]) => `<span class="pm-tag" title="${esc(how)}" style="${ST.ach[id] ? "" : "opacity:.35;background:#2a1f29"}">${ST.ach[id] ? "🏆 " : ""}${esc(t)}</span>`).join("")}</div><div class="pm-muted" style="margin-top:6px">Hover one to see how to get it. /pm ach lists them.</div>`, "ach"));
+    const areas = Object.entries(s.byArea).sort((x, y) => y[1] - x[1]).map(([k, v]) => (AREA_NAME[k] || k) + " " + v).join(", ");
+    cards.push(statCard("Mess & wash", statRow("Loads on you", s.loadsOn + " · " + amountSay(s.mlOn), areas || "No areas yet") + statRow("Drawn messes on you now", String(drawnMessCount())) + statRow("Washes", s.washes + (s.washedBy ? " · " + s.washedBy + " by someone else" : "")), "mess"));
+    const pl = Object.entries(ST.partners).sort((x, y) => y[1].n - x[1].n).slice(0, 6);
+    cards.push(statCard("Partners", (pl.length ? pl.map(([mn, p]) => statRow(p.name + " #" + mn, p.n + "×", "Last: " + p.what + ", " + ago(p.last))).join("") : `<div class="pm-muted">Nobody yet.</div>`) + `<div class="pm-muted" style="margin-top:6px">Full cards on the <b>Partners</b> tab.</div>`, "partners"));
+    cards.push(statCard("History", ST.log.length ? ST.log.slice().reverse().map(([t, x]) => statRow(x, ago(t))).join("") : `<div class="pm-muted">Nothing yet. Things that happen to you show up here.</div>`, "log"));
+    return `<div class="pm-muted" style="margin:0 0 10px">Counting since ${new Date(s.since || now()).toLocaleDateString()}. <code>/pm stats</code> prints a short version in chat.</div><div class="pm-sgrid">${cards.join("")}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pm-b red" data-do="resetStats">Reset all stats</button></div>`;
+  }
+  function resetCard(k) {
+    const s = ST.stats, f = freshStats();
+    if (k === "body") {
+      s.orgasms = 0;
+      s.ruined = 0;
+      s.ms = f.ms;
+    } else if (k === "belly") {
+      s.loadsIn = 0;
+      s.mlTaken = 0;
+      s.overfills = 0;
+    } else if (k === "butt" || k === "vulva" || k === "throat") {
+      s.uses[k] = 0;
+      s.biggest[k] = 0;
+      if (k === "throat") s.swallowed = 0;
+      if (k === "vulva") {
+        s.squirts = 0;
+        s.squirtFaces = 0;
+      }
+    } else if (k === "cock") {
+      s.loadsGiven = 0;
+      s.mlGiven = 0;
+      s.fucked = 0;
+      s.pegged = 0;
+      s.toyed = 0;
+    } else if (k === "breasts") {
+      s.milked = 0;
+      s.milkedTimes = 0;
+    } else if (k === "breed") {
+      s.bred = 0;
+      s.births = 0;
+    } else if (k === "mess") {
+      s.loadsOn = 0;
+      s.mlOn = 0;
+      s.byArea = {};
+      s.washes = 0;
+      s.washedBy = 0;
+    } else if (k === "partners") {
+      ST.partners = {};
+      ST.met = [];
+    } else if (k === "sore") {
+      for (const x of SORE_SPOTS) ST.sore[x] = 0;
+      ST.careUntil = 0;
+      s.aftercareGot = 0;
+      s.aftercareGiven = 0;
+    } else if (k === "touch") {
+      s.fisted = 0;
+      s.fingered = 0;
+      s.licked = 0;
+      s.spanked = 0;
+      s.bellyRubs = 0;
+    } else if (k === "scenes") {
+      s.scenes = 0;
+      s.bestSceneMl = 0;
+      ST.lastRecap = null;
+      ST.recaps = [];
+    } else if (k === "ach") {
+      ST.ach = {};
+      ST.moodsUsed = [];
+      ST.dryOnce = false;
+    } else if (k === "log") ST.log = [];
+  }
+  function statSummary() {
+    const s = ST.stats, a = anatomy(P());
+    return [
+      anaWord(a),
+      "belly " + Math.round(bellyFrac() * 100) + "%",
+      "ass used " + s.uses.butt + "×",
+      a.pussy ? "pussy used " + s.uses.vulva + "×" : "",
+      "throat " + s.uses.throat + "×",
+      s.loadsIn ? s.loadsIn + " loads taken" : "",
+      a.cock && s.loadsGiven ? s.loadsGiven + " loads given" : "",
+      ST.preg ? "pregnant" : "",
+      s.births ? s.births + " births" : ""
+    ].filter(Boolean).join(" · ");
+  }
+  function statsText() {
+    const s = ST.stats, a = anatomy(P());
+    return [
+      "Body: " + anaWord(a) + " (from " + a.source + ")",
+      "Belly " + Math.round(bellyFrac() * 100) + "% (stage " + ourBellyStage() + ") · loads taken " + s.loadsIn + " (" + amountSay(s.mlTaken) + ") · swallowed " + amountSay(s.swallowed) + " · overfills " + s.overfills,
+      "Ass: used " + s.uses.butt + "×, biggest " + (s.biggest.butt || "-") + ", trained " + ST.gape.butt.trained.toFixed(1) + (a.pussy ? " · Pussy: used " + s.uses.vulva + "×, biggest " + (s.biggest.vulva || "-") + ", squirts " + s.squirts : "") + " · Throat: used " + s.uses.throat + "×",
+      (a.cock ? "Cock: " + s.loadsGiven + " loads given (" + amountSay(s.mlGiven) + ") · " : "") + "fucked/pegged/toyed " + s.fucked + "/" + s.pegged + "/" + s.toyed + " · orgasms " + s.orgasms + (s.ruined ? " (" + s.ruined + " ruined)" : ""),
+      "Breasts: " + amountSay(ST.breast.milk) + " milk, milked " + amountSay(s.milked) + " · bred " + s.bred + ", births " + s.births + " · loads on you " + s.loadsOn + " · washes " + s.washes,
+      "Sore: " + SORE_SPOTS.map((k) => SORE_NAME[k] + " " + soreOf(k).toFixed(0)).join(", ") + " · scenes " + (s.scenes || 0) + " · achievements " + achCount() + "/" + ACH.length + " · mood " + MOOD_NAME[moodWith(0)],
+      "Caged " + dur(s.ms.cage) + " · belted " + dur(s.ms.belt) + " · plugged " + dur(s.ms.plug) + " · the full list is on the Stats tab"
+    ].join("\n");
+  }
+
+  // src/parts/13-commands.js
   function findChar(q) {
-    q = String(q || "").trim().toLowerCase(); if (!q) return null;
+    q = String(q || "").trim().toLowerCase();
+    if (!q) return null;
     if (q === "me" || q === "self") return P();
-    const n = Number(q); if (n) return charOf(n);
-    return room().find((c) => c && (String(c.Nickname || "").toLowerCase() === q || String(c.Name || "").toLowerCase() === q)) ||
-      room().find((c) => c && (String(c.Nickname || "").toLowerCase().startsWith(q) || String(c.Name || "").toLowerCase().startsWith(q))) || null;
+    const n = Number(q);
+    if (n) return charOf(n);
+    return room().find((c) => c && (String(c.Nickname || "").toLowerCase() === q || String(c.Name || "").toLowerCase() === q)) || room().find((c) => c && (String(c.Nickname || "").toLowerCase().startsWith(q) || String(c.Name || "").toLowerCase().startsWith(q))) || null;
   }
   function statusText() {
     const b = ST.belly;
-    return "Belly: " + amountSay(liquidTotal()) + (airTotal() ? " + " + amountSay(airTotal()) + " toy" : "") + " of " + amountSay(bellyCap()) + " (" + Math.round(bellyFrac() * 100) + "%, stage " + ourBellyStage() + ")" +
-      " · pussy " + amountSay(b.vulva.ml) + ", ass " + amountSay(b.butt.ml) + ", stomach " + amountSay(b.stomach.ml) +
-      "\nBreasts: " + amountSay(ST.breast.milk) + " milk of " + amountSay(milkCap()) + (lactating() ? " (lactating)" : "") + ", +" + ourCups() + " cups" +
-      "\n" + (ST.preg ? "Pregnant by " + ST.preg.sireName + ": " + Math.round(pregProgress() * 100) + "%" : "Not pregnant") + (S.allowBreed ? "" : " (breeding off)") +
-      "\nStretch: +" + amountSay(ST.stretch) + " belly, +" + ST.breast.stretchCups.toFixed(1) + " cups" + (S.gapeOn ? gapeStatus() : "");
+    return "Belly: " + amountSay(liquidTotal()) + (airTotal() ? " + " + amountSay(airTotal()) + " toy" : "") + " of " + amountSay(bellyCap()) + " (" + Math.round(bellyFrac() * 100) + "%, stage " + ourBellyStage() + ") · pussy " + amountSay(b.vulva.ml) + ", ass " + amountSay(b.butt.ml) + ", stomach " + amountSay(b.stomach.ml) + "\nBreasts: " + amountSay(ST.breast.milk) + " milk of " + amountSay(milkCap()) + (lactating() ? " (lactating)" : "") + ", +" + ourCups() + " cups\n" + (ST.preg ? "Pregnant by " + ST.preg.sireName + ": " + Math.round(pregProgress() * 100) + "%" : "Not pregnant") + (S.allowBreed ? "" : " (breeding off)") + "\nStretch: +" + amountSay(ST.stretch) + " belly, +" + ST.breast.stretchCups.toFixed(1) + " cups" + (S.gapeOn ? gapeStatus() : "");
   }
   function debugText() {
     const C = P(), out = [], c = chastity(C);
     out.push("Cage: " + (c.cage ? "yes" : "no") + " · belt: " + (c.belt ? "yes" : "no") + " · pussy plugged: " + plugged(C, "vulva") + " · ass plugged: " + plugged(C, "butt") + " · body: " + anaWord(anatomy(C)) + " (from " + anatomy(C).source + "; game says penis " + gamePenis(C) + ", vagina " + gameVagina(C) + ", flat " + gameFlat(C) + ")");
     let n = 0;
-    for (const it of (C.Appearance || [])) {
-      if (!it || !it.Craft || !it.Asset) continue; n++;
+    for (const it of C.Appearance || []) {
+      if (!it || !it.Craft || !it.Asset) continue;
+      n++;
       const t = craftText(it), ty = toyFromItem(it);
-      out.push("• " + it.Asset.Group.Name + " / " + it.Asset.Name + " read as: \"" + t.slice(0, 160) + "\" → " + (ty ? "TOY: " + Object.keys(ty.a).join(", ") + " · " + amountSay(ty.ml) + " of " + ty.kind + " · max " + amountSay(ty.max) + " · power " + ty.power : "no Playmates keywords matched"));
+      out.push("• " + it.Asset.Group.Name + " / " + it.Asset.Name + ' read as: "' + t.slice(0, 160) + '" → ' + (ty ? "TOY: " + Object.keys(ty.a).join(", ") + " · " + amountSay(ty.ml) + " of " + ty.kind + " · max " + amountSay(ty.max) + " · power " + ty.power : "no Playmates keywords matched"));
     }
     if (!n) out.push("No crafted items are worn. Playmates only reads items made in the Crafting screen; normal items have no keywords.");
     out.push("Running v" + VERSION + " · master switch " + (S.on ? "on" : "OFF") + " · in a chat room: " + inRoom() + " · narration: " + S.narrate + " · belly stage " + ourBellyStage() + " (" + amountSay(liquidTotal()) + " of " + amountSay(bellyCap()) + ") · auto toys about every " + (Number(S.autoEvery) || 3) + " min");
@@ -1419,68 +1915,241 @@
   function bridgeText() {
     const d = Object.getOwnPropertyDescriptor(W, "FarmhandDispensary"), held = !!(d && d.get && d.get.__bnbpm);
     const rg = realGrow(), og = bridgeGrowOut();
-    return ["Companion: " + (companionHere() ? "found" : "not found") + " · Dispensary: " + (realDispensary() ? "found v" + (bridge.real.version || "?") : "not found (stand-in used)"),
+    return [
+      "Companion: " + (companionHere() ? "found" : "not found") + " · Dispensary: " + (realDispensary() ? "found v" + (bridge.real.version || "?") : "not found (stand-in used)"),
       "Slot window.FarmhandDispensary: " + (held ? "held by Playmates" : "NOT held (something else took it; it is re-taken every 5 s)") + " · feed " + (S.on && S.companionFeed ? "on" : "OFF") + " · stack " + S.bridgeStack,
       "Belly stage: ours " + ourBellyStage() + ", Dispensary " + realStage() + " → sent " + bridgeStageOut(),
-      "Cups: ours +" + ourCups() + ", Dispensary +" + (Number(rg.cup) || 0) + " → sent +" + og.cup + " · ass step sent " + og.ass].join("\n");
+      "Cups: ours +" + ourCups() + ", Dispensary +" + (Number(rg.cup) || 0) + " → sent +" + og.cup + " · ass step sent " + og.ass
+    ].join("\n");
   }
   function commands() {
     if (typeof W.CommandCombine !== "function") return;
     W.CommandCombine([{
       Tag: "pm",
-      Description: "[status | stats | body [auto|pussy|cock|both] | page | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+      Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
       Action: (args) => {
         const a = String(args || "").trim(), lw = a.toLowerCase();
         let m;
-        if (!a || lw === "status") { local(statusText()); return; }
-        if (/^(page|settings|open)$/.test(lw)) { openPage(); return; }
-        if (/^(safeword|safe|red|reset)$/.test(lw)) { safeword(); return; }
-        if ((m = /^out(?:\s+(face|forehead|chest|tummy|belly|hair|thighs|back))?$/.exec(lw))) { nextFinish = { mode: "on", area: m[1] === "belly" ? "tummy" : m[1] || null }; local("Next time you finish, you'll pull out" + (m[1] ? " onto their " + m[1] : "") + "."); return; }
-        if (lw === "in") { nextFinish = null; local("Next time you finish, it's going " + (S.finish === "outside" ? "outside (your setting)" : "inside") + "."); return; }
-        if ((m = /^(?:ass|hole|holes|gape|stretch)(?:\s+(close|reset))?$/.exec(lw))) { if (m[1]) { gapeClose(m[1] === "reset"); bridgeNudge(); } local((m[1] === "reset" ? "Training reset. " : m[1] === "close" ? "Closed back up to your trained size. " : "") + gapeStatus().trim()); return; }
-        if ((m = /^trace(?:\s+(live|clear|off))?$/.exec(lw))) {
-          if (m[1] === "clear") { TRACE.length = 0; local("Trace cleared."); return; }
-          if (m[1] === "off") { traceLive = false; local("Live trace off."); return; }
-          if (m[1] === "live") { traceLive = !traceLive; local(traceLive ? "Live trace on: every action Playmates sees prints here. /pm trace live again to stop." : "Live trace off."); return; }
+        if (!a || lw === "status") {
+          local(statusText());
+          return;
+        }
+        if (/^(page|settings|open)$/.test(lw)) {
+          openPage();
+          return;
+        }
+        if (/^(safeword|safe|red|reset)$/.test(lw)) {
+          safeword();
+          return;
+        }
+        if (m = /^out(?:\s+(face|forehead|chest|tummy|belly|hair|thighs|back))?$/.exec(lw)) {
+          setNextFinish({ mode: "on", area: m[1] === "belly" ? "tummy" : m[1] || null });
+          local("Next time you finish, you'll pull out" + (m[1] ? " onto their " + m[1] : "") + ".");
+          return;
+        }
+        if (lw === "in") {
+          setNextFinish({ mode: "in" });
+          local("Next time you finish, it's going inside.");
+          return;
+        }
+        if (/^(?:in\s+plug|plug)$/.test(lw)) {
+          finishPick("plug");
+          return;
+        }
+        if (lw === "unplug") {
+          const had = sealed("vulva") || sealed("butt");
+          unseal();
+          local(had ? "The plug comes out." : "Nobody plugged you.");
+          return;
+        }
+        if (m = /^mood(?:\s+(sweet|dirty|rough))?$/.exec(lw)) {
+          if (m[1]) setMood(m[1]);
+          else local("Mood: " + MOOD_NAME[moodWith(0)] + ". /pm mood sweet|dirty|rough. A scene uses whichever of you picked last.");
+          return;
+        }
+        if (lw === "recap") {
+          if (scene) local("📝 So far: " + recapText(scene), "#d8c0f0");
+          else local(ST.lastRecap ? "📝 " + ST.lastRecap.text + " (" + ago(ST.lastRecap.at) + ")" : "No scene yet.", "#d8c0f0");
+          return;
+        }
+        if (/^(?:ach|achievements?)$/.test(lw)) {
+          local("🏆 " + achCount() + " / " + ACH.length + ": " + ACH.map(([id, t]) => (ST.ach[id] ? "✓ " : "· ") + t).join(", "));
+          return;
+        }
+        if (lw === "sore") {
+          local("Sore: " + SORE_SPOTS.filter((k) => k !== "vulva" || hasVagina(P())).map((k) => SORE_NAME[k] + " " + soreOf(k).toFixed(1) + " (" + soreWord(soreOf(k)) + ")").join(" · ") + (now() < (ST.careUntil || 0) ? " · aftercare: healing 3× faster" : ""));
+          return;
+        }
+        if (m = /^(?:ass|hole|holes|gape|stretch)(?:\s+(close|reset))?$/.exec(lw)) {
+          if (m[1]) {
+            gapeClose(m[1] === "reset");
+            bridgeNudge();
+          }
+          local((m[1] === "reset" ? "Training reset. " : m[1] === "close" ? "Closed back up to your trained size. " : "") + gapeStatus().trim());
+          return;
+        }
+        if (m = /^trace(?:\s+(live|clear|off))?$/.exec(lw)) {
+          if (m[1] === "clear") {
+            TRACE.length = 0;
+            local("Trace cleared.");
+            return;
+          }
+          if (m[1] === "off") {
+            setTraceLive(false);
+            local("Live trace off.");
+            return;
+          }
+          if (m[1] === "live") {
+            setTraceLive(!traceLive);
+            local(traceLive ? "Live trace on: every action Playmates sees prints here. /pm trace live again to stop." : "Live trace off.");
+            return;
+          }
           local(TRACE.length ? "Last " + TRACE.length + " actions Playmates saw (newest last):\n" + TRACE.map(traceFmt).join("\n") : "Nothing seen yet. Do something with another character in a chat room, then run /pm trace again.");
           return;
         }
-        if (lw === "debug") { local(debugText()); return; }
-        if (lw === "stats") { local(statsText()); return; }
-        if ((m = /^body(?:\s+(auto|pussy|cock|both))?$/.exec(lw))) { if (m[1]) { S.anatomy = m[1]; anaCache.clear(); save(); helloSoon(); } local("Body: " + anaWord(anatomy(P())) + " (from " + anatomy(P()).source + "). Set it with /pm body auto|pussy|cock|both."); return; }
-        if (lw === "bridge") { local(bridgeText()); return; }
-        if (lw === "toys") { const t = myToys(); local(t.length ? t.map((x) => x.label + " [" + x.group + "]: " + toyActs(x).join(", ") + (x.a.auto ? ", auto" : "") + (x.a.lactate ? ", lactation" : "")).join("\n") : "No crafted toys with Playmates keywords on you."); return; }
-        if ((m = /^toy\s+(\S+)\s+(inflate|deflate|squirt|buzz|thrust|pump|leak|climax)$/i.exec(a))) {
-          const C = findChar(m[1]); if (!C) { local("Who? A name or member number in this room."); return; }
-          if (C.MemberNumber === me()) { const ty = myToys().find((x) => toyActs(x).includes(m[2].toLowerCase())); if (!ty || !toyAct(ty, m[2].toLowerCase(), me())) local("None of your toys can do that."); return; }
-          if (!peers.has(C.MemberNumber)) { local(nameOfC(C) + " isn't running BnB Playmates."); return; }
-          send("toy", { act: m[2].toLowerCase() }, C.MemberNumber); return;
+        if (lw === "debug") {
+          local(debugText());
+          return;
         }
-        if ((m = /^(wash|rinse|clean|shower)(?:\s+(.+))?$/.exec(lw))) {
+        if (lw === "stats") {
+          local(statsText());
+          return;
+        }
+        if (m = /^body(?:\s+(auto|pussy|cock|both))?$/.exec(lw)) {
+          if (m[1]) {
+            S.anatomy = m[1];
+            anaCache.clear();
+            save();
+            helloSoon();
+          }
+          local("Body: " + anaWord(anatomy(P())) + " (from " + anatomy(P()).source + "). Set it with /pm body auto|pussy|cock|both.");
+          return;
+        }
+        if (lw === "bridge") {
+          local(bridgeText());
+          return;
+        }
+        if (lw === "toys") {
+          const t = myToys();
+          local(t.length ? t.map((x) => x.label + " [" + x.group + "]: " + toyActs(x).join(", ") + (x.a.auto ? ", auto" : "") + (x.a.lactate ? ", lactation" : "")).join("\n") : "No crafted toys with Playmates keywords on you.");
+          return;
+        }
+        if (m = /^toy\s+(\S+)\s+(inflate|deflate|squirt|buzz|thrust|pump|leak|climax)$/i.exec(a)) {
+          const C = findChar(m[1]);
+          if (!C) {
+            local("Who? A name or member number in this room.");
+            return;
+          }
+          if (C.MemberNumber === me()) {
+            const ty = myToys().find((x) => toyActs(x).includes(m[2].toLowerCase()));
+            if (!ty || !toyAct(ty, m[2].toLowerCase(), me())) local("None of your toys can do that.");
+            return;
+          }
+          if (!peers.has(C.MemberNumber)) {
+            local(nameOfC(C) + " isn't running BnB Playmates.");
+            return;
+          }
+          send("toy", { act: m[2].toLowerCase() }, C.MemberNumber);
+          return;
+        }
+        if (m = /^(wash|rinse|clean|shower)(?:\s+(.+))?$/.exec(lw)) {
           const mode = m[1] === "rinse" ? "rinse" : "wash", who = m[2] ? findChar(m[2]) : null;
-          if (m[2] && !who) { local("Who? A name or member number in this room."); return; }
-          if (!who || who.MemberNumber === me()) { washBody(mode, me()); return; }
-          if (!peers.has(who.MemberNumber)) { local(nameOfC(who) + " isn't running BnB Playmates, so it can't wash them."); return; }
-          send("wash", { mode }, who.MemberNumber); local("Washing " + nameOfC(who) + "..."); return;
+          if (m[2] && !who) {
+            local("Who? A name or member number in this room.");
+            return;
+          }
+          if (!who || who.MemberNumber === me()) {
+            washBody(mode, me());
+            return;
+          }
+          if (!peers.has(who.MemberNumber)) {
+            local(nameOfC(who) + " isn't running BnB Playmates, so it can't wash them.");
+            return;
+          }
+          send("wash", { mode }, who.MemberNumber);
+          local("Washing " + nameOfC(who) + "...");
+          return;
         }
-        if (lw === "milk") { local("Milk: " + amountSay(ST.breast.milk) + " / " + amountSay(milkCap()) + (lactating() ? ", lactating" : ", not lactating")); return; }
-        local("/pm status · stats · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
-      },
+        if (lw === "milk") {
+          local("Milk: " + amountSay(ST.breast.milk) + " / " + amountSay(milkCap()) + (lactating() ? ", lactating" : ", not lactating"));
+          return;
+        }
+        local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
+      }
     }]);
   }
   function safeword() {
     for (const h of HOLES) scaleHole(h, 0);
-    ST.belly.air = {}; ST.breast.milk = 0; ST.preg = null; ST.breast.lactUntil = 0; gapeClose(false);
-    nextFinish = null; lastOut = null; lastIn.clear();
-    save(); bridgeNudge(); helloSoon();
+    ST.belly.air = {};
+    ST.breast.milk = 0;
+    ST.preg = null;
+    ST.breast.lactUntil = 0;
+    gapeClose(false);
+    setNextFinish(null);
+    setLastOut(null);
+    lastIn.clear();
+    unseal();
+    setScene(null);
+    save();
+    bridgeNudge();
+    helloSoon();
     local("Safeword: belly emptied, toys deflated, milk and pregnancy cleared. (Stretch and stats are kept; reset them on the page.)");
     refreshPage();
   }
 
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  THE PAGE (Preferences → Extensions → BnB Playmates)
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  const CSS = `
+  // src/parts/19-partners-page.js
+  function relationOf(mn) {
+    const p = P() || {};
+    if (S.blacklist.includes(mn) || Array.isArray(p.BlackList) && p.BlackList.includes(mn)) return "blacklisted";
+    if (p.Ownership && p.Ownership.MemberNumber === mn) return "owner";
+    if (Array.isArray(p.Lovership) && p.Lovership.some((l) => l && l.MemberNumber === mn)) return "lover";
+    if (S.whitelist.includes(mn) || Array.isArray(p.WhiteList) && p.WhiteList.includes(mn)) return "whitelisted";
+    if (Array.isArray(p.FriendList) && p.FriendList.includes(mn)) return "friend";
+    return "nobody special";
+  }
+  var CONSENT_NAME = { everyone: "Everyone", friends: "Friends+", whitelist: "Whitelist+", owner: "Owner & lovers" };
+  function partnerCard(mn, p) {
+    const holes = Object.entries(p.holes || {}).sort((a, b) => b[1] - a[1]);
+    const fav = holes.length ? holes.slice(0, 2).map(([h, n]) => holeWord(h) + " ×" + n).join(", ") : "-";
+    const acts = Object.entries(p.acts || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => {
+      const A = ACTIONS.find((x) => x.id === k);
+      return (A ? A.label : k === "care" ? "aftercare" : k) + " ×" + n;
+    }).join(", ");
+    const ok = allowed(Number(mn)), rel = relationOf(Number(mn)), here = !!charOf(Number(mn)), pm = peers.has(Number(mn));
+    const tags = `<span class="pm-tag">${esc(rel)}</span>${here ? `<span class="pm-tag">in this room</span>` : ""}${pm ? `<span class="pm-tag">runs Playmates</span>` : ""}`;
+    return `<div class="pm-card"><h3 style="display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:15px;color:#f6b7d8">${esc(p.name || "#" + mn)} <span class="pm-muted">#${mn}</span></h3>
+    <div>${tags}</div>
+    ${statRow("Can use you", ok ? "yes" : "no", "Your consent mode: " + (CONSENT_NAME[S.consentMode] || S.consentMode) + ". Everything that changes your body checks this.")}
+    ${statRow("Times", String(p.n || 0), "First " + (p.first ? ago(p.first) : "?") + " · last " + ago(p.last))}
+    ${statRow("Favourite holes", fav, "Theirs in you, yours in them.")}
+    ${p.mlIn || p.mlOut ? statRow("Cum", (p.mlIn ? amountSay(p.mlIn) + " in you" : "") + (p.mlIn && p.mlOut ? " · " : "") + (p.mlOut ? amountSay(p.mlOut) + " in them" : "")) : ""}
+    ${acts ? statRow("Most often", acts) : ""}
+    ${statRow("Last", p.what || "-")}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      <button class="pm-b sm" data-pwl="${mn}">${S.whitelist.includes(Number(mn)) ? "Remove from whitelist" : "Whitelist"}</button>
+      <button class="pm-b sm" data-pbl="${mn}">${S.blacklist.includes(Number(mn)) ? "Unblock" : "Block"}</button>
+      <button class="pm-b sm" data-pforget="${mn}">Forget</button></div></div>`;
+  }
+  function partnersHtml() {
+    const list = Object.entries(ST.partners).sort((a, b) => b[1].last - a[1].last);
+    if (!list.length) return `<div class="pm-card pm-muted">Nobody yet. Everyone you play with gets a card here: how often, favourite holes, how much, and whether your consent settings let them use you.</div>`;
+    return `<div class="pm-muted" style="margin:0 0 10px">${list.length} people (the 40 most recent are kept) · ${(ST.met || []).length} different people since you started counting.</div><div class="pm-sgrid">${list.map(([mn, p]) => partnerCard(mn, p)).join("")}</div>`;
+  }
+  function partnerButton(el) {
+    const mn = Number(el.dataset.pwl || el.dataset.pbl || el.dataset.pforget);
+    if (!mn) return false;
+    if (el.dataset.pwl) S.whitelist = S.whitelist.includes(mn) ? S.whitelist.filter((x) => x !== mn) : S.whitelist.concat([mn]);
+    else if (el.dataset.pbl) S.blacklist = S.blacklist.includes(mn) ? S.blacklist.filter((x) => x !== mn) : S.blacklist.concat([mn]);
+    else if (el.dataset.pforget) {
+      if (W.confirm && !W.confirm("Forget this person's card?")) return true;
+      delete ST.partners[mn];
+    }
+    save();
+    return true;
+  }
+
+  // src/parts/14-page.js
+  var CSS = `
 #pm-page{position:fixed;left:50%;top:3%;transform:translateX(-50%);width:min(920px,96vw);max-height:94vh;overflow:auto;z-index:2147483000;
  background:#1d1620;color:#f1e4ec;border:1px solid #6b3f5e;border-radius:14px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px #000b;box-sizing:border-box}
 @media (max-width:700px){#pm-page{left:0;top:0;transform:none;width:100vw;max-height:100vh;height:100vh;border-radius:0}}
@@ -1530,10 +2199,10 @@
 .pm-kw code{background:#140f15;border:1px solid #3a2836;border-radius:5px;padding:0 5px;color:#ffd9a8;font-size:12.5px}
 .pm-kw li{margin:4px 0}
 `;
-  let box = null, tab = "stats";
-  const TABS = [["stats", "Stats"], ["status", "Status"], ["room", "Room"], ["consent", "Consent"], ["giving", "Giving"], ["belly", "Belly"], ["gape", "Ass & pussy stretch"], ["breasts", "Breasts"], ["breeding", "Breeding"], ["toys", "Toys"], ["wash", "Washing"], ["narration", "Narration"], ["bnb", "BnB link"]];
-  // settings rows: [key, label, help, type, options]
-  const ROWS = {
+  var box = null;
+  var tab = "stats";
+  var TABS = [["stats", "Stats"], ["partners", "Partners"], ["status", "Status"], ["room", "Room"], ["consent", "Consent"], ["giving", "Giving"], ["belly", "Belly"], ["gape", "Ass & pussy stretch"], ["breasts", "Breasts"], ["breeding", "Breeding"], ["toys", "Toys"], ["wash", "Washing"], ["narration", "Narration"], ["bnb", "BnB link"]];
+  var ROWS = {
     consent: [
       ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
       ["consentMode", "Who can use me", "Who may cum in/on you, breed you, milk you and work your toys.", "sel", [["everyone", "Everyone (not blacklisted)"], ["friends", "Friends, whitelist, owner, lovers"], ["whitelist", "Whitelist, owner, lovers"], ["owner", "Owner and lovers only"]]],
@@ -1544,41 +2213,45 @@
       ["allowToys", "Others can work my toys", "Allowed people (and a toy's crafter) can trigger your crafted toys.", "bool"],
       ["allowInflate", "Inflation", "Inflatable toys can pump up your belly.", "bool"],
       ["shareStats", "Share my stats", "People in the room with Playmates see your stat summary in their Room tab.", "bool"],
-      ["maxLoadMl", "Biggest load I accept (mL)", "Loads other people send you are capped to this size. 1 gallon is about 3785.", "num", [10, 40000]],
+      ["maxLoadMl", "Biggest load I accept (mL)", "Loads other people send you are capped to this size. 1 gallon is about 3785.", "num", [10, 4e4]],
       ["whitelist", "Extra whitelist", "Member numbers, comma separated (on top of the game's whitelist).", "list"],
-      ["blacklist", "Blacklist", "Member numbers, comma separated. Always blocked.", "list"],
+      ["blacklist", "Blacklist", "Member numbers, comma separated. Always blocked.", "list"]
     ],
     giving: [
       ["finish", "Where I finish", "When you cum while penetrating someone. /pm out [area] overrides it once.", "sel", [["inside", "Inside"], ["outside", "Pull out (on them)"], ["random", "Random"]]],
-      ["loadMl", "Load size (mL)", "Your base load. ~5 realistic, 120 porn, 1000+ hyper.", "num", [1, 20000]],
+      ["loadMl", "Load size (mL)", "Your base load. ~5 realistic, 120 porn, 1000+ hyper.", "num", [1, 2e4]],
       ["pentUp", "Pent-up loads", "Loads grow the longer since your last orgasm (up to 3x, more in chastity).", "bool"],
       ["squirt", "Squirt when I cum", "If you have a pussy. Licked at the time? It goes in their face.", "bool"],
-      ["squirtMl", "Squirt size (mL)", "", "num", [1, 5000]],
+      ["squirtMl", "Squirt size (mL)", "", "num", [1, 5e3]],
+      ["finishAsk", "Ask where to finish", "When you're close while inside someone, chat shows buttons: inside, inside + plug them, or pull out onto their face, chest or belly.", "bool"],
+      ["sealMin", "Plug stays in (min)", "How long a plug you put in someone after cumming holds it all in (their setting decides theirs).", "num", [1, 1440]],
+      ["ballsOn", "Balls that refill", "Cumming empties your balls; loads are smaller until they refill. Shown on the Stats tab.", "bool"],
+      ["ballsRefill", "Balls refill in (hours)", "From empty to full.", "num", [0.25, 72]]
     ],
     belly: [
       ["growBelly", "Belly grows", "Fullness and pregnancy round out your drawn belly (needs the Companion).", "bool"],
-      ["bellyCap", "Belly capacity (mL)", "How much fills you to stage 4. Stretch adds to it.", "num", [200, 40000]],
+      ["bellyCap", "Belly capacity (mL)", "How much fills you to stage 4. Stretch adds to it.", "num", [200, 4e4]],
       ["drainHalfLife", "Leak-out speed (min)", "Half-life of cum in an unplugged pussy/ass. Plugs and belts hold it in.", "num", [1, 1440]],
       ["digestHalfLife", "Digest speed (min)", "Half-life of what went down your throat.", "num", [5, 2880]],
       ["stretchOn", "Stretching", "Overfilling stretches you: you hold more next time.", "bool"],
       ["stretchRate", "Stretch speed", "", "sel", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]]],
       ["stretchRecover", "Stretch recovery", "Shrinks back while you're under half full.", "sel", [["none", "Never (permanent)"], ["slow", "Slow"], ["normal", "Normal"]]],
-      ["stretchShow", "Show stretch", "A heavily stretched belly keeps a soft curve even when empty.", "bool"],
+      ["stretchShow", "Show stretch", "A heavily stretched belly keeps a soft curve even when empty.", "bool"]
     ],
     breasts: [
       ["growChest", "Breasts grow", "Milk, pregnancy and stretch add cup sizes to the drawn body.", "bool"],
       ["lactation", "Lactation", "", "sel", [["off", "Off"], ["pregnancy", "From pregnancy (and toys)"], ["always", "Always"]]],
-      ["milkRate", "Milk per hour (mL)", "", "num", [1, 5000]],
-      ["milkCap", "Breast capacity (mL)", "Overfull breasts leak (bare) and stretch.", "num", [50, 20000]],
+      ["milkRate", "Milk per hour (mL)", "", "num", [1, 5e3]],
+      ["milkCap", "Breast capacity (mL)", "Overfull breasts leak (bare) and stretch.", "num", [50, 2e4]],
       ["maxMilkCups", "Cups when full", "Extra cup sizes at full capacity.", "num", [0, 8]],
-      ["maxStretchCups", "Max permanent stretch (cups)", "", "num", [0, 6]],
+      ["maxStretchCups", "Max permanent stretch (cups)", "", "num", [0, 6]]
     ],
     breeding: [
       ["fertile", "Fertile", "Needs Breeding on (Consent) and a pussy.", "bool"],
       ["contraception", "Contraception", "Loads never take.", "bool"],
       ["conceiveChance", "Chance per load (%)", "", "num", [0, 100]],
       ["pregDays", "Pregnancy length (days, real time)", "", "num", [0.05, 60]],
-      ["litterMax", "Most babies at once", "", "num", [1, 6]],
+      ["litterMax", "Most babies at once", "", "num", [1, 6]]
     ],
     narration: [
       ["narrate", "Narration", "Room: everyone sees the lines. Only me: just you. Off: silent (status still updates).", "sel", [["room", "Room"], ["local", "Only me"], ["off", "Off"]]],
@@ -1587,11 +2260,18 @@
       ["fuckLines", "Lines while being fucked", "Short lines about your body while someone penetrates you (cage and no cage, per hole).", "bool"],
       ["fuckEvery", "Seconds between fucking lines", "", "num", [8, 600]],
       ["plugLines", "Plug lines", "Held-in lines while plugged full, and a gush when a plug comes out.", "bool"],
+      ["mood", "Mood", "Sweet, Dirty or Rough lines. A scene uses whichever of you picked last, so changing it changes the narration for both of you. /pm mood sweet|dirty|rough.", "sel", [["sweet", "Sweet"], ["dirty", "Dirty"], ["rough", "Rough"]]],
+      ["actLines", "Lines for touching", "Fingering, fisting, oral, breasts, spanking, belly rubs and aftercare get lines too.", "bool"],
+      ["actEvery", "Seconds between touching lines", "Per person and action.", "num", [5, 600]],
+      ["recap", "Scene recap", "When a scene ends you get a short summary: who did what, how much, how stretched. /pm recap.", "bool"],
+      ["recapRoom", "Recap to the room", "Also narrate the recap to the room.", "bool"],
+      ["sceneIdle", "A scene ends after (min)", "Minutes with nothing happening.", "num", [2, 120]],
+      ["achNotes", "Achievement notes", "A note in chat when you unlock one. They're all on the Stats tab either way.", "bool"]
     ],
     bnb: [
       ["companionFeed", "Feed the BnB Companion", "Your belly stage and cups go to the Companion's drawn body (and to everyone in the room with it).", "bool"],
-      ["bridgeStack", "With BnB's Dispensary too", "Max: the bigger belly wins. Add: both stack (capped at 4).", "sel", [["max", "Bigger wins"], ["add", "Add together"]]],
-    ],
+      ["bridgeStack", "With BnB's Dispensary too", "Max: the bigger belly wins. Add: both stack (capped at 4).", "sel", [["max", "Bigger wins"], ["add", "Add together"]]]
+    ]
   };
   ROWS.gape = [
     ["gapeOn", "Hole stretching", "Toys in your ass or pussy open it to their size, use trains it, and it recovers over time.", "bool"],
@@ -1601,22 +2281,24 @@
     ["gapeCloseSpeed", "Closing speed (sizes/hour)", "How fast the open hole tightens back to your trained size after a toy comes out.", "num", [0.1, 30]],
     ["gapeHurt", "Too-big toys hurt", "Oversized toys give aching lines and lower arousal instead of raising it.", "bool"],
     ["cockSize", "Cock / strap-on size (1-10)", "Size used when someone penetrates you.", "num", [1, 10]],
-    ["gapeFeed", "Feed BnB's drawn ass", "Passes your trained ass size to the Companion's ass-growth slot (it may not be drawn yet).", "bool"],
+    ["soreOn", "Soreness", "Rough use, fisting, big toys and spanking make you sore for a while: different lines, less pleasure (unless the mood is Rough).", "bool"],
+    ["soreRecover", "Soreness heals", "Aftercare from someone (petting, hugs, kisses after a scene) heals it three times faster for half an hour.", "sel", [["slow", "Slowly"], ["normal", "Normally"], ["fast", "Quickly"]]],
+    ["gapeFeed", "Feed BnB's drawn ass", "Passes your trained ass size to the Companion's ass-growth slot (it may not be drawn yet).", "bool"]
   ];
   ROWS.wash = [
     ["allowWash", "Others can wash me", "Allowed people can wash or rinse you with /pm wash <you> or the Room tab.", "bool"],
-    ["washInk", "Wash off body writing", "Also remove BnB's body writing (\"BREEDER\" and so on). A full wash only; a rinse never does.", "bool"],
+    ["washInk", "Wash off body writing", `Also remove BnB's body writing ("BREEDER" and so on). A full wash only; a rinse never does.`, "bool"],
     ["washMesses", "Wash the Companion's drawn messes", "The goo the Companion draws on you comes off too.", "bool"],
-    ["washBnb", "Use BnB's own wash", "Runs the Companion's own wash on your screen only, so the drawn goo comes off right away. Off: its saved list is emptied and the goo leaves on your next reload.", "bool"],
+    ["washBnb", "Use BnB's own wash", "Runs the Companion's own wash on your screen only, so the drawn goo comes off right away. Off: its saved list is emptied and the goo leaves on your next reload.", "bool"]
   ];
   ROWS.body = [
-    ["anatomy", "Body type", "Auto reads your game body and crafted items (\"futa\", \"real cock\"...). Pick one to decide it yourself; Both = futa (cums and squirts).", "sel", [["auto", "Auto"], ["pussy", "Pussy"], ["cock", "Cock"], ["both", "Both (futa)"]]],
-    ["breasts", "Breasts", "Auto: flat-chested bodies have none (no milk card, no cup growth lines).", "sel", [["auto", "Auto"], ["yes", "Yes"], ["no", "No (flat)"]]],
+    ["anatomy", "Body type", 'Auto reads your game body and crafted items ("futa", "real cock"...). Pick one to decide it yourself; Both = futa (cums and squirts).', "sel", [["auto", "Auto"], ["pussy", "Pussy"], ["cock", "Cock"], ["both", "Both (futa)"]]],
+    ["breasts", "Breasts", "Auto: flat-chested bodies have none (no milk card, no cup growth lines).", "sel", [["auto", "Auto"], ["yes", "Yes"], ["no", "No (flat)"]]]
   ];
   ROWS.toys = [
-    ["autoEvery", "Auto toys every (min)", "How often a toy with auto / random / possessed / timer acts on its own (power makes it faster).", "num", [0.5, 120]],
+    ["autoEvery", "Auto toys every (min)", "How often a toy with auto / random / possessed / timer acts on its own (power makes it faster).", "num", [0.5, 120]]
   ];
-  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function rowHtml([k, label, help, type, opt]) {
     let ctl = "";
     if (type === "bool") ctl = `<label class="pm-sw"><input type="checkbox" data-k="${k}" ${S[k] ? "checked" : ""}><span></span></label>`;
@@ -1625,245 +2307,1110 @@
     else if (type === "list") ctl = `<input type="text" data-k="${k}" data-list="1" placeholder="12345, 67890" value="${esc((S[k] || []).join(", "))}">`;
     return `<div class="pm-row"><div class="pm-l"><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${ctl}</div>`;
   }
-  const meter = (frac, cls) => `<div class="pm-meter ${cls || ""}"><i style="width:${Math.round(clamp(frac, 0, 1) * 100)}%"></i></div>`;
+  var meter = (frac, cls) => `<div class="pm-meter ${cls || ""}"><i style="width:${Math.round(clamp(frac, 0, 1) * 100)}%"></i></div>`;
   function statusHtml() {
     const f = bellyFrac(), b = ST.belly, mc = milkCap();
     const toys = myToys();
     return `<div class="pm-grid">
-      <div class="pm-card"><h3>Belly</h3>${meter(f, f > 1 ? "over" : "")}
-        <div class="pm-stat"><span>${amountSay(liquidTotal() + airTotal())} / ${amountSay(bellyCap())}</span><span>${Math.round(f * 100)}% · stage ${ourBellyStage()}</span></div>
-        <div class="pm-muted" style="margin-top:6px">Pussy ${amountSay(b.vulva.ml)} · Ass ${amountSay(b.butt.ml)} · Stomach ${amountSay(b.stomach.ml)}${airTotal() ? " · Toys " + amountSay(airTotal()) : ""}</div>
-        <div class="pm-muted">Stretched +${amountSay(ST.stretch)}${plugged(P(), "vulva") || plugged(P(), "butt") ? " · <span class='pm-ok'>plugged</span>" : ""}</div></div>
-      <div class="pm-card"><h3>Breasts</h3>${meter(ST.breast.milk / mc, "milk")}
-        <div class="pm-stat"><span>${amountSay(ST.breast.milk)} / ${amountSay(mc)}</span><span>+${ourCups()} cups</span></div>
-        <div class="pm-muted" style="margin-top:6px">${lactating() ? "<span class='pm-ok'>Lactating</span>" : "Not lactating"} · stretch +${ST.breast.stretchCups.toFixed(1)} cups</div></div>
-      <div class="pm-card"><h3>Womb</h3>${ST.preg ? meter(pregProgress(), "preg") + `<div class="pm-stat"><span>By ${esc(ST.preg.sireName)}</span><span>${Math.round(pregProgress() * 100)}% · due ${new Date(ST.preg.due).toLocaleString()}</span></div>` : `<div class="pm-muted">${S.allowBreed && S.fertile && !S.contraception ? "Fertile, not pregnant" : "Not breedable (see Consent / Breeding)"}</div>`}</div>
-    </div>
-    <div class="pm-card"><h3>Your crafted toys</h3>${toys.length ? toys.map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(t.group)} · ${Object.keys(t.a).map((k) => `<span class="pm-tag">${k}</span>`).join("")}</small></div>${toyActs(t).map((a) => `<button class="pm-b sm" data-toy="${esc(t.key)}" data-act="${a}">${a}</button>`).join(" ")}</div>`).join("") : `<div class="pm-muted">None. Craft an item with the keywords in the Toys tab and wear it.</div>`}</div>
-    <div class="pm-card"><h3>Stats</h3><div class="pm-muted">Everything is on the <b>Stats</b> tab. Quick view: loads in you ${ST.stats.loadsIn} (${amountSay(ST.stats.mlTaken)}) · on you ${ST.stats.loadsOn} · given ${ST.stats.loadsGiven} · squirts ${ST.stats.squirts} · bred ${ST.stats.bred} · births ${ST.stats.births} · overfills ${ST.stats.overfills} · milked ${amountSay(ST.stats.milked)}</div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pm-b red" data-do="safeword">Safeword: empty me</button><button class="pm-b" data-do="wash">Wash off stains</button><button class="pm-b" data-do="resetStretch">Reset stretch</button><button class="pm-b" data-do="resetStats">Reset stats</button><button class="pm-b" data-do="pullout">Pull out next time</button></div>`;
+    <div class="pm-card"><h3>Belly</h3>${meter(f, f > 1 ? "over" : "")}
+      <div class="pm-stat"><span>${amountSay(liquidTotal() + airTotal())} / ${amountSay(bellyCap())}</span><span>${Math.round(f * 100)}% · stage ${ourBellyStage()}</span></div>
+      <div class="pm-muted" style="margin-top:6px">Pussy ${amountSay(b.vulva.ml)} · Ass ${amountSay(b.butt.ml)} · Stomach ${amountSay(b.stomach.ml)}${airTotal() ? " · Toys " + amountSay(airTotal()) : ""}</div>
+      <div class="pm-muted">Stretched +${amountSay(ST.stretch)}${plugged(P(), "vulva") || plugged(P(), "butt") ? " · <span class='pm-ok'>plugged</span>" : ""}</div></div>
+    <div class="pm-card"><h3>Breasts</h3>${meter(ST.breast.milk / mc, "milk")}
+      <div class="pm-stat"><span>${amountSay(ST.breast.milk)} / ${amountSay(mc)}</span><span>+${ourCups()} cups</span></div>
+      <div class="pm-muted" style="margin-top:6px">${lactating() ? "<span class='pm-ok'>Lactating</span>" : "Not lactating"} · stretch +${ST.breast.stretchCups.toFixed(1)} cups</div></div>
+    <div class="pm-card"><h3>Womb</h3>${ST.preg ? meter(pregProgress(), "preg") + `<div class="pm-stat"><span>By ${esc(ST.preg.sireName)}</span><span>${Math.round(pregProgress() * 100)}% · due ${new Date(ST.preg.due).toLocaleString()}</span></div>` : `<div class="pm-muted">${S.allowBreed && S.fertile && !S.contraception ? "Fertile, not pregnant" : "Not breedable (see Consent / Breeding)"}</div>`}</div>
+  </div>
+  <div class="pm-card"><h3>Your crafted toys</h3>${toys.length ? toys.map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(t.group)} · ${Object.keys(t.a).map((k) => `<span class="pm-tag">${k}</span>`).join("")}</small></div>${toyActs(t).map((a) => `<button class="pm-b sm" data-toy="${esc(t.key)}" data-act="${a}">${a}</button>`).join(" ")}</div>`).join("") : `<div class="pm-muted">None. Craft an item with the keywords in the Toys tab and wear it.</div>`}</div>
+  <div class="pm-card"><h3>Stats</h3><div class="pm-muted">Everything is on the <b>Stats</b> tab. Quick view: loads in you ${ST.stats.loadsIn} (${amountSay(ST.stats.mlTaken)}) · on you ${ST.stats.loadsOn} · given ${ST.stats.loadsGiven} · squirts ${ST.stats.squirts} · bred ${ST.stats.bred} · births ${ST.stats.births} · overfills ${ST.stats.overfills} · milked ${amountSay(ST.stats.milked)}</div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pm-b red" data-do="safeword">Safeword: empty me</button><button class="pm-b" data-do="wash">Wash off stains</button><button class="pm-b" data-do="resetStretch">Reset stretch</button><button class="pm-b" data-do="resetStats">Reset stats</button><button class="pm-b" data-do="pullout">Pull out next time</button></div>`;
   }
   function roomHtml() {
     const list = [...peers.entries()].filter(([mn]) => charOf(mn));
     if (!list.length) return `<div class="pm-card pm-muted">Nobody else in this room is running BnB Playmates (or they haven't said hello yet).</div>`;
-    return list.map(([mn, p]) => `<div class="pm-card"><div class="pm-row"><div class="pm-l"><b>${esc(nameOf(mn))} <span class="pm-muted">#${mn}</span></b><small>belly stage ${p.stage | 0} · +${p.cups | 0} cups${p.preg ? " · pregnant" : ""} · v${esc(p.ver)}</small></div>
-      <button class="pm-b sm" data-out="${mn}">Pull out on them next</button> <button class="pm-b sm" data-wash="${mn}">Wash them</button></div>
-      <div class="pm-muted">${(() => { const C = charOf(mn); return C ? "Body: " + esc(anaWord(anatomy(C))) : ""; })()}${p.sum ? "<br>" + esc(p.sum) : ""}</div>
-      ${(p.toys || []).map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(t.key)}</small></div>${(t.acts || []).map((a) => `<button class="pm-b sm" data-rtoy="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}">${esc(a)}</button>`).join(" ")}</div>`).join("") || `<div class="pm-muted">No toys.</div>`}</div>`).join("");
+    return list.map(([mn, p]) => `<div class="pm-card"><div class="pm-row"><div class="pm-l"><b>${esc(nameOf(mn))} <span class="pm-muted">#${mn}</span></b><small>belly stage ${p.stage | 0} · +${p.cups | 0} cups${p.preg ? " · pregnant" : ""} · mood ${esc(MOOD_NAME[p.mood] || "Dirty")} (scene: ${esc(MOOD_NAME[moodWith(mn)])}) · v${esc(p.ver)}</small></div>
+    <button class="pm-b sm" data-out="${mn}">Pull out on them next</button> <button class="pm-b sm" data-wash="${mn}">Wash them</button></div>
+    <div class="pm-muted">${(() => {
+      const C = charOf(mn);
+      return C ? "Body: " + esc(anaWord(anatomy(C))) : "";
+    })()}${p.sum ? "<br>" + esc(p.sum) : ""}</div>
+    ${(p.toys || []).map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(t.key)}</small></div>${(t.acts || []).map((a) => `<button class="pm-b sm" data-rtoy="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}">${esc(a)}</button>`).join(" ")}</div>`).join("") || `<div class="pm-muted">No toys.</div>`}</div>`).join("");
   }
   function toysHtml() {
     return `<div class="pm-card pm-kw"><h3>Crafting toys</h3><p class="pm-muted">Craft any item (plug, dildo, vibrator, nipple clamps, gag...) and put these words in its <b>name or description</b>. Wear it (or have it put on you) and the script finds it. You get a note in chat when it does, and <code>/pm debug</code> shows how every crafted item was read.</p><p class="pm-muted">Amounts are small next to your belly capacity (2 L by default): <code>100ml</code> is a few percent, so no belly shows until it adds up. Use bigger amounts like <code>500ml</code>, or lower Belly capacity on the Belly tab. The belly and breasts are only drawn if BnB's Companion is installed.</p><ul>
-      <li><code>inflatable</code> / <code>expanding</code> / <code>swells</code>: pumps your belly up (deflate too). <code>up to 3 L</code> sets the max.</li>
-      <li><code>squirting</code> / <code>injects</code> / <code>floods</code> + a liquid (<code>cum</code>, <code>milk</code>, <code>slime</code>, <code>honey</code>, <code>water</code>): squirts it inside you. <code>500ml</code> sets how much each time. In the nipple/breast slot it fills your breasts.</li>
-      <li><code>breeding</code> / <code>potent</code>: its cum can get you pregnant (sire: the crafter).</li>
-      <li><code>vibrating</code> / <code>buzzing</code>: arousal. <code>thrusting</code> / <code>moving</code> / <code>squirming</code>: more arousal.</li>
-      <li><code>milker</code> / <code>breast pump</code> / <code>suction</code>: milks you. <code>lactation</code> / <code>let-down</code>: makes you lactate while worn.</li>
-      <li><code>auto</code> / <code>random</code> / <code>possessed</code> / <code>timer</code>: it acts on its own every few minutes.</li>
-      <li><code>leaky</code> / <code>dripping</code> / <code>oozing</code>: it leaks its liquid on its own every few minutes (words like "stops leaking" are ignored).</li>
-      <li><code>forced orgasm</code> / <code>makes you cum</code>: its climax action pushes you over the edge (never random).</li>
-      <li><code>gentle</code> / <code>strong</code> / <code>brutal</code>: power.</li></ul>
-      <h3>Plugs, cages and belts</h3><p class="pm-muted">Anything worn in the butt or pussy slot plugs that hole: cum stays in, you get "held in" lines, and pulling it out lets most of it gush out. Put <code>hollow</code>, <code>tunnel</code>, <code>leaky</code> or <code>draining</code> in the craft to make it NOT seal. A crafted item with <code>cock cage</code> or <code>chastity cage</code> counts as a cage, and <code>chastity belt</code> counts as a belt. Hyphens and underscores count as spaces. If a craft does nothing, type <code>/pm debug</code> to see exactly how it was read. BnB's Dispensary owns the words <code>horny</code>, <code>hungry</code> and its seed/breeding gear, so those aren't read here.</p><h3>Sizes and stretching</h3><p class="pm-muted">Whatever is worn in the butt or pussy slot has a size from 1 to 10: plugs about 3, beads and eggs about 2, dildos about 5, pump-ups grow with their inflation. Put <code>tiny</code> / <code>small</code>, <code>big</code> / <code>thick</code>, <code>huge</code> or <code>monster</code> in the craft to move it, or <code>size 8</code> to set it exactly. <code>trainer</code> / <code>stretcher</code> / <code>gaper</code> trains you twice as fast; <code>cruel</code> hurts and trains faster. See the Ass &amp; pussy stretch tab.</p>
-      <h3>Strap-ons and dildos that cum</h3><p class="pm-muted">A crafted strap-on or dildo used with the game's <b>Penetrate</b> action, with <code>cum</code> / <code>ejaculating</code> / <code>squirting</code> / <code>breeding</code> in its craft and an amount (e.g. <code>750ml</code>), fills them when the wearer cums. <code>/pm toy &lt;who&gt; &lt;action&gt;</code> works others' toys (if they allow you).</p></div>`;
+    <li><code>inflatable</code> / <code>expanding</code> / <code>swells</code>: pumps your belly up (deflate too). <code>up to 3 L</code> sets the max.</li>
+    <li><code>squirting</code> / <code>injects</code> / <code>floods</code> + a liquid (<code>cum</code>, <code>milk</code>, <code>slime</code>, <code>honey</code>, <code>water</code>): squirts it inside you. <code>500ml</code> sets how much each time. In the nipple/breast slot it fills your breasts.</li>
+    <li><code>breeding</code> / <code>potent</code>: its cum can get you pregnant (sire: the crafter).</li>
+    <li><code>vibrating</code> / <code>buzzing</code>: arousal. <code>thrusting</code> / <code>moving</code> / <code>squirming</code>: more arousal.</li>
+    <li><code>milker</code> / <code>breast pump</code> / <code>suction</code>: milks you. <code>lactation</code> / <code>let-down</code>: makes you lactate while worn.</li>
+    <li><code>auto</code> / <code>random</code> / <code>possessed</code> / <code>timer</code>: it acts on its own every few minutes.</li>
+    <li><code>leaky</code> / <code>dripping</code> / <code>oozing</code>: it leaks its liquid on its own every few minutes (words like "stops leaking" are ignored).</li>
+    <li><code>forced orgasm</code> / <code>makes you cum</code>: its climax action pushes you over the edge (never random).</li>
+    <li><code>gentle</code> / <code>strong</code> / <code>brutal</code>: power.</li></ul>
+    <h3>Plugs, cages and belts</h3><p class="pm-muted">Anything worn in the butt or pussy slot plugs that hole: cum stays in, you get "held in" lines, and pulling it out lets most of it gush out. Put <code>hollow</code>, <code>tunnel</code>, <code>leaky</code> or <code>draining</code> in the craft to make it NOT seal. A crafted item with <code>cock cage</code> or <code>chastity cage</code> counts as a cage, and <code>chastity belt</code> counts as a belt. Hyphens and underscores count as spaces. If a craft does nothing, type <code>/pm debug</code> to see exactly how it was read. BnB's Dispensary owns the words <code>horny</code>, <code>hungry</code> and its seed/breeding gear, so those aren't read here.</p><h3>Sizes and stretching</h3><p class="pm-muted">Whatever is worn in the butt or pussy slot has a size from 1 to 10: plugs about 3, beads and eggs about 2, dildos about 5, pump-ups grow with their inflation. Put <code>tiny</code> / <code>small</code>, <code>big</code> / <code>thick</code>, <code>huge</code> or <code>monster</code> in the craft to move it, or <code>size 8</code> to set it exactly. <code>trainer</code> / <code>stretcher</code> / <code>gaper</code> trains you twice as fast; <code>cruel</code> hurts and trains faster. See the Ass &amp; pussy stretch tab.</p>
+    <h3>Strap-ons and dildos that cum</h3><p class="pm-muted">A crafted strap-on or dildo used with the game's <b>Penetrate</b> action, with <code>cum</code> / <code>ejaculating</code> / <code>squirting</code> / <code>breeding</code> in its craft and an amount (e.g. <code>750ml</code>), fills them when the wearer cums. <code>/pm toy &lt;who&gt; &lt;action&gt;</code> works others' toys (if they allow you).</p></div>`;
   }
   function bnbHtml() {
     const comp = companionHere(), disp = realDispensary(), mah = !!W.__MAH_LOADED__;
     return `<div class="pm-card"><h3>What's loaded</h3>
-      <div class="pm-row"><div class="pm-l"><b>Farmhand Companion</b><small>Draws the belly, breasts and messes for you and everyone with it.</small></div>${comp ? "<span class='pm-ok'>found</span>" : "<span class='pm-warn'>not found</span>"}</div>
-      <div class="pm-row"><div class="pm-l"><b>Farmhand's Dispensary</b><small>Optional. Its seed, growth and pregnancy merge with ours.</small></div>${disp ? "<span class='pm-ok'>found v" + esc(bridge.real.version || "?") + "</span>" : "<span class='pm-muted'>not installed (stand-in used)</span>"}</div>
-      <div class="pm-row"><div class="pm-l"><b>Bridge</b><small>Belly stage we hand the Companion / extra cups.</small></div><span>${(W.FarmhandDispensary && W.FarmhandDispensary.seedBelly) ? W.FarmhandDispensary.seedBelly() : "-"} / +${(W.FarmhandDispensary && W.FarmhandDispensary.grow) ? (W.FarmhandDispensary.grow().cup | 0) : "-"}</span></div>
-      ${mah ? `<div class="pm-row"><div class="pm-l"><b class="pm-warn">BC Master Addon is also running</b><small>Turn off its "Feed the Farmhand Companion" (Body Proportions) so the two don't fight over the drawn body.</small></div></div>` : ""}
-      <p class="pm-muted">Drawn body not changing? In the Companion: Preferences → Extensions → Farmhand Companion → switch the drawn body on, and pick "belly: auto". Messes need its "Farm can mark my body" toggle.</p></div>`;
+    <div class="pm-row"><div class="pm-l"><b>Farmhand Companion</b><small>Draws the belly, breasts and messes for you and everyone with it.</small></div>${comp ? "<span class='pm-ok'>found</span>" : "<span class='pm-warn'>not found</span>"}</div>
+    <div class="pm-row"><div class="pm-l"><b>Farmhand's Dispensary</b><small>Optional. Its seed, growth and pregnancy merge with ours.</small></div>${disp ? "<span class='pm-ok'>found v" + esc(bridge.real.version || "?") + "</span>" : "<span class='pm-muted'>not installed (stand-in used)</span>"}</div>
+    <div class="pm-row"><div class="pm-l"><b>Bridge</b><small>Belly stage we hand the Companion / extra cups.</small></div><span>${W.FarmhandDispensary && W.FarmhandDispensary.seedBelly ? W.FarmhandDispensary.seedBelly() : "-"} / +${W.FarmhandDispensary && W.FarmhandDispensary.grow ? W.FarmhandDispensary.grow().cup | 0 : "-"}</span></div>
+    ${mah ? `<div class="pm-row"><div class="pm-l"><b class="pm-warn">BC Master Addon is also running</b><small>Turn off its "Feed the Farmhand Companion" (Body Proportions) so the two don't fight over the drawn body.</small></div></div>` : ""}
+    <p class="pm-muted">Drawn body not changing? In the Companion: Preferences → Extensions → Farmhand Companion → switch the drawn body on, and pick "belly: auto". Messes need its "Farm can mark my body" toggle.</p></div>`;
   }
   function gapeHtml() {
-    const card = (h) => { const g = ST.gape[h]; return `<div class="pm-card"><h3>${holeName(h)}</h3>${meter(g.open / 10, g.open > g.trained + 0.5 ? "over" : "")}<div class="pm-stat"><span>Open now ${g.open.toFixed(1)} / 10 (${gapeLabel(g.open)})</span><span>Trained ${g.trained.toFixed(1)} (${gapeLabel(g.trained)})</span></div><div class="pm-muted" style="margin-top:6px">${plugItem(P(), h) ? "Something is in it right now." : "Empty."}</div></div>`; };
+    const card = (h) => {
+      const g = ST.gape[h];
+      return `<div class="pm-card"><h3>${holeName(h)}</h3>${meter(g.open / 10, g.open > g.trained + 0.5 ? "over" : "")}<div class="pm-stat"><span>Open now ${g.open.toFixed(1)} / 10 (${gapeLabel(g.open)})</span><span>Trained ${g.trained.toFixed(1)} (${gapeLabel(g.trained)})</span></div><div class="pm-muted" style="margin-top:6px">${plugItem(P(), h) ? "Something is in it right now." : "Empty."}</div></div>`;
+    };
     return `<div class="pm-grid">${card("butt")}${card("vulva")}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><button class="pm-b" data-do="gapeClose">Close up (back to trained)</button><button class="pm-b" data-do="gapeReset">Reset training</button></div><p class="pm-muted">Open is how wide you are right now; it follows whatever is in you and tightens back on its own once it is out. Trained is your usual size: use pushes it up slowly, and it only comes back down after hours with nothing in you (set the speed below). Also: <code>/pm ass</code>, <code>/pm ass close</code>, <code>/pm ass reset</code>.</p>`;
   }
   function draw() {
     if (!box) return;
-    const body = tab === "stats" ? statsHtml() : tab === "status" ? statusHtml() : tab === "room" ? roomHtml() : tab === "toys" ? toysHtml() + `<div class="pm-card">${ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).map(rowHtml).join("") + ROWS.toys.map(rowHtml).join("")}</div>`
-      : (tab === "bnb" ? bnbHtml() : tab === "gape" ? gapeHtml() : tab === "wash" ? washHtml() : "") + `<div class="pm-card">${(ROWS[tab] || []).map(rowHtml).join("")}</div>`;
+    const body = tab === "stats" ? statsHtml() : tab === "partners" ? partnersHtml() : tab === "status" ? statusHtml() : tab === "room" ? roomHtml() : tab === "toys" ? toysHtml() + `<div class="pm-card">${ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).map(rowHtml).join("") + ROWS.toys.map(rowHtml).join("")}</div>` : (tab === "bnb" ? bnbHtml() : tab === "gape" ? gapeHtml() : tab === "wash" ? washHtml() : "") + `<div class="pm-card">${(ROWS[tab] || []).map(rowHtml).join("")}</div>`;
     const scroll = box.querySelector("#pm-body") ? box.querySelector("#pm-body").scrollTop : 0;
     box.innerHTML = `<div id="pm-head"><h2>💦 BnB Playmates</h2><span class="pm-ver">v${VERSION}</span><button class="pm-b" data-do="close">Close</button></div>
-      <div id="pm-wrap"><div id="pm-nav">${TABS.map(([id, l]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${l}</button>`).join("")}</div><div id="pm-body">${body}</div></div>`;
+    <div id="pm-wrap"><div id="pm-nav">${TABS.map(([id, l]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${l}</button>`).join("")}</div><div id="pm-body">${body}</div></div>`;
     box.querySelector("#pm-body").scrollTop = scroll;
   }
   function onBoxClick(e) {
-    const el = e.target.closest("button"); if (!el) return;
-    if (el.dataset.tab) { tab = el.dataset.tab; draw(); return; }
-    if (el.dataset.toy) { const t = myToys().find((x) => x.key === el.dataset.toy); if (t) toyAct(t, el.dataset.act, me()); draw(); return; }
-    if (el.dataset.rtoy) { send("toy", { key: el.dataset.key, act: el.dataset.act }, Number(el.dataset.rtoy)); return; }
-    if (el.dataset.wash) { send("wash", { mode: "wash" }, Number(el.dataset.wash)); local("Washing " + nameOf(Number(el.dataset.wash)) + "..."); return; }
-    if (el.dataset.reset) { if (W.confirm && !W.confirm("Reset these stats?")) return; resetCard(el.dataset.reset); save(); draw(); return; }
-    if (el.dataset.out) { nextFinish = { mode: "on", area: null }; local("Next time you finish, you'll pull out."); return; }
+    const el = e.target.closest("button");
+    if (!el) return;
+    if (el.dataset.tab) {
+      tab = el.dataset.tab;
+      draw();
+      return;
+    }
+    if (el.dataset.toy) {
+      const t = myToys().find((x) => x.key === el.dataset.toy);
+      if (t) toyAct(t, el.dataset.act, me());
+      draw();
+      return;
+    }
+    if (el.dataset.rtoy) {
+      send("toy", { key: el.dataset.key, act: el.dataset.act }, Number(el.dataset.rtoy));
+      return;
+    }
+    if (el.dataset.wash) {
+      send("wash", { mode: "wash" }, Number(el.dataset.wash));
+      local("Washing " + nameOf(Number(el.dataset.wash)) + "...");
+      return;
+    }
+    if (el.dataset.reset) {
+      if (W.confirm && !W.confirm("Reset these stats?")) return;
+      resetCard(el.dataset.reset);
+      save();
+      draw();
+      return;
+    }
+    if (el.dataset.pwl || el.dataset.pbl || el.dataset.pforget) {
+      if (partnerButton(el)) {
+        anaCache.clear();
+        draw();
+      }
+      return;
+    }
+    if (el.dataset.mood) {
+      setMood(el.dataset.mood);
+      draw();
+      return;
+    }
+    if (el.dataset.out) {
+      setNextFinish({ mode: "on", area: null });
+      local("Next time you finish, you'll pull out.");
+      return;
+    }
     switch (el.dataset.do) {
-      case "close": closePage(true); break;
-      case "safeword": safeword(); break;
-      case "resetStretch": ST.stretch = 0; ST.breast.stretchCups = 0; save(); bridgeNudge(); draw(); break;
-      case "gapeClose": gapeClose(false); bridgeNudge(); draw(); break;
-      case "gapeReset": gapeClose(true); bridgeNudge(); draw(); break;
-      case "wash": washBody("wash", me()); draw(); break;
-      case "rinse": washBody("rinse", me()); draw(); break;
-      case "resetStats": ST.stats = freshStats(); ST.partners = {}; ST.log = []; save(); draw(); break;
-      case "pullout": nextFinish = { mode: "on", area: null }; local("Next time you finish, you'll pull out."); break;
+      case "close":
+        closePage(true);
+        break;
+      case "safeword":
+        safeword();
+        break;
+      case "resetStretch":
+        ST.stretch = 0;
+        ST.breast.stretchCups = 0;
+        save();
+        bridgeNudge();
+        draw();
+        break;
+      case "gapeClose":
+        gapeClose(false);
+        bridgeNudge();
+        draw();
+        break;
+      case "gapeReset":
+        gapeClose(true);
+        bridgeNudge();
+        draw();
+        break;
+      case "wash":
+        washBody("wash", me());
+        draw();
+        break;
+      case "rinse":
+        washBody("rinse", me());
+        draw();
+        break;
+      case "resetStats":
+        ST.stats = freshStats();
+        ST.partners = {};
+        ST.log = [];
+        ST.met = [];
+        ST.ach = {};
+        ST.recaps = [];
+        ST.lastRecap = null;
+        save();
+        draw();
+        break;
+      case "pullout":
+        setNextFinish({ mode: "on", area: null });
+        local("Next time you finish, you'll pull out.");
+        break;
     }
   }
   function onBoxChange(e) {
-    const el = e.target, k = el.dataset && el.dataset.k; if (!k) return;
+    const el = e.target, k = el.dataset && el.dataset.k;
+    if (!k) return;
+    if (k === "mood") {
+      setMood(el.value);
+      draw();
+      return;
+    }
     if (el.type === "checkbox") S[k] = el.checked;
-    else if (el.dataset.num) { const r = Object.values(ROWS).flat().find((x) => x[0] === k), o = r ? r[4] : [0, 1e9]; S[k] = clamp(Number(el.value) || 0, o[0], o[1]); }
-    else if (el.dataset.list) S[k] = String(el.value).split(/[\s,;]+/).map(Number).filter((n) => n > 0).slice(0, 200);
+    else if (el.dataset.num) {
+      const r = Object.values(ROWS).flat().find((x) => x[0] === k), o = r ? r[4] : [0, 1e9];
+      S[k] = clamp(Number(el.value) || 0, o[0], o[1]);
+    } else if (el.dataset.list) S[k] = String(el.value).split(/[\s,;]+/).map(Number).filter((n) => n > 0).slice(0, 200);
     else S[k] = el.value;
     anaCache.clear();
-    save(); bridgeNudge(); helloSoon();
+    save();
+    bridgeNudge();
+    helloSoon();
     if (el.type !== "number" && el.type !== "text") draw();
   }
   function openBox() {
-    if (box) { draw(); return; }
-    if (!document.getElementById("pm-style")) { const s = document.createElement("style"); s.id = "pm-style"; s.textContent = CSS; document.head.appendChild(s); }
-    box = document.createElement("div"); box.id = "pm-page";
-    box.addEventListener("click", onBoxClick); box.addEventListener("change", onBoxChange);
-    box.addEventListener("keydown", (e) => e.stopPropagation());   // typing in fields mustn't reach the game
-    document.body.appendChild(box); draw();
+    if (box) {
+      draw();
+      return;
+    }
+    if (!document.getElementById("pm-style")) {
+      const s = document.createElement("style");
+      s.id = "pm-style";
+      s.textContent = CSS;
+      document.head.appendChild(s);
+    }
+    box = document.createElement("div");
+    box.id = "pm-page";
+    box.addEventListener("click", onBoxClick);
+    box.addEventListener("change", onBoxChange);
+    box.addEventListener("keydown", (e) => e.stopPropagation());
+    document.body.appendChild(box);
+    draw();
   }
   function closePage(viaButton) {
-    if (box) { box.remove(); box = null; }
-    if (viaButton && W.CurrentScreen === "Preference" && typeof W.PreferenceSubscreenExtensionsClear === "function") { try { W.PreferenceSubscreenExtensionsClear(); } catch (e) { /* fine */ } }
+    if (box) {
+      box.remove();
+      box = null;
+    }
+    if (viaButton && W.CurrentScreen === "Preference" && typeof W.PreferenceSubscreenExtensionsClear === "function") {
+      try {
+        W.PreferenceSubscreenExtensionsClear();
+      } catch (e) {
+      }
+    }
   }
-  function refreshPage() { if (box) { const a = document.activeElement; if (a && box.contains(a) && /^(SELECT|INPUT)$/.test(a.tagName)) return; draw(); } }
+  function refreshPage() {
+    if (box) {
+      const a = document.activeElement;
+      if (a && box.contains(a) && /^(SELECT|INPUT)$/.test(a.tagName)) return;
+      draw();
+    }
+  }
   function openPage() {
-    try { if (typeof W.PreferenceSubscreenExtensionsOpen === "function") { W.PreferenceSubscreenExtensionsOpen(MOD); return; } } catch (e) { /* below */ }
+    try {
+      if (typeof W.PreferenceSubscreenExtensionsOpen === "function") {
+        W.PreferenceSubscreenExtensionsOpen(MOD);
+        return;
+      }
+    } catch (e) {
+    }
     openBox();
   }
   function registerPage() {
-    if (typeof W.PreferenceRegisterExtensionSetting !== "function") { warn("no Extensions menu in this game version; use /pm page"); return; }
+    if (typeof W.PreferenceRegisterExtensionSetting !== "function") {
+      warn("no Extensions menu in this game version; use /pm page");
+      return;
+    }
     try {
-      W.PreferenceRegisterExtensionSetting({ Identifier: MOD, ButtonText: "BnB Playmates",
-        load: () => openBox(), run: () => {}, click: () => {}, exit: () => { closePage(false); return true; }, unload: () => closePage(false) });
-    } catch (e) { warn("Extensions page:", e); }
+      W.PreferenceRegisterExtensionSetting({
+        Identifier: MOD,
+        ButtonText: "BnB Playmates",
+        load: () => openBox(),
+        run: () => {
+        },
+        click: () => {
+        },
+        exit: () => {
+          closePage(false);
+          return true;
+        },
+        unload: () => closePage(false)
+      });
+    } catch (e) {
+      warn("Extensions page:", e);
+    }
   }
 
-  // ── STATS PAGE (0.6.0): everything Playmates tracks, one card per body part; cards for parts you don't have are hidden ──
-  const dur = (ms) => { const m = Math.round((Number(ms) || 0) / MIN); return m < 60 ? m + " min" : m < 1440 ? (m / 60).toFixed(1).replace(/\.0$/, "") + " h" : (m / 1440).toFixed(1).replace(/\.0$/, "") + " days"; };
-  const ago = (t) => { const s = Math.max(0, (now() - t) / 1000); return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 129600 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; };
-  const ballsFull = () => clamp(ST.lastClimax ? (now() - ST.lastClimax) / (12 * HOUR) : 1, 0, 1);
-  const wetness = () => { const A = arousal(); return A ? clamp((Number(A.Progress) || 0) / 100, 0, 1) : 0; };
-  const AREA_NAME = { face: "face", forehead: "forehead", chest: "chest", tummy: "belly", hair: "hair", thighs: "thighs", back: "back" };
-  function statRow(label, value, sub) { return `<div class="pm-row pm-srow"><div class="pm-l"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div><span>${esc(value)}</span></div>`; }
-  function statCard(title, inner, reset) { return `<div class="pm-card"><h3 style="display:flex;align-items:center">${esc(title)}${reset ? `<button class="pm-b sm" style="margin-left:auto" data-reset="${reset}">reset</button>` : ""}</h3>${inner}</div>`; }
-  function holeStatsHtml(h, hs) {
-    const g = ST.gape[h], s = ST.stats;
-    return (g ? meter(g.open / 10, g.open > g.trained + 0.5 ? "over" : "") + statRow("Stretch now", g.open.toFixed(1) + " / 10 · " + gapeLabel(g.open)) + statRow("Trained size", g.trained.toFixed(1) + " · " + gapeLabel(g.trained), "Your usual size; use pushes it up, rest brings it back.") : "") +
-      statRow("Times used", String(s.uses[hs] || 0), "Scenes: a new one starts after 3 minutes with nothing from that person.") +
-      statRow("Biggest taken", s.biggest[hs] ? s.biggest[hs].toFixed(0) + " / 10" : "-") +
-      (h !== "stomach" ? statRow("Holding now", amountSay(ST.belly[h].ml) + (plugged(P(), h) ? " · plugged" : "")) : statRow("Swallowed", amountSay(s.swallowed), "Everything that went down your throat."));
+  // src/parts/10-washing.js
+  var SPLAT_GROUPS = ["Mask", "FaceMarkings", "BodyMarkings"];
+  var WRITE_GROUPS = ["BodyMarkings", "ClothAccessory"];
+  var STAIN_SLOT = /^(?:Mask|FaceMarkings\w*|BodyMarkings\w*|Fluids)$/;
+  var STAIN_NAME = /splatter|semen|\bcum|fluid|drip|goo\b|slime|mess|sticky/i;
+  var MESS_KEY = "farmhand-messes";
+  function stainItems(C, ink) {
+    return (C && C.Appearance || []).filter((it) => {
+      const g = it && it.Asset && it.Asset.Group && it.Asset.Group.Name;
+      if (!g) return false;
+      const nm = String(it.Asset.Name || "") + " " + String(it.Asset.Description || "");
+      return it.Asset.Name === "Splatters" && SPLAT_GROUPS.includes(g) || STAIN_SLOT.test(g) && STAIN_NAME.test(nm) || ink && it.Asset.Name === "BodyWritings" && WRITE_GROUPS.includes(g);
+    });
   }
-  function statsHtml() {
-    const C = P(), a = anatomy(C), s = ST.stats, cg = chastity(C), pr = pronouns(C), f = bellyFrac(), mc = milkCap();
-    const cards = [];
-    cards.push(statCard("Body", statRow("Body", anaWord(a), "From " + a.source + (a.source === "setting" ? "" : ". Change it below if it's wrong.")) +
-      statRow("Pronouns", pr.he + "/" + pr.him) +
-      statRow("Chastity", cg.cage ? "caged" + (cg.belt ? " + belt" : "") : cg.belt ? "belted" : "free") +
-      statRow("Plugs in", ["butt", "vulva"].filter((h) => plugItem(C, h) && (h === "butt" || a.pussy)).map((h) => holeWord(h) + " (" + plugLabel(C, h) + ")").join(", ") || "none") +
-      statRow("Arousal", arousal() ? Math.round(wetness() * 100) + "%" : "meter off") +
-      statRow("Orgasms", s.orgasms + (s.ruined ? " · " + s.ruined + " ruined" : ""), ST.lastClimax ? "Last " + ago(ST.lastClimax) : "None yet") +
-      statRow("Time caged / belted / plugged", dur(s.ms.cage) + " / " + dur(s.ms.belt) + " / " + dur(s.ms.plug)) +
-      ROWS.body.map(rowHtml).join(""), "body"));
-    cards.push(statCard("Belly", meter(f, f > 1 ? "over" : "") +
-      statRow("Fullness", Math.round(f * 100) + "% · stage " + ourBellyStage() + " of 4", amountSay(liquidTotal() + airTotal()) + " of " + amountSay(bellyCap())) +
-      statRow("Inside", (a.pussy ? "pussy " + amountSay(ST.belly.vulva.ml) + " · " : "") + "ass " + amountSay(ST.belly.butt.ml) + " · stomach " + amountSay(ST.belly.stomach.ml) + (airTotal() ? " · toys " + amountSay(airTotal()) : "")) +
-      statRow("Stretched", "+" + amountSay(ST.stretch), "Extra room earned by overfilling.") +
-      statRow("Loads taken", s.loadsIn + " · " + amountSay(s.mlTaken)) + statRow("Overfills", String(s.overfills)) +
-      statRow("Sent to BnB", "belly stage " + bridgeStageOut()), "belly"));
-    cards.push(statCard("Ass", holeStatsHtml("butt", "butt") + statRow("Ass size sent to BnB", ourAssStep() + " / 3", "BnB's drawn body doesn't show ass size yet."), "butt"));
-    if (a.pussy) cards.push(statCard("Pussy", holeStatsHtml("vulva", "vulva") + statRow("Wetness", Math.round(wetness() * 100) + "%") + statRow("Squirts", s.squirts + (s.squirtFaces ? " · " + s.squirtFaces + " in someone's face" : "")), "vulva"));
-    cards.push(statCard("Throat", holeStatsHtml("stomach", "throat"), "throat"));
-    if (a.cock) cards.push(statCard("Cock", statRow("State", cg.cage ? "locked in a cage" : "free") +
-      statRow("Loads given", s.loadsGiven + " · " + amountSay(s.mlGiven)) +
-      statRow("People fucked / pegged / toyed", s.fucked + " / " + s.pegged + " / " + s.toyed, "Scenes you started.") +
-      statRow("Load size", amountSay(Math.round((Number(S.loadMl) || 120) * pentUpX())), "Your setting × pent-up right now."), "cock"));
-    else if (s.pegged || s.toyed) cards.push(statCard("Giving", statRow("People pegged / toyed", s.pegged + " / " + s.toyed), "cock"));
-    if (a.cock) cards.push(statCard("Balls", meter(ballsFull(), "milk") + statRow("Full", Math.round(ballsFull() * 100) + "%", "Refill over about 12 h after you cum.") + statRow("Pent-up", "×" + pentUpX().toFixed(2)), ""));
-    if (a.breasts || ST.breast.milk > 0) cards.push(statCard("Breasts", meter(ST.breast.milk / mc, "milk") +
-      statRow("Milk", amountSay(ST.breast.milk) + " / " + amountSay(mc) + (lactating() ? " · lactating" : "")) +
-      statRow("Cups added", "+" + ourCups() + " (stretch +" + ST.breast.stretchCups.toFixed(1) + ")") +
-      statRow("Milked", amountSay(s.milked) + " · " + s.milkedTimes + " times"), "breasts"));
-    if (a.pussy || s.bred || s.births) cards.push(statCard("Breeding", (ST.preg ? meter(pregProgress(), "preg") + statRow("Pregnant", "by " + ST.preg.sireName + " · " + Math.round(pregProgress() * 100) + "%", "Due " + new Date(ST.preg.due).toLocaleString() + (ST.preg.n > 1 ? " · " + ST.preg.n + " babies" : "")) : statRow("Pregnant", "no", S.allowBreed && S.fertile && !S.contraception ? "Fertile" : "Not breedable (Consent / Breeding tabs)")) +
-      statRow("Times bred / births", s.bred + " / " + s.births), "breed"));
-    const areas = Object.entries(s.byArea).sort((x, y) => y[1] - x[1]).map(([k, v]) => (AREA_NAME[k] || k) + " " + v).join(", ");
-    cards.push(statCard("Mess & wash", statRow("Loads on you", s.loadsOn + " · " + amountSay(s.mlOn), areas || "No areas yet") +
-      statRow("Drawn messes on you now", String(drawnMessCount())) + statRow("Washes", s.washes + (s.washedBy ? " · " + s.washedBy + " by someone else" : "")), "mess"));
-    const pl = Object.entries(ST.partners).sort((x, y) => y[1].n - x[1].n).slice(0, 6);
-    cards.push(statCard("Partners", pl.length ? pl.map(([mn, p]) => statRow(p.name + " #" + mn, p.n + "×", "Last: " + p.what + ", " + ago(p.last))).join("") : `<div class="pm-muted">Nobody yet.</div>`, "partners"));
-    cards.push(statCard("History", ST.log.length ? ST.log.slice().reverse().map(([t, x]) => statRow(x, ago(t))).join("") : `<div class="pm-muted">Nothing yet. Things that happen to you show up here.</div>`, "log"));
-    return `<div class="pm-muted" style="margin:0 0 10px">Counting since ${new Date(s.since || now()).toLocaleDateString()}. <code>/pm stats</code> prints a short version in chat.</div><div class="pm-sgrid">${cards.join("")}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pm-b red" data-do="resetStats">Reset all stats</button></div>`;
+  var lockedItem = (it) => !!(it && it.Property && it.Property.LockedBy);
+  var messKeys = () => [MESS_KEY + "@" + me(), MESS_KEY];
+  var messLen = (k) => {
+    try {
+      const v = JSON.parse(localStorage.getItem(k) || "[]");
+      return Array.isArray(v) ? v.length : 0;
+    } catch (e) {
+      return 0;
+    }
+  };
+  function drawnMessCount() {
+    return messKeys().reduce((a, k) => a + messLen(k), 0);
   }
-  function resetCard(k) {
-    const s = ST.stats, f = freshStats();
-    if (k === "body") { s.orgasms = 0; s.ruined = 0; s.ms = f.ms; }
-    else if (k === "belly") { s.loadsIn = 0; s.mlTaken = 0; s.overfills = 0; }
-    else if (k === "butt" || k === "vulva" || k === "throat") { s.uses[k] = 0; s.biggest[k] = 0; if (k === "throat") s.swallowed = 0; if (k === "vulva") { s.squirts = 0; s.squirtFaces = 0; } }
-    else if (k === "cock") { s.loadsGiven = 0; s.mlGiven = 0; s.fucked = 0; s.pegged = 0; s.toyed = 0; }
-    else if (k === "breasts") { s.milked = 0; s.milkedTimes = 0; }
-    else if (k === "breed") { s.bred = 0; s.births = 0; }
-    else if (k === "mess") { s.loadsOn = 0; s.mlOn = 0; s.byArea = {}; s.washes = 0; s.washedBy = 0; }
-    else if (k === "partners") ST.partners = {};
-    else if (k === "log") ST.log = [];
+  var BNB_BOT = 260239;
+  var FARM_MSG = "FarmhandMsg";
+  function bnbLocalWash(rinse) {
+    if (!S.washBnb || !companionHere() || typeof W.ChatRoomMessage !== "function") return false;
+    try {
+      W.ChatRoomMessage({ Type: "Hidden", Content: FARM_MSG, Sender: BNB_BOT, Dictionary: rinse ? { type: "mark", rinse: true } : { type: "mark", wash: true } });
+      return true;
+    } catch (e) {
+      oops("BnB wash", e);
+      return false;
+    }
   }
-  // one line for others (Room tab, when "Share my stats" is on) and a few for /pm stats
-  function statSummary() {
-    const s = ST.stats, a = anatomy(P());
-    return [anaWord(a), "belly " + Math.round(bellyFrac() * 100) + "%", "ass used " + s.uses.butt + "×", a.pussy ? "pussy used " + s.uses.vulva + "×" : "", "throat " + s.uses.throat + "×",
-      s.loadsIn ? s.loadsIn + " loads taken" : "", a.cock && s.loadsGiven ? s.loadsGiven + " loads given" : "", ST.preg ? "pregnant" : "", s.births ? s.births + " births" : ""].filter(Boolean).join(" · ");
+  function washCompanionMesses(rinse) {
+    try {
+      const F = W.FarmhandCompanion;
+      if (F && typeof F[rinse ? "rinse" : "wash"] === "function") {
+        F[rinse ? "rinse" : "wash"]();
+        return "live";
+      }
+    } catch (e) {
+    }
+    if (bnbLocalWash(rinse)) return "bnb";
+    if (rinse) return "";
+    try {
+      if (!drawnMessCount()) return "";
+      for (const k of messKeys()) if (messLen(k)) localStorage.setItem(k, "[]");
+      return "saved";
+    } catch (e) {
+      return "";
+    }
   }
-  function statsText() {
-    const s = ST.stats, a = anatomy(P());
-    return ["Body: " + anaWord(a) + " (from " + a.source + ")",
-      "Belly " + Math.round(bellyFrac() * 100) + "% (stage " + ourBellyStage() + ") · loads taken " + s.loadsIn + " (" + amountSay(s.mlTaken) + ") · swallowed " + amountSay(s.swallowed) + " · overfills " + s.overfills,
-      "Ass: used " + s.uses.butt + "×, biggest " + (s.biggest.butt || "-") + ", trained " + ST.gape.butt.trained.toFixed(1) + (a.pussy ? " · Pussy: used " + s.uses.vulva + "×, biggest " + (s.biggest.vulva || "-") + ", squirts " + s.squirts : "") + " · Throat: used " + s.uses.throat + "×",
-      (a.cock ? "Cock: " + s.loadsGiven + " loads given (" + amountSay(s.mlGiven) + ") · " : "") + "fucked/pegged/toyed " + s.fucked + "/" + s.pegged + "/" + s.toyed + " · orgasms " + s.orgasms + (s.ruined ? " (" + s.ruined + " ruined)" : ""),
-      "Breasts: " + amountSay(ST.breast.milk) + " milk, milked " + amountSay(s.milked) + " · bred " + s.bred + ", births " + s.births + " · loads on you " + s.loadsOn + " · washes " + s.washes,
-      "Caged " + dur(s.ms.cage) + " · belted " + dur(s.ms.belt) + " · plugged " + dur(s.ms.plug) + " · the full list is on the Stats tab"].join("\n");
+  function washBody(mode, by) {
+    const C = P();
+    if (!C) return null;
+    const rinse = mode === "rinse";
+    const freeBefore = stainItems(C, S.washInk && !rinse).filter((it) => !lockedItem(it)).length, drawnBefore = drawnMessCount();
+    const drawn = S.washMesses ? washCompanionMesses(rinse) : "";
+    const all = stainItems(C, S.washInk && !rinse), stuck = all.filter(lockedItem);
+    let off = all.filter((it) => !lockedItem(it));
+    let removed = drawn === "bnb" ? Math.max(0, freeBefore - off.length) : 0;
+    if (rinse) off = removed ? [] : off.filter((it) => it.Asset.Name === "Splatters").slice(0, 1);
+    for (const it of off) {
+      try {
+        if (typeof W.InventoryRemove === "function") {
+          W.InventoryRemove(C, it.Asset.Group.Name, false);
+          removed++;
+        }
+      } catch (e) {
+        warn("wash:", e);
+      }
+    }
+    if (removed) {
+      try {
+        if (inRoom() && typeof W.ChatRoomCharacterUpdate === "function") W.ChatRoomCharacterUpdate(C);
+        else if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C);
+      } catch (e) {
+        warn("wash update:", e);
+      }
+    }
+    const someone = by && by !== me();
+    const drawnGone = drawn === "bnb" ? Math.max(0, drawnBefore - drawnMessCount()) : 0;
+    if (removed || drawn) {
+      ST.stats.washes++;
+      if (someone) {
+        ST.stats.washedBy++;
+        partnerHit(by, "washed you");
+      }
+      statLog(someone ? nameOf(by) + " washed you" : rinse ? "You rinsed off" : "You washed up");
+      save();
+    }
+    if (removed || drawn) say(line((rinse ? "rinse" : "wash") + (someone ? "_by" : "_self"), me(), { t: someone ? by : 0 }));
+    const notes = [];
+    if (removed) notes.push(removed + " game splatter" + (removed > 1 ? "s" : "") + " washed off");
+    if (stuck.length) notes.push(stuck.length + " locked one" + (stuck.length > 1 ? "s" : "") + " left on (" + stuck.map((it) => it.Asset.Group.Name).join(", ") + ")");
+    if (drawn === "saved") notes.push("the Companion's drawn messes are cleared from its save and vanish on your next reload (the Companion has no live wash; BnB's ?wash at the farm clears them now)");
+    if (drawn === "live") notes.push("the Companion's drawn messes washed off");
+    if (drawn === "bnb") notes.push(rinse ? "BnB rinsed one drawn mess off" : "BnB's drawn messes washed off" + (drawnGone ? " (" + drawnGone + ")" : ""));
+    if (!notes.length) notes.push(rinse ? "nothing to rinse off" : "you're already clean" + (S.washInk ? "" : ' (body writing is kept: turn on "Wash off body writing" to remove it)'));
+    local((someone ? nameOf(by) + " washed you: " : rinse ? "Rinse: " : "Wash: ") + notes.join("; ") + ".");
+    refreshPage();
+    return { removed, stuck: stuck.length, drawn };
+  }
+  function washHtml() {
+    const C = P(), sp = stainItems(C, false), ink = stainItems(C, true).filter((it) => it.Asset.Name === "BodyWritings");
+    const list = (a) => a.map((it) => esc(it.Asset.Group.Name) + (lockedItem(it) ? " (locked)" : "")).join(", ") || "none";
+    return `<div class="pm-card"><h3>Stains on you now</h3>
+    <div class="pm-row"><div class="pm-l"><b>Game splatters</b><small>The game's "Splatters" item BnB puts on you: ${list(sp)}</small></div><span>${sp.length}</span></div>
+    <div class="pm-row"><div class="pm-l"><b>Body writing</b><small>BnB's "BodyWritings": ${list(ink)}</small></div><span>${ink.length}</span></div>
+    <div class="pm-row"><div class="pm-l"><b>Companion's drawn messes</b><small>Drawn by the Companion. ${S.washBnb ? "Wash runs BnB's own wash, so they come off right away." : `Wash clears the save; they leave on the next reload (turn on "Use BnB's own wash" to take them off at once).`}</small></div><span>${drawnMessCount()}</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="pm-b" data-do="wash">Wash everything off</button><button class="pm-b" data-do="rinse">Rinse (one splatter)</button></div></div>`;
   }
 
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  //  START
-  // ════════════════════════════════════════════════════════════════════════════════════════════════
-  W.BnBPlaymates = Object.freeze({
-    version: VERSION, status: () => statusText(), stage: () => ourBellyStage(), cups: () => ourCups(),
-    openPage: () => openPage(), safeword: () => safeword(), wash: () => washBody("wash", me()), rinse: () => washBody("rinse", me()),
-  });
-  bridgeInstall();   // as early as possible, so a Dispensary that loads after us lands in our setter
-  let lastRoom = "";
+  // src/parts/09-room.js
+  var peers = /* @__PURE__ */ new Map();
+  var lastOut = null;
+  var lastIn = /* @__PURE__ */ new Map();
+  var mouthOnMe = /* @__PURE__ */ new Map();
+  var pendingInfer = /* @__PURE__ */ new Map();
+  var nextFinish = null;
+  var PEN_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemMouth: "stomach", ItemMouth2: "stomach", ItemMouth3: "stomach" };
+  var CUM_TOY = /cum|ejaculat|squirt|breed|seed|load|spurt/;
+  var PEN_ASSETS = { Penis: 3, SmallDildo: 2, LargeDildo: 4, StraponPanties: 3, StrapOnSmooth: 3, StrapOnStuds: 3, Tentacles: 4, UnicornHorn: 3, DildocornHorn: 4, GrilledSausage: 2, DildoGag: 3 };
+  var PEN_WORD = /dildo|strap ?on|phallus|\bcock\b|penis|tentacle|vibrator|\bknot/;
+  function dictGet(D, k) {
+    const e = (Array.isArray(D) ? D : []).find((x) => x && x[k] != null);
+    return e ? e[k] : null;
+  }
+  var dictTag = (D, tag, field) => {
+    const e = (Array.isArray(D) ? D : []).find((x) => x && x.Tag === tag);
+    return e ? e[field] : null;
+  };
+  function activityFacts(data) {
+    const D = Array.isArray(data.Dictionary) ? data.Dictionary : [];
+    const cm = /^Chat(?:Other|Self)-(\w+)-(\w+)/.exec(String(data.Content || ""));
+    const name = String(dictGet(D, "ActivityName") || dictTag(D, "ActivityName", "Text") || (cm ? cm[2] : "") || "");
+    const src = Number(dictGet(D, "SourceCharacter")) || Number(dictTag(D, "SourceCharacter", "MemberNumber")) || Number(data.Sender) || 0;
+    let tgt = Number(dictGet(D, "TargetCharacter")) || Number(dictTag(D, "TargetCharacter", "MemberNumber")) || 0;
+    if (!tgt && cm && /^ChatSelf/.test(String(data.Content))) tgt = src;
+    const grp = String(dictGet(D, "FocusGroupName") || (cm ? cm[1] : "") || "");
+    const A = D.find((x) => x && x.Tag === "ActivityAsset");
+    return { name, src, tgt, grp, assetName: A ? String(A.AssetName || "") : "", assetGroup: A ? String(A.GroupName || "") : "", craftName: A ? String(A.CraftName || "") : "" };
+  }
+  function penOf(f) {
+    const hole = PEN_HOLE[f.grp];
+    if (!hole) return null;
+    const byName = /^(?:Penetrate|Insert|Thrust|Fuck|Peg)/i.test(f.name);
+    const a = f.assetName, C = a ? charOf(f.src) : null;
+    const it = C && (C.Appearance || []).find((i) => i && i.Asset && i.Asset.Name === a && (!f.assetGroup || i.Asset.Group && i.Asset.Group.Name === f.assetGroup));
+    const t = it ? craftText(it) || f.craftName.toLowerCase() : f.craftName.toLowerCase();
+    const toyish = !!a && a !== "Penis" && (!!PEN_ASSETS[a] || PEN_WORD.test(t) || PEN_WORD.test(a.toLowerCase()));
+    const byToy = !byName && toyish && hole !== "stomach" && /^(?:MasturbateItem|Masturbate(?!Hand|Tongue|Fist)|Push|Slide|Pump|Stuff|Plunge)/i.test(f.name);
+    if (!byName && !byToy) return null;
+    const rough = /Fast|Rough|Hard/i.test(f.name);
+    if (!a || a === "Penis") return { hole, tool: "cock", cum: true, strap: false, kind: "cum", ml: 0, potent: true, rough, size: Number(S.cockSize) || 4, label: "cock" };
+    const tool = /tentacle/i.test(a + " " + t) ? "tentacle" : /strap/i.test(a + " " + t) || f.assetGroup === "ItemPelvis" ? "strap" : "toy";
+    const label = String(it && it.Craft && it.Craft.Name || f.craftName || (tool === "strap" ? "strap-on" : tool === "tentacle" ? "tentacle" : it && it.Asset && it.Asset.Description ? String(it.Asset.Description).toLowerCase() : /dildo/i.test(a) ? "dildo" : "toy")).slice(0, 40);
+    const size = it ? toySize(it).size : PEN_ASSETS[a] || 3;
+    const base = { hole, tool, strap: tool !== "tentacle", rough, size, label };
+    if (!CUM_TOY.test(t)) return Object.assign(base, { cum: false });
+    return Object.assign(base, { cum: true, kind: kindOf(t), ml: parseAmount(t, 250), potent: TOY_WORDS.breed.test(t) });
+  }
+  var fuckNext = {};
+  var actSeen = {};
+  var actRoughNext = {};
+  function fuckedNow() {
+    let best = 0, at = 0;
+    for (const [mn, v] of lastIn) if (now() - v.at < 6e4 && v.at > at && charOf(mn)) {
+      best = mn;
+      at = v.at;
+    }
+    return best;
+  }
+  function actText(giver, receiver, pen, phase) {
+    const G = charOf(giver), caged = G && hasPenis(G) && chastity(G).cage, tool = pen.tool || (pen.strap ? "strap" : "cock"), c = [];
+    if (pen.hole === "stomach") c.push("act_throat_" + tool + "_" + phase, "act_throat_" + tool, "act_throat_" + phase, "act_throat");
+    if (tool === "strap" && caged && phase === "first") c.push("act_strap_caged");
+    c.push("act_" + tool + "_" + phase, "act_" + tool, "act_toy_" + phase, "act_toy");
+    const key = c.find((k) => k && !/_$/.test(k) && LINES[k]);
+    if (!key) return "";
+    return line(mkey(key, moodWith(giver === me() ? receiver : giver)), giver, { t: receiver, hole: pen.hole, toy: pen.label });
+  }
+  function bodyKey(R, pen, isMe) {
+    const pe = hasPenis(R), cg = chastity(R);
+    if (isMe && soreOf(soreSpot(pen.hole)) >= 6 && LINES["fuckin_" + pen.hole + "_sore"] && Math.random() < 0.6) return "fuckin_" + pen.hole + "_sore";
+    let key = "fuckin_" + pen.hole + (pen.hole === "butt" && pe ? cg.cage ? "_cage" : "_free" : "");
+    if (isMe && S.gapeOn && (pen.hole === "butt" || pen.hole === "vulva") && ST.gape[pen.hole]) {
+      const o = ST.gape[pen.hole].open, v = o >= 7 ? "_loose" : o <= 3 ? "_tight" : "";
+      if (v && (!(pen.hole === "butt" && pe) || Math.random() < 0.5)) key = "fuckin_" + pen.hole + v;
+    }
+    return LINES[key] ? key : LINES["fuckin_" + pen.hole] ? "fuckin_" + pen.hole : "";
+  }
+  function sceneStats(giver, receiver, pen) {
+    const hs = holeStat(pen.hole), sz = Number(pen.size) || 0;
+    if (receiver === me()) {
+      ST.stats.uses[hs] = (ST.stats.uses[hs] || 0) + 1;
+      if (sz > (ST.stats.biggest[hs] || 0)) ST.stats.biggest[hs] = sz;
+      partnerHit(giver, (pen.tool === "cock" ? "fucked your " : pen.tool === "strap" ? "pegged your " : "toyed your ") + holeWord(pen.hole), { hole: pen.hole });
+      statLog(nameOf(giver) + (pen.tool === "cock" ? " started fucking your " : pen.tool === "strap" ? " started pegging your " : " put a " + (pen.label || "toy") + " in your ") + holeWord(pen.hole));
+    } else if (giver === me()) {
+      if (pen.tool === "cock") ST.stats.fucked++;
+      else if (pen.tool === "strap") ST.stats.pegged++;
+      else ST.stats.toyed++;
+      partnerHit(receiver, (pen.tool === "cock" ? "you fucked their " : pen.tool === "strap" ? "you pegged their " : "you toyed their ") + holeWord(pen.hole), { hole: pen.hole });
+      statLog("You started " + (pen.tool === "cock" ? "fucking " : pen.tool === "strap" ? "pegging " : "toying ") + nameOf(receiver) + "'s " + holeWord(pen.hole));
+    }
+    save();
+  }
+  var due = (map, k, ms) => {
+    if (now() < (map[k] || 0)) return false;
+    map[k] = now() + ms;
+    return true;
+  };
+  var fuckGap = () => clamp(Number(S.fuckEvery) || 40, 8, 600) * 1e3 * rnd(0.8, 1.3);
+  function penLines(giver, receiver, pen) {
+    if (!S.on || !S.fuckLines) return "lines off (Narration → Lines while being fucked)";
+    const k = giver + ":" + receiver + ":" + pen.hole, iGive = giver === me(), iTake = receiver === me();
+    const first = now() - (actSeen[k] || 0) > 3 * MIN;
+    actSeen[k] = now();
+    if (first) sceneStats(giver, receiver, pen);
+    const other = iGive ? receiver : giver, otherHasPM = peers.has(other), mood = moodWith(other);
+    sceneTouch(other, (iGive ? "gave " : "took ") + pen.tool + " " + pen.hole);
+    const sayAct = iGive || iTake && !otherHasPM;
+    let act = "", phase = "";
+    if (sayAct && first) phase = "first";
+    else if (sayAct && pen.rough && due(actRoughNext, k, 25e3)) phase = "rough";
+    if (phase) act = actText(giver, receiver, pen, phase);
+    let body = "", bodyNote = "";
+    const bodyMine = iTake || iGive && !otherHasPM;
+    if (bodyMine && due(fuckNext, "in:" + k, fuckGap())) {
+      const R = charOf(receiver), key = R ? bodyKey(R, pen, iTake) : "";
+      if (key) body = line(/_sore$/.test(key) ? key : mkey(key, mood), receiver, { t: giver, hole: pen.hole });
+      bodyNote = key;
+    } else if (iGive && !act && due(fuckNext, "out:" + k, fuckGap())) {
+      body = line(pen.strap ? "fuckout_strap" : "fuckout_cock", me(), { t: receiver, hole: pen.hole });
+      bodyNote = "giver line";
+    }
+    if (iTake) {
+      const spot = soreSpot(pen.hole), over = Math.max(0, (Number(pen.size) || 3) - ((ST.gape[pen.hole] || {}).trained || 5));
+      soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over * 0.1) * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
+      addArousal(soreOf(spot) >= 8 && mood !== "rough" ? 1 : pen.rough ? 4 : 3);
+      if (hasPenis(P()) && !chastity(P()).cage && Math.random() < 0.3) leakMess("cum", ["thighs"], 0.3);
+    } else if (iGive) {
+      addArousal(2);
+      finishPrompt(receiver, pen);
+    }
+    const text = [act, body].filter(Boolean).join(" ");
+    if (!text) return "penetration " + pen.hole + " by " + pen.tool + ": no line (cooldown " + Math.max(0, Math.round(((fuckNext["in:" + k] || 0) - now()) / 1e3)) + "s)";
+    say(text, { ambient: !act || phase === "rough" });
+    return "penetration " + pen.hole + " by " + pen.tool + (act ? ", act " + phase : "") + (body ? ", body " + bodyNote : "");
+  }
+  function onActivity(data) {
+    const f = activityFacts(data);
+    if (!f.name) return;
+    let what = "ignored";
+    try {
+      what = onActivityBody(f) || "ignored";
+    } catch (e) {
+      what = "ERROR: " + String(e && e.message || e).slice(0, 60);
+      oops("activity", e);
+    }
+    traceAdd(f, what);
+  }
+  function onActivityBody(f) {
+    const pen = penOf(f);
+    if (f.src === me() && f.tgt && f.tgt !== me()) {
+      if (!pen) return actionSeen(f) || "mine, not penetration or a table action";
+      lastOut = Object.assign({ target: f.tgt, at: now() }, pen);
+      return "I give: " + penLines(me(), f.tgt, pen);
+    }
+    if (f.tgt !== me()) return pen ? "not me (" + pen.tool + " in " + pen.hole + ")" : "not me";
+    if (!f.src || f.src === me()) return "on myself";
+    let what = "";
+    if (pen) {
+      lastIn.set(f.src, Object.assign({ at: now() }, pen));
+      gapeUse(pen.hole, pen.tool === "cock" ? Number(S.cockSize) || 4 : pen.size || 3);
+      what = "I take: " + penLines(f.src, me(), pen);
+    }
+    if (f.grp === "ItemVulva" && /Lick|Kiss|Suck|Tongue/.test(f.name)) mouthOnMe.set(f.src, now());
+    let milkedNow = false;
+    if ((f.grp === "ItemNipples" || f.grp === "ItemBreast") && /Suck|Lick|Nibble|Milk/.test(f.name) && ST.breast.milk > 10 && S.allowMilking && allowed(f.src)) {
+      const took = Math.min(ST.breast.milk, rnd(30, 90));
+      ST.breast.milk -= took;
+      ST.stats.milked += took;
+      ST.stats.milkedTimes++;
+      partnerHit(f.src, "drank from you");
+      say(line("milked", me(), { t: f.src }));
+      save();
+      bridgeNudge();
+      what = "milked " + Math.round(took) + " mL";
+      milkedNow = true;
+    }
+    if (!pen && !milkedNow) {
+      const a = actionSeen(f);
+      if (a) what = what ? what + "; " + a : a;
+    }
+    return what || "no Playmates action for this";
+  }
+  function pentUpX() {
+    if (!S.pentUp || !ST.lastClimax) return 1;
+    const h = (now() - ST.lastClimax) / HOUR;
+    return clamp(1 + h / 24, 1, 3) * (chastity(P()).cage ? 1.25 : 1);
+  }
+  var CLIMAX_BY = { eat: "climax_tongue", finger: "climax_fingers", fingerass: "climax_fingers", fist: "climax_fist", handjob: "climax_hand", suck: "climax_mouth", spank: "climax_spank", nipples: "climax_nipples" };
+  function touchedBy() {
+    let best = null;
+    for (const [mn, v] of lastTouch) if (now() - v.at < 4e4 && charOf(mn) && CLIMAX_BY[v.id] && (!best || v.at > best[1].at)) best = [mn, v];
+    return best;
+  }
+  function onMyClimax() {
+    if (!S.on) return;
+    const C = P(), c = chastity(C), ruined = !!W.ActivityOrgasmRuined;
+    ST.stats.orgasms++;
+    if (ruined) ST.stats.ruined++;
+    sceneAdd("orgasms", 1);
+    const out = lastOut && now() - lastOut.at < 9e4 && charOf(lastOut.target) ? lastOut : null;
+    const strapCum = out && out.strap && out.cum;
+    const fk = fuckedNow(), tb = !fk ? touchedBy() : null;
+    const realCock = hasPenis(C) && !strapCum;
+    const lvl = realCock ? ballsDrain(ruined) : 1, dry = realCock && S.ballsOn && lvl < 0.25;
+    if (dry) ST.dryOnce = true;
+    let said = false;
+    if (hasPenis(C) && !c.cage || strapCum) {
+      const ml = Math.max(1, Math.round((strapCum ? out.ml : (Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl)) * (ruined ? 0.3 : 1)));
+      if (out && out.cum) {
+        const nf = nextFinish;
+        let mode = nf ? nf.mode || "on" : S.finish === "random" ? Math.random() < 0.5 ? "in" : "on" : S.finish === "outside" ? "on" : "in";
+        const area = nf && nf.area || { stomach: "face", vulva: "tummy", butt: "back" }[out.hole] || "tummy";
+        const plug = !!(nf && nf.plug && mode === "in" && out.hole !== "stomach");
+        nextFinish = null;
+        ST.stats.loadsGiven++;
+        ST.stats.mlGiven += ml;
+        sceneAdd("loadsOut", 1);
+        sceneAdd("mlOut", ml);
+        sceneTouch(out.target, "");
+        partnerHit(out.target, mode === "in" ? "you came in their " + holeWord(out.hole) : "you came on them", { mlOut: mode === "in" ? ml : 0 });
+        statLog("You came " + (mode === "in" ? "in " + nameOf(out.target) + "'s " + holeWord(out.hole) : "on " + nameOf(out.target)) + ", " + amountSay(ml) + (plug ? " and plugged them" : ""));
+        const mood = moodWith(out.target);
+        if (peers.has(out.target)) send("load", { hole: out.hole, ml, kind: out.kind || "cum", mode, areas: [area], strap: !!out.strap, potent: out.potent !== false, name: nameOfC(C), plug }, out.target);
+        else {
+          const key = mode === "in" ? out.strap ? "cum_in_strap" : dry ? "cum_in_dry" : "cum_in" : "cum_on";
+          say(line(mkey(key, mood), me(), { t: out.target, hole: out.hole, ml, area: areaWord(area) }) + (plug ? " " + line("plug_after", me(), { t: out.target, hole: out.hole }) : ""));
+        }
+        said = true;
+      } else if (hasPenis(C)) {
+        const mood = moodWith(fk || tb && tb[0] || 0);
+        const key = ruined ? "cum_ruined" : tb && /hand|mouth/.test(CLIMAX_BY[tb[1].id]) ? CLIMAX_BY[tb[1].id] : dry ? "cum_self_dry" : fk ? "cum_fucked_free" : plugged(C, "butt") ? "cum_self_plug" : "cum_self";
+        say(line(mkey(key, mood), me(), { t: fk || tb && tb[0], plug: plugLabel(C, "butt") }));
+        said = true;
+        leakMess("cum", ["tummy", "thighs"], clamp(ml / 150, 0.6, 2));
+      }
+    } else if (hasPenis(C) && c.cage) {
+      say(line(fk ? "cum_fucked_cage" : plugged(C, "butt") ? "cum_cage_plug" : "cum_cage", me(), { t: fk, plug: plugLabel(C, "butt") }));
+      leakMess("cum", ["thighs"], 0.6);
+      said = true;
+    }
+    if (hasVagina(C) && S.squirt && !ruined) {
+      const mouth = [...mouthOnMe.entries()].find(([mn, at]) => now() - at < 6e4 && charOf(mn));
+      const mood = moodWith(fk || mouth && mouth[0] || tb && tb[0] || 0);
+      ST.stats.squirts++;
+      if (mouth && !c.belt) {
+        ST.stats.squirtFaces++;
+        partnerHit(mouth[0], "you squirted in their face");
+        if (peers.has(mouth[0])) send("splash", { areas: ["face"], kind: "cum", ml: S.squirtMl, name: nameOfC(C) }, mouth[0]);
+        say(line("squirt_face", me(), { t: mouth[0] }));
+      } else if (!said && tb && !c.belt && /tongue|fingers|fist|spank|nipples/.test(CLIMAX_BY[tb[1].id])) {
+        say(line(CLIMAX_BY[tb[1].id], me(), { t: tb[0] }));
+        leakMess("cum", ["thighs"], clamp((Number(S.squirtMl) || 60) / 80, 0.5, 1.5));
+      } else {
+        say(line(mkey(c.belt ? "squirt_belt" : plugged(C, "vulva") ? "squirt_plug" : fk ? "squirt_fucked" : "squirt", mood), me(), { t: fk, plug: plugLabel(C, "vulva") }));
+        leakMess("cum", ["thighs"], clamp((Number(S.squirtMl) || 60) / 80, 0.5, 1.5));
+      }
+    } else if (!said && tb && !hasPenis(C)) say(line(CLIMAX_BY[tb[1].id], me(), { t: tb[0] }));
+    if (!ST.log.length || now() - ST.log[ST.log.length - 1][0] > 5e3) statLog(ruined ? "Your orgasm was ruined" : "You came" + (fk ? " while " + nameOf(fk) + " was inside you" : tb ? " from " + nameOf(tb[0]) + "'s " + (ACTIONS.find((x) => x.id === tb[1].id) || {}).label : ""));
+    ST.lastClimax = now();
+    achCheck();
+    save();
+  }
+  var areaWord = (a) => ({ face: "face", forehead: "forehead", chest: "chest", tummy: "belly", hair: "hair", thighs: "thighs", back: "back" })[a] || a;
+  function onOtherClimax(mn) {
+    const pin = lastIn.get(mn);
+    if (scene && scene.who[mn]) sceneAdd("theirs", 1);
+    if (!pin || now() - pin.at > 9e4 || !pin.cum || !charOf(mn)) return;
+    clearTimeout(pendingInfer.get(mn));
+    pendingInfer.set(mn, setTimeout(() => {
+      pendingInfer.delete(mn);
+      const ml = pin.strap ? pin.ml : Number(S.loadMl) || 120;
+      handleLoad(mn, { hole: pin.hole, ml, kind: pin.kind || "cum", mode: "in", areas: [], strap: pin.strap, potent: pin.potent !== false }, true);
+    }, peers.has(mn) ? 4e3 : 1200));
+  }
+  var rateAt = /* @__PURE__ */ new Map();
+  var rateOk = (from, type, ms) => {
+    const k = type + ":" + from, t = now();
+    if (t - (rateAt.get(k) || 0) < ms) return false;
+    rateAt.set(k, t);
+    return true;
+  };
+  var TOY_ACTS_OK = /^(?:inflate|deflate|squirt|buzz|thrust|pump|leak|climax)$/;
+  var cleanToys = (a) => (Array.isArray(a) ? a : []).slice(0, 12).filter((t) => t && typeof t === "object").map((t) => ({
+    key: String(t.key || "").slice(0, 40),
+    label: String(t.label || "").slice(0, 40),
+    acts: (Array.isArray(t.acts) ? t.acts : []).map(String).filter((x) => TOY_ACTS_OK.test(x)).slice(0, 8)
+  }));
+  var cleanAreas = (a) => (Array.isArray(a) ? a : []).filter((x) => typeof x === "string").map((x) => x.slice(0, 16)).slice(0, 4);
+  function handleLoad(from, m, inferred) {
+    clearTimeout(pendingInfer.get(from));
+    pendingInfer.delete(from);
+    if (!S.on) return;
+    if (!rateOk(from, "load", 1500)) return;
+    const maxMl = Math.max(10, Number(S.maxLoadMl) || 5e3);
+    const hole = HOLES.includes(m.hole) ? m.hole : "stomach", ml = clamp(Number(m.ml) || 100, 1, maxMl), kind = typeof m.kind === "string" ? m.kind.slice(0, 12) : "cum";
+    const ok = allowed(from);
+    let mode = m.mode === "on" ? "on" : "in";
+    if (mode === "in" && (!ok || !S.allowInside)) mode = "on";
+    if (mode === "on" && (!ok || !S.allowOn)) {
+      say(line(m.strap ? "cum_in_strap" : "cum_in", from, { t: me(), hole, ml }).replace(/inside|deep into|into/, "into"), { private: true });
+      return;
+    }
+    partnerHit(from, mode === "in" ? "came in your " + holeWord(hole) : "came on you", { mlIn: mode === "in" ? ml : 0 });
+    sceneTouch(from, "");
+    if (mode === "in") {
+      sceneAdd("loadsIn", 1);
+      sceneAdd("mlIn", ml);
+    } else sceneAdd("mlOn", ml);
+    const mood = moodWith(from);
+    statLog(nameOf(from) + (mode === "in" ? " came in your " + holeWord(hole) + ", " + amountSay(ml) : " came on you") + (m.strap ? " (strap-on)" : "") + (inferred ? "" : ""));
+    if (mode === "in") {
+      const plug = !!m.plug && hole !== "stomach" && sealHole(hole, from);
+      say(line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : ""));
+      receiveInside(hole, ml, from, kind, { quiet: true, potent: m.potent !== false && (!m.strap || m.potent), sireName: nameOf(from) });
+      if (plug) statLog(nameOf(from) + " plugged your " + holeWord(hole));
+      achCheck();
+    } else {
+      const areas = cleanAreas(m.areas).length ? cleanAreas(m.areas) : ["tummy"];
+      say(line(mkey("cum_on", mood), from, { t: me(), area: areaWord(areas[0]) }));
+      receiveOn(areas, ml, kind);
+    }
+    if (inferred) log("inferred load from", from);
+  }
+  function onMsg(m) {
+    const from = m.from;
+    if (!from || from === me()) return;
+    const p = peers.get(from) || {};
+    p.at = now();
+    p.name = nameOf(from);
+    peers.set(from, p);
+    switch (m.t) {
+      case "hello":
+        Object.assign(p, {
+          ver: String(m.ver || "").slice(0, 16),
+          toys: cleanToys(m.toys),
+          stage: clamp(m.stage | 0, 0, 4),
+          cups: clamp(m.cups | 0, 0, 8),
+          preg: !!m.preg,
+          ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
+          sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
+          mood: MOODS.includes(m.mood) ? m.mood : p.mood,
+          moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0
+        });
+        anaCache.delete(from);
+        if (m.ask) helloSoon(true);
+        refreshPage();
+        break;
+      case "load":
+        handleLoad(from, m, false);
+        break;
+      case "mood":
+        if (MOODS.includes(m.mood) && rateOk(from, "mood", 1e3)) {
+          p.mood = m.mood;
+          p.moodAt = Math.min(now(), Number(m.at) || now());
+          if (scene && scene.who[from]) local(nameOf(from) + " set the mood: " + MOOD_NAME[m.mood] + ".");
+          refreshPage();
+        }
+        break;
+      case "splash":
+        if (allowed(from) && S.allowOn && rateOk(from, "splash", 1500)) {
+          const ar = cleanAreas(m.areas);
+          receiveOn(ar.length ? ar : ["face"], clamp(Number(m.ml) || 100, 1, Math.max(10, Number(S.maxLoadMl) || 5e3)), typeof m.kind === "string" ? m.kind.slice(0, 12) : "cum");
+        }
+        break;
+      case "wash": {
+        if (!rateOk(from, "wash", 3e3)) break;
+        if (!S.allowWash || !allowed(from)) {
+          send("toyNo", { why: "wash" }, from);
+          local(nameOf(from) + " tried to wash you (not allowed by your settings).");
+          break;
+        }
+        washBody(m.mode === "rinse" ? "rinse" : "wash", from);
+        break;
+      }
+      case "toy": {
+        if (!rateOk(from, "toy", 1e3)) break;
+        const ty = myToys().find((x) => x.key === m.key) || myToys().find((x) => toyActs(x).includes(m.act));
+        if (!ty) {
+          send("toyNo", { why: "none" }, from);
+          break;
+        }
+        if (!S.allowToys || !(allowed(from) || from === ty.crafter)) {
+          send("toyNo", { why: "consent" }, from);
+          local(nameOf(from) + " tried to use your " + ty.label + " (not allowed by your settings).");
+          break;
+        }
+        if (!toyAct(ty, String(m.act), from)) send("toyNo", { why: "cant" }, from);
+        break;
+      }
+      case "toyNo":
+        local("Couldn't: " + { none: "they have no toy that does that", consent: "their settings don't allow you", cant: "the toy can't do that right now", wash: "their settings don't let you wash them" }[m.why] || "no");
+        break;
+    }
+  }
+  var helloT = null;
+  var lastHello = 0;
+  function helloSoon(force) {
+    clearTimeout(helloT);
+    helloT = setTimeout(() => hello(false), force ? 300 + Math.random() * 1200 : 2500);
+  }
+  function hello(ask) {
+    if (!inRoom() || !S.on) return;
+    lastHello = now();
+    send("hello", {
+      ver: VERSION,
+      ask: !!ask,
+      stage: ourBellyStage(),
+      cups: ourCups(),
+      preg: !!ST.preg && pregStage() >= 1,
+      ana: { o: S.anatomy || "auto", b: S.breasts || "auto" },
+      sum: S.shareStats ? statSummary() : null,
+      mood: S.mood,
+      moodAt: Number(S.moodAt) || 0,
+      toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) }))
+    });
+  }
+  function setLastOut(v) {
+    lastOut = v;
+  }
+  function setNextFinish(v) {
+    nextFinish = v;
+  }
+
+  // src/parts/02-game-helpers.js
+  var P = () => W.Player;
+  var me = () => W.Player && W.Player.MemberNumber || 0;
+  var inRoom = () => W.CurrentScreen === "ChatRoom" && typeof W.ServerSend === "function";
+  var room = () => W.ChatRoomCharacter || [];
+  var charOf = (mn) => (mn === me() ? P() : room().find((c) => c && c.MemberNumber === mn)) || null;
+  var nameOfC = (C) => C ? String(C.Nickname || C.Name || "Someone") : "Someone";
+  var nameOf = (mn) => nameOfC(charOf(mn));
+  var inv = (C, g) => {
+    try {
+      return typeof W.InventoryGet === "function" ? W.InventoryGet(C, g) : (C.Appearance || []).find((i) => i.Asset && i.Asset.Group && i.Asset.Group.Name === g);
+    } catch (e) {
+      return null;
+    }
+  };
+  function pronouns(C) {
+    const n = String((inv(C, "Pronouns") || {}).Asset ? inv(C, "Pronouns").Asset.Name : "");
+    if (/HeHim/i.test(n)) return { he: "he", him: "him", his: "his" };
+    if (/SheHer/i.test(n)) return { he: "she", him: "her", his: "her" };
+    return { he: "they", him: "them", his: "their" };
+  }
+  function gamePenis(C) {
+    try {
+      if (typeof C.HasPenis === "function") return !!C.HasPenis();
+    } catch (e) {
+    }
+    const p = inv(C, "Pussy");
+    return !!(p && p.Asset && /Penis/i.test(p.Asset.Name));
+  }
+  function gameVagina(C) {
+    try {
+      if (typeof C.HasVagina === "function") return !!C.HasVagina();
+    } catch (e) {
+    }
+    const p = inv(C, "Pussy");
+    return !!(p && p.Asset && !/Penis/i.test(p.Asset.Name));
+  }
+  function gameFlat(C) {
+    try {
+      if (typeof C.IsFlatChested === "function") return !!C.IsFlatChested();
+    } catch (e) {
+    }
+    const b = inv(C, "BodyUpper");
+    return !!(b && b.Asset && /flat/i.test(b.Asset.Name));
+  }
+  var FUTA_WORD = /\b(?:futa(?:nari)?|hermaphrodite|herm|intersex|dickgirl)\b/;
+  var COCK_WORD = /\b(?:real|living|bio(?:logical)?|grown|working|attached) (?:cock|dick|penis)\b/;
+  var PUSSY_WORD = /\b(?:real|living|bio(?:logical)?|grown|working) (?:pussy|vagina|cunt)\b/;
+  var anaCache = /* @__PURE__ */ new Map();
+  function anatomy(C) {
+    if (!C) return { cock: false, pussy: false, both: false, breasts: false, source: "none" };
+    const mn = Number(C.MemberNumber) || 0, hit = anaCache.get(mn);
+    if (hit && now() - hit.at < 5e3) return hit.a;
+    let ov = "auto", bo = "auto";
+    if (mn && mn === me()) {
+      ov = S.anatomy || "auto";
+      bo = S.breasts || "auto";
+    } else {
+      try {
+        const p = peers.get(mn);
+        if (p && p.ana) {
+          ov = p.ana.o;
+          bo = p.ana.b;
+        }
+      } catch (e) {
+      }
+    }
+    let cock = gamePenis(C), pussy = gameVagina(C), source = "game body";
+    let cc = false, cp = false;
+    for (const it of C.Appearance || []) {
+      if (!it || !it.Craft) continue;
+      const t = craftText(it);
+      if (FUTA_WORD.test(t)) {
+        cc = cp = true;
+        break;
+      }
+      if (COCK_WORD.test(t)) cc = true;
+      if (PUSSY_WORD.test(t)) cp = true;
+    }
+    if (cc && !cock) {
+      cock = true;
+      source = "crafted item";
+    }
+    if (cp && !pussy) {
+      pussy = true;
+      source = "crafted item";
+    }
+    if (ov === "pussy") {
+      pussy = true;
+      cock = false;
+      source = "setting";
+    } else if (ov === "cock") {
+      cock = true;
+      pussy = false;
+      source = "setting";
+    } else if (ov === "both") {
+      cock = pussy = true;
+      source = "setting";
+    }
+    if (!cock && !pussy) pussy = true;
+    const breasts = bo === "yes" ? true : bo === "no" ? false : !gameFlat(C);
+    const a = { cock, pussy, both: cock && pussy, breasts, source };
+    anaCache.set(mn, { at: now(), a });
+    return a;
+  }
+  var hasPenis = (C) => anatomy(C).cock;
+  var hasVagina = (C) => anatomy(C).pussy;
+  var anaWord = (a) => (a.both ? "pussy and cock" : a.cock ? "cock" : "pussy") + (a.breasts ? ", breasts" : ", flat chest");
+  var effectsOf = (it) => it ? [].concat(it.Asset && it.Asset.Effect || [], it.Property && it.Property.Effect || []) : [];
+  function chastity(C) {
+    let belt = false, cage = false;
+    for (const g of ["ItemPelvis", "ItemVulva", "ItemVulvaPiercings", "ItemButt"]) {
+      const it = inv(C, g);
+      if (!it || !it.Asset) continue;
+      const fx = effectsOf(it), nm = it.Asset.Name || "", ct = craftText(it);
+      const ctCage = /\b(?:cock|penis|dick|cum) ?cage\b|chastity cage|\bcaged\b/.test(ct), ctBelt = /chastity belt|chastity/.test(ct);
+      if (fx.includes("Chaste") || /chastity|cage|belt/i.test(nm) || ctCage || ctBelt) {
+        if (hasPenis(C) && (/cage|chastity/i.test(nm) || ctCage || g === "ItemVulva" || g === "ItemVulvaPiercings")) cage = true;
+        if ((fx.includes("Chaste") || ctBelt && !ctCage) && g === "ItemPelvis") belt = true;
+      }
+    }
+    return { cage, belt, any: cage || belt };
+  }
+  var OPEN_PLUG = /\b(?:hollow|tunnel|open ?ended|leaky|drain(?:s|ing)?|unsealed|funnel)\b/;
+  var plugItem = (C, hole) => {
+    const g = hole === "vulva" ? "ItemVulva" : hole === "butt" ? "ItemButt" : null;
+    const it = g && inv(C, g);
+    return it && it.Asset ? it : null;
+  };
+  var plugged = (C, hole) => {
+    if (hole !== "vulva" && hole !== "butt") return false;
+    if (C === P() && sealed(hole)) return true;
+    const it = plugItem(C, hole);
+    if (it) return !OPEN_PLUG.test(craftText(it));
+    return hole === "vulva" && chastity(C).belt;
+  };
+  var plugLabel = (C, hole) => {
+    const it = plugItem(C, hole);
+    return it ? String(it.Craft && it.Craft.Name || it.Asset && it.Asset.Description || "plug").slice(0, 40) : "plug";
+  };
+  function holeExposed(C, h) {
+    if (inv(C, "Panties") || inv(C, "ClothLower")) return false;
+    const c = chastity(C);
+    return h === "butt" ? !c.belt : !c.any;
+  }
+  var nipsBare = (C) => !inv(C, "Bra") && !inv(C, "Cloth") && !inv(C, "ItemNipples") && !inv(C, "ItemBreast");
+  function arousal() {
+    const A = P() && P().ArousalSettings;
+    return A && A.Active !== "Inactive" && A.Active !== "NoMeter" ? A : null;
+  }
+  function addArousal(n) {
+    const A = arousal();
+    if (!A || typeof W.ActivitySetArousal !== "function") return;
+    try {
+      const v = clamp((Number(A.Progress) || 0) + n, 0, 100);
+      W.ActivitySetArousal(P(), v);
+      if (v >= 98 && !(Number(A.OrgasmStage) > 0) && typeof W.ActivityOrgasmPrepare === "function") W.ActivityOrgasmPrepare(P());
+    } catch (e) {
+    }
+  }
+  function craftText(item) {
+    if (!item || !item.Craft) return "";
+    let d = item.Craft.Description || "";
+    try {
+      if (W.CraftingDescription && typeof W.CraftingDescription.Decode === "function") d = W.CraftingDescription.Decode(d);
+    } catch (e) {
+    }
+    return ((item.Craft.Name || "") + " | " + d).toLowerCase().replace(/[_\-]+/g, " ");
+  }
+  function parseAmount(t, fallback) {
+    const m = /(?<![\w.,])(?:(\d+(?:[.,]\d+)?)\s*|(a|an|one|two|three)\s+)(ml|millilit\w*|l|lit(?:er|re)s?|gal(?:lon)?s?|cups?|oz|ounces?)\b/i.exec(String(t || ""));
+    if (!m) return fallback;
+    const words = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+    const n = m[1] ? parseFloat(m[1].replace(",", ".")) : words[m[2].toLowerCase()];
+    const u = m[3].toLowerCase();
+    const mult = /^ml|^milli/.test(u) ? 1 : /^l/.test(u) ? 1e3 : /^gal/.test(u) ? 3785 : /^cup/.test(u) ? 240 : 30;
+    return clamp(Math.round(n * mult), 1, 4e4);
+  }
+  var amountSay = (ml) => ml >= 3785 ? (ml / 3785).toFixed(1).replace(/\.0$/, "") + " gallons" : ml >= 1e3 ? (ml / 1e3).toFixed(1).replace(/\.0$/, "") + " L" : Math.round(ml) + " mL";
+  function statLog(text) {
+    try {
+      ST.log.push([now(), String(text).slice(0, 140)]);
+      if (ST.log.length > 25) ST.log.splice(0, ST.log.length - 25);
+    } catch (e) {
+    }
+  }
+  function partnerHit(mn, what, x) {
+    mn = Number(mn) || 0;
+    if (!mn || mn === me()) return;
+    const p = ST.partners[mn] || (ST.partners[mn] = { name: "", n: 0, last: 0, what: "", first: now(), holes: {}, acts: {}, mlIn: 0, mlOut: 0 });
+    if (!p.holes) p.holes = {};
+    if (!p.acts) p.acts = {};
+    const nm = charOf(mn) ? nameOf(mn) : "";
+    p.name = String(nm || p.name || "#" + mn).slice(0, 40);
+    p.n++;
+    p.last = now();
+    p.what = String(what || "").slice(0, 40);
+    if (x && x.hole) p.holes[x.hole] = (p.holes[x.hole] || 0) + 1;
+    if (x && x.act) p.acts[x.act] = (p.acts[x.act] || 0) + 1;
+    if (x && x.mlIn) p.mlIn = (Number(p.mlIn) || 0) + x.mlIn;
+    if (x && x.mlOut) p.mlOut = (Number(p.mlOut) || 0) + x.mlOut;
+    if (Array.isArray(ST.met) && !ST.met.includes(mn)) {
+      ST.met.push(mn);
+      if (ST.met.length > 2e3) ST.met.shift();
+    }
+    const ks = Object.keys(ST.partners);
+    if (ks.length > 40) {
+      ks.sort((a, b) => ST.partners[a].last - ST.partners[b].last);
+      for (const k of ks.slice(0, ks.length - 40)) delete ST.partners[k];
+    }
+  }
+  var holeStat = (h) => h === "stomach" ? "throat" : h;
+  var holeWord = (h) => h === "butt" ? "ass" : h === "vulva" ? "pussy" : h === "stomach" ? "throat" : String(h || "hole");
+  function allowed(mn) {
+    mn = Number(mn) || 0;
+    if (!mn || mn === me()) return true;
+    if (S.blacklist.includes(mn)) return false;
+    const p = P() || {};
+    const owner = p.Ownership && p.Ownership.MemberNumber === mn;
+    const lover = Array.isArray(p.Lovership) && p.Lovership.some((l) => l && l.MemberNumber === mn);
+    const white = S.whitelist.includes(mn) || Array.isArray(p.WhiteList) && p.WhiteList.includes(mn);
+    const friend = Array.isArray(p.FriendList) && p.FriendList.includes(mn);
+    switch (S.consentMode) {
+      case "everyone":
+        return !(Array.isArray(p.BlackList) && p.BlackList.includes(mn));
+      case "friends":
+        return owner || lover || white || friend;
+      case "whitelist":
+        return owner || lover || white;
+      case "owner":
+        return owner || lover;
+      default:
+        return false;
+    }
+  }
+
+  // src/parts/99-start.js
+  var lastRoom = "";
+  var t0 = 0;
+  var boot = null;
+  if (DUPLICATE) console.warn("[Playmates] already running, skipping second copy");
+  else boot0();
+  function boot0() {
+    W.BnBPlaymates = Object.freeze({
+      version: VERSION,
+      status: () => statusText(),
+      stage: () => ourBellyStage(),
+      cups: () => ourCups(),
+      openPage: () => openPage(),
+      safeword: () => safeword(),
+      mood: (m) => m ? setMood(m) : moodWith(0),
+      recap: () => scene ? recapText(scene) : ST.lastRecap && ST.lastRecap.text,
+      wash: () => washBody("wash", me()),
+      rinse: () => washBody("rinse", me())
+    });
+    bridgeInstall();
+    t0 = now();
+    boot = setInterval(() => {
+      const p = W.Player;
+      if (!sdk && W.bcModSdk && typeof W.bcModSdk.registerMod === "function") {
+        try {
+          setSdk(W.bcModSdk.registerMod({ name: MOD, fullName: "BnB Playmates", version: VERSION, repository: "https://github.com/Ziro2/bnb-playmates" }));
+        } catch (e) {
+          warn("mod SDK:", e);
+          setSdk(null);
+        }
+      }
+      if (!p || typeof p.MemberNumber !== "number" || !p.ExtensionSettings) return;
+      if (!sdk && now() - t0 < 15e3) return;
+      clearInterval(boot);
+      try {
+        start();
+      } catch (e) {
+        warn("didn't start:", e);
+      }
+    }, 1e3);
+  }
   function start() {
     loadStore();
     installHooks();
     commands();
     registerPage();
-    lastStage = fillStage(); lastPregStage = pregStage();
-    if (W.__MAH_LOADED__) warn("BC Master Addon is also running: turn off its \"Feed the Farmhand Companion\" so the two bridges don't fight.");
+    finishClicks();
+    setLastStage(fillStage());
+    setLastPregStage(pregStage());
+    if (W.__MAH_LOADED__) warn(`BC Master Addon is also running: turn off its "Feed the Farmhand Companion" so the two bridges don't fight.`);
     setInterval(() => {
       try {
         tick();
         const rn = inRoom() && W.ChatRoomData ? String(W.ChatRoomData.Name || "") : "";
-        if (rn && rn !== lastRoom) { lastRoom = rn; peers.clear(); setTimeout(() => hello(true), 2000); }
+        if (rn && rn !== lastRoom) {
+          lastRoom = rn;
+          peers.clear();
+          setTimeout(() => hello(true), 2e3);
+        }
         if (!rn) lastRoom = "";
         if (rn && now() - lastHello > 5 * MIN) hello(false);
         for (const [mn, p] of peers) if (now() - p.at > 15 * MIN || !charOf(mn)) peers.delete(mn);
         if (box && tab !== "consent" && tab !== "giving") refreshPage();
-      } catch (e) { oops("tick", e); }
-    }, 5000);
+      } catch (e) {
+        oops("tick", e);
+      }
+    }, 5e3);
     log("v" + VERSION + " loaded. /pm for commands, Preferences → Extensions → BnB Playmates for settings.");
   }
-  const t0 = now();
-  const boot = setInterval(() => {
-    const p = W.Player;
-    if (!sdk && W.bcModSdk && typeof W.bcModSdk.registerMod === "function") {
-      try { sdk = W.bcModSdk.registerMod({ name: MOD, fullName: "BnB Playmates", version: VERSION, repository: "https://github.com/Ziro2/bnb-playmates" }); } catch (e) { warn("mod SDK:", e); sdk = null; }
-    }
-    if (!p || typeof p.MemberNumber !== "number" || !p.ExtensionSettings) return;
-    if (!sdk && now() - t0 < 15000) return;   // give BnB a moment to bring the SDK
-    clearInterval(boot);
-    try { start(); } catch (e) { warn("didn't start:", e); }
-  }, 1000);
 })();

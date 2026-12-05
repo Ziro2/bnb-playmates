@@ -5,12 +5,12 @@ everything fits together.
 
 ## Setup
 
-You need Node 18 or newer. The build itself has no dependencies.
+You need Node 18 or newer.
 
 ```bash
 git clone https://github.com/Ziro2/bnb-playmates.git
 cd bnb-playmates
-npm install                      # Playwright, for the test
+npm install                      # esbuild (build) and Playwright (tests)
 npx playwright install chromium  # once
 ```
 
@@ -18,11 +18,13 @@ npx playwright install chromium  # once
 
 1. Edit files in `src/parts/` (and `src/header.txt` for the userscript header). **Never edit `dist/` by hand.**
 2. `npm run build` (or `npm run watch`).
-3. `npm test`. All checks must pass.
+3. `npm test`. All checks must pass: `tests/smoke.mjs` (the basics), `tests/features.mjs` (actions, moods, soreness,
+   finishing, scenes, achievements, partners) and `tests/two-players.mjs` (two Playmates players talking to each other).
+   GitHub Actions runs the same on every push and pull request.
 4. Try it in game: install `dist/bnb-playmates.user.js` in Violentmonkey (drag the file in, or use *Install from URL* with a
    local server), then test with two accounts in a private room. `/pm trace live` shows what Playmates sees.
 5. Commit `src/` **and** `dist/` together. `dist/` is committed on purpose: it's what players install and what
-   auto-updates point at.
+   auto-updates point at. (If you forget, the GitHub Action rebuilds `dist/` on `main` and commits it.)
 
 ## Where things go
 
@@ -44,10 +46,23 @@ npx playwright install chromium  # once
 | `13-commands.js` | `/pm` commands and `/pm debug` |
 | `14-page.js` | the settings page (tabs, rows, buttons) |
 | `15-stats-page.js` | the Stats tab |
+| `16-moods-actions.js` | moods and **the action table** (`ACTIONS`): touching lines, belly reactions, mood versions of lines |
+| `17-sore-balls-finish.js` | soreness and aftercare, balls that refill, the finish buttons, plugging someone after |
+| `18-scene-achievements.js` | scenes, recaps and achievements (`ACH`) |
+| `19-partners-page.js` | the Partners tab |
 | `99-start.js` | the public `window.BnBPlaymates`, boot and the clock loop |
 
-Add new parts with a number so they sort in the right place. Order matters only for top-level `const`s that another part
-uses *while the script is loading*. Functions can be used anywhere.
+**Modules.** Every part is an ES module: it imports what it uses from other parts and exports what it defines.
+`src/main.js` imports all of them in number order, and esbuild bundles them. Parts only *define* things; `99-start.js`
+starts the script. Two rules:
+- An imported variable can't be assigned (`nextFinish = x` fails in another module). The owning part exports a setter
+  (`setNextFinish(x)`); add one if you need it.
+- Code that runs while the script loads (like `Object.assign(LINES, …)`) may only use things from parts that load first.
+  Inside functions anything goes.
+
+**Adding an action** (say, tickling feet): add an entry to `ACTIONS` in `16-moods-actions.js` (zone, activity names,
+line key, effects) and write its lines: `act_tickle` (at least 4), and optionally `act_tickle_sweet` / `act_tickle_rough`.
+No other code. Check the activity name with `/pm trace live` in game.
 
 ## Rules that keep it working
 
@@ -59,7 +74,7 @@ uses *while the script is loading*. Functions can be used anywhere.
 - **Nothing fails silently.** Wrap handlers in `try { } catch (e) { oops("where", e); }`.
 - **Old saves must keep working.** New saved fields get a default in `freshState()`/`freshStats()` and a merge in
   `loadStore()`.
-- **New lines:** at least 4 per key. Start with `{n}` or a name and never depend on pronoun verb agreement (or add the verb
+- **New lines:** at least 4 per key (mood versions `_sweet` / `_rough` can have fewer). Start with `{n}` or a name and never depend on pronoun verb agreement (or add the verb
   to `THEY_VERBS`).
 
 ## Releasing
