@@ -8,6 +8,7 @@ import { ago, dur } from "./15-stats-page.js";
 import { MOOD_NAME, moodWith } from "./16-moods-actions.js";
 import { SORE_RECOVER, ballsEta, ballsLevel, loadFactor, sealed, soreMax } from "./17-sore-balls-finish.js";
 import { ACH, achCount } from "./18-scene-achievements.js";
+import { desire } from "./21-desire.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  OVERVIEW AND ACHIEVEMENTS PAGES (0.9.0): the dress form, one sentence about you, the few numbers that matter now
@@ -128,6 +129,7 @@ function overviewHtml() {
   rows.push(leader("Room earned by stretching", "+" + amountSay(ST.stretch)));
   rows.push(leader("Chastity", cg.cage ? "Caged" + (cg.belt ? " and belted" : "") : cg.belt ? "Belted" : "Free"));
   rows.push(leader("Mood", MOOD_NAME[moodWith(0)] || "Dirty"));
+  rows.push(leader("Desire", desire().name));
   const na = nextAch();
   const earlier = ST.log.slice(-3).reverse();
   return `<div class="pm-ov">

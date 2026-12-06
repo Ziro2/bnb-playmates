@@ -9,6 +9,7 @@ import { due, peers, rateOk } from "./09-room.js";
 import { bridgeNudge } from "./11-bridge.js";
 import { aftercareGot, soreAdd, soreMax, soreOf } from "./17-sore-balls-finish.js";
 import { scene, sceneTouch } from "./18-scene-achievements.js";
+import { desireTouch } from "./21-desire.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  MOODS + THE ACTION TABLE (0.7.0)
@@ -42,6 +43,8 @@ function setMood(m, quiet) {
 // fx: what it does to the receiver (arousal, sore + soreOn, gape = size it stretches to) · stat: counter for the receiver
 // belly: "rub" | "poke" uses the receiver's belly reaction lines · care: aftercare (only when it means something)
 // cd: seconds between lines for the same pair (default S.actEvery)
+// Order matters: the first match wins. "care" catches petting, kissing and hugging right after a scene or while you're sore;
+// when aftercare doesn't apply, actionSeen falls through to the plain entries after it (headpat, kiss, hug).
 const ACTIONS = [
   { id: "fist", grp: /^Item(?:Vulva|Butt)$/, name: /^(?:MasturbateFist|Fist)/, key: "act_fist", fx: { arousal: 5, sore: 1.5, gape: 7.5 }, stat: "fisted", label: "fisting" },
   { id: "finger", grp: /^ItemVulva$/, name: /^(?:MasturbateHand|Finger)/, who: "pussy", key: "act_finger", fx: { arousal: 4, sore: 0.1, gape: 2 }, stat: "fingered", label: "fingering" },
@@ -56,12 +59,18 @@ const ACTIONS = [
   { id: "bellyrub", grp: /^ItemPelvis$/, name: /^(?:Rub|Caress|Massage|Pet|Kiss|Lick|RubItem)/, key: "act_belly_rub", narr: "receiver", belly: "rub", fx: { arousal: 1 }, label: "belly rubs" },
   { id: "poke", grp: /^ItemPelvis$/, name: /^(?:Poke|Pinch|Tickle|Slap|Squeeze|Press|Push|TickleItem)/, key: "act_belly_poke", narr: "receiver", belly: "poke", label: "belly pokes" },
   { id: "care", grp: /^Item(?:Head|Hood|Ears|Neck|Mouth|Cheeks|Torso|Arms|Hands|Nose)$/, name: /^(?:Pet|Caress|Cuddle|Hug|Kiss|PoliteKiss|Nuzzle|RestHead|Stroke|Brush|Comfort|LegHug|Massage|Hold)/, key: "aftercare", care: true, cd: 30, label: "aftercare" },
+  // plain affection (0.10): what a kiss, hug or headpat says when it isn't aftercare. soft: it never starts a scene by itself,
+  // so a headpat doesn't turn the next kiss into "aftercare" (during a real scene they still count as aftercare, above).
+  { id: "kiss", grp: /^ItemMouth$/, name: /^(?:Kiss|FrenchKiss|PoliteKiss|Nuzzle)/, key: "act_kiss", fx: { arousal: 2 }, cd: 15, label: "kissing", soft: true },
+  { id: "hug", grp: /^Item(?:Torso|Arms)$/, name: /^(?:Hug|Cuddle|LegHug)/, key: "act_hug", fx: { arousal: 1 }, cd: 15, label: "hugging", soft: true },
+  { id: "headpat", grp: /^Item(?:Head|Hood|Ears)$/, name: /^(?:Pet|Pat|Stroke|Caress|Brush)/, key: "act_headpat", fx: { arousal: 1 }, cd: 20, label: "headpats", soft: true },
 ];
 const ZONE_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemPenis: "cock", ItemGlans: "cock" };
-function actionOf(f, R) {
+// noCare: skip the aftercare entry (used when aftercare doesn't apply right now)
+function actionOf(f, R, noCare) {
   if (!R) return null;
   const a = anatomy(R);
-  return ACTIONS.find((x) => x.grp.test(f.grp) && x.name.test(f.name) && (!x.who || (x.who === "pussy" ? a.pussy : a.cock)) &&
+  return ACTIONS.find((x) => !(noCare && x.care) && x.grp.test(f.grp) && x.name.test(f.name) && (!x.who || (x.who === "pussy" ? a.pussy : a.cock)) &&
     !(x.who === "pussy" && f.grp === "ItemVulva" && a.cock && !a.pussy)) || null;
 }
 const actNext = {}, lastTouch = new Map();   // mn → { id, at }: what they last did to me (for climax lines)
@@ -72,8 +81,10 @@ const lastSceneWith = {};
 function actionSeen(f) {
   const giver = f.src, receiver = f.tgt, iGive = giver === me(), iTake = receiver === me();
   if (!iGive && !iTake) return "";
-  const R = charOf(receiver), A = actionOf(f, R); if (!A) return "";
-  if (A.care && !careMatters(receiver)) return "";
+  const R = charOf(receiver);
+  let A = actionOf(f, R); if (!A) return "";
+  // aftercare only when it means something; otherwise the same touch is a plain headpat, kiss or hug (or nothing)
+  if (A.care && !careMatters(receiver)) { A = actionOf(f, R, true); if (!A) return ""; }
   const other = iGive ? receiver : giver, hole = ZONE_HOLE[f.grp] || "", mood = moodWith(other);
   let note = A.id;
   // effects on my body: always from my own script, whoever narrates
@@ -87,11 +98,12 @@ function actionSeen(f) {
     if (A.stat) ST.stats[A.stat] = (Number(ST.stats[A.stat]) || 0) + 1;
     if (A.care) aftercareGot(giver);
     lastTouch.set(giver, { id: A.id, at: now() });
-    if (!A.care) { partnerHit(giver, A.label, { act: A.id }); sceneTouch(giver, "got " + A.id); }
+    if (!A.care) { partnerHit(giver, A.label, { act: A.id }); if (!A.soft) sceneTouch(giver, "got " + A.id); }
+    desireTouch(giver, A.id);   // 0.10: how worked-up I am decides how my body reacts
     note += " (effects applied)";
   } else if (iGive && S.on && rateOk(receiver, "act:" + A.id, 1000)) {
     if (A.care) { ST.stats.aftercareGiven = (Number(ST.stats.aftercareGiven) || 0) + 1; partnerHit(receiver, "you gave aftercare", { act: "care" }); }
-    else { partnerHit(receiver, "you gave " + A.label, { act: A.id }); sceneTouch(receiver, "gave " + A.id); }
+    else { partnerHit(receiver, "you gave " + A.label, { act: A.id }); if (!A.soft) sceneTouch(receiver, "gave " + A.id); }
     addArousal(1);
   }
   // the line
@@ -163,6 +175,16 @@ Object.assign(LINES, {
   act_breasts_rough: ["{n} squeezes {t}'s breasts hard, fingers digging in.", "{n} slaps {t}'s breasts, watching them bounce."],
   act_belly_rub: ["{n} rubs slow circles on {t}'s belly.", "{n} strokes {t}'s tummy with a warm hand.", "{n} runs {his} hand over {t}'s belly.", "{n} massages {t}'s belly gently."],
   act_belly_poke: ["{n} pokes {t}'s belly.", "{n} jabs a playful finger into {t}'s tummy.", "{n} pokes {t}'s belly and grins.", "{n} prods {t}'s soft middle."],
+  // plain affection (0.10)
+  act_kiss: ["{n} kisses {t}, soft and lingering.", "{n} leans in and shares a deep kiss with {t}.", "{n} presses warm kisses against {t}'s lips.", "{n} pulls {t} close and kisses {t_him} slowly."],
+  act_kiss_sweet: ["{n} gives {t} a sweet, tender kiss, smiling against {t_his} lips.", "{n} kisses {t} softly, taking {his} time.", "{n} brushes a gentle kiss across {t}'s lips and lingers."],
+  act_kiss_rough: ["{n} grabs {t} and kisses {t_him} hard, greedy and insistent.", "{n} kisses {t} rough and deep, leaving {t_him} breathless.", "{n} pulls {t} in by the collar and kisses {t_him} hungrily."],
+  act_hug: ["{n} pulls {t} into a warm hug.", "{n} wraps {his} arms around {t} and cuddles close.", "{n} hugs {t} tight, rubbing {t_his} back.", "{n} squeezes {t} in a snug hug and nuzzles {t_his} hair."],
+  act_hug_sweet: ["{n} holds {t} in a gentle, cozy hug.", "{n} cuddles up against {t}, resting {his} head close.", "{n} sways gently with {t} in {his} arms."],
+  act_hug_rough: ["{n} yanks {t} against {his} chest in a tight, rough squeeze.", "{n} crushes {t} in a possessive hug and doesn't let go."],
+  act_headpat: ["{n} pats {t} on the head.", "{n} gives {t}'s head a light, teasing pat.", "{n} strokes {t}'s head gently.", "{n} ruffles {t}'s hair and gives {t_him} a few playful pats."],
+  act_headpat_sweet: ["{n} pets {t}'s head softly with a warm smile.", "{n} gently strokes {t}'s head, soothing and sweet.", "{n} gives {t} a few warm headpats, eyes full of affection."],
+  act_headpat_rough: ["{n} ruffles {t}'s hair roughly and pats {t_him} on the head.", "{n} pats {t}'s head firmly and tells {t_him} to be a good pet.", "{n} pats {t}'s head in a way that makes it clear who's in charge."],
   aftercare: ["{n} wraps {t} up in {his} arms and holds {t_him} close.", "{n} strokes {t}'s hair and murmurs that {t} did so well.", "{n} cuddles {t}, rubbing {t_his} back until {t} relaxes.", "{n} kisses {t}'s forehead and holds {t_him}, warm and safe."],
   aftercare_sweet: ["{n} tucks {t} against {his} chest, peppering {t_him} with soft kisses.", "{n} wraps {t} in a blanket and holds {t_him}, whispering how proud {he} is.", "{n} brushes {t}'s hair back and cuddles {t_him} until {t_his} breathing slows."],
   aftercare_rough: ["{n} pulls {t} close, softer now, and rubs the sore spots {he} left.", "{n} holds {t} tight after all that, letting {t_him} come down slowly.", "{n} checks on {t}, gentle hands where the rough ones were."],

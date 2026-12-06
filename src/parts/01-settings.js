@@ -37,6 +37,8 @@ const DEFAULTS = {
   ballsOn: true, ballsRefill: 6, finishAsk: true, sealMin: 20,
   // 0.8: scenes and achievements
   sceneIdle: 8, recap: true, recapRoom: false, achNotes: true,
+  // 0.10: desire and escalation
+  desireLines: true, desireEvery: 6, desireTouch: true,
 };
 const freshStats = () => ({ loadsIn: 0, loadsOn: 0, loadsGiven: 0, mlTaken: 0, squirts: 0, bred: 0, births: 0, overfills: 0, milked: 0,
   milkedTimes: 0, orgasms: 0, ruined: 0, mlGiven: 0, mlOn: 0, swallowed: 0, fucked: 0, pegged: 0, toyed: 0, squirtFaces: 0, washes: 0, washedBy: 0,
@@ -56,6 +58,7 @@ const freshState = () => ({
   sore: { butt: 0, vulva: 0, throat: 0, cheeks: 0 }, careUntil: 0,   // 0.7
   balls: 1, seal: {},                                                  // 0.7: balls level 0-1; virtual plugs { hole: { until, by } }
   ach: {}, met: [], lastRecap: null, recaps: [], moodsUsed: [], dryOnce: false,   // 0.8
+  desire: { climaxes: [], chasteSince: 0 },                            // 0.10: recent orgasm times, when the current lock started
 });
 let S = Object.assign({}, DEFAULTS), ST = freshState();
 
@@ -88,6 +91,11 @@ function loadStore() {
     if (!Number.isFinite(Number(ST.balls))) ST.balls = 1;
     for (const k of ["seal", "ach"]) if (!ST[k] || typeof ST[k] !== "object" || Array.isArray(ST[k])) ST[k] = {};
     for (const k of ["met", "recaps", "moodsUsed"]) if (!Array.isArray(ST[k])) ST[k] = [];
+    // 0.10
+    ST.desire = Object.assign(f.desire, (ST.desire && typeof ST.desire === "object" && !Array.isArray(ST.desire)) ? ST.desire : {});
+    if (!Array.isArray(ST.desire.climaxes)) ST.desire.climaxes = [];
+    ST.desire.climaxes = ST.desire.climaxes.map(Number).filter((x) => Number.isFinite(x));
+    if (!Number.isFinite(Number(ST.desire.chasteSince))) ST.desire.chasteSince = 0;
     for (const [mn, p] of Object.entries(ST.partners)) {
       ST.partners[mn] = Object.assign({ name: "", n: 0, last: 0, what: "", first: 0, holes: {}, acts: {}, mlIn: 0, mlOut: 0 }, p);
       if (!ST.met.includes(Number(mn))) ST.met.push(Number(mn));

@@ -9,6 +9,7 @@ import { lastPregStage, setLastPregStage } from "./07-receiving.js";
 import { bridgeNudge, bridgeTick } from "./11-bridge.js";
 import { ballsTick, sealTick, soreAmbient, soreTick } from "./17-sore-balls-finish.js";
 import { achCheck, sceneTick } from "./18-scene-achievements.js";
+import { desireTick } from "./21-desire.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  THE CLOCK: draining, digesting, milk, stretch, pregnancy, ambient lines, auto toys
@@ -121,7 +122,7 @@ function tick() {
   sealTick();
   plugWatch();
   gapeTick(dtH);
-  soreTick(dtH); ballsTick(dtH); sceneTick();
+  soreTick(dtH); ballsTick(dtH); sceneTick(); desireTick();
   // drain the holes (a plug holds it in), digest the stomach
   for (const h of ["vulva", "butt"]) {
     const x = ST.belly[h]; if (!(x.ml > 0) || plugged(P(), h)) continue;

@@ -14,6 +14,7 @@ import { statSummary } from "./15-stats-page.js";
 import { ACTIONS, MOODS, MOOD_NAME, actionSeen, lastTouch, mkey, moodWith } from "./16-moods-actions.js";
 import { ballsDrain, finishPrompt, loadFactor, sealHole, soreAdd, soreOf, soreSpot } from "./17-sore-balls-finish.js";
 import { achCheck, scene, sceneAdd, sceneTouch } from "./18-scene-achievements.js";
+import { desireTouch } from "./21-desire.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  HEARING THE ROOM: activities, orgasms, and other Playmates scripts
@@ -133,6 +134,7 @@ function penLines(giver, receiver, pen) {
     soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over * 0.1) * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
     addArousal(soreOf(spot) >= 8 && mood !== "rough" ? 1 : pen.rough ? 4 : 3);
     if (hasPenis(P()) && !chastity(P()).cage && Math.random() < 0.3) leakMess("cum", ["thighs"], 0.3);
+    desireTouch(giver, "pen");
   } else if (iGive) { addArousal(2); finishPrompt(receiver, pen); }
   const text = [act, body].filter(Boolean).join(" ");
   if (!text) return "penetration " + pen.hole + " by " + pen.tool + ": no line (cooldown " + Math.max(0, Math.round(((fuckNext["in:" + k] || 0) - now()) / 1000)) + "s)";
