@@ -2,6 +2,14 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## Unreleased: desire
+
+- **Desire level (Calm, Warm, Needy, Desperate, Frantic):** worked out from your arousal meter, hours since you last came, and hours locked in a cage or belt (the lock timer only resets when it comes off). Cumming several times in an hour lowers it for a while. Shown on the Overview.
+- **Ambient lines that escalate:** want lines for cock, pussy, cage and belt in four tiers, long-chastity lines (1-4 h, 4-12 h, 12-48 h, 48 h+), long-wait lines, and oversensitive / worn-out lines after cumming again and again. The needier you are, the more often they come.
+- **Reactions to touch:** when someone touches you, your script adds a line in your voice, scaled by desire (headpats, kisses, hugs, mouths, spanking, fucking; cage and belt have their own flavour). Settings: Narration → Desire lines, Desire lines every, Reactions to touch.
+- **Headpats, kisses and hugs** now have their own lines instead of all becoming aftercare. They still count as aftercare during or right after a scene, and they never start a scene by themselves.
+- **Developer notes:** `src/parts/21-desire.js` holds the logic and the line pools. `desireTick()` runs from `tick()` in 08, `desireTouch()` is called from `actionSeen` in 16 and `penLines` in 09. `tests/desire.mjs` covers it.
+
 ## 0.9.0 — 2026-12-06
 
 A new settings window, built from the Claude Design mock.
