@@ -7,11 +7,12 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "watch": "node tools/build.mjs --watch",
-    "test": "node tools/build.mjs && node tests/smoke.mjs && node tests/features.mjs && node tests/two-players.mjs",
+    "test": "node tools/build.mjs && node tests/smoke.mjs && node tests/features.mjs && node tests/two-players.mjs && node tests/consent.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:features": "node tests/features.mjs",
     "test:two": "node tests/two-players.mjs",
-    "check": "node tools/build.mjs && node --check dist/bnb-playmates.user.js"
+    "check": "node tools/build.mjs && node --check dist/bnb-playmates.user.js",
+    "test:consent": "node tests/consent.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
