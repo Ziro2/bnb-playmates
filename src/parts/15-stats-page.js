@@ -16,8 +16,13 @@ const dur = (ms) => { const m = Math.round((Number(ms) || 0) / MIN); return m < 
 const ago = (t) => { const s = Math.max(0, (now() - t) / 1000); return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 129600 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; };
 const wetness = () => { const A = arousal(); return A ? clamp((Number(A.Progress) || 0) / 100, 0, 1) : 0; };
 const AREA_NAME = { face: "face", forehead: "forehead", chest: "chest", tummy: "belly", hair: "hair", thighs: "thighs", back: "back" };
-function statRow(label, value, sub) { return `<div class="pm-row pm-srow"><div class="pm-l"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div><span>${esc(value)}</span></div>`; }
-function statCard(title, inner, reset) { return `<div class="pm-card"><h3 style="display:flex;align-items:center">${esc(title)}${reset ? `<button class="pm-b sm" style="margin-left:auto" data-reset="${reset}">reset</button>` : ""}</h3>${inner}</div>`; }
+// a stat line: label · · · · value, with an optional note under it
+function statRow(label, value, sub) { return `<div class="pm-srow"><div class="pm-sl"><b>${esc(label)}</b><u></u><span>${esc(value)}</span></div>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`; }
+// a card; `reset` (or the first word of the title) names it, so pages can pick which cards they show
+function statCard(title, inner, reset) {
+  const id = reset || String(title).toLowerCase().split(/[^a-z]/)[0];
+  return `<div class="pm-card" data-card="${esc(id)}"><h3>${esc(title)}${reset ? `<button class="pm-b sm" style="margin-left:auto" data-reset="${reset}" aria-label="Reset ${esc(title)}">reset</button>` : ""}</h3>${inner}</div>`;
+}
 function holeStatsHtml(h, hs) {
   const g = ST.gape[h], s = ST.stats;
   return (g ? meter(g.open / 10, g.open > g.trained + 0.5 ? "over" : "") + statRow("Stretch now", g.open.toFixed(1) + " / 10 · " + gapeLabel(g.open)) + statRow("Trained size", g.trained.toFixed(1) + " · " + gapeLabel(g.trained), "Your usual size; use pushes it up, rest brings it back.") : "") +
@@ -25,7 +30,8 @@ function holeStatsHtml(h, hs) {
     statRow("Biggest taken", s.biggest[hs] ? s.biggest[hs].toFixed(0) + " / 10" : "-") +
     (h !== "stomach" ? statRow("Holding now", amountSay(ST.belly[h].ml) + (plugged(P(), h) ? " · plugged" : "")) : statRow("Swallowed", amountSay(s.swallowed), "Everything that went down your throat."));
 }
-function statsHtml() {
+// only: card names to show (all when left out) · bare: just the cards, without the grid around them
+function statsHtml(only, bare) {
   const C = P(), a = anatomy(C), s = ST.stats, cg = chastity(C), pr = pronouns(C), f = bellyFrac(), mc = milkCap();
   const cards = [];
   cards.push(statCard("Body", statRow("Body", anaWord(a), "From " + a.source + (a.source === "setting" ? "" : ". Change it below if it's wrong.")) +
@@ -78,6 +84,7 @@ function statsHtml() {
   const pl = Object.entries(ST.partners).sort((x, y) => y[1].n - x[1].n).slice(0, 6);
   cards.push(statCard("Partners", (pl.length ? pl.map(([mn, p]) => statRow(p.name + " #" + mn, p.n + "×", "Last: " + p.what + ", " + ago(p.last))).join("") : `<div class="pm-muted">Nobody yet.</div>`) + `<div class="pm-muted" style="margin-top:6px">Full cards on the <b>Partners</b> tab.</div>`, "partners"));
   cards.push(statCard("History", ST.log.length ? ST.log.slice().reverse().map(([t, x]) => statRow(x, ago(t))).join("") : `<div class="pm-muted">Nothing yet. Things that happen to you show up here.</div>`, "log"));
+  if (only) { const picked = cards.filter((c) => only.includes((/data-card="([^"]*)"/.exec(c) || [])[1])); return bare ? picked.join("") : `<div class="pm-sgrid">${picked.join("")}</div>`; }
   return `<div class="pm-muted" style="margin:0 0 10px">Counting since ${new Date(s.since || now()).toLocaleDateString()}. <code>/pm stats</code> prints a short version in chat.</div><div class="pm-sgrid">${cards.join("")}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pm-b red" data-do="resetStats">Reset all stats</button></div>`;
 }
@@ -111,7 +118,7 @@ function statsText() {
     (a.cock ? "Cock: " + s.loadsGiven + " loads given (" + amountSay(s.mlGiven) + ") · " : "") + "fucked/pegged/toyed " + s.fucked + "/" + s.pegged + "/" + s.toyed + " · orgasms " + s.orgasms + (s.ruined ? " (" + s.ruined + " ruined)" : ""),
     "Breasts: " + amountSay(ST.breast.milk) + " milk, milked " + amountSay(s.milked) + " · bred " + s.bred + ", births " + s.births + " · loads on you " + s.loadsOn + " · washes " + s.washes,
     "Sore: " + SORE_SPOTS.map((k) => SORE_NAME[k] + " " + soreOf(k).toFixed(0)).join(", ") + " · scenes " + (s.scenes || 0) + " · achievements " + achCount() + "/" + ACH.length + " · mood " + MOOD_NAME[moodWith(0)],
-    "Caged " + dur(s.ms.cage) + " · belted " + dur(s.ms.belt) + " · plugged " + dur(s.ms.plug) + " · the full list is on the Stats tab"].join("\n");
+    "Caged " + dur(s.ms.cage) + " · belted " + dur(s.ms.belt) + " · plugged " + dur(s.ms.plug) + " · the full list is under All stats in the settings window"].join("\n");
 }
 
 export { dur, ago, wetness, AREA_NAME, statRow, statCard, holeStatsHtml, statsHtml, resetCard, statSummary, statsText };

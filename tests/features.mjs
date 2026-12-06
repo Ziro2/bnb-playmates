@@ -70,6 +70,8 @@ try {
     act(1, 3, "PenetrateSlow", "ItemVulva"); await wait(30); roomText();
     ActivityOrgasmStart(Player); await wait(450); o.cum2 = roomText();
     BnBPlaymates.openPage(); await wait(30);
+    o.overview = document.querySelector("#pm-body").innerText;
+    document.querySelector('#pm-nav button[data-tab="giving"]').click(); await wait(30);
     o.stats = document.querySelector("#pm-body").innerText;
     return o;
   });
@@ -78,7 +80,8 @@ try {
   check(/Staying in and plugging them after/.test(t2(r3.picked)), "clicking a button picks it", r3.picked);
   check(/Amy/.test(t2(r3.cum)) && /plug/i.test(t2(r3.cum)), "cumming inside + plug narrates the plug", r3.cum);
   check(/drained balls|dry, aching/.test(t2(r3.cum2)), "cumming again right away is a dry, drained load", r3.cum2);
-  check(/Balls/i.test(r3.stats) && /\nFull\n[\s\S]{0,140}\n\d+%/.test(r3.stats) && /Full again in/.test(r3.stats) && /Next load/.test(r3.stats), "Stats tab shows how full the balls are and when they refill", r3.stats.slice(0, 400));
+  check(/Balls/i.test(r3.stats) && /\nFull\n+\d+%/.test(r3.stats) && /Full again in/.test(r3.stats) && /Next load/.test(r3.stats), "Giving and toys page shows how full the balls are and when they refill", r3.stats.slice(0, 400));
+  check(/Next load\n\d+ mL, full in/.test(r3.overview) && /You're empty, not sore, and nothing is plugged\./.test(r3.overview), "Overview: headline sentence and next load", r3.overview.slice(0, 400));
   if (process.env.DUMP) console.log(r3.stats);
   check(!z.errors.length, "no page errors", z.errors);
 } finally {

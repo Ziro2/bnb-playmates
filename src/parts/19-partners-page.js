@@ -28,7 +28,7 @@ function partnerCard(mn, p) {
   }).join(", ");
   const ok = allowed(Number(mn)), rel = relationOf(Number(mn)), here = !!charOf(Number(mn)), pm = peers.has(Number(mn));
   const tags = `<span class="pm-tag">${esc(rel)}</span>${here ? `<span class="pm-tag">in this room</span>` : ""}${pm ? `<span class="pm-tag">runs Playmates</span>` : ""}`;
-  return `<div class="pm-card"><h3 style="display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:15px;color:#f6b7d8">${esc(p.name || "#" + mn)} <span class="pm-muted">#${mn}</span></h3>
+  return `<div class="pm-card"><h3>${esc(p.name || "#" + mn)} <span class="pm-muted">#${mn}</span></h3>
     <div>${tags}</div>
     ${statRow("Can use you", ok ? "yes" : "no", "Your consent mode: " + (CONSENT_NAME[S.consentMode] || S.consentMode) + ". Everything that changes your body checks this.")}
     ${statRow("Times", String(p.n || 0), "First " + (p.first ? ago(p.first) : "?") + " · last " + ago(p.last))}
@@ -36,7 +36,7 @@ function partnerCard(mn, p) {
     ${(p.mlIn || p.mlOut) ? statRow("Cum", (p.mlIn ? amountSay(p.mlIn) + " in you" : "") + (p.mlIn && p.mlOut ? " · " : "") + (p.mlOut ? amountSay(p.mlOut) + " in them" : "")) : ""}
     ${acts ? statRow("Most often", acts) : ""}
     ${statRow("Last", p.what || "-")}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+    <div class="pm-btns" style="margin:10px 0 4px">
       <button class="pm-b sm" data-pwl="${mn}">${S.whitelist.includes(Number(mn)) ? "Remove from whitelist" : "Whitelist"}</button>
       <button class="pm-b sm" data-pbl="${mn}">${S.blacklist.includes(Number(mn)) ? "Unblock" : "Block"}</button>
       <button class="pm-b sm" data-pforget="${mn}">Forget</button></div></div>`;

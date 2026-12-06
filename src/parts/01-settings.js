@@ -12,6 +12,7 @@ const DEFAULTS = {
   // body
   anatomy: "auto", breasts: "auto",   // auto | pussy | cock | both ;  auto | yes | no
   // narration
+  pageFonts: true,             // load Bricolage Grotesque + Hanken Grotesk from Google Fonts for the settings window
   narrate: "room",              // room | local | off
   ambient: true, ambientEvery: 8,
   fuckLines: true, fuckEvery: 40, plugLines: true, autoEvery: 3,

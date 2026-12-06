@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.8.0
+// @version      0.9.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/parts/00-core.js
   var W = window;
-  var VERSION = "0.8.0";
+  var VERSION = "0.9.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -76,6 +76,8 @@
     breasts: "auto",
     // auto | pussy | cock | both ;  auto | yes | no
     // narration
+    pageFonts: true,
+    // load Bricolage Grotesque + Hanken Grotesk from Google Fonts for the settings window
     narrate: "room",
     // room | local | off
     ambient: true,
@@ -1756,16 +1758,17 @@
   };
   var AREA_NAME = { face: "face", forehead: "forehead", chest: "chest", tummy: "belly", hair: "hair", thighs: "thighs", back: "back" };
   function statRow(label, value, sub) {
-    return `<div class="pm-row pm-srow"><div class="pm-l"><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div><span>${esc(value)}</span></div>`;
+    return `<div class="pm-srow"><div class="pm-sl"><b>${esc(label)}</b><u></u><span>${esc(value)}</span></div>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
   }
   function statCard(title, inner, reset) {
-    return `<div class="pm-card"><h3 style="display:flex;align-items:center">${esc(title)}${reset ? `<button class="pm-b sm" style="margin-left:auto" data-reset="${reset}">reset</button>` : ""}</h3>${inner}</div>`;
+    const id = reset || String(title).toLowerCase().split(/[^a-z]/)[0];
+    return `<div class="pm-card" data-card="${esc(id)}"><h3>${esc(title)}${reset ? `<button class="pm-b sm" style="margin-left:auto" data-reset="${reset}" aria-label="Reset ${esc(title)}">reset</button>` : ""}</h3>${inner}</div>`;
   }
   function holeStatsHtml(h, hs) {
     const g = ST.gape[h], s = ST.stats;
     return (g ? meter(g.open / 10, g.open > g.trained + 0.5 ? "over" : "") + statRow("Stretch now", g.open.toFixed(1) + " / 10 · " + gapeLabel(g.open)) + statRow("Trained size", g.trained.toFixed(1) + " · " + gapeLabel(g.trained), "Your usual size; use pushes it up, rest brings it back.") : "") + statRow("Times used", String(s.uses[hs] || 0), "Scenes: a new one starts after 3 minutes with nothing from that person.") + statRow("Biggest taken", s.biggest[hs] ? s.biggest[hs].toFixed(0) + " / 10" : "-") + (h !== "stomach" ? statRow("Holding now", amountSay(ST.belly[h].ml) + (plugged(P(), h) ? " · plugged" : "")) : statRow("Swallowed", amountSay(s.swallowed), "Everything that went down your throat."));
   }
-  function statsHtml() {
+  function statsHtml(only, bare) {
     const C = P(), a = anatomy(C), s = ST.stats, cg = chastity(C), pr = pronouns(C), f = bellyFrac(), mc = milkCap();
     const cards = [];
     cards.push(statCard("Body", statRow("Body", anaWord(a), "From " + a.source + (a.source === "setting" ? "" : ". Change it below if it's wrong.")) + statRow("Pronouns", pr.he + "/" + pr.him) + statRow("Chastity", cg.cage ? "caged" + (cg.belt ? " + belt" : "") : cg.belt ? "belted" : "free") + statRow("Plugs in", ["butt", "vulva"].filter((h) => plugItem(C, h) && (h === "butt" || a.pussy)).map((h) => holeWord(h) + " (" + plugLabel(C, h) + ")").join(", ") || "none") + statRow("Arousal", arousal() ? Math.round(wetness() * 100) + "%" : "meter off") + statRow("Orgasms", s.orgasms + (s.ruined ? " · " + s.ruined + " ruined" : ""), ST.lastClimax ? "Last " + ago(ST.lastClimax) : "None yet") + statRow("Time caged / belted / plugged", dur(s.ms.cage) + " / " + dur(s.ms.belt) + " / " + dur(s.ms.plug)) + ROWS.body.map(rowHtml).join(""), "body"));
@@ -1788,6 +1791,10 @@
     const pl = Object.entries(ST.partners).sort((x, y) => y[1].n - x[1].n).slice(0, 6);
     cards.push(statCard("Partners", (pl.length ? pl.map(([mn, p]) => statRow(p.name + " #" + mn, p.n + "×", "Last: " + p.what + ", " + ago(p.last))).join("") : `<div class="pm-muted">Nobody yet.</div>`) + `<div class="pm-muted" style="margin-top:6px">Full cards on the <b>Partners</b> tab.</div>`, "partners"));
     cards.push(statCard("History", ST.log.length ? ST.log.slice().reverse().map(([t, x]) => statRow(x, ago(t))).join("") : `<div class="pm-muted">Nothing yet. Things that happen to you show up here.</div>`, "log"));
+    if (only) {
+      const picked = cards.filter((c) => only.includes((/data-card="([^"]*)"/.exec(c) || [])[1]));
+      return bare ? picked.join("") : `<div class="pm-sgrid">${picked.join("")}</div>`;
+    }
     return `<div class="pm-muted" style="margin:0 0 10px">Counting since ${new Date(s.since || now()).toLocaleDateString()}. <code>/pm stats</code> prints a short version in chat.</div><div class="pm-sgrid">${cards.join("")}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pm-b red" data-do="resetStats">Reset all stats</button></div>`;
   }
@@ -1875,7 +1882,7 @@
       (a.cock ? "Cock: " + s.loadsGiven + " loads given (" + amountSay(s.mlGiven) + ") · " : "") + "fucked/pegged/toyed " + s.fucked + "/" + s.pegged + "/" + s.toyed + " · orgasms " + s.orgasms + (s.ruined ? " (" + s.ruined + " ruined)" : ""),
       "Breasts: " + amountSay(ST.breast.milk) + " milk, milked " + amountSay(s.milked) + " · bred " + s.bred + ", births " + s.births + " · loads on you " + s.loadsOn + " · washes " + s.washes,
       "Sore: " + SORE_SPOTS.map((k) => SORE_NAME[k] + " " + soreOf(k).toFixed(0)).join(", ") + " · scenes " + (s.scenes || 0) + " · achievements " + achCount() + "/" + ACH.length + " · mood " + MOOD_NAME[moodWith(0)],
-      "Caged " + dur(s.ms.cage) + " · belted " + dur(s.ms.belt) + " · plugged " + dur(s.ms.plug) + " · the full list is on the Stats tab"
+      "Caged " + dur(s.ms.cage) + " · belted " + dur(s.ms.belt) + " · plugged " + dur(s.ms.plug) + " · the full list is under All stats in the settings window"
     ].join("\n");
   }
 
@@ -2097,6 +2104,150 @@
     refreshPage();
   }
 
+  // src/parts/20-overview.js
+  var ACH_PROGRESS = {
+    ten_partners: (s, st) => [(st.met || []).length / 10, (st.met || []).length + " so far"],
+    gallon: (s) => [s.mlTaken / 3785, amountSay(s.mlTaken) + " so far"],
+    litre_scene: (s) => [(s.bestSceneMl || 0) / 1e3, "best " + amountSay(s.bestSceneMl || 0)],
+    stretched: (s, st) => [Math.max(st.gape.butt.trained, st.gape.vulva.trained) / 6, "trained " + Math.max(st.gape.butt.trained, st.gape.vulva.trained).toFixed(1)],
+    gaping: (s, st) => [Math.max(st.gape.butt.trained, st.gape.vulva.trained) / 8.5, "trained " + Math.max(st.gape.butt.trained, st.gape.vulva.trained).toFixed(1)],
+    dairy_queen: (s) => [s.milked / 5e3, amountSay(s.milked) + " so far"],
+    caged_day: (s) => [s.ms.cage / (24 * HOUR), dur(s.ms.cage) + " so far"],
+    plugged_day: (s) => [s.ms.plug / (24 * HOUR), dur(s.ms.plug) + " so far"],
+    ruined: (s) => [s.ruined / 5, s.ruined + " so far"],
+    hundred: (s) => [s.orgasms / 100, s.orgasms + " so far"],
+    spanked: (s) => [(s.spanked || 0) / 50, (s.spanked || 0) + " spanks so far"],
+    caregiver: (s) => [(s.aftercareGiven || 0) / 5, (s.aftercareGiven || 0) + " so far"],
+    stud: (s) => [s.loadsGiven / 25, s.loadsGiven + " so far"],
+    throat: (s) => [s.uses.throat / 25, s.uses.throat + " so far"],
+    scenes: (s) => [(s.scenes || 0) / 10, (s.scenes || 0) + " so far"],
+    mood: (s, st) => [(st.moodsUsed || []).length / 3, (st.moodsUsed || []).length + " of 3 moods"]
+  };
+  function achProgress(id) {
+    const f = ACH_PROGRESS[id];
+    if (!f) return null;
+    try {
+      const [p, t] = f(ST.stats, ST);
+      return [clamp(Number(p) || 0, 0, 1), t];
+    } catch (e) {
+      return null;
+    }
+  }
+  function nextAch() {
+    let best = null;
+    for (const [id, title, how] of ACH) {
+      if (ST.ach[id]) continue;
+      const p = achProgress(id);
+      if (!p) continue;
+      if (!best || p[0] > best.p) best = { id, title, how, p: p[0], text: p[1] };
+    }
+    return best;
+  }
+  var ruler = (frac, cls) => `<div class="pm-meter ${cls || ""}"><i style="width:${Math.round(clamp(frac, 0, 1) * 100)}%"></i></div>`;
+  function fullWord(f) {
+    return f < 0.03 ? "empty" : f < 0.2 ? "a little full" : f < 0.42 ? "a third full" : f < 0.62 ? "half full" : f < 0.85 ? "very full" : f <= 1.02 ? "full to the brim" : "overfilled";
+  }
+  function soreWords(v) {
+    return v < 1 ? "not sore" : v < 4 ? "a little tender" : v < 6 ? "a little sore" : v < 8 ? "sore" : "aching";
+  }
+  function headline() {
+    const C = P(), f = bellyFrac(), a = anatomy(C);
+    const plugs = ["butt", "vulva"].filter((h) => (h === "butt" || a.pussy) && plugged(C, h));
+    const parts = [ST.preg ? "pregnant" + (f >= 0.2 ? " and " + fullWord(f) : "") : fullWord(f), soreWords(soreMax())];
+    const last = plugs.length ? "your " + plugs.map(holeWord).join(" and ") + (plugs.length > 1 ? " are" : " is") + " plugged" : "nothing is plugged";
+    return "You're " + parts.join(", ") + ", and " + last + ".";
+  }
+  function soreFade() {
+    const m = soreMax();
+    if (m < 0.05) return "";
+    const r = (SORE_RECOVER[S.soreRecover] || 1.2) * (now() < (ST.careUntil || 0) ? 3 : 1);
+    return dur(m / r * HOUR);
+  }
+  var litres = (ml) => ml >= 1e3 ? (ml / 1e3).toFixed(ml >= 1e4 ? 0 : 1) + " L" : Math.round(ml) + " mL";
+  var TORSO = "M118 62C100 66 70 78 62 100C56 130 70 170 92 215C104 240 108 262 104 290C98 330 70 362 66 400C64 420 80 432 150 432C220 432 236 420 234 400C230 362 202 330 196 290C192 262 196 240 208 215C230 170 244 130 238 100C230 78 200 66 182 62C172 70 128 70 118 62Z";
+  function figureSvg() {
+    const C = P(), a = anatomy(C), cap = bellyCap(), held = liquidTotal() + airTotal(), f = bellyFrac();
+    const top = 432 - clamp(f, 0, 1.25) * 182, wave = `M40 ${top}C80 ${top - 8} 110 ${top + 8} 150 ${top}C190 ${top - 8} 220 ${top + 8} 260 ${top}V440H40Z`;
+    const ty = (ml) => 408 - ml / cap * 138;
+    let ticks = "", labels = "";
+    for (let i = 0; i <= 12; i++) {
+      const y = 408 - i * 11.5;
+      ticks += `M258 ${y.toFixed(1)}h${i % 4 === 0 ? 12 : 6}`;
+    }
+    for (let i = 1; i <= 3; i++) labels += `<text x="290" y="${(ty(cap * i / 3) + 4).toFixed(1)}">${esc(litres(cap * i / 3))}</text>`;
+    const arrowY = clamp(ty(Math.min(held, cap * 1.1)), 262, 408);
+    const pl = ["butt", "vulva"].filter((h) => (h === "butt" || a.pussy) && plugged(C, h)).map((h) => holeWord(h) + (sealed(h) ? "" : " (" + plugLabel(C, h) + ")"));
+    const fill = f > 1 ? "#ff9aa8" : ST.preg ? "#cdb7f6" : "#f2b5c4";
+    const notes = [];
+    if (a.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 176H62L100 150"]);
+    notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420))]);
+    notes.push([440, "Plugs", pl.join(", ") || "none", ""]);
+    return `<svg viewBox="0 0 370 560" width="370" height="560" class="pm-form" role="img" aria-label="Dress form with the belly ${esc(fullWord(f))} and a tape measure beside it">
+    <defs><clipPath id="pm-torso"><path d="${TORSO}"></path></clipPath></defs>
+    <g transform="translate(30,16)">
+      <ellipse cx="150" cy="38" rx="20" ry="9" fill="none" stroke="#c9a7b1" stroke-width="1.5"></ellipse>
+      <path d="${TORSO}" fill="#2a1019" stroke="#e9cdd3" stroke-width="1.6"></path>
+      <g clip-path="url(#pm-torso)"><path d="${wave}" fill="${fill}" opacity=".88"></path></g>
+      <path d="M150 62V250M104 290C130 300 170 300 196 290" stroke="#6a3a47" stroke-width="1" stroke-dasharray="3 4" fill="none"></path>
+      <path d="M150 432V500M96 512L150 500L204 512" stroke="#c9a7b1" stroke-width="1.5" fill="none"></path>
+      <rect x="258" y="270" width="26" height="138" rx="2" fill="#e8c86a"></rect>
+      <path d="${ticks}" stroke="#1d0e15" stroke-width="1.2"></path>
+      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="11" fill="#e8c86a" font-weight="600">${labels}</g>
+      <path d="M250 ${arrowY.toFixed(1)}H236" stroke="#f2b5c4" stroke-width="1.5"></path>
+      <text x="258" y="424" font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12" fill="#fff" font-weight="600">${esc(litres(held))} now</text>
+      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p]) => `<text x="0" y="${y}" fill="#c9a7b1">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text>${p ? `<path d="${p}" stroke="#8a5260" fill="none"></path>` : ""}`).join("")}</g>
+    </g></svg>`;
+  }
+  var CONSENT_OPTS = [
+    ["owner", "Cautious.", "Only your owner and lovers."],
+    ["whitelist", "Trusted.", "Your whitelist, owner and lovers."],
+    ["friends", "Friends only.", "Friends, whitelist, owner and lovers. Everyone else is narrated but nothing changes on your body."],
+    ["everyone", "Open.", "Everyone except people you have blocked."]
+  ];
+  function consentOpts() {
+    return `<div class="pm-opts">${CONSENT_OPTS.map(([v, t, d]) => `<label class="pm-opt ${S.consentMode === v ? "sel" : ""}"><input type="radio" name="pm-consentMode" data-k="consentMode" value="${v}" ${S.consentMode === v ? "checked" : ""}><i></i><div><b>${t}</b> ${esc(d)}</div></label>`).join("")}</div>`;
+  }
+  function leader(label, value) {
+    return `<div class="pm-lead"><span>${esc(label)}</span><u></u><b>${esc(value)}</b></div>`;
+  }
+  function overviewHtml() {
+    const C = P(), a = anatomy(C), cg = chastity(C), held = liquidTotal() + airTotal();
+    const rows = [leader("Belly", litres(held) + " of " + litres(bellyCap()))];
+    if (a.cock) {
+      const lvl = ballsLevel(), eta = ballsEta(), ml = Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl));
+      rows.push(leader("Next load", amountSay(ml) + (eta ? ", full in " + dur(eta) : ", ready")));
+    }
+    if (S.soreOn) {
+      const m = soreMax();
+      rows.push(leader("Soreness", m < 0.05 ? "None" : (m < 4 ? "Mild" : m < 8 ? "Sore" : "Aching") + ", fades in " + soreFade()));
+    }
+    if (a.breasts && lactating()) rows.push(leader("Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap())));
+    if (ST.preg) rows.push(leader("Pregnant", Math.round(pregProgress() * 100) + "% by " + (ST.preg.sireName || "someone")));
+    rows.push(leader("Room earned by stretching", "+" + amountSay(ST.stretch)));
+    rows.push(leader("Chastity", cg.cage ? "Caged" + (cg.belt ? " and belted" : "") : cg.belt ? "Belted" : "Free"));
+    rows.push(leader("Mood", MOOD_NAME[moodWith(0)] || "Dirty"));
+    const na = nextAch();
+    const earlier = ST.log.slice(-3).reverse();
+    return `<div class="pm-ov">
+    <div class="pm-ov-fig">${figureSvg()}</div>
+    <div class="pm-ov-main">
+      <div class="pm-hl">${esc(headline())}</div>
+      <div class="pm-leads">${rows.join("")}</div>
+      <div class="pm-sec">Who can use you</div>${consentOpts()}
+      <div class="pm-ov-two">
+        <div><div class="pm-sec">Next achievement</div>${na ? `<div class="pm-sub">${esc(na.title)}: ${esc(na.how.replace(/\.$/, ""))}, ${esc(na.text)}</div>${ruler(na.p, "gold")}` : `<div class="pm-sub">${achCount()} of ${ACH.length} unlocked.</div>`}</div>
+        <div><div class="pm-sec">Earlier</div>${earlier.length ? earlier.map(([t, x]) => `<div class="pm-lg"><span>${esc(x)}</span><span>${esc(ago(t))}</span></div>`).join("") : `<div class="pm-sub">Nothing yet.</div>`}</div>
+      </div>
+    </div></div>`;
+  }
+  function achHtml() {
+    const rows = ACH.map(([id, title, how]) => {
+      const got = ST.ach[id], p = got ? null : achProgress(id);
+      return `<div class="pm-ach ${got ? "got" : ""}"><div class="pm-ach-t"><b>${got ? "🏆 " : ""}${esc(title)}</b><span>${got ? esc(ago(got)) : p ? esc(p[1]) : "locked"}</span></div><div class="pm-sub">${esc(how)}</div>${p ? ruler(p[0], "gold") : ""}</div>`;
+    });
+    return `<div class="pm-hl" style="font-size:28px">${achCount()} of ${ACH.length} unlocked.</div><div class="pm-sub" style="margin:6px 0 14px">A note appears in chat when you unlock one (Narration → Achievement notes). <code>/pm ach</code> lists them too.</div><div class="pm-achs">${rows.join("")}</div><div style="margin-top:14px"><button class="pm-b sm" data-reset="ach">Reset achievements</button></div>`;
+  }
+
   // src/parts/19-partners-page.js
   function relationOf(mn) {
     const p = P() || {};
@@ -2117,7 +2268,7 @@
     }).join(", ");
     const ok = allowed(Number(mn)), rel = relationOf(Number(mn)), here = !!charOf(Number(mn)), pm = peers.has(Number(mn));
     const tags = `<span class="pm-tag">${esc(rel)}</span>${here ? `<span class="pm-tag">in this room</span>` : ""}${pm ? `<span class="pm-tag">runs Playmates</span>` : ""}`;
-    return `<div class="pm-card"><h3 style="display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:15px;color:#f6b7d8">${esc(p.name || "#" + mn)} <span class="pm-muted">#${mn}</span></h3>
+    return `<div class="pm-card"><h3>${esc(p.name || "#" + mn)} <span class="pm-muted">#${mn}</span></h3>
     <div>${tags}</div>
     ${statRow("Can use you", ok ? "yes" : "no", "Your consent mode: " + (CONSENT_NAME[S.consentMode] || S.consentMode) + ". Everything that changes your body checks this.")}
     ${statRow("Times", String(p.n || 0), "First " + (p.first ? ago(p.first) : "?") + " · last " + ago(p.last))}
@@ -2125,7 +2276,7 @@
     ${p.mlIn || p.mlOut ? statRow("Cum", (p.mlIn ? amountSay(p.mlIn) + " in you" : "") + (p.mlIn && p.mlOut ? " · " : "") + (p.mlOut ? amountSay(p.mlOut) + " in them" : "")) : ""}
     ${acts ? statRow("Most often", acts) : ""}
     ${statRow("Last", p.what || "-")}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+    <div class="pm-btns" style="margin:10px 0 4px">
       <button class="pm-b sm" data-pwl="${mn}">${S.whitelist.includes(Number(mn)) ? "Remove from whitelist" : "Whitelist"}</button>
       <button class="pm-b sm" data-pbl="${mn}">${S.blacklist.includes(Number(mn)) ? "Unblock" : "Block"}</button>
       <button class="pm-b sm" data-pforget="${mn}">Forget</button></div></div>`;
@@ -2150,58 +2301,145 @@
 
   // src/parts/14-page.js
   var CSS = `
-#pm-page{position:fixed;left:50%;top:3%;transform:translateX(-50%);width:min(920px,96vw);max-height:94vh;overflow:auto;z-index:2147483000;
- background:#1d1620;color:#f1e4ec;border:1px solid #6b3f5e;border-radius:14px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 10px 40px #000b;box-sizing:border-box}
-@media (max-width:700px){#pm-page{left:0;top:0;transform:none;width:100vw;max-height:100vh;height:100vh;border-radius:0}}
+#pm-page{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;
+ --pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;
+ position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1180px,96vw);height:min(760px,94vh);z-index:2147483000;
+ background:var(--bg);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;
+ font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;box-shadow:0 18px 60px #000c}
 #pm-page *{box-sizing:border-box}
-#pm-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #3a2836;position:sticky;top:0;background:#1d1620;z-index:2}
-#pm-head h2{margin:0;flex:1;font-size:18px;color:#f6b7d8;font-weight:650;letter-spacing:.2px}
-#pm-head .pm-ver{color:#a98ea0;font-size:12px}
-#pm-wrap{display:flex;gap:0;min-height:420px}
-#pm-nav{width:170px;flex-shrink:0;padding:10px;border-right:1px solid #3a2836;display:flex;flex-direction:column;gap:2px}
-#pm-nav button{all:unset;cursor:pointer;padding:8px 12px;border-radius:8px;color:#d9c3d1;font-weight:550}
-#pm-nav button:hover{background:#2a1f29}
-#pm-nav button.on{background:#3b2536;color:#ffd0e6}
-#pm-body{flex:1;min-width:0;padding:14px 18px 22px}
-@media (max-width:700px){#pm-wrap{flex-direction:column}#pm-nav{width:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #3a2836}}
-#pm-page h3{margin:14px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#c993b4}
-#pm-page h3:first-child{margin-top:0}
-.pm-card{background:#251c25;border:1px solid #3a2836;border-radius:10px;padding:12px 14px;margin:0 0 10px}
-.pm-row{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid #2e232d}
-.pm-row:last-child{border-bottom:0}
+#pm-page .pm-grain{position:absolute;inset:0;width:100%;height:100%;opacity:.09;mix-blend-mode:screen;pointer-events:none}
+#pm-page .pm-dash{position:absolute;inset:8px;border:1px dashed #5a2f3b;border-radius:16px;pointer-events:none}
+#pm-page .h,#pm-page .pm-hl,#pm-head h2{font-family:'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;color:#fff}
+#pm-head{position:relative;height:72px;flex:none;display:flex;align-items:center;gap:22px;padding:0 34px}
+#pm-head h2{margin:0;font-size:26px}
+#pm-head .pm-ver{font-size:13px;color:var(--dim)}
+#pm-head .pm-sp{flex:1}
+.pm-mood{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--muted)}
+.pm-slider{position:relative;width:210px;height:38px}
+.pm-slider .tr{position:absolute;left:6px;right:6px;top:9px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--pink),var(--rose) 55%,var(--wine))}
+.pm-slider button{all:unset;position:absolute;top:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--soft)}
+.pm-slider button i{display:block;width:11px;height:11px;border-radius:50%;margin-top:5px}
+.pm-slider button.on{color:#fff;font-weight:600}
+.pm-slider button.on i{width:15px;height:15px;margin-top:3px;background:var(--bg)!important;border:3px solid #fff}
+.pm-slider button:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:4px}
+#pm-page button.pm-safe{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--redink);border:1.5px solid var(--red);border-radius:999px;padding:8px 18px 8px 14px;font-weight:600;font-size:14px}
+#pm-page button.pm-safe:hover{background:#3a121c}
+#pm-page button.pm-close{all:unset;cursor:pointer;color:var(--text);font-weight:500;font-size:14px;padding:9px 4px}
+#pm-page button.pm-close:hover{color:#fff}
+#pm-wrap{position:relative;flex:1;display:flex;min-height:0}
+#pm-nav{width:214px;flex:none;padding:0 14px 20px 28px;overflow:auto}
+#pm-find{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line2);padding:8px 2px 10px;font:inherit;font-size:14px;color:var(--ink);outline:none;border-radius:0}
+#pm-find::placeholder{color:var(--dim)}
+#pm-find:focus{border-bottom-color:var(--gold)}
+#pm-nav .nh{font-size:13px;color:var(--soft);margin:22px 0 6px 16px;font-weight:500}
+#pm-nav button{all:unset;display:block;position:relative;padding:8px 16px;font-size:15px;color:var(--text);border-radius:6px;cursor:pointer;width:100%;box-sizing:border-box}
+#pm-nav button:hover{background:#26111a}
+#pm-nav button.on{color:#fff;font-weight:600;background:var(--sel)}
+#pm-nav button.on:before{content:"";position:absolute;left:0;top:9px;width:3px;height:16px;background:var(--gold);border-radius:2px}
+#pm-body{flex:1;min-width:0;overflow:auto;padding:12px 40px 30px 16px}
+#pm-page code{background:#2a1019;border:1px solid var(--line2);border-radius:5px;padding:0 5px;color:#ffd9a8;font-size:13px}
+/* sections */
+.pm-card{border-top:1px solid var(--line);padding:16px 0 8px;margin:0}
+.pm-card:first-child{border-top:0;padding-top:4px}
+#pm-page h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:700 19px/1.2 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.01em;color:#fff}
+.pm-grid,.pm-sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 40px;margin-bottom:6px}
+.pm-sgrid .pm-card:first-child,.pm-grid .pm-card:first-child{padding-top:16px;border-top:1px solid var(--line)}
+.pm-sgrid>.pm-card:nth-child(-n+2),.pm-grid>.pm-card:nth-child(-n+2){border-top:0;padding-top:4px}
+.pm-pagehead{margin:0 0 14px}
+.pm-pagehead .pm-hl{font-size:30px;line-height:1.1}
+/* settings rows */
+.pm-row{display:flex;align-items:center;gap:16px;padding:10px 0;border-top:1px solid var(--line)}
+.pm-card>.pm-row:first-of-type,.pm-card>h3+.pm-row{border-top:0}
 .pm-row .pm-l{flex:1;min-width:0}
-.pm-row .pm-l b{display:block;font-weight:560;color:#f1e4ec}
-.pm-row .pm-l small{display:block;color:#a98ea0;font-size:12px;margin-top:1px}
-.pm-meter{height:10px;border-radius:6px;background:#140f15;overflow:hidden;border:1px solid #3a2836;margin:4px 0 2px}
-.pm-meter i{display:block;height:100%;background:linear-gradient(90deg,#d66ba0,#f6b7d8)}
-.pm-meter.milk i{background:linear-gradient(90deg,#d9d2c3,#fffaf0)}
-.pm-meter.preg i{background:linear-gradient(90deg,#9a6bd6,#cdb7f6)}
-.pm-meter.over i{background:linear-gradient(90deg,#d64b6b,#ff9aa8)}
-.pm-stat{display:flex;justify-content:space-between;color:#cbb3c2;font-size:12.5px}
-.pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
-#pm-page button.pm-b{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #7a4a6b;background:#33232f;color:#f6dbe9;padding:5px 12px;min-height:30px}
-#pm-page button.pm-b:hover{background:#43293c}
-#pm-page button.pm-b.red{background:#5c1f2e;border-color:#b5506a;font-weight:650}
-#pm-page button.pm-b.sm{font-size:12px;min-height:24px;padding:2px 8px}
-#pm-page select,#pm-page input[type=number],#pm-page input[type=text]{font:inherit;background:#140f15;color:#f1e4ec;border:1px solid #5a3a50;border-radius:7px;padding:4px 8px;max-width:190px}
-#pm-page input[type=number]{width:90px}
-.pm-sw{position:relative;width:40px;height:22px;flex-shrink:0}
-.pm-sw input{opacity:0;width:0;height:0}
-.pm-sw span{position:absolute;inset:0;background:#3a2836;border-radius:22px;cursor:pointer;transition:.15s}
-.pm-sw span:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#a98ea0;border-radius:50%;transition:.15s}
-.pm-sw input:checked+span{background:#b34f86}
-.pm-sw input:checked+span:before{transform:translateX(18px);background:#fff}
-.pm-tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#3b2536;color:#ffd0e6;margin:0 4px 2px 0}
-.pm-ok{color:#9fe0b0}.pm-warn{color:#f2c46d}.pm-bad{color:#ff8fa3}
-.pm-muted{color:#a98ea0;font-size:12.5px}
-.pm-sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px;margin-bottom:10px}.pm-sgrid .pm-card{margin:0}
-.pm-srow{align-items:flex-start}.pm-srow .pm-l{min-width:42%}.pm-srow>span{flex:0 1 auto;max-width:56%;text-align:right;overflow-wrap:anywhere}
-.pm-kw code{background:#140f15;border:1px solid #3a2836;border-radius:5px;padding:0 5px;color:#ffd9a8;font-size:12.5px}
-.pm-kw li{margin:4px 0}
+.pm-row .pm-l b{display:block;font-weight:600;color:#fff}
+.pm-row .pm-l small{display:block;color:var(--muted);font-size:13px;margin-top:2px;line-height:1.4}
+/* stat rows with a dotted leader */
+.pm-srow{padding:6px 0}
+.pm-srow .pm-sl{display:flex;align-items:baseline;gap:8px}
+.pm-srow .pm-sl>b{font-weight:500;color:var(--text)}
+.pm-srow .pm-sl u{flex:1;min-width:16px;border-bottom:1px dotted var(--dot);text-decoration:none;transform:translateY(-3px)}
+.pm-srow .pm-sl>span{font-weight:600;color:#fff;text-align:right;max-width:62%;overflow-wrap:anywhere}
+.pm-srow small{display:block;color:var(--dim);font-size:12.5px;margin-top:1px;line-height:1.35}
+.pm-lead{display:flex;align-items:baseline;gap:8px;font-size:15px;padding:7px 0}
+.pm-lead u{flex:1;border-bottom:1px dotted var(--dot);text-decoration:none;transform:translateY(-3px)}
+.pm-lead b{font-weight:600;color:#fff}
+/* controls */
+#pm-page button.pm-b{font:inherit;font-size:14px;cursor:pointer;border-radius:999px;border:1.5px solid var(--dot);background:transparent;color:var(--text);padding:6px 16px;min-height:32px}
+#pm-page button.pm-b:hover{border-color:var(--pink);color:#fff}
+#pm-page button.pm-b.red{border-color:var(--red);color:var(--redink);font-weight:600}
+#pm-page button.pm-b.sm{font-size:12.5px;min-height:26px;padding:2px 12px}
+#pm-page button.pm-b.on{background:var(--sel);border-color:var(--pink);color:#fff}
+#pm-page button:disabled{opacity:.4;cursor:default}
+#pm-page input[type=number],#pm-page input[type=text]:not(#pm-find),#pm-page select{font:inherit;font-size:14px;background:transparent;color:#fff;border:0;border-bottom:1.5px solid var(--dot);border-radius:0;padding:4px 2px;max-width:200px;outline:none}
+#pm-page input[type=number]{width:90px;text-align:right}
+#pm-page input:focus,#pm-page select:focus{border-bottom-color:var(--gold)}
+#pm-page select option{background:var(--bg)}
+.pm-sw{position:relative;width:42px;height:24px;flex-shrink:0}
+.pm-sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.pm-sw span{position:absolute;inset:0;border:1.5px solid var(--dot);border-radius:24px;transition:.15s}
+.pm-sw span:before{content:"";position:absolute;width:14px;height:14px;left:4px;top:3.5px;background:var(--dot);border-radius:50%;transition:.15s}
+.pm-sw input:checked+span{border-color:var(--pink);background:var(--sel)}
+.pm-sw input:checked+span:before{transform:translateX(17px);background:var(--pink)}
+.pm-sw input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
+.pm-seg{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:56%}
+.pm-seg label{position:relative;cursor:pointer}
+.pm-seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.pm-seg span{display:block;padding:4px 12px;border:1.5px solid var(--line2);border-radius:999px;font-size:13px;color:var(--muted);white-space:nowrap}
+.pm-seg input:checked+span{border-color:var(--pink);background:var(--sel);color:#fff;font-weight:600}
+.pm-seg input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
+.pm-opts{margin-top:4px}
+.pm-opt{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45;color:var(--muted);cursor:pointer;position:relative}
+.pm-opt input{position:absolute;opacity:0;width:14px;height:14px;margin:3px 0 0}
+.pm-opt i{width:14px;height:14px;border-radius:50%;border:2px solid #8a5260;flex:none;margin-top:3px;box-sizing:border-box}
+.pm-opt.sel i{border-color:var(--pink);background:radial-gradient(var(--pink) 45%,transparent 50%)}
+.pm-opt.sel{color:#fff}.pm-opt b{color:#fff;font-weight:600}
+.pm-opt input:focus-visible~i{outline:2px solid var(--gold);outline-offset:2px}
+/* meters: a tape-measure bar */
+.pm-meter{height:10px;border-radius:2px;background:#2a1019;position:relative;overflow:hidden;margin:6px 0 4px}
+.pm-meter i{display:block;height:100%;background:var(--pink);border-radius:2px}
+.pm-meter:after{content:"";position:absolute;left:0;right:0;top:5px;height:5px;background:repeating-linear-gradient(90deg,transparent 0 9px,var(--bg) 9px 10px);opacity:.55}
+.pm-meter.gold i{background:var(--gold)}
+.pm-meter.milk i{background:#f4ead8}
+.pm-meter.preg i{background:#cdb7f6}
+.pm-meter.over i{background:#ff8fa3}
+.pm-stat{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+.pm-tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--text);margin:0 4px 3px 0}
+.pm-ok{color:#a8e0b8}.pm-warn{color:var(--gold)}.pm-bad{color:#ff8fa3}
+.pm-muted,.pm-sub{color:var(--muted);font-size:14px}
+.pm-sec{font-size:16px;font-weight:600;color:#fff;margin:20px 0 4px}
+.pm-kw li{margin:5px 0;color:var(--muted)}
+.pm-kw p{margin:6px 0}
+.pm-btns{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+/* overview */
+.pm-ov{display:flex;gap:6px;min-height:100%}
+.pm-ov-fig{width:370px;flex:none;margin:-16px 0 0 -16px}
+.pm-ov-main{flex:1;min-width:0;padding-top:0}
+.pm-hl{font-size:32px;line-height:1.1;max-width:520px}
+.pm-leads{margin-top:14px}
+.pm-ov-two{display:flex;gap:34px;margin-top:2px}.pm-ov-two>div{flex:1;min-width:0}
+.pm-lg{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--muted);padding:5px 0}.pm-lg span:last-child{color:var(--dim);white-space:nowrap}
+.pm-achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 34px}
+.pm-ach{padding:10px 0;border-top:1px solid var(--line);opacity:.62}.pm-ach.got{opacity:1}
+.pm-ach-t{display:flex;justify-content:space-between;gap:8px}.pm-ach-t b{color:#fff;font-weight:600}.pm-ach-t span{color:var(--dim);font-size:13px;white-space:nowrap}
+.pm-ach .pm-sub{font-size:13px}
+.pm-hit{color:var(--dim);font-size:12px;margin:14px 0 0}
+@media (max-width:980px){.pm-ov-fig{display:none}}
+@media (max-width:760px){#pm-page{left:0;top:0;transform:none;width:100vw;height:100vh;border-radius:0}#pm-page .pm-dash{display:none}
+ #pm-head{height:auto;flex-wrap:wrap;gap:10px 16px;padding:12px 16px}#pm-head .pm-sp{display:none}
+ #pm-wrap{flex-direction:column}#pm-nav{width:auto;padding:0 16px;display:flex;flex-wrap:wrap;gap:2px;overflow:visible;flex:none}#pm-nav .nh{display:none}#pm-find{margin-bottom:6px}
+ #pm-nav button{width:auto;padding:6px 10px;font-size:14px}#pm-nav button.on:before{display:none}#pm-body{padding:12px 16px 24px}
+ .pm-ov-two{flex-direction:column;gap:0}.pm-seg{max-width:100%}.pm-row{flex-wrap:wrap}.pm-hl{font-size:26px}}
 `;
   var box = null;
-  var tab = "stats";
-  var TABS = [["stats", "Stats"], ["partners", "Partners"], ["status", "Status"], ["room", "Room"], ["consent", "Consent"], ["giving", "Giving"], ["belly", "Belly"], ["gape", "Ass & pussy stretch"], ["breasts", "Breasts"], ["breeding", "Breeding"], ["toys", "Toys"], ["wash", "Washing"], ["narration", "Narration"], ["bnb", "BnB link"]];
+  var tab = "overview";
+  var query = "";
+  var NAV = [
+    ["Now", [["overview", "Overview"], ["room", "Scene and mood"], ["partners", "Partners"]]],
+    ["My body", [["belly", "Body and belly"], ["gape", "Stretch and soreness"], ["breasts", "Breasts and breeding"]]],
+    ["Rules", [["consent", "Consent"], ["giving", "Giving and toys"]]],
+    ["More", [["ach", "Achievements"], ["stats", "All stats"], ["narration", "Narration"], ["bnb", "BnB link"]]]
+  ];
+  var TABS = NAV.flatMap(([, items]) => items);
   var ROWS = {
     consent: [
       ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
@@ -2225,7 +2463,7 @@
       ["squirtMl", "Squirt size (mL)", "", "num", [1, 5e3]],
       ["finishAsk", "Ask where to finish", "When you're close while inside someone, chat shows buttons: inside, inside + plug them, or pull out onto their face, chest or belly.", "bool"],
       ["sealMin", "Plug stays in (min)", "How long a plug you put in someone after cumming holds it all in (their setting decides theirs).", "num", [1, 1440]],
-      ["ballsOn", "Balls that refill", "Cumming empties your balls; loads are smaller until they refill. Shown on the Stats tab.", "bool"],
+      ["ballsOn", "Balls that refill", "Cumming empties your balls; loads are smaller until they refill. Shown on Giving and toys and the Overview.", "bool"],
       ["ballsRefill", "Balls refill in (hours)", "From empty to full.", "num", [0.25, 72]]
     ],
     belly: [
@@ -2266,11 +2504,12 @@
       ["recap", "Scene recap", "When a scene ends you get a short summary: who did what, how much, how stretched. /pm recap.", "bool"],
       ["recapRoom", "Recap to the room", "Also narrate the recap to the room.", "bool"],
       ["sceneIdle", "A scene ends after (min)", "Minutes with nothing happening.", "num", [2, 120]],
-      ["achNotes", "Achievement notes", "A note in chat when you unlock one. They're all on the Stats tab either way.", "bool"]
+      ["achNotes", "Achievement notes", "A note in chat when you unlock one. They're all on the Achievements page either way.", "bool"]
     ],
     bnb: [
       ["companionFeed", "Feed the BnB Companion", "Your belly stage and cups go to the Companion's drawn body (and to everyone in the room with it).", "bool"],
-      ["bridgeStack", "With BnB's Dispensary too", "Max: the bigger belly wins. Add: both stack (capped at 4).", "sel", [["max", "Bigger wins"], ["add", "Add together"]]]
+      ["bridgeStack", "With BnB's Dispensary too", "Max: the bigger belly wins. Add: both stack (capped at 4).", "sel", [["max", "Bigger wins"], ["add", "Add together"]]],
+      ["pageFonts", "Page fonts", "Load this window's fonts (Bricolage Grotesque, Hanken Grotesk) from Google Fonts. Off: your system fonts are used.", "bool"]
     ]
   };
   ROWS.gape = [
@@ -2300,35 +2539,25 @@
   ];
   var esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function rowHtml([k, label, help, type, opt]) {
+    if (k === "consentMode") return `<div class="pm-row" data-row="${k}" style="display:block"><div class="pm-l"><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${consentOpts()}</div>`;
     let ctl = "";
-    if (type === "bool") ctl = `<label class="pm-sw"><input type="checkbox" data-k="${k}" ${S[k] ? "checked" : ""}><span></span></label>`;
-    else if (type === "sel") ctl = `<select data-k="${k}">${opt.map(([v, l]) => `<option value="${v}" ${S[k] === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
-    else if (type === "num") ctl = `<input type="number" data-k="${k}" data-num="1" min="${opt[0]}" max="${opt[1]}" step="any" value="${esc(S[k])}">`;
-    else if (type === "list") ctl = `<input type="text" data-k="${k}" data-list="1" placeholder="12345, 67890" value="${esc((S[k] || []).join(", "))}">`;
-    return `<div class="pm-row"><div class="pm-l"><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${ctl}</div>`;
+    if (type === "bool") ctl = `<label class="pm-sw"><input type="checkbox" data-k="${k}" aria-label="${esc(label)}" ${S[k] ? "checked" : ""}><span></span></label>`;
+    else if (type === "sel") ctl = `<div class="pm-seg" role="radiogroup" aria-label="${esc(label)}">${opt.map(([v, l]) => `<label><input type="radio" name="pm-${k}" data-k="${k}" value="${v}" ${S[k] === v ? "checked" : ""}><span>${esc(l)}</span></label>`).join("")}</div>`;
+    else if (type === "num") ctl = `<input type="number" data-k="${k}" data-num="1" min="${opt[0]}" max="${opt[1]}" step="any" value="${esc(S[k])}" aria-label="${esc(label)}">`;
+    else if (type === "list") ctl = `<input type="text" data-k="${k}" data-list="1" placeholder="12345, 67890" value="${esc((S[k] || []).join(", "))}" aria-label="${esc(label)}">`;
+    return `<div class="pm-row" data-row="${k}"><div class="pm-l"><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${ctl}</div>`;
   }
+  var rowsCard = (title, rows) => rows && rows.length ? `<div class="pm-card">${title ? `<h3>${esc(title)}</h3>` : ""}${rows.map(rowHtml).join("")}</div>` : "";
+  var pageHead = (title, sub) => `<div class="pm-pagehead"><div class="pm-hl">${esc(title)}</div>${sub ? `<div class="pm-sub" style="margin-top:6px">${sub}</div>` : ""}</div>`;
   var meter = (frac, cls) => `<div class="pm-meter ${cls || ""}"><i style="width:${Math.round(clamp(frac, 0, 1) * 100)}%"></i></div>`;
-  function statusHtml() {
-    const f = bellyFrac(), b = ST.belly, mc = milkCap();
+  function toysListHtml() {
     const toys = myToys();
-    return `<div class="pm-grid">
-    <div class="pm-card"><h3>Belly</h3>${meter(f, f > 1 ? "over" : "")}
-      <div class="pm-stat"><span>${amountSay(liquidTotal() + airTotal())} / ${amountSay(bellyCap())}</span><span>${Math.round(f * 100)}% · stage ${ourBellyStage()}</span></div>
-      <div class="pm-muted" style="margin-top:6px">Pussy ${amountSay(b.vulva.ml)} · Ass ${amountSay(b.butt.ml)} · Stomach ${amountSay(b.stomach.ml)}${airTotal() ? " · Toys " + amountSay(airTotal()) : ""}</div>
-      <div class="pm-muted">Stretched +${amountSay(ST.stretch)}${plugged(P(), "vulva") || plugged(P(), "butt") ? " · <span class='pm-ok'>plugged</span>" : ""}</div></div>
-    <div class="pm-card"><h3>Breasts</h3>${meter(ST.breast.milk / mc, "milk")}
-      <div class="pm-stat"><span>${amountSay(ST.breast.milk)} / ${amountSay(mc)}</span><span>+${ourCups()} cups</span></div>
-      <div class="pm-muted" style="margin-top:6px">${lactating() ? "<span class='pm-ok'>Lactating</span>" : "Not lactating"} · stretch +${ST.breast.stretchCups.toFixed(1)} cups</div></div>
-    <div class="pm-card"><h3>Womb</h3>${ST.preg ? meter(pregProgress(), "preg") + `<div class="pm-stat"><span>By ${esc(ST.preg.sireName)}</span><span>${Math.round(pregProgress() * 100)}% · due ${new Date(ST.preg.due).toLocaleString()}</span></div>` : `<div class="pm-muted">${S.allowBreed && S.fertile && !S.contraception ? "Fertile, not pregnant" : "Not breedable (see Consent / Breeding)"}</div>`}</div>
-  </div>
-  <div class="pm-card"><h3>Your crafted toys</h3>${toys.length ? toys.map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(t.group)} · ${Object.keys(t.a).map((k) => `<span class="pm-tag">${k}</span>`).join("")}</small></div>${toyActs(t).map((a) => `<button class="pm-b sm" data-toy="${esc(t.key)}" data-act="${a}">${a}</button>`).join(" ")}</div>`).join("") : `<div class="pm-muted">None. Craft an item with the keywords in the Toys tab and wear it.</div>`}</div>
-  <div class="pm-card"><h3>Stats</h3><div class="pm-muted">Everything is on the <b>Stats</b> tab. Quick view: loads in you ${ST.stats.loadsIn} (${amountSay(ST.stats.mlTaken)}) · on you ${ST.stats.loadsOn} · given ${ST.stats.loadsGiven} · squirts ${ST.stats.squirts} · bred ${ST.stats.bred} · births ${ST.stats.births} · overfills ${ST.stats.overfills} · milked ${amountSay(ST.stats.milked)}</div></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pm-b red" data-do="safeword">Safeword: empty me</button><button class="pm-b" data-do="wash">Wash off stains</button><button class="pm-b" data-do="resetStretch">Reset stretch</button><button class="pm-b" data-do="resetStats">Reset stats</button><button class="pm-b" data-do="pullout">Pull out next time</button></div>`;
+    return `<div class="pm-card"><h3>Your crafted toys</h3>${toys.length ? toys.map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(t.group)} · ${Object.keys(t.a).map((k) => `<span class="pm-tag">${k}</span>`).join("")}</small></div>${toyActs(t).map((a) => `<button class="pm-b sm" data-toy="${esc(t.key)}" data-act="${a}">${a}</button>`).join(" ")}</div>`).join("") : `<div class="pm-muted">None. Craft an item with the keywords below and wear it.</div>`}</div>`;
   }
   function roomHtml() {
     const list = [...peers.entries()].filter(([mn]) => charOf(mn));
-    if (!list.length) return `<div class="pm-card pm-muted">Nobody else in this room is running BnB Playmates (or they haven't said hello yet).</div>`;
-    return list.map(([mn, p]) => `<div class="pm-card"><div class="pm-row"><div class="pm-l"><b>${esc(nameOf(mn))} <span class="pm-muted">#${mn}</span></b><small>belly stage ${p.stage | 0} · +${p.cups | 0} cups${p.preg ? " · pregnant" : ""} · mood ${esc(MOOD_NAME[p.mood] || "Dirty")} (scene: ${esc(MOOD_NAME[moodWith(mn)])}) · v${esc(p.ver)}</small></div>
+    if (!list.length) return `<div class="pm-card"><h3>Playmates in this room</h3><div class="pm-muted">Nobody else in this room is running BnB Playmates (or they haven't said hello yet).</div></div>`;
+    return `<div class="pm-card" style="padding-bottom:0"><h3>Playmates in this room</h3></div>` + list.map(([mn, p]) => `<div class="pm-card"><div class="pm-row"><div class="pm-l"><b>${esc(nameOf(mn))} <span class="pm-muted">#${mn}</span></b><small>belly stage ${p.stage | 0} · +${p.cups | 0} cups${p.preg ? " · pregnant" : ""} · mood ${esc(MOOD_NAME[p.mood] || "Dirty")} (scene: ${esc(MOOD_NAME[moodWith(mn)])}) · v${esc(p.ver)}</small></div>
     <button class="pm-b sm" data-out="${mn}">Pull out on them next</button> <button class="pm-b sm" data-wash="${mn}">Wash them</button></div>
     <div class="pm-muted">${(() => {
       const C = charOf(mn);
@@ -2337,7 +2566,7 @@
     ${(p.toys || []).map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(t.key)}</small></div>${(t.acts || []).map((a) => `<button class="pm-b sm" data-rtoy="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}">${esc(a)}</button>`).join(" ")}</div>`).join("") || `<div class="pm-muted">No toys.</div>`}</div>`).join("");
   }
   function toysHtml() {
-    return `<div class="pm-card pm-kw"><h3>Crafting toys</h3><p class="pm-muted">Craft any item (plug, dildo, vibrator, nipple clamps, gag...) and put these words in its <b>name or description</b>. Wear it (or have it put on you) and the script finds it. You get a note in chat when it does, and <code>/pm debug</code> shows how every crafted item was read.</p><p class="pm-muted">Amounts are small next to your belly capacity (2 L by default): <code>100ml</code> is a few percent, so no belly shows until it adds up. Use bigger amounts like <code>500ml</code>, or lower Belly capacity on the Belly tab. The belly and breasts are only drawn if BnB's Companion is installed.</p><ul>
+    return `<div class="pm-card pm-kw"><h3>Crafting toys</h3><p class="pm-muted">Craft any item (plug, dildo, vibrator, nipple clamps, gag...) and put these words in its <b>name or description</b>. Wear it (or have it put on you) and the script finds it. You get a note in chat when it does, and <code>/pm debug</code> shows how every crafted item was read.</p><p class="pm-muted">Amounts are small next to your belly capacity (2 L by default): <code>100ml</code> is a few percent, so no belly shows until it adds up. Use bigger amounts like <code>500ml</code>, or lower Belly capacity on the Body and belly page. The belly and breasts are only drawn if BnB's Companion is installed.</p><ul>
     <li><code>inflatable</code> / <code>expanding</code> / <code>swells</code>: pumps your belly up (deflate too). <code>up to 3 L</code> sets the max.</li>
     <li><code>squirting</code> / <code>injects</code> / <code>floods</code> + a liquid (<code>cum</code>, <code>milk</code>, <code>slime</code>, <code>honey</code>, <code>water</code>): squirts it inside you. <code>500ml</code> sets how much each time. In the nipple/breast slot it fills your breasts.</li>
     <li><code>breeding</code> / <code>potent</code>: its cum can get you pregnant (sire: the crafter).</li>
@@ -2347,7 +2576,7 @@
     <li><code>leaky</code> / <code>dripping</code> / <code>oozing</code>: it leaks its liquid on its own every few minutes (words like "stops leaking" are ignored).</li>
     <li><code>forced orgasm</code> / <code>makes you cum</code>: its climax action pushes you over the edge (never random).</li>
     <li><code>gentle</code> / <code>strong</code> / <code>brutal</code>: power.</li></ul>
-    <h3>Plugs, cages and belts</h3><p class="pm-muted">Anything worn in the butt or pussy slot plugs that hole: cum stays in, you get "held in" lines, and pulling it out lets most of it gush out. Put <code>hollow</code>, <code>tunnel</code>, <code>leaky</code> or <code>draining</code> in the craft to make it NOT seal. A crafted item with <code>cock cage</code> or <code>chastity cage</code> counts as a cage, and <code>chastity belt</code> counts as a belt. Hyphens and underscores count as spaces. If a craft does nothing, type <code>/pm debug</code> to see exactly how it was read. BnB's Dispensary owns the words <code>horny</code>, <code>hungry</code> and its seed/breeding gear, so those aren't read here.</p><h3>Sizes and stretching</h3><p class="pm-muted">Whatever is worn in the butt or pussy slot has a size from 1 to 10: plugs about 3, beads and eggs about 2, dildos about 5, pump-ups grow with their inflation. Put <code>tiny</code> / <code>small</code>, <code>big</code> / <code>thick</code>, <code>huge</code> or <code>monster</code> in the craft to move it, or <code>size 8</code> to set it exactly. <code>trainer</code> / <code>stretcher</code> / <code>gaper</code> trains you twice as fast; <code>cruel</code> hurts and trains faster. See the Ass &amp; pussy stretch tab.</p>
+    <h3>Plugs, cages and belts</h3><p class="pm-muted">Anything worn in the butt or pussy slot plugs that hole: cum stays in, you get "held in" lines, and pulling it out lets most of it gush out. Put <code>hollow</code>, <code>tunnel</code>, <code>leaky</code> or <code>draining</code> in the craft to make it NOT seal. A crafted item with <code>cock cage</code> or <code>chastity cage</code> counts as a cage, and <code>chastity belt</code> counts as a belt. Hyphens and underscores count as spaces. If a craft does nothing, type <code>/pm debug</code> to see exactly how it was read. BnB's Dispensary owns the words <code>horny</code>, <code>hungry</code> and its seed/breeding gear, so those aren't read here.</p><h3>Sizes and stretching</h3><p class="pm-muted">Whatever is worn in the butt or pussy slot has a size from 1 to 10: plugs about 3, beads and eggs about 2, dildos about 5, pump-ups grow with their inflation. Put <code>tiny</code> / <code>small</code>, <code>big</code> / <code>thick</code>, <code>huge</code> or <code>monster</code> in the craft to move it, or <code>size 8</code> to set it exactly. <code>trainer</code> / <code>stretcher</code> / <code>gaper</code> trains you twice as fast; <code>cruel</code> hurts and trains faster. See the Stretch and soreness page.</p>
     <h3>Strap-ons and dildos that cum</h3><p class="pm-muted">A crafted strap-on or dildo used with the game's <b>Penetrate</b> action, with <code>cum</code> / <code>ejaculating</code> / <code>squirting</code> / <code>breeding</code> in its craft and an amount (e.g. <code>750ml</code>), fills them when the wearer cums. <code>/pm toy &lt;who&gt; &lt;action&gt;</code> works others' toys (if they allow you).</p></div>`;
   }
   function bnbHtml() {
@@ -2362,24 +2591,99 @@
   function gapeHtml() {
     const card = (h) => {
       const g = ST.gape[h];
-      return `<div class="pm-card"><h3>${holeName(h)}</h3>${meter(g.open / 10, g.open > g.trained + 0.5 ? "over" : "")}<div class="pm-stat"><span>Open now ${g.open.toFixed(1)} / 10 (${gapeLabel(g.open)})</span><span>Trained ${g.trained.toFixed(1)} (${gapeLabel(g.trained)})</span></div><div class="pm-muted" style="margin-top:6px">${plugItem(P(), h) ? "Something is in it right now." : "Empty."}</div></div>`;
+      return `<div class="pm-card"><h3>${holeName(h)} stretch</h3>${meter(g.open / 10, g.open > g.trained + 0.5 ? "over" : "")}<div class="pm-stat"><span>Open now ${g.open.toFixed(1)} / 10 (${gapeLabel(g.open)})</span><span>Trained ${g.trained.toFixed(1)} (${gapeLabel(g.trained)})</span></div><div class="pm-muted" style="margin-top:6px">${plugItem(P(), h) ? "Something is in it right now." : "Empty."}</div></div>`;
     };
-    return `<div class="pm-grid">${card("butt")}${card("vulva")}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><button class="pm-b" data-do="gapeClose">Close up (back to trained)</button><button class="pm-b" data-do="gapeReset">Reset training</button></div><p class="pm-muted">Open is how wide you are right now; it follows whatever is in you and tightens back on its own once it is out. Trained is your usual size: use pushes it up slowly, and it only comes back down after hours with nothing in you (set the speed below). Also: <code>/pm ass</code>, <code>/pm ass close</code>, <code>/pm ass reset</code>.</p>`;
+    return `<div class="pm-grid">${card("butt")}${hasVagina(P()) ? card("vulva") : ""}</div><div class="pm-btns"><button class="pm-b" data-do="gapeClose">Close up (back to trained)</button><button class="pm-b" data-do="gapeReset">Reset training</button></div><p class="pm-muted">Open is how wide you are right now; it follows whatever is in you and tightens back on its own once it is out. Trained is your usual size: use pushes it up slowly, and it only comes back down after hours with nothing in you (set the speed below). Also: <code>/pm ass</code>, <code>/pm ass close</code>, <code>/pm ass reset</code>.</p>`;
+  }
+  function pageHtml(t) {
+    const a = anatomy(P());
+    switch (t) {
+      case "overview":
+        return overviewHtml();
+      case "room":
+        return pageHead("Scene and mood", "Pick a mood: a scene uses whichever of you picked last, so it changes the narration for both of you.") + `<div class="pm-card"><h3>Mood</h3><div class="pm-btns" style="margin-top:4px">${MOODS.map((m) => `<button class="pm-b ${moodWith(0) === m ? "on" : ""}" data-mood="${m}">${MOOD_NAME[m]}</button>`).join("")}</div><div class="pm-muted">Sweet is slow and tender, Dirty is the default, Rough is hard (and soreness builds faster, but hurts less).</div></div>` + statsHtml(["scenes"]) + roomHtml() + `<div class="pm-card"><h3>Finishing</h3><div class="pm-btns" style="margin-top:4px"><button class="pm-b" data-finish="in">Stay in next time</button><button class="pm-b" data-finish="plug">Stay in + plug them</button><button class="pm-b" data-do="pullout">Pull out next time</button></div><div class="pm-muted">When you're close, chat also asks with buttons (Giving and toys → Ask where to finish).</div></div>`;
+      case "partners":
+        return pageHead("Partners", "Everyone you've played with: how often, favourite holes, and whether your consent settings let them use you.") + partnersHtml();
+      case "belly":
+        return pageHead("Body and belly") + `<div class="pm-sgrid">${statsHtml(["body", "belly"], true)}</div>` + rowsCard("Belly settings", ROWS.belly) + statsHtml(["mess"]) + washHtml() + rowsCard("Washing", ROWS.wash);
+      case "gape":
+        return pageHead("Stretch and soreness") + gapeHtml() + `<div class="pm-sgrid">${statsHtml(["butt", "vulva", "throat", "sore"], true)}</div>` + rowsCard("Stretch settings", ROWS.gape);
+      case "breasts":
+        return pageHead(a.breasts ? "Breasts and breeding" : "Breeding") + `<div class="pm-sgrid">${statsHtml(["breasts", "breed"], true)}</div>` + rowsCard("Breasts", ROWS.breasts) + rowsCard("Breeding", ROWS.breeding);
+      case "consent":
+        return pageHead("Consent", "Anything that changes your body checks this first. People it doesn't allow are still narrated, but nothing happens to you.") + rowsCard("", ROWS.consent);
+      case "giving":
+        return pageHead("Giving and toys") + `<div class="pm-sgrid">${statsHtml(["cock", "balls", "giving", "touch"], true)}</div>` + rowsCard("Giving", ROWS.giving) + toysListHtml() + rowsCard("Toys", ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).concat(ROWS.toys)) + toysHtml();
+      case "ach":
+        return achHtml();
+      case "stats":
+        return pageHead("All stats", "Every card in one place. Each one has its own reset.") + statsHtml() + `<div class="pm-btns"><button class="pm-b red" data-do="resetStats">Reset all stats</button><button class="pm-b" data-do="resetStretch">Reset stretch</button></div>`;
+      case "narration":
+        return pageHead("Narration") + rowsCard("", ROWS.narration);
+      case "bnb":
+        return pageHead("BnB link", "Playmates rides on BnB Farms: the Companion draws your belly, breasts and messes.") + bnbHtml() + rowsCard("", ROWS.bnb);
+      case "search":
+        return searchHtml();
+    }
+    return "";
+  }
+  var ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "giving" };
+  function searchHtml() {
+    const q = query.trim().toLowerCase();
+    const hits = [];
+    for (const [group, rows] of Object.entries(ROWS)) for (const r of rows) if ((r[1] + " " + (r[2] || "") + " " + r[0]).toLowerCase().includes(q) && !hits.some((h) => h[1][0] === r[0])) hits.push([group, r]);
+    const pageName = (g) => (TABS.find(([id]) => id === ROW_PAGE[g]) || [, ""])[1];
+    return pageHead(hits.length ? hits.length + " setting" + (hits.length > 1 ? "s" : "") + " for “" + query.trim() + "”" : "Nothing matches “" + query.trim() + "”", hits.length ? "" : "Try a shorter word, like belly, plug, mood or wash.") + (hits.length ? `<div class="pm-card">${hits.map(([g, r]) => rowHtml(r) + `<div class="pm-hit" style="margin:-6px 0 4px">on ${esc(pageName(g))}</div>`).join("")}</div>` : "");
+  }
+  var GRAIN = `<svg class="pm-grain" aria-hidden="true"><filter id="pm-g"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" stitchTiles="stitch"></feTurbulence><feColorMatrix values="0 0 0 0 1  0 0 0 0 .8  0 0 0 0 .85  0 0 0 .9 0"></feColorMatrix></filter><rect width="100%" height="100%" filter="url(#pm-g)"></rect></svg>`;
+  var MOOD_DOT = { sweet: "var(--pink)", dirty: "var(--rose)", rough: "var(--wine)" };
+  function headHtml() {
+    const m = moodWith(0);
+    const pos = { sweet: "left:0", dirty: "left:50%;transform:translateX(-50%)", rough: "right:0" };
+    return `<div id="pm-head"><h2>Playmates</h2><span class="pm-ver">${esc(VERSION)}</span><div class="pm-sp"></div>
+    <div class="pm-mood"><span>Mood</span><div class="pm-slider" role="radiogroup" aria-label="Mood"><div class="tr"></div>${MOODS.map((x) => `<button role="radio" aria-checked="${m === x}" class="${m === x ? "on" : ""}" style="${pos[x]}" data-mood="${x}"><i style="background:${MOOD_DOT[x]}"></i>${MOOD_NAME[x]}</button>`).join("")}</div></div>
+    <button class="pm-safe" data-do="safeword"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h9M18 12v4"></path></svg>Safeword</button>
+    <button class="pm-close" data-do="close">Close</button></div>`;
+  }
+  function navHtml() {
+    return `<input id="pm-find" type="text" placeholder="Find a setting" aria-label="Find a setting" value="${esc(query)}">` + NAV.map(([g, items]) => `<div class="nh">${esc(g)}</div>` + items.map(([id, l]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${esc(l)}</button>`).join("")).join("");
   }
   function draw() {
     if (!box) return;
-    const body = tab === "stats" ? statsHtml() : tab === "partners" ? partnersHtml() : tab === "status" ? statusHtml() : tab === "room" ? roomHtml() : tab === "toys" ? toysHtml() + `<div class="pm-card">${ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).map(rowHtml).join("") + ROWS.toys.map(rowHtml).join("")}</div>` : (tab === "bnb" ? bnbHtml() : tab === "gape" ? gapeHtml() : tab === "wash" ? washHtml() : "") + `<div class="pm-card">${(ROWS[tab] || []).map(rowHtml).join("")}</div>`;
+    if (tab === "search" && !query.trim()) tab = "overview";
     const scroll = box.querySelector("#pm-body") ? box.querySelector("#pm-body").scrollTop : 0;
-    box.innerHTML = `<div id="pm-head"><h2>💦 BnB Playmates</h2><span class="pm-ver">v${VERSION}</span><button class="pm-b" data-do="close">Close</button></div>
-    <div id="pm-wrap"><div id="pm-nav">${TABS.map(([id, l]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${l}</button>`).join("")}</div><div id="pm-body">${body}</div></div>`;
+    const find = box.querySelector("#pm-find"), hadFocus = find && document.activeElement === find, caret = find ? find.selectionStart : 0;
+    box.innerHTML = GRAIN + `<div class="pm-dash"></div>` + headHtml() + `<div id="pm-wrap"><div id="pm-nav">${navHtml()}</div><div id="pm-body">${pageHtml(tab)}</div></div>`;
     box.querySelector("#pm-body").scrollTop = scroll;
+    if (hadFocus) {
+      const f = box.querySelector("#pm-find");
+      f.focus();
+      try {
+        f.setSelectionRange(caret, caret);
+      } catch (e) {
+      }
+    }
+  }
+  function drawBody() {
+    const b = box && box.querySelector("#pm-body");
+    if (b) {
+      b.innerHTML = pageHtml(tab);
+      b.scrollTop = 0;
+    }
+    box.querySelectorAll("#pm-nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab));
   }
   function onBoxClick(e) {
     const el = e.target.closest("button");
     if (!el) return;
     if (el.dataset.tab) {
       tab = el.dataset.tab;
+      query = "";
       draw();
+      box.querySelector("#pm-body").scrollTop = 0;
+      return;
+    }
+    if (el.dataset.finish) {
+      finishPick(el.dataset.finish);
       return;
     }
     if (el.dataset.toy) {
@@ -2426,7 +2730,9 @@
         closePage(true);
         break;
       case "safeword":
+        if (W.confirm && !W.confirm("Safeword: empty you, take out plugs and stop everything?")) break;
         safeword();
+        draw();
         break;
       case "resetStretch":
         ST.stretch = 0;
@@ -2478,6 +2784,7 @@
       draw();
       return;
     }
+    if (el.type === "radio" && !el.checked) return;
     if (el.type === "checkbox") S[k] = el.checked;
     else if (el.dataset.num) {
       const r = Object.values(ROWS).flat().find((x) => x[0] === k), o = r ? r[4] : [0, 1e9];
@@ -2501,11 +2808,33 @@
       s.textContent = CSS;
       document.head.appendChild(s);
     }
+    if (S.pageFonts !== false && !document.getElementById("pm-fonts")) {
+      const l = document.createElement("link");
+      l.id = "pm-fonts";
+      l.rel = "stylesheet";
+      l.href = "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Hanken+Grotesk:wght@400;500;600&display=swap";
+      document.head.appendChild(l);
+    }
     box = document.createElement("div");
     box.id = "pm-page";
     box.addEventListener("click", onBoxClick);
     box.addEventListener("change", onBoxChange);
-    box.addEventListener("keydown", (e) => e.stopPropagation());
+    box.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape" && e.target.id === "pm-find" && query) {
+        query = "";
+        e.target.value = "";
+        tab = "overview";
+        drawBody();
+      }
+    });
+    box.addEventListener("input", (e) => {
+      if (e.target.id !== "pm-find") return;
+      query = e.target.value;
+      if (query.trim()) tab = "search";
+      else if (tab === "search") tab = "overview";
+      drawBody();
+    });
     document.body.appendChild(box);
     draw();
   }
@@ -2524,7 +2853,7 @@
   function refreshPage() {
     if (box) {
       const a = document.activeElement;
-      if (a && box.contains(a) && /^(SELECT|INPUT)$/.test(a.tagName)) return;
+      if (a && box.contains(a) && /^(SELECT|INPUT)$/.test(a.tagName) && a.type !== "radio" && a.type !== "checkbox") return;
       draw();
     }
   }

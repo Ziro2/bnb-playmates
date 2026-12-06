@@ -44,7 +44,7 @@ try {
     CMD.Action("wash"); o.wash = roomText(); o.washed = WASHED; o.messes = localStorage.getItem("farmhand-messes@1");
     o.leaked = window.LASTGAME && window.LASTGAME.Content;
     o.splatterLeft = !!Player.Appearance.find((i) => i.Asset.Name === "Splatters");
-    BnBPlaymates.openPage(); await wait(50);
+    BnBPlaymates.openPage(); await wait(50); document.querySelector('#pm-nav button[data-tab="stats"]').click(); await wait(30);
     o.cards = [...document.querySelectorAll("#pm-body .pm-card h3")].map((h) => h.textContent.replace("reset", "").trim());
     o.statsText = document.querySelector("#pm-body").innerText;
     return o;
@@ -68,7 +68,7 @@ try {
   const r2 = await b.pg.evaluate(async () => {
     const o = {}; CMD.Action("body"); o.body = roomText();
     CMD.Action("stats"); o.stats = roomText().join("\n");
-    BnBPlaymates.openPage(); await wait(50);
+    BnBPlaymates.openPage(); await wait(50); document.querySelector('#pm-nav button[data-tab="stats"]').click(); await wait(30);
     o.cards = [...document.querySelectorAll("#pm-body .pm-card h3")].map((h) => h.textContent.replace("reset", "").trim());
     Player.Appearance.push({ Asset: { Name: "Collar", Description: "Collar", Group: { Name: "ItemNeck" }, Effect: [] }, Craft: { Name: "Futa charm", Description: "" } });
     await wait(5200); CMD.Action("body"); o.futa = roomText();

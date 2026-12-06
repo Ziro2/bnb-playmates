@@ -180,21 +180,20 @@ fall back to a local note. Settings: `narrate` (room, local or off) and `fuckLin
 
 ## 11. Page and commands
 
-The page is registered with `PreferenceRegisterExtensionSetting`. Its tabs:
-- Stats (first)
-- Partners
-- Status
-- Room
-- Consent
-- Giving
-- Belly
-- Ass & pussy stretch
-- Breasts
-- Breeding
-- Toys
-- Washing
-- Narration
-- BnB link
+The page is registered with `PreferenceRegisterExtensionSetting`. Since 0.9.0 it is one window in the style of the Claude
+Design mock (dark plum, Bricolage Grotesque + Hanken Grotesk, dotted-leader rows). It has a header (mood slider, Safeword,
+Close), a sidebar with "Find a setting" and grouped pages (`NAV` in `14-page.js`):
+- **Now:** Overview (first), Scene and mood, Partners
+- **My body:** Body and belly, Stretch and soreness, Breasts and breeding
+- **Rules:** Consent, Giving and toys
+- **More:** Achievements, All stats, Narration, BnB link
+
+`pageHtml(tab)` builds each page from stat cards (`statsHtml(only)`, filtered by `data-card`) and settings cards
+(`rowsCard(title, ROWS.x)`). Overview and Achievements live in `20-overview.js`: the dress-form figure (`figureSvg`), the
+headline sentence (`headline`), the consent options (`consentOpts`), the next-achievement ruler (`nextAch` +
+`ACH_PROGRESS`). Typing in "Find a setting" switches to a search page over every `ROWS` entry (`searchHtml`, with
+`ROW_PAGE` saying which page a row lives on). The Safeword button asks first, then does what `/pm safeword` does. The
+fonts load from Google unless `S.pageFonts` is off. Below 980px the figure is hidden; below 760px the window is full screen.
 
 Settings rows are declared in `ROWS.<tab>` as `[key, label, help, type, options]`. Commands are `/pm …` (see the README
 and `13-commands.js`).

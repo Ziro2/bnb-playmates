@@ -44,12 +44,13 @@ npx playwright install chromium  # once
 | `11-bridge.js` | the `window.FarmhandDispensary` getter that feeds BnB's Companion |
 | `12-hooks.js` | mod SDK hooks |
 | `13-commands.js` | `/pm` commands and `/pm debug` |
-| `14-page.js` | the settings page (tabs, rows, buttons) |
-| `15-stats-page.js` | the Stats tab |
+| `14-page.js` | the settings window: CSS, header, grouped sidebar + search, rows, every page (`NAV`, `pageHtml`) |
+| `15-stats-page.js` | the stat cards (used on most pages and on All stats) |
 | `16-moods-actions.js` | moods and **the action table** (`ACTIONS`): touching lines, belly reactions, mood versions of lines |
 | `17-sore-balls-finish.js` | soreness and aftercare, balls that refill, the finish buttons, plugging someone after |
 | `18-scene-achievements.js` | scenes, recaps and achievements (`ACH`) |
-| `19-partners-page.js` | the Partners tab |
+| `19-partners-page.js` | the Partners page |
+| `20-overview.js` | the Overview page (figure, headline, consent options, next achievement) and the Achievements page |
 | `99-start.js` | the public `window.BnBPlaymates`, boot and the clock loop |
 
 **Modules.** Every part is an ES module: it imports what it uses from other parts and exports what it defines.

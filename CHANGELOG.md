@@ -2,6 +2,19 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.9.0 — 2026-12-06
+
+A new settings window, built from the Claude Design mock.
+
+- **New look:** one dark plum window with a grain texture, Bricolage Grotesque headings and Hanken Grotesk text. Stats are dotted-leader rows ("Belly ........ 120 mL"), gauges are tape measures, choices are pill buttons.
+- **Overview page (first):** a dress form that fills with your belly, with milk, belly stage and plugs labelled beside it. A headline sentence ("You're a third full, a little tender, and nothing is plugged."). The numbers that matter: belly, next load, soreness, milk, pregnancy, chastity, mood. Who can use you, as four plain options (Cautious, Trusted, Friends only, Open). Your next achievement with a progress ruler, and the last few things that happened.
+- **Grouped sidebar:** Now (Overview, Scene and mood, Partners), My body (Body and belly, Stretch and soreness, Breasts and breeding), Rules (Consent, Giving and toys), More (Achievements, All stats, Narration, BnB link). The 14 old tabs are merged into these 12 pages, and each page shows its stats next to its settings.
+- **Find a setting:** type in the sidebar to search every setting by name or description. Each result says which page it's on.
+- **Header:** a Sweet / Dirty / Rough mood slider, a **Safeword** button (asks first) and Close, on every page.
+- **Achievements page:** all 28 with a progress ruler for the ones that count up.
+- **Phones and small windows:** the figure hides below 980px wide; below 760px the window fills the screen.
+- New setting **Page fonts** (BnB link page): turn it off to use system fonts and not load anything from Google Fonts.
+
 ## 0.8.0 — 2026-12-05
 
 The rest of the spec (v0.7) and the social features (v0.8), in one release.

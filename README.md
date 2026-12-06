@@ -44,8 +44,10 @@ If you had an older copy that you pasted in by hand, remove it first so you don'
 
 ## Using it
 
-Open **Preferences → Extensions → BnB Playmates**. The first tab is **Stats**; set your **Body type** there if Auto gets it
-wrong. **Consent** decides who can do what to you.
+Open **Preferences → Extensions → BnB Playmates**. The first page, **Overview**, shows your body at a
+glance: how full you are, what's plugged, how sore, who can use you, and your next achievement. The mood slider and the
+**Safeword** button are always at the top. Type in **Find a setting** to jump to any setting. Set your **Body type** on
+**Body and belly** if Auto gets it wrong. **Consent** decides who can do what to you.
 
 | Command | What it does |
 |---|---|
