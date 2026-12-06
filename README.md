@@ -34,7 +34,7 @@ Dispensary**) for the drawn belly, breasts and messes, without loading any of th
 ## Install
 
 1. Install [Violentmonkey](https://violentmonkey.github.io/) (or Tampermonkey).
-2. Install [BnB Farms](https://github.com/Laynie667/BnBfarms)' **Farmhand Companion** the way its repo describes (optional but recommended; it draws the body
+2. Install BnB Farms' **Farmhand Companion** the way its repo describes (optional but recommended; it draws the body
    and the messes). The **Dispensary** is optional too.
 3. Click **[install BnB Playmates](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js)**.
    Your userscript manager picks up new versions from here by itself.
