@@ -1,6 +1,6 @@
 {
   "name": "bnb-playmates",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "private": true,
   "description": "BnB Playmates: player-to-player RP add-on for Bondage Club that rides on BnB Farms' Farmhand Companion and Dispensary.",
   "type": "module",

@@ -46,6 +46,17 @@ try {
   check(await zoe(() => SENT.filter(([t]) => t === "AccountBeep").length === 1), "sending twice in a flash is held back");
   await A.pg.fill("#pm-msg-in", "");
 
+  // 2b. if the game throws while sending, the message still shows and the reason is shown
+  await zoe(() => { window.__realSend = window.ServerSend; window.ServerSend = (t, d) => { window.__realSend(t, d); throw new Error("boom"); }; });
+  await A.pg.waitForTimeout(700);
+  await A.pg.fill("#pm-msg-in", "oops"); await A.pg.press("#pm-msg-in", "Enter");
+  check(await zoe(() => SENT.some(([t, d]) => t === "AccountBeep" && d.Message === "oops")), "the beep was handed to the game");
+  check(await zoe(() => [...document.querySelectorAll("#pm-phone .mg-b.me")].some((x) => /oops/.test(x.innerText)) && /boom/.test(document.querySelector("#pm-phone .ph-body").innerText) && document.getElementById("pm-msg-in").value === ""), "an error from the game doesn't lose the message: it shows, with the reason");
+  await zoe(() => { window.ServerSend = window.__realSend; });
+  await A.pg.waitForTimeout(700);
+  await A.pg.fill("#pm-msg-in", "fine"); await A.pg.press("#pm-msg-in", "Enter");
+  check(await zoe(() => !/boom/.test(document.querySelector("#pm-phone .ph-body").innerText)), "the note goes away after the next good send");
+
   // 3. Bob receives it: red dot, pop-up, tune, shake
   await beep(B.pg, { MemberNumber: 1, MemberName: "Zoe", BeepType: "", Message: "hi bob" });
   check(await bob(() => { const b = document.querySelector("#pm-phone-btn .ph-bd"); return !!b && b.textContent === "1"; }), "Bob's phone button gets a red dot");

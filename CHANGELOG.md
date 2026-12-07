@@ -2,6 +2,10 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.13.1 — 2026-12-07
+
+- **Messages: a message no longer disappears when the game complains while sending.** Before, if the game (or another add-on watching the game) threw an error after handing the beep over, the phone showed "That didn't send" and dropped your message even though it had gone out. Now your message always shows in the chat, and if the game did report an error, a small note under the chat shows the reason.
+
 ## 0.13.0 — 2026-12-07
 
 Messages.

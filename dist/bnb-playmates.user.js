@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.13.0
+// @version      0.13.1
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/parts/00-core.js
   var W = window;
-  var VERSION = "0.13.0";
+  var VERSION = "0.13.1";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -2265,15 +2265,14 @@
       drawPhone();
       return;
     }
+    let why = "";
     try {
       W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: x });
     } catch (e) {
       warn("send:", e);
-      MS.err = "That didn't send. Try again.";
-      drawPhone();
-      return;
+      why = String(e && e.message || e).slice(0, 90);
     }
-    MS.err = "";
+    MS.err = why ? "The game reported an error while sending (" + why + "). It may still have gone through." : "";
     addMsg(mn, "", true, x);
     inp.value = "";
     saveMsgs();

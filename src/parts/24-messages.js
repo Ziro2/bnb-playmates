@@ -218,8 +218,12 @@ function send() {
   const x = clean(inp.value); if (!x) return;
   const t0 = Date.now(); if (t0 - MS.lastSend < 600) return; MS.lastSend = t0;
   if (typeof W.ServerSend !== "function") { MS.err = "Messages need the game's server connection."; drawPhone(); return; }
-  try { W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: x }); } catch (e) { warn("send:", e); MS.err = "That didn't send. Try again."; drawPhone(); return; }
-  MS.err = ""; addMsg(mn, "", true, x); inp.value = ""; saveMsgs(); MS.stick = true; drawPhone();
+  // The beep is handed to the game first. If the game (or another add-on watching it) complains afterwards, the beep has very
+  // likely gone out anyway, so the message still goes in the chat and the reason is shown instead of being thrown away.
+  let why = "";
+  try { W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: x }); } catch (e) { warn("send:", e); why = String((e && e.message) || e).slice(0, 90); }
+  MS.err = why ? "The game reported an error while sending (" + why + "). It may still have gone through." : "";
+  addMsg(mn, "", true, x); inp.value = ""; saveMsgs(); MS.stick = true; drawPhone();
   const i = document.getElementById("pm-msg-in"); if (i && !i.disabled) i.focus();
 }
 function msgClick(ds) {
