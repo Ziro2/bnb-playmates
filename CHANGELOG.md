@@ -9,6 +9,7 @@ The phone.
 - **A phone on the game screen.** A small round button opens it. **Drag the button anywhere** and it stays there. Turn the button off with **Phone button** on the Consent page (next to "Playmates on"); `/pm phone` still opens it.
 - **Home screen** with a clock, a "right now" card (your desire level and who may work your toys) and the apps.
 - **Remote app:** the old Remote window now lives inside the phone (`/pm remote` opens the phone straight on it). A **red dot** with a number shows on the button and on the app when someone is waiting for an answer (access requests and lock requests).
+- **The bar at the bottom of the phone** goes back Home when an app is open, and closes the phone when you're on the home screen. There's no separate close button.
 - **Settings app:** opens the whole Playmates window. The full window has a **Phone** button in its header to get back.
 - Chat messages about requests now point at the phone.
 - `tests/phone.mjs` covers the button, the apps, the red dot, dragging and the setting.

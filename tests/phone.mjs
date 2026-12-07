@@ -44,7 +44,11 @@ try {
   check(await zoe(() => !document.querySelector("#pm-remote") && /Settings/.test(document.querySelector("#pm-phone").innerText)), "Home goes back to the home screen");
   await A.pg.click('#pm-phone [data-app="remote"]');
   await A.pg.click("#pm-phone .ph-pill");
-  check(await zoe(() => !document.querySelector("#pm-remote")), "the home bar at the bottom also goes home");
+  check(await zoe(() => !document.querySelector("#pm-remote") && !!document.querySelector("#pm-phone")), "the bar at the bottom goes home from inside an app");
+  check(await zoe(() => !document.querySelector("#pm-phone .ph-x")), "there is no × button, the bottom bar does the closing");
+  await A.pg.click("#pm-phone .ph-pill");
+  check(await zoe(() => !document.querySelector("#pm-phone") && document.querySelector("#pm-phone-btn").style.display !== "none"), "on the home screen the bottom bar closes the phone");
+  await zoe(() => CMD.Action("phone"));
 
   // 4. Settings app opens the whole window and puts the phone away
   await A.pg.click('#pm-phone [data-app="settings"]');
@@ -53,16 +57,16 @@ try {
   // ...and the full window has a Phone button
   await zoe(() => document.querySelector('#pm-page [data-do="phone"]').click());
   check(await zoe(() => !!document.querySelector("#pm-phone")), "the full window's Phone button opens the phone");
-  await A.pg.click("#pm-phone .ph-x");
+  await A.pg.click("#pm-phone .ph-pill");
   await zoe(() => document.querySelector('#pm-page [data-do="close"]').click());
-  check(await zoe(() => !document.querySelector("#pm-phone") && !document.querySelector("#pm-page")), "× closes the phone, Close closes the window");
+  check(await zoe(() => !document.querySelector("#pm-phone") && !document.querySelector("#pm-page")), "the bottom bar closes the phone, Close closes the window");
 
   // 5. /pm phone and /pm remote
   await zoe(() => CMD.Action("phone"));
   check(await zoe(() => !!document.querySelector("#pm-phone") && !document.querySelector("#pm-remote")), "/pm phone opens the phone on the home screen");
   await zoe(() => CMD.Action("remote"));
   check(await zoe(() => !!document.querySelector("#pm-remote")), "/pm remote opens the phone on the Remote app");
-  await A.pg.click("#pm-phone .ph-x");
+  await A.pg.click("#pm-phone .ph-pill"); await A.pg.click("#pm-phone .ph-pill");
 
   // 6. the red dot: Bob asks for access, Zoe's button and Remote app show it
   await bob(() => { CMD.Action("remote"); });
@@ -79,7 +83,7 @@ try {
   await shot(A.pg, "6-remote-ask");
   await zoe(() => document.querySelector('#pm-remote [data-do="rcAllow"][data-min="30"]').click());
   check(await zoe(() => !document.querySelector("#pm-phone .ph-bd") && !/asks to work your toys/.test(document.querySelector("#pm-remote").innerText)), "answering the ask clears the red dot");
-  await A.pg.click("#pm-phone .ph-x");
+  await A.pg.click("#pm-phone .ph-pill"); await A.pg.click("#pm-phone .ph-pill");
 
   // 7. drag the button, it stays where you leave it and the spot is saved
   const before = await zoe(() => { const r = document.querySelector("#pm-phone-btn").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });

@@ -1965,8 +1965,6 @@
 #pm-phone .ph-screen{position:relative;height:100%;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(165deg,#3b1627 0%,#1d0e15 52%,#12060a 100%)}
 #pm-phone .ph-status{position:relative;flex:none;height:38px;display:flex;align-items:center;justify-content:space-between;padding:6px 18px 0;font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f2d3da}
 #pm-phone .ph-notch{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:84px;height:21px;border-radius:12px;background:#0d0408}
-#pm-phone .ph-x{all:unset;cursor:pointer;width:22px;height:22px;line-height:20px;text-align:center;border-radius:50%;font-size:17px;color:var(--muted);background:#ffffff12}
-#pm-phone .ph-x:hover{background:#ffffff26;color:#fff}
 #pm-phone .ph-view{flex:1;min-height:0;display:flex;flex-direction:column}
 #pm-phone .ph-home{flex:1;min-height:0;overflow:auto;padding:8px 20px 12px;display:flex;flex-direction:column;gap:16px}
 #pm-phone .ph-clock{padding-top:6px}
@@ -2036,8 +2034,8 @@
       const a = appBody();
       view = `<div class="ph-bar"><button class="ph-back" data-home="1">‹ Home</button><b>${esc(a.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a.html}</div>`;
     }
-    return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><button class="ph-x" data-close="1" aria-label="Close phone">×</button></div>
-    <div class="ph-view">${view}</div><button class="ph-pill" data-home="1" aria-label="Home"></button></div>`;
+    return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><span></span></div>
+    <div class="ph-view">${view}</div><button class="ph-pill" ${app === "home" ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
   }
   function drawPhone() {
     if (pbox) {
