@@ -20,5 +20,5 @@ import "./parts/16-moods-actions.js";
 import "./parts/17-sore-balls-finish.js";
 import "./parts/18-scene-achievements.js";
 import "./parts/19-partners-page.js";
-import "./parts/21-desire.js";
+import "./parts/22-remote.js";
 import "./parts/99-start.js";

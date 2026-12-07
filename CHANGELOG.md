@@ -2,13 +2,30 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
-## Unreleased: desire
+## 0.11.0 — 2026-12-07
 
-- **Desire level (Calm, Warm, Needy, Desperate, Frantic):** worked out from your arousal meter, hours since you last came, and hours locked in a cage or belt (the lock timer only resets when it comes off). Cumming several times in an hour lowers it for a while. Shown on the Overview.
-- **Ambient lines that escalate:** want lines for cock, pussy, cage and belt in four tiers, long-chastity lines (1-4 h, 4-12 h, 12-48 h, 48 h+), long-wait lines, and oversensitive / worn-out lines after cumming again and again. The needier you are, the more often they come.
-- **Reactions to touch:** when someone touches you, your script adds a line in your voice, scaled by desire (headpats, kisses, hugs, mouths, spanking, fucking; cage and belt have their own flavour). Settings: Narration → Desire lines, Desire lines every, Reactions to touch.
-- **Headpats, kisses and hugs** now have their own lines instead of all becoming aftercare. They still count as aftercare during or right after a scene, and they never start a scene by themselves.
-- **Developer notes:** `src/parts/21-desire.js` holds the logic and the line pools. `desireTick()` runs from `tick()` in 08, `desireTouch()` is called from `actionSeen` in 16 and `penLines` in 09. `tests/desire.mjs` covers it.
+Remote control, and some fixes.
+
+- **Remote control:** other players can work your crafted toys, only as far as you allow. New **Remote control** page (Rules) and a small **Remote window** (`/pm remote`) you can leave open during a scene.
+  - You choose who (nobody, owner and lovers, whitelist, friends, everyone), which actions (vibrate, thrust, inflate, deflate, squirt, pump, leak, forced orgasm), which toys, how many commands a minute, and people to always or never allow. Forced orgasm is off until you switch it on.
+  - **Asking:** someone asks for access; you answer 30 min, 2 hours, until you take it back, or no.
+  - **Locks:** your owner, a lover or a whitelisted person can ask to lock these settings and you have to accept. **Normal:** you can take control back any time. **Hardcore:** starts 7 days after you accept (you can still back out until then); after that you can't take control back unless they allow it (24 hours at a time) or release you.
+  - The person holding the lock can change your settings (presets: Look only, Gentle, All but orgasm, Everything) from their Remote window.
+  - **The safeword always works:** it pauses all remote control for an hour and clears timed access, whatever the lock says. A lock is a game rule between players, not a security feature: it lives in your own saved settings.
+- **Consent fix:** being fisted, spanked or penetrated by someone your consent settings don't allow no longer makes you sore, stretches you or raises your arousal. They are still narrated. (`tests/consent.mjs`)
+- **Safer saving:** if the saved data ever gets very large, the oldest history is trimmed first.
+- **GitHub Actions:** the build and tests now really run on every push (`.github/workflows/ci.yml`). The 0.8.0 notes said they did; the workflow file was missing.
+- Includes the 0.10 update (below).
+
+**NOTES 0.11.0**
+
+- Saved state: `ST.remote = { lock: {by, byName, mode, at, activeAt, resetOkUntil}, pending, holds: {mn: {name, mode, at, activeAt}}, grants: {mn: until | 1}, asks, pauseUntil }`. New settings: `remoteWho, remoteActs, remoteAllow, remoteDeny, remoteToyOff, remoteCrafter, remoteMax, remoteLockFrom`.
+- New network messages: `rcAsk, rcAnswer, rcLockReq, rcLockAck, rcSet, rcRelease, rcResetOk, rcEnd`. `hello` now carries `rc: {a, who, lock, paused}`. Everything is decided on the wearer's side in `remoteCan()` (`22-remote.js`); `allowed(mn, mode)` takes an optional mode.
+- `toyNo` reasons: consent, act, toy, paused, rate, off, none, cant.
+
+## 0.10.0
+
+Desire lines, headpats, a Toys tab and UI polish. (`21-desire.js`)
 
 ## 0.9.0 — 2026-12-06
 

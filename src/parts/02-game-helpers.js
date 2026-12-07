@@ -137,7 +137,7 @@ function partnerHit(mn, what, x) {
 const holeStat = (h) => (h === "stomach" ? "throat" : h);
 const holeWord = (h) => (h === "butt" ? "ass" : h === "vulva" ? "pussy" : h === "stomach" ? "throat" : String(h || "hole"));
 // ── consent ──
-function allowed(mn) {
+function allowed(mn, mode) {
   mn = Number(mn) || 0;
   if (!mn || mn === me()) return true;
   if (S.blacklist.includes(mn)) return false;
@@ -146,7 +146,7 @@ function allowed(mn) {
   const lover = Array.isArray(p.Lovership) && p.Lovership.some((l) => l && l.MemberNumber === mn);
   const white = S.whitelist.includes(mn) || (Array.isArray(p.WhiteList) && p.WhiteList.includes(mn));
   const friend = Array.isArray(p.FriendList) && p.FriendList.includes(mn);
-  switch (S.consentMode) {
+  switch (mode || S.consentMode) {
     case "everyone": return !(Array.isArray(p.BlackList) && p.BlackList.includes(mn));
     case "friends": return owner || lover || white || friend;
     case "whitelist": return owner || lover || white;

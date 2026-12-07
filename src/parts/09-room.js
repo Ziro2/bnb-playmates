@@ -15,6 +15,7 @@ import { ACTIONS, MOODS, MOOD_NAME, actionSeen, lastTouch, mkey, moodWith } from
 import { ballsDrain, finishPrompt, loadFactor, sealHole, soreAdd, soreOf, soreSpot } from "./17-sore-balls-finish.js";
 import { achCheck, scene, sceneAdd, sceneTouch } from "./18-scene-achievements.js";
 import { desireTouch } from "./21-desire.js";
+import { RC_WHY, cleanRc, rcSummary, remoteCan, remoteMsg } from "./22-remote.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  HEARING THE ROOM: activities, orgasms, and other Playmates scripts
@@ -129,7 +130,7 @@ function penLines(giver, receiver, pen) {
   } else if (iGive && !act && due(fuckNext, "out:" + k, fuckGap())) {
     body = line(pen.strap ? "fuckout_strap" : "fuckout_cock", me(), { t: receiver, hole: pen.hole }); bodyNote = "giver line";
   }
-  if (iTake) {
+  if (iTake && allowed(giver)) {   // soreness, arousal and leaks only from people your consent settings allow
     const spot = soreSpot(pen.hole), over = Math.max(0, (Number(pen.size) || 3) - ((ST.gape[pen.hole] || {}).trained || 5));
     soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over * 0.1) * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
     addArousal(soreOf(spot) >= 8 && mood !== "rough" ? 1 : pen.rough ? 4 : 3);
@@ -160,7 +161,7 @@ function onActivityBody(f) {
   let what = "";
   if (pen) {
     lastIn.set(f.src, Object.assign({ at: now() }, pen));
-    gapeUse(pen.hole, pen.tool === "cock" ? Number(S.cockSize) || 4 : pen.size || 3);
+    if (allowed(f.src)) gapeUse(pen.hole, pen.tool === "cock" ? Number(S.cockSize) || 4 : pen.size || 3);   // stretching is a change to your body, so it follows your consent settings
     what = "I take: " + penLines(f.src, me(), pen);
   }
   if (f.grp === "ItemVulva" && /Lick|Kiss|Suck|Tongue/.test(f.name)) mouthOnMe.set(f.src, now());
@@ -298,7 +299,7 @@ function onMsg(m) {
   const p = peers.get(from) || {};
   p.at = now(); p.name = nameOf(from); peers.set(from, p);
   switch (m.t) {
-    case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg,
+    case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg, rc: cleanRc(m.rc),
         ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
         sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
         mood: MOODS.includes(m.mood) ? m.mood : p.mood, moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0 }); anaCache.delete(from); if (m.ask) helloSoon(true); refreshPage(); break;
@@ -314,11 +315,12 @@ function onMsg(m) {
       if (!rateOk(from, "toy", 1000)) break;
       const ty = myToys().find((x) => x.key === m.key) || myToys().find((x) => toyActs(x).includes(m.act));
       if (!ty) { send("toyNo", { why: "none" }, from); break; }
-      if (!S.allowToys || !(allowed(from) || from === ty.crafter)) { send("toyNo", { why: "consent" }, from); local(nameOf(from) + " tried to use your " + ty.label + " (not allowed by your settings)."); break; }
+      { const why = remoteCan(from, ty, String(m.act)); if (why) { send("toyNo", { why }, from); local(nameOf(from) + " tried to use your " + ty.label + " (" + (RC_WHY[why] || "not allowed") + ")."); break; } }
       if (!toyAct(ty, String(m.act), from)) send("toyNo", { why: "cant" }, from);
       break;
     }
-    case "toyNo": local("Couldn't: " + ({ none: "they have no toy that does that", consent: "their settings don't allow you", cant: "the toy can't do that right now", wash: "their settings don't let you wash them" })[m.why] || "no"); break;
+    case "rcAsk": case "rcAnswer": case "rcLockReq": case "rcLockAck": case "rcSet": case "rcRelease": case "rcResetOk": case "rcEnd": remoteMsg(m, from); break;
+    case "toyNo": local("Couldn't: " + (Object.assign({ none: "they have no toy that does that", cant: "the toy can't do that right now", wash: "their settings don't let you wash them" }, RC_WHY)[m.why] || "no")); break;
   }
 }
 let helloT = null, lastHello = 0;
@@ -331,7 +333,7 @@ function hello(ask) {
   lastHello = now();
   send("hello", { ver: VERSION, ask: !!ask, stage: ourBellyStage(), cups: ourCups(), preg: !!ST.preg && pregStage() >= 1,
     ana: { o: S.anatomy || "auto", b: S.breasts || "auto" }, sum: S.shareStats ? statSummary() : null, mood: S.mood, moodAt: Number(S.moodAt) || 0,
-    toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) })) });
+    rc: rcSummary(), toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) })) });
 }
 
 export function setLastOut(v) { lastOut = v; }

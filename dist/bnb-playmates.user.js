@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.9.0
+// @version      0.11.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/parts/00-core.js
   var W = window;
-  var VERSION = "0.9.0";
+  var VERSION = "0.11.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -133,6 +133,15 @@
     // 0.7: moods, the action table, soreness, balls, finishing
     mood: "dirty",
     moodAt: 0,
+    // remote control (0.11): who may work my crafted toys, and how
+    remoteWho: "friends",
+    remoteActs: ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak"],
+    remoteAllow: [],
+    remoteDeny: [],
+    remoteToyOff: [],
+    remoteCrafter: true,
+    remoteMax: 10,
+    remoteLockFrom: "owner",
     actLines: true,
     actEvery: 20,
     soreOn: true,
@@ -146,7 +155,7 @@
     recap: true,
     recapRoom: false,
     achNotes: true,
-    // 0.10: desire and escalation
+    // 0.10 desire lines
     desireLines: true,
     desireEvery: 6,
     desireTouch: true
@@ -188,6 +197,7 @@
     ms: { cage: 0, belt: 0, plug: 0 },
     since: Date.now()
   });
+  var freshRemote = () => ({ lock: null, pending: null, holds: {}, grants: {}, asks: {}, pauseUntil: 0 });
   var freshState = () => ({
     v: 3,
     belly: { vulva: { ml: 0, by: {}, kind: {} }, butt: { ml: 0, by: {}, kind: {} }, stomach: { ml: 0, by: {}, kind: {} }, air: {} },
@@ -202,6 +212,8 @@
     // mn → { name, n, last, what }
     log: [],
     // last 25 events: [time, text]
+    remote: freshRemote(),
+    // 0.11: lock, grants, asks (see 22-remote.js)
     lastClimax: 0,
     lastTick: 0,
     sore: { butt: 0, vulva: 0, throat: 0, cheeks: 0 },
@@ -215,10 +227,8 @@
     lastRecap: null,
     recaps: [],
     moodsUsed: [],
-    dryOnce: false,
+    dryOnce: false
     // 0.8
-    desire: { climaxes: [], chasteSince: 0 }
-    // 0.10: recent orgasm times, when the current lock started
   });
   var S = Object.assign({}, DEFAULTS);
   var ST = freshState();
@@ -253,15 +263,13 @@
       for (const [k, v] of Object.entries(freshStats())) if (typeof v === "number" && !Number.isFinite(Number(ST.stats[k]))) ST.stats[k] = v;
       if (!ST.partners || typeof ST.partners !== "object" || Array.isArray(ST.partners)) ST.partners = {};
       if (!Array.isArray(ST.log)) ST.log = [];
+      ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
+      for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
       ST.sore = Object.assign(f.sore, ST.sore && typeof ST.sore === "object" ? ST.sore : {});
       for (const k of Object.keys(ST.sore)) if (!Number.isFinite(Number(ST.sore[k]))) ST.sore[k] = 0;
       if (!Number.isFinite(Number(ST.balls))) ST.balls = 1;
       for (const k of ["seal", "ach"]) if (!ST[k] || typeof ST[k] !== "object" || Array.isArray(ST[k])) ST[k] = {};
       for (const k of ["met", "recaps", "moodsUsed"]) if (!Array.isArray(ST[k])) ST[k] = [];
-      ST.desire = Object.assign(f.desire, ST.desire && typeof ST.desire === "object" && !Array.isArray(ST.desire) ? ST.desire : {});
-      if (!Array.isArray(ST.desire.climaxes)) ST.desire.climaxes = [];
-      ST.desire.climaxes = ST.desire.climaxes.map(Number).filter((x) => Number.isFinite(x));
-      if (!Number.isFinite(Number(ST.desire.chasteSince))) ST.desire.chasteSince = 0;
       for (const [mn, p] of Object.entries(ST.partners)) {
         ST.partners[mn] = Object.assign({ name: "", n: 0, last: 0, what: "", first: 0, holes: {}, acts: {}, mlIn: 0, mlOut: 0 }, p);
         if (!ST.met.includes(Number(mn))) ST.met.push(Number(mn));
@@ -280,7 +288,20 @@
       }
       try {
         if (W.Player && W.Player.ExtensionSettings && W.LZString && typeof W.ServerPlayerExtensionSettingsSync === "function") {
-          W.Player.ExtensionSettings[KEY] = W.LZString.compressToBase64(blob);
+          let enc = W.LZString.compressToBase64(blob);
+          if (enc.length > 1e5) {
+            try {
+              const t = JSON.parse(blob);
+              t.st.log = [];
+              t.st.recaps = [];
+              const ks = Object.keys(t.st.partners || {}).sort((x, y) => t.st.partners[y].last - t.st.partners[x].last);
+              for (const k of ks.slice(15)) delete t.st.partners[k];
+              enc = W.LZString.compressToBase64(JSON.stringify(t));
+              warn("saved data was large (" + enc.length + " chars after trimming history)");
+            } catch (e) {
+            }
+          }
+          W.Player.ExtensionSettings[KEY] = enc;
           W.ServerPlayerExtensionSettingsSync(KEY);
         }
       } catch (e) {
@@ -557,10 +578,10 @@
   // src/parts/21-desire.js
   var DESIRE_NAME = ["Calm", "Warm", "Needy", "Desperate", "Frantic"];
   var D_LINES = {
-    // ── ambient wanting: want_[cock|pussy|cage|belt]_[tier 1-4] ──
-    want_cock_1: ["{n} fidgets, a low warmth settling in that keeps pulling {his} thoughts away.", "{n} catches {himself} staring at nothing, lost in a pleasant, restless heat.", "A slow flush creeps up {n}'s neck as {his} mind wanders somewhere warm.", "{n} shifts {his} weight and bites {his} lip, a little distracted."],
+    // ── ambient wanting: [context]_[tier 1-4] ──
+    want_cock_1: ["{n} fidgets, a low warmth settling in that keeps pulling {his} thoughts back.", "{n} catches {himself} staring at nothing, lost in a pleasant, restless heat.", "A slow flush creeps up {n}'s neck as {his} mind wanders somewhere warm.", "{n} shifts {his} weight and bites {his} lip, a little distracted."],
     want_cock_2: ["{n} can't sit still, shifting around as the ache grows.", "{n} lets out a shaky breath, clearly needing more than this.", "Every brush of fabric makes {n} twitch; {his} body is getting impatient.", "{n} squirms, cheeks flushed, eyes flicking hopefully toward anyone nearby."],
-    want_cock_3: ["{n} is trembling with need, breath coming in short, desperate bursts.", "{n} whines under {his} breath, so wound up that standing still is hard.", "{n} can barely string a thought together; every bit of {his} focus is on the ache.", "{n} rocks {his} hips helplessly, begging with {his} eyes for someone to take pity."],
+    want_cock_3: ["{n} is trembling with need, breath coming in short, desperate bursts.", "{n} whines under {his} breath, so wound up that standing still is hard.", "{n} can barely string a thought together; all {his} focus is on the ache.", "{n} rocks {his} hips helplessly, begging with {his} eyes for someone to take pity."],
     want_cock_4: ["{n} is frantic with need, shaking all over and begging for release.", "{n} gasps out a pleading whimper, completely unravelled by how badly {his} body wants to finish.", "{n} is a trembling mess, mindless with wanting, ready to promise anything for relief.", "Nothing exists for {n} except the need; {his} whole body is strung tight and aching."],
     want_pussy_1: ["{n} presses {his} thighs together, a warm flush spreading as {his} thoughts wander.", "{n} shifts restlessly, a soft heat building low in {his} belly.", "{n} traces absent circles on {his} thigh, cheeks pink.", "{n} sighs, distracted by a gentle, growing warmth."],
     want_pussy_2: ["{n} rocks {his} hips slightly, squeezing {his} thighs together, wanting far more than this.", "{n} is visibly flustered, the ache between {his} legs impossible to ignore.", "{n} lets out a restless sigh, every shift of {his} clothes a tease.", "{n} fans {himself}, flushed and fidgety."],
@@ -574,67 +595,65 @@
     want_belt_2: ["{n} squirms in {his} belt, thighs pressing together to no effect.", "{n} lets out a frustrated little huff; the belt won't give {him} an inch.", "{n} rocks {his} hips against the steel, wanting touch the belt refuses to allow.", "Heat pools under the locked belt, and {n} can do nothing but fidget."],
     want_belt_3: ["{n} whines, tugging uselessly at {his} belt, the need growing unbearable.", "{n} presses {his} palms to the steel, trembling, wishing it would simply disappear.", "{n}'s breath hitches with every shift; the belt keeps all that heat locked in.", "{n} pleads quietly to nobody, shaking in {his} belt and unable to get any relief."],
     want_belt_4: ["{n} is wrecked by {his} belt, shaking and desperate, begging for even a moment of mercy.", "{n} trembles from head to toe, the belt turning every thought into a pleading ache.", "{n} is past all pride now, whimpering for anyone with a key to take pity.", "Locked in and on the edge, {n} can only whimper and plead, unable to do anything for {himself}."],
-    // ── how long you've been locked up: lock_[1-4] (1-4 h, 4-12 h, 12-48 h, 48 h+) ──
+    // ── how long you've been locked up ──
     lock_1: ["{n} has gotten used to the weight of the lock, but not to the way it keeps {him} on edge.", "An hour or two locked up, and {n} is already catching {himself} thinking about the key.", "{n} taps the lock idly; it's only just sinking in how long this could go.", "The novelty of the chastity is wearing off, replaced by a steady, simmering want."],
     lock_2: ["Hours in chastity have {n} restless and snappish, the want never quite leaving.", "{n} has been locked up so long that every little thing feels like a tease.", "{n} aches in {his} chastity, the day dragging on with that constant need underneath.", "The lock hasn't budged all day, and {n} is starting to bargain with {himself} for relief."],
     lock_3: ["{n} has lost count of the hours locked away, and {his} patience is long gone.", "Day after day in chastity has {n} trembling at the slightest thing, hopelessly pent up.", "{n} is so desperate after all this time locked up that even a stray thought makes {him} shiver.", "{n} is soft-voiced and shaky, worn thin by how long {his} chastity has gone on."],
     lock_4: ["{n} has been locked away so long that need has become {his} whole world.", "After days of denial, {n} is mindless with it, begging for release with every breath.", "Days locked up have {n} so sensitive that everything, even a breeze, feels unbearable.", "{n} is thoroughly broken down by the denial: desperate, dazed, and ready to promise anything."],
-    // ── how long since you last came (not locked): wait_[1-3] (3-12 h, 12-36 h, 36 h+) ──
+    // ── how long since you last came (no chastity) ──
     wait_1: ["It's been a while, and {n} is beginning to feel it, a restless hum under {his} skin.", "{n} realizes how long it's been and shivers, the thought alone warming {him} up.", "{n} is getting a little needy, the hours since the last release catching up with {him}.", "A familiar ache settles in for {n}, a reminder it's been a while."],
     wait_2: ["{n} has been wound up for the better part of a day and it shows, every touch making {him} twitch.", "The longer {n} goes without release, the harder it is to think about anything else.", "{n} is jittery and flushed, so pent up that {his} whole body hums.", "{n} squirms, painfully aware it's been far too long since {his} last release."],
     wait_3: ["{n} has gone so long without release that {his} whole body is on a hair trigger.", "{n} is almost shaking, so pent up that concentrating is hopeless.", "Days without relief have {n} dazed, aching, and begging for anyone to help.", "{n} is overwhelmed by how long it's been, thighs trembling, mind completely fogged."],
-    // ── after cumming again and again (2, 3, 4+ in the last hour) ──
+    // ── after cumming again and again ──
     after_2: ["{n} is still catching {his} breath, so sensitive that every little touch makes {him} jump.", "{n} shivers in the afterglow, oversensitive and giggly from that second round.", "{n} melts, boneless and warm, still twitching from the last wave.", "{n} lets out a breathless laugh, flushed and a little dizzy."],
     after_3: ["{n} is trembling, overstimulated, every nerve raw after cumming again and again.", "{n} gasps at the faintest touch, too sensitive to handle more and not wanting it to stop either.", "{n} has gone a bit glassy-eyed, limbs shaking, thoroughly worn out and oversensitive.", "{n} squirms away from every touch, overwhelmed, yet hovering right at the edge again."],
     after_4: ["{n} is completely wrecked, a shivering, overstimulated mess that can barely speak.", "{n} is spent, dazed, and limp, twitching helplessly with every little aftershock.", "After so many, {n} is boneless and trembling, begging for a break and for more in the same breath.", "{n} has been pushed far past the limit, whimpering at every touch, utterly drained."],
     spent: ["{n} lies there in a daze, twitching with aftershocks.", "{n} breathes slowly, still tingling all over, utterly spent.", "{n} flops back, limbs heavy and warm, content in a worn-out haze.", "{n} gives a weak, blissful sigh, too tired to move."],
-    // ── reactions to being touched ({t} = who): react_[tier], react_[cage|belt]_[tier] ──
+    // ── reactions to being touched ({t} = who) ──
     react_1: ["{n} shivers at {t}'s touch, a pleased little flush rising.", "{n} leans into {t}, breath catching.", "{n} bites {his} lip as {t} touches {him}, warm all over."],
     react_2: ["{n} squirms under {t}'s touch, eager for more.", "{n} lets out a needy little sound as {t} touches {him}.", "{n} arches into {t}, cheeks flushed, not even trying to hide the want."],
     react_3: ["{n} whimpers at {t}'s touch, trembling, so sensitive from the long wait.", "{n} clutches at {t}, begging with {his} eyes for more.", "Every touch from {t} makes {n} shake; {n} is so close to losing it."],
     react_4: ["{n} cries out at {t}'s touch, wound so tight that it's almost too much.", "{n} sobs {t}'s name, shaking and begging, ready to fall apart at any moment.", "{n} clings to {t}, utterly desperate, pleading for release with every shaky breath."],
-    react_cage_1: ["{n} gasps as {t} touches {him}, the cage making every sensation feel trapped.", "{n} shivers under {t}'s hands, very aware of the steel keeping it all contained.", "{n} flushes at {t}'s touch, the cage turning every tingle into a tease.", "{n} bites {his} lip as {t} touches {him}, the cage allowing only so much."],
-    react_cage_2: ["{n} whines as {t} teases {him}, the cage allowing nothing but frustration.", "{n} squirms under {t}'s touch, pressed hopelessly against the steel.", "{n} lets out a frustrated sigh as {t} touches {him}; the cage swallows every bit of it.", "{n} shifts under {t}'s hands, the steel pinching with every twitch."],
-    react_cage_3: ["{n} whimpers, shaking in {his} cage as {t}'s touch winds {him} higher with nowhere to go.", "{n} begs {t} for mercy, locked up tight and trembling.", "{n} whines {t}'s name, hips jerking against the cage, nowhere for the feeling to go.", "{n} trembles under {t}'s touch, each caress winding {him} tighter inside the cage."],
-    react_cage_4: ["{n} sobs and pleads for the key as {t}'s touch pushes {him} to the edge of madness.", "{n} is a shaking, desperate mess in {his} cage, every touch from {t} pure torture.", "{n} begs {t} for the key, shaking so hard the cage rattles.", "{n} is a sobbing, helpless wreck in {his} cage, {t}'s touch pushing {him} past all reason."],
-    react_belt_1: ["{n} shivers at {t}'s touch, aware of the steel keeping everything out of reach.", "{n} flushes as {t} touches {him}, the belt a firm reminder of the rules.", "{n} sighs at {t}'s touch, the belt turning every tingle into a tease.", "{n} fidgets under {t}'s hands, very aware of the steel in the way."],
-    react_belt_2: ["{n} squirms as {t} touches {him}, the belt making it all tantalizingly out of reach.", "{n} huffs and wriggles under {t}'s hands, frustrated by the belt.", "{n} presses into {t}'s touch, the belt giving {him} nothing but frustration.", "{n} lets out a needy whimper as {t} teases {him}, the belt in the way of everything."],
-    react_belt_3: ["{n} whines, pressing into {t}'s hands, desperate against the unyielding belt.", "{n} shakes as {t} teases {him}, begging with every breath for the belt to come off.", "{n} clutches at {t}, trembling, the belt keeping every bit of relief out of reach.", "{n} whimpers {t}'s name, grinding against the steel, wishing it would just disappear."],
-    react_belt_4: ["{n} pleads with {t}, trembling and wrecked, begging for the belt to come off.", "{n} is shaking and tearful under {t}'s touch, utterly at the mercy of {his} belt.", "{n} sobs and clings to {t}, begging for the key with every shaky breath.", "{n} is frantic under {t}'s hands, the belt turning every touch into sweet torture."],
-    // soft touches react even when calm: headpats, kisses and hugs (tier 0-4)
+    react_cage_1: ["{n} gasps as {t} touches {him}, the cage making every sensation feel trapped.", "{n} shivers under {t}'s hands, very aware of the steel keeping it all contained."],
+    react_cage_2: ["{n} whines as {t} teases {him}, the cage allowing nothing but frustration.", "{n} squirms under {t}'s touch, pressed hopelessly against the steel."],
+    react_cage_3: ["{n} whimpers, shaking in {his} cage as {t}'s touch winds {him} higher with nowhere to go.", "{n} begs {t} for mercy, locked up tight and trembling."],
+    react_cage_4: ["{n} sobs and pleads for the key as {t}'s touch pushes {him} to the edge of madness.", "{n} is a shaking, desperate mess in {his} cage, every touch from {t} pure torture."],
+    react_belt_1: ["{n} shivers at {t}'s touch, aware of the steel keeping everything out of reach.", "{n} flushes as {t} touches {him}, the belt a firm reminder of the rules."],
+    react_belt_2: ["{n} squirms as {t} touches {him}, the belt making it all tantalizingly out of reach.", "{n} huffs and wriggles under {t}'s hands, frustrated by the belt."],
+    react_belt_3: ["{n} whines, pressing into {t}'s hands, desperate against the unyielding belt.", "{n} shakes as {t} teases {him}, begging with every breath for the belt to come off."],
+    react_belt_4: ["{n} pleads with {t}, trembling and wrecked, begging for the belt to come off.", "{n} is shaking and tearful under {t}'s touch, utterly at the mercy of {his} belt."],
+    // headpats (tier 0 = calm)
     react_pat_0: ["{n} smiles and leans into {t}'s hand, content.", "{n} closes {his} eyes and hums happily at the headpats.", "{n} beams, soaking up the attention from {t}."],
     react_pat_1: ["{n} melts a little under {t}'s head pats, cheeks warming.", "{n} leans into {t}'s palm, a soft, flustered sound escaping.", "{n} is pleasantly flushed by the gentle pats, a bit too warm."],
     react_pat_2: ["{n} squirms at {t}'s headpats, so on edge that even this feels like too much.", "{n} lets out a needy sigh and nuzzles into {t}'s hand, wanting far more.", "{n} blushes hard under the pats, clearly craving something else entirely."],
     react_pat_3: ["{n} trembles under {t}'s hand; even a headpat sends a shiver through {him}.", "{n} whimpers into {t}'s palm, so wound up that gentle pats feel torturous.", "{n} leans into {t}'s hand with a desperate little whine, begging to be touched properly."],
     react_pat_4: ["{n} nearly breaks down at {t}'s headpats, shaking, desperate for anything more.", "{n} clings to {t}'s hand, whimpering, so wound up that even this much affection is overwhelming.", "{n} dissolves under the headpats, a pleading, shivering mess."],
-    react_kiss_0: ["{n} smiles into {t}'s kiss, warm and content.", "{n} kisses {t} back, soft and unhurried.", "{n} hums happily against {t}'s lips."],
-    react_kiss_1: ["{n} melts into {t}'s kiss, a flush creeping up {his} cheeks.", "{n} sighs against {t}'s lips, a little breathless.", "{n} kisses {t} back with a shy, warm eagerness."],
-    react_kiss_2: ["{n} kisses {t} hungrily, clearly wanting much more than a kiss.", "{n} whimpers into {t}'s mouth, clinging closer.", "{n} presses against {t}, the kiss turning needy and unhurried no more."],
-    react_kiss_3: ["{n} trembles into {t}'s kiss, so wound up that it's almost too much.", "{n} gasps against {t}'s lips, pleading without words.", "{n} kisses {t} desperately, hands shaking, aching for more."],
-    react_kiss_4: ["{n} comes apart in {t}'s kiss, shaking and desperate for more.", "{n} clings to {t}, sobbing a needy breath between kisses.", "{n} melts completely against {t}, a pleading, trembling mess."],
-    react_hug_0: ["{n} sinks into {t}'s hug with a happy sigh.", "{n} hugs {t} back, content and warm.", "{n} nuzzles into {t}'s shoulder, smiling."],
-    react_hug_1: ["{n} melts into {t}'s arms, cheeks warming.", "{n} holds on to {t} a little longer than usual, flushed.", "{n} leans into the hug, breath catching softly."],
-    react_hug_2: ["{n} presses close to {t}, squirming, wanting a lot more than a hug.", "{n} clings to {t}, a restless sigh escaping.", "{n} burrows into {t}'s arms, flushed and fidgety."],
-    react_hug_3: ["{n} trembles in {t}'s arms, so wound up that even a hug feels like too much.", "{n} whimpers against {t}'s shoulder, holding on tight.", "{n} shakes in the hug, begging quietly to be touched properly."],
-    react_hug_4: ["{n} nearly collapses into {t}'s arms, shaking and desperate.", "{n} clings to {t}, sobbing a needy breath into {t_his} shoulder.", "{n} dissolves into the hug, a trembling, pleading mess."],
-    // sex acts: react_[oral|pen|spank]_[tier 1-4]
-    react_oral_1: ["{n} sighs happily as {t}'s mouth gets to work, warm and relaxed.", "{n} lets out a soft breath as {t} focuses on {him}, relaxed and warm.", "{n} settles back with a pleased hum under {t}'s attention."],
-    react_oral_2: ["{n} squirms and whimpers as {t} teases {him} with {t_his} mouth, hips shifting eagerly.", "{n} gasps, fingers curling, trying not to rush {t}.", "{n} lets out a needy moan, hips rolling toward {t}'s mouth."],
-    react_oral_3: ["{n} shakes as {t}'s mouth works {him}, so sensitive that every flick is torture and bliss.", "{n} whines {t}'s name, thighs trembling, begging {t_him} not to stop.", "{n} grips the nearest thing and cries out, so close it hurts."],
-    react_oral_4: ["{n} is shaking apart under {t}'s mouth, begging, nearly sobbing, so close that everything blurs.", "{n} cries out, gripping anything in reach, completely lost to {t}'s attention.", "{n} babbles pleas to {t}, wound so tight that one more touch could end it."],
-    react_pen_1: ["{n} sighs and sinks into the rhythm with {t}, warm and willing.", "{n} lets out a low, content breath as {t} sets the pace.", "{n} moves along with {t}, flushed and relaxed."],
-    react_pen_2: ["{n} gasps, moving along with {t}, wanting more with every motion.", "{n} shifts eagerly with {t}, breath coming a little faster.", "{n} clings to {t}, a needy whimper escaping with every move."],
-    react_pen_3: ["{n} cries out, trembling, every movement from {t} pushing {him} higher.", "{n} whines breathlessly, gripping {t} as the pace builds.", "{n} shakes with every motion, so sensitive it's almost too much."],
-    react_pen_4: ["{n} is shaking and breathless, so desperate that {t} has {him} hanging by a thread.", "{n} gasps and trembles, barely holding onto {himself} as {t} pushes {him} right to the edge.", "{n} sobs {t}'s name, wound up so tight that {his} whole body is begging."],
-    react_spank_1: ["{n} yelps and flushes at {t}'s spanking, not entirely displeased.", "{n} squirms a little at the sting from {t}, cheeks warming.", "{n} bites {his} lip at the smack, a flush spreading."],
-    react_spank_2: ["{n} squirms under {t}'s hand, wiggling for more despite the sting.", "{n} gasps softly, shifting {his} hips right back into {t}'s hand.", "{n} whines at the smack, eager and flushed."],
-    react_spank_3: ["{n} whimpers at each smack from {t}, the sting blurring into a need that makes {him} shake.", "{n} shivers and whines, caught between the sting and how badly {his} body wants more.", "{n} cries out at each smack, tears pricking, trembling for more."],
-    react_spank_4: ["{n} is a quivering mess under {t}'s hand, begging for more through tears and gasps.", "{n} sobs and shivers with every strike from {t}, completely overwhelmed.", "{n} is wrecked by the spanking, pleading and shaking, needing so much more."]
+    react_oral_1: ["{n} sighs happily as {t}'s mouth gets to work, warm and relaxed."],
+    react_oral_2: ["{n} squirms and whimpers as {t} teases {him} with {t_his} mouth, hips shifting eagerly.", "{n} gasps, fingers curling, trying not to rush {t}."],
+    react_oral_3: ["{n} shakes as {t}'s mouth works {him}, so sensitive that every flick is torture and bliss.", "{n} whines {t}'s name, thighs trembling, begging {t_him} not to stop."],
+    react_oral_4: ["{n} is shaking apart under {t}'s mouth, begging, nearly sobbing, so close that everything blurs.", "{n} cries out, gripping anything in reach, completely lost to {t}'s attention."],
+    react_pen_1: ["{n} sighs and sinks into the rhythm with {t}, warm and willing."],
+    react_pen_2: ["{n} gasps, moving along with {t}, wanting more with every motion."],
+    react_pen_3: ["{n} cries out, trembling, every movement from {t} pushing {him} higher."],
+    react_pen_4: ["{n} is shaking and breathless, so desperate that {t} has {him} hanging by a thread."],
+    react_spank_1: ["{n} yelps and flushes at {t}'s spanking, not entirely displeased."],
+    react_spank_2: ["{n} squirms under {t}'s hand, wiggling for more despite the sting."],
+    react_spank_3: ["{n} whimpers at each smack from {t}, the sting blurring into a need that makes {him} shake."],
+    react_spank_4: ["{n} is a quivering mess under {t}'s hand, begging for more through tears and gasps."],
+    // headpats from the giver's side ({n} = giver, {t} = receiver)
+    act_headpat: ["{n} pats {t}'s head with a teasing smile, ruffling {t_his} hair.", "{n} gives {t}'s head a few playful pats, looking pleased with {himself}.", "{n} strokes {t}'s hair and pats {t_him} like a good pet.", "{n} cups {t}'s cheek and gives {t_his} head a slow, affectionate pat."],
+    act_headpat_sweet: ["{n} gently pats {t}'s head and smiles.", "{n} strokes {t}'s hair softly, murmuring praise.", "{n} gives {t} a few warm headpats, eyes full of affection."],
+    act_headpat_rough: ["{n} pats {t}'s head firmly and tells {t_him} to be a good pet.", "{n} pats {t}'s head in a way that makes it clear who's in charge.", "{n} ruffles {t}'s hair, a little too firmly, and smirks."]
   };
-  for (const [k, v] of Object.entries(D_LINES)) more(k, v);
+  var ready = false;
+  function ensureLines() {
+    if (ready) return;
+    ready = true;
+    for (const [k, v] of Object.entries(D_LINES)) LINES[k] = (LINES[k] || []).concat(v);
+  }
   function dstate() {
     let D = ST.desire;
-    if (!D || typeof D !== "object" || Array.isArray(D)) D = ST.desire = {};
+    if (!D || typeof D !== "object") D = ST.desire = {};
     if (!Array.isArray(D.climaxes)) D.climaxes = [];
     if (!Number.isFinite(Number(D.chasteSince))) D.chasteSince = 0;
     return D;
@@ -645,7 +664,7 @@
     const hSince = ST.lastClimax ? Math.max(0, (t - ST.lastClimax) / HOUR) : 0;
     const hLocked = cg.any && D.chasteSince ? Math.max(0, (t - D.chasteSince) / HOUR) : 0;
     const recent = D.climaxes.filter((x) => t - x < HOUR).length;
-    const score = clamp(prog * 0.55 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) - recent * 8, 0, 100);
+    const score = clamp(prog * 0.85 + Math.min(25, hSince * 2) + Math.min(70, hLocked * 2) - recent * 8, 0, 100);
     const tier = score < 18 ? 0 : score < 38 ? 1 : score < 58 ? 2 : score < 78 ? 3 : 4;
     const pe = hasPenis(C), va = hasVagina(C);
     const ctx = cg.cage ? "cage" : cg.belt ? "belt" : pe && va ? pick(["cock", "pussy"]) : pe ? "cock" : "pussy";
@@ -656,13 +675,13 @@
   var seen = null;
   var nextWant = now() + 4 * MIN;
   function desireTick() {
-    if (!S.on || !P()) return;
+    ensureLines();
+    if (!S.on || S.desireLines === false || !P()) return;
     const D = dstate(), t = now(), cg = chastity(P());
     if (cg.any) {
       if (!D.chasteSince) D.chasteSince = t;
     } else D.chasteSince = 0;
-    if (S.desireLines === false) return;
-    const oc = Number(ST.stats && ST.stats.orgasms) || 0;
+    const oc = Number(ST.stats.orgasms) || 0;
     if (seen === null || oc < seen) seen = oc;
     if (oc > seen) {
       for (let i = 0; i < Math.min(5, oc - seen); i++) D.climaxes.push(t);
@@ -670,11 +689,7 @@
       D.climaxes = D.climaxes.filter((x) => t - x < 6 * HOUR).slice(-12);
       const n = Math.min(4, D.climaxes.filter((x) => t - x < HOUR).length);
       if (n >= 2) setTimeout(() => {
-        try {
-          if (LINES["after_" + n]) say(line("after_" + n, me()), { ambient: true });
-        } catch (e) {
-          oops("desire", e);
-        }
+        if (LINES["after_" + n]) say(line("after_" + n, me()), { ambient: true });
       }, rnd(5, 8) * 1e3);
       return;
     }
@@ -689,28 +704,20 @@
     const k = keys.length ? pick(keys) : "";
     if (k && LINES[k]) say(line(k, me()), { ambient: true });
   }
-  var ACT_POOL = { headpat: "pat", kiss: "kiss", hug: "hug", eat: "oral", suck: "oral", rim: "oral", spank: "spank", pen: "pen" };
-  var SOFT = /* @__PURE__ */ new Set(["pat", "kiss", "hug"]);
+  var ACT_POOL = { headpat: "pat", eat: "oral", suck: "oral", rim: "oral", spank: "spank", pen: "pen" };
   var reactAt = {};
   function desireTouch(giver, id) {
     if (!S.on || S.desireLines === false || S.desireTouch === false) return;
+    ensureLines();
     const d = desire(), pool = ACT_POOL[id] || "";
-    if (d.tier === 0 && !SOFT.has(pool)) return;
+    if (d.tier === 0 && pool !== "pat") return;
     if (Math.random() > [0.3, 0.35, 0.55, 0.75, 0.9][d.tier]) return;
     if (now() < (reactAt[giver] || 0)) return;
     reactAt[giver] = now() + rnd(20, 40) * 1e3;
     const keys = [];
     if (pool && LINES["react_" + pool + "_" + d.tier]) keys.push("react_" + pool + "_" + d.tier);
     if (d.tier >= 1) keys.push(LINES["react_" + d.ctx + "_" + d.tier] ? "react_" + d.ctx + "_" + d.tier : "react_" + d.tier);
-    if (!keys.length) return;
-    const k = pick(keys);
-    setTimeout(() => {
-      try {
-        say(line(k, me(), { t: giver }));
-      } catch (e) {
-        oops("desire", e);
-      }
-    }, rnd(1500, 3500));
+    if (keys.length) say(line(pick(keys), me(), { t: giver }), { ambient: true });
   }
 
   // src/parts/16-moods-actions.js
@@ -746,17 +753,13 @@
     { id: "bellyrub", grp: /^ItemPelvis$/, name: /^(?:Rub|Caress|Massage|Pet|Kiss|Lick|RubItem)/, key: "act_belly_rub", narr: "receiver", belly: "rub", fx: { arousal: 1 }, label: "belly rubs" },
     { id: "poke", grp: /^ItemPelvis$/, name: /^(?:Poke|Pinch|Tickle|Slap|Squeeze|Press|Push|TickleItem)/, key: "act_belly_poke", narr: "receiver", belly: "poke", label: "belly pokes" },
     { id: "care", grp: /^Item(?:Head|Hood|Ears|Neck|Mouth|Cheeks|Torso|Arms|Hands|Nose)$/, name: /^(?:Pet|Caress|Cuddle|Hug|Kiss|PoliteKiss|Nuzzle|RestHead|Stroke|Brush|Comfort|LegHug|Massage|Hold)/, key: "aftercare", care: true, cd: 30, label: "aftercare" },
-    // plain affection (0.10): what a kiss, hug or headpat says when it isn't aftercare. soft: it never starts a scene by itself,
-    // so a headpat doesn't turn the next kiss into "aftercare" (during a real scene they still count as aftercare, above).
-    { id: "kiss", grp: /^ItemMouth$/, name: /^(?:Kiss|FrenchKiss|PoliteKiss|Nuzzle)/, key: "act_kiss", fx: { arousal: 2 }, cd: 15, label: "kissing", soft: true },
-    { id: "hug", grp: /^Item(?:Torso|Arms)$/, name: /^(?:Hug|Cuddle|LegHug)/, key: "act_hug", fx: { arousal: 1 }, cd: 15, label: "hugging", soft: true },
-    { id: "headpat", grp: /^Item(?:Head|Hood|Ears)$/, name: /^(?:Pet|Pat|Stroke|Caress|Brush)/, key: "act_headpat", fx: { arousal: 1 }, cd: 20, label: "headpats", soft: true }
+    { id: "headpat", grp: /^Item(?:Head|Hood|Ears)$/, name: /^(?:Pet|Pat|Stroke|Caress|Brush)/, key: "act_headpat", fx: { arousal: 1 }, label: "headpats", cd: 25 }
   ];
   var ZONE_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemPenis: "cock", ItemGlans: "cock" };
-  function actionOf(f, R, noCare) {
-    if (!R) return null;
-    const a = anatomy(R);
-    return ACTIONS.find((x) => !(noCare && x.care) && x.grp.test(f.grp) && x.name.test(f.name) && (!x.who || (x.who === "pussy" ? a.pussy : a.cock)) && !(x.who === "pussy" && f.grp === "ItemVulva" && a.cock && !a.pussy)) || null;
+  function actionOf(f, R2) {
+    if (!R2) return null;
+    const a = anatomy(R2);
+    return ACTIONS.find((x) => x.grp.test(f.grp) && x.name.test(f.name) && (!x.who || (x.who === "pussy" ? a.pussy : a.cock)) && !(x.who === "pussy" && f.grp === "ItemVulva" && a.cock && !a.pussy)) || null;
   }
   var actNext = {};
   var lastTouch = /* @__PURE__ */ new Map();
@@ -765,16 +768,16 @@
   function actionSeen(f) {
     const giver = f.src, receiver = f.tgt, iGive = giver === me(), iTake = receiver === me();
     if (!iGive && !iTake) return "";
-    const R = charOf(receiver);
-    let A = actionOf(f, R);
+    const R2 = charOf(receiver);
+    let A = actionOf(f, R2);
     if (!A) return "";
     if (A.care && !careMatters(receiver)) {
-      A = actionOf(f, R, true);
+      A = ACTIONS.find((x) => x.id === "headpat" && x.grp.test(f.grp) && x.name.test(f.name));
       if (!A) return "";
     }
     const other = iGive ? receiver : giver, hole = ZONE_HOLE[f.grp] || "", mood = moodWith(other);
     let note = A.id;
-    if (iTake && S.on && rateOk(giver, "act:" + A.id, 1e3)) {
+    if (iTake && S.on && allowed(giver) && rateOk(giver, "act:" + A.id, 1e3)) {
       const fx = A.fx || {};
       const spot = fx.soreOn || (hole === "butt" || hole === "vulva" ? hole : "");
       const tooSore = spot && soreOf(spot) >= 8 && mood !== "rough";
@@ -786,7 +789,7 @@
       lastTouch.set(giver, { id: A.id, at: now() });
       if (!A.care) {
         partnerHit(giver, A.label, { act: A.id });
-        if (!A.soft) sceneTouch(giver, "got " + A.id);
+        sceneTouch(giver, "got " + A.id);
       }
       desireTouch(giver, A.id);
       note += " (effects applied)";
@@ -796,7 +799,7 @@
         partnerHit(receiver, "you gave aftercare", { act: "care" });
       } else {
         partnerHit(receiver, "you gave " + A.label, { act: A.id });
-        if (!A.soft) sceneTouch(receiver, "gave " + A.id);
+        sceneTouch(receiver, "gave " + A.id);
       }
       addArousal(1);
     }
@@ -866,16 +869,6 @@
     act_breasts_rough: ["{n} squeezes {t}'s breasts hard, fingers digging in.", "{n} slaps {t}'s breasts, watching them bounce."],
     act_belly_rub: ["{n} rubs slow circles on {t}'s belly.", "{n} strokes {t}'s tummy with a warm hand.", "{n} runs {his} hand over {t}'s belly.", "{n} massages {t}'s belly gently."],
     act_belly_poke: ["{n} pokes {t}'s belly.", "{n} jabs a playful finger into {t}'s tummy.", "{n} pokes {t}'s belly and grins.", "{n} prods {t}'s soft middle."],
-    // plain affection (0.10)
-    act_kiss: ["{n} kisses {t}, soft and lingering.", "{n} leans in and shares a deep kiss with {t}.", "{n} presses warm kisses against {t}'s lips.", "{n} pulls {t} close and kisses {t_him} slowly."],
-    act_kiss_sweet: ["{n} gives {t} a sweet, tender kiss, smiling against {t_his} lips.", "{n} kisses {t} softly, taking {his} time.", "{n} brushes a gentle kiss across {t}'s lips and lingers."],
-    act_kiss_rough: ["{n} grabs {t} and kisses {t_him} hard, greedy and insistent.", "{n} kisses {t} rough and deep, leaving {t_him} breathless.", "{n} pulls {t} in by the collar and kisses {t_him} hungrily."],
-    act_hug: ["{n} pulls {t} into a warm hug.", "{n} wraps {his} arms around {t} and cuddles close.", "{n} hugs {t} tight, rubbing {t_his} back.", "{n} squeezes {t} in a snug hug and nuzzles {t_his} hair."],
-    act_hug_sweet: ["{n} holds {t} in a gentle, cozy hug.", "{n} cuddles up against {t}, resting {his} head close.", "{n} sways gently with {t} in {his} arms."],
-    act_hug_rough: ["{n} yanks {t} against {his} chest in a tight, rough squeeze.", "{n} crushes {t} in a possessive hug and doesn't let go."],
-    act_headpat: ["{n} pats {t} on the head.", "{n} gives {t}'s head a light, teasing pat.", "{n} strokes {t}'s head gently.", "{n} ruffles {t}'s hair and gives {t_him} a few playful pats."],
-    act_headpat_sweet: ["{n} pets {t}'s head softly with a warm smile.", "{n} gently strokes {t}'s head, soothing and sweet.", "{n} gives {t} a few warm headpats, eyes full of affection."],
-    act_headpat_rough: ["{n} ruffles {t}'s hair roughly and pats {t_him} on the head.", "{n} pats {t}'s head firmly and tells {t_him} to be a good pet.", "{n} pats {t}'s head in a way that makes it clear who's in charge."],
     aftercare: ["{n} wraps {t} up in {his} arms and holds {t_him} close.", "{n} strokes {t}'s hair and murmurs that {t} did so well.", "{n} cuddles {t}, rubbing {t_his} back until {t} relaxes.", "{n} kisses {t}'s forehead and holds {t_him}, warm and safe."],
     aftercare_sweet: ["{n} tucks {t} against {his} chest, peppering {t_him} with soft kisses.", "{n} wraps {t} in a blanket and holds {t_him}, whispering how proud {he} is.", "{n} brushes {t}'s hair back and cuddles {t_him} until {t_his} breathing slows."],
     aftercare_rough: ["{n} pulls {t} close, softer now, and rubs the sore spots {he} left.", "{n} holds {t} tight after all that, letting {t_him} come down slowly.", "{n} checks on {t}, gentle hands where the rough ones were."],
@@ -1933,6 +1926,346 @@
     sdk = v;
   }
 
+  // src/parts/22-remote.js
+  var RC_ACTS = ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak", "climax"];
+  var RC_NAME = { buzz: "Vibrate", thrust: "Thrust", inflate: "Inflate", deflate: "Deflate", squirt: "Squirt", pump: "Pump", leak: "Leak", climax: "Forced orgasm" };
+  var RC_WHO = [["none", "Nobody"], ["owner", "Owner and lovers"], ["whitelist", "Whitelist, owner, lovers"], ["friends", "Friends and up"], ["everyone", "Everyone (not blocked)"]];
+  var RC_PRESETS = { look: ["Look only", []], gentle: ["Gentle", ["buzz"]], most: ["All but orgasm", RC_ACTS.filter((a) => a !== "climax")], all: ["Everything", RC_ACTS] };
+  var RC_WHY = { consent: "their settings don't allow you", act: "that action is switched off", toy: "that toy is off limits", paused: "remote control is paused right now", rate: "slow down", off: "remote control is off" };
+  var HARD_WAIT = 7 * DAY;
+  var R = () => {
+    const r = ST.remote;
+    return r && r.holds && r.grants && r.asks ? r : ST.remote = Object.assign(freshRemote(), r || {});
+  };
+  var ints = (a) => (Array.isArray(a) ? a : []).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 30);
+  var days = (ms) => ms >= DAY ? Math.ceil(ms / DAY) + " day" + (Math.ceil(ms / DAY) === 1 ? "" : "s") : ms >= HOUR ? Math.ceil(ms / HOUR) + " h" : Math.max(1, Math.ceil(ms / MIN)) + " min";
+  var lockOf = () => R().lock;
+  var hardOn = (L) => !!L && L.mode === "hardcore" && now() >= L.activeAt;
+  var remoteLocked = () => !!lockOf();
+  var canTakeBack = () => {
+    const L = lockOf();
+    return !L || !hardOn(L) || now() < (L.resetOkUntil || 0);
+  };
+  function lockText() {
+    const L = lockOf();
+    if (!L) return "Not locked. You decide all of this yourself.";
+    if (L.mode === "normal") return L.byName + " has locked these settings (normal mode). You can take control back whenever you like.";
+    if (now() < L.activeAt) return L.byName + " asked for hardcore mode. It starts in " + days(L.activeAt - now()) + ". Until then these settings are locked, but you can still take control back.";
+    if (now() < (L.resetOkUntil || 0)) return "Hardcore mode is on, but " + L.byName + " is letting you reset for another " + days(L.resetOkUntil - now()) + ".";
+    return "Hardcore mode is on. Only " + L.byName + " can release you. (The safeword still pauses all remote control for an hour.)";
+  }
+  var rcRate = /* @__PURE__ */ new Map();
+  function remoteCan(from, ty, act) {
+    if (!S.on || !S.allowToys) return "off";
+    if (now() < R().pauseUntil) return "paused";
+    if (!RC_ACTS.includes(act) || !(S.remoteActs || []).includes(act)) return "act";
+    if ((S.remoteToyOff || []).includes(ty.key)) return "toy";
+    if (S.blacklist.includes(from) || (S.remoteDeny || []).includes(from)) return "consent";
+    const g = R().grants[from];
+    let ok = !!g && (g === 1 || g > now());
+    if (!ok && from === ty.crafter && S.remoteCrafter) ok = true;
+    if (!ok && S.remoteWho !== "none") ok = (S.remoteAllow || []).includes(from) || allowed(from, S.remoteWho);
+    if (!ok) return "consent";
+    const t = now(), a = (rcRate.get(from) || []).filter((x) => t - x < MIN);
+    if (a.length >= clamp(Number(S.remoteMax) || 10, 1, 60)) return "rate";
+    a.push(t);
+    rcRate.set(from, a);
+    return "";
+  }
+  function applyPatch(p) {
+    if (!p || typeof p !== "object") return;
+    if (RC_WHO.some(([v]) => v === p.who)) S.remoteWho = p.who;
+    if (Array.isArray(p.acts)) S.remoteActs = RC_ACTS.filter((a) => p.acts.includes(a));
+    if (typeof p.crafter === "boolean") S.remoteCrafter = p.crafter;
+    if (Number.isFinite(Number(p.max))) S.remoteMax = clamp(Math.round(Number(p.max)), 1, 60);
+    if (Array.isArray(p.allow)) S.remoteAllow = ints(p.allow);
+    if (Array.isArray(p.deny)) S.remoteDeny = ints(p.deny);
+    if (Array.isArray(p.toyOff)) S.remoteToyOff = p.toyOff.map((x) => String(x).slice(0, 40)).slice(0, 12);
+    save();
+    helloSoon();
+  }
+  var rcSummary = () => ({ a: (S.remoteActs || []).filter((x) => RC_ACTS.includes(x)), who: S.remoteWho, lock: lockOf() ? hardOn(lockOf()) ? "hardcore" : lockOf().mode : null, paused: now() < R().pauseUntil });
+  function cleanRc(o) {
+    if (!o || typeof o !== "object") return null;
+    return { a: (Array.isArray(o.a) ? o.a : []).filter((x) => RC_ACTS.includes(x)), who: RC_WHO.some(([v]) => v === o.who) ? o.who : "friends", lock: o.lock === "normal" || o.lock === "hardcore" ? o.lock : null, paused: !!o.paused };
+  }
+  function remoteMsg(m, from) {
+    const r = R(), name = nameOf(from);
+    switch (m.t) {
+      case "rcAsk":
+        if (!S.on || !S.allowToys || S.blacklist.includes(from) || (S.remoteDeny || []).includes(from)) break;
+        r.asks[from] = { at: now(), name };
+        save();
+        local(name + " asks to work your toys. Answer in the Remote window: /pm remote");
+        break;
+      case "rcAnswer":
+        local(name + (m.ok ? " lets you work their toys" + (m.mins ? " for " + days(m.mins * MIN) : "") + "." : " said no."));
+        break;
+      case "rcLockReq": {
+        const mode = m.mode === "hardcore" ? "hardcore" : "normal";
+        if (!S.on || !allowed(from, S.remoteLockFrom || "owner") || S.blacklist.includes(from)) {
+          send("rcLockAck", { ok: false, why: "your settings don't allow it" }, from);
+          break;
+        }
+        if (r.lock && r.lock.by !== from) {
+          send("rcLockAck", { ok: false, why: "already locked by someone else" }, from);
+          break;
+        }
+        r.pending = { by: from, name, mode, at: now() };
+        save();
+        local(name + " asks to lock your remote settings (" + mode + "). Accept or decline in the Remote window: /pm remote");
+        break;
+      }
+      case "rcLockAck":
+        if (m.ok) {
+          r.holds[from] = { name, mode: m.mode === "hardcore" ? "hardcore" : "normal", at: now(), activeAt: Number(m.activeAt) || now() };
+          save();
+          local(name + " accepted. You now control their remote settings (" + r.holds[from].mode + ").");
+        } else local(name + " didn't accept the lock" + (m.why ? ": " + String(m.why).slice(0, 60) : "") + ".");
+        break;
+      case "rcSet":
+        if (r.lock && r.lock.by === from) {
+          applyPatch(m.patch);
+          local(name + " changed your remote settings.");
+        }
+        break;
+      case "rcRelease":
+        if (r.lock && r.lock.by === from) {
+          r.lock = null;
+          save();
+          local(name + " released you. Your remote settings are yours again.");
+        }
+        break;
+      case "rcResetOk":
+        if (r.lock && r.lock.by === from) {
+          r.lock.resetOkUntil = now() + clamp(Number(m.hours) || 24, 1, 168) * HOUR;
+          save();
+          local(name + " is letting you reset your remote settings for " + days(r.lock.resetOkUntil - now()) + ".");
+        }
+        break;
+      case "rcEnd":
+        if (r.holds[from]) {
+          delete r.holds[from];
+          save();
+          local(name + " took control of their remote settings back.");
+        }
+        break;
+    }
+    drawRemote();
+    refreshPage();
+  }
+  function rcDo(d) {
+    const r = R(), mn = Number(d.mn) || 0, L = lockOf();
+    const guard = () => {
+      if (L) {
+        local("These settings are locked by " + L.byName + ". Take control back first" + (canTakeBack() ? "." : ", which hardcore mode doesn't allow right now."));
+        return false;
+      }
+      return true;
+    };
+    switch (d.do) {
+      case "rcAct":
+        if (!guard()) return;
+        {
+          const a = d.act;
+          if (!RC_ACTS.includes(a)) return;
+          const cur = S.remoteActs || [];
+          S.remoteActs = cur.includes(a) ? cur.filter((x) => x !== a) : RC_ACTS.filter((x) => x === a || cur.includes(x));
+          save();
+          helloSoon();
+        }
+        break;
+      case "rcToy":
+        if (!guard()) return;
+        {
+          const k = String(d.key || ""), cur = S.remoteToyOff || [];
+          S.remoteToyOff = cur.includes(k) ? cur.filter((x) => x !== k) : cur.concat([k]).slice(0, 12);
+          save();
+        }
+        break;
+      case "rcAllow": {
+        const a = r.asks[mn];
+        delete r.asks[mn];
+        const mins = Number(d.min) || 0;
+        r.grants[mn] = mins ? now() + mins * MIN : 1;
+        save();
+        send("rcAnswer", { ok: true, mins }, mn);
+        local("Allowed " + (a ? a.name : nameOf(mn)) + (mins ? " for " + days(mins * MIN) : " until you take it back") + ".");
+        break;
+      }
+      case "rcDeny":
+        delete r.asks[mn];
+        save();
+        send("rcAnswer", { ok: false }, mn);
+        break;
+      case "rcRevoke":
+        delete r.grants[mn];
+        save();
+        break;
+      case "rcAccept": {
+        const P0 = r.pending;
+        if (!P0) return;
+        r.lock = { by: P0.by, byName: P0.name, mode: P0.mode, at: now(), activeAt: P0.mode === "hardcore" ? now() + HARD_WAIT : now(), resetOkUntil: 0 };
+        r.pending = null;
+        save();
+        send("rcLockAck", { ok: true, mode: P0.mode, activeAt: r.lock.activeAt }, P0.by);
+        local(P0.mode === "hardcore" ? "Locked. Hardcore mode starts in 7 days; until then you can still take control back." : "Locked (normal mode). You can take control back any time.");
+        break;
+      }
+      case "rcDecline": {
+        const P0 = r.pending;
+        r.pending = null;
+        save();
+        if (P0) send("rcLockAck", { ok: false, why: "declined" }, P0.by);
+        break;
+      }
+      case "rcTakeBack": {
+        if (!L) return;
+        if (!canTakeBack()) {
+          local("Hardcore mode is on: only " + L.byName + " can release you. (Safeword still pauses everything.)");
+          return;
+        }
+        send("rcEnd", {}, L.by);
+        r.lock = null;
+        save();
+        helloSoon();
+        local("You took control of your remote settings back.");
+        break;
+      }
+      case "rcPause":
+        r.pauseUntil = now() + HOUR;
+        r.grants = {};
+        save();
+        helloSoon();
+        local("Remote control paused for an hour; all timed access cleared.");
+        break;
+      case "rcResume":
+        r.pauseUntil = 0;
+        save();
+        helloSoon();
+        local("Remote control is back on, with your settings.");
+        break;
+      // as the controller or a guest
+      case "rcAsk":
+        send("rcAsk", {}, mn);
+        local("Asked " + nameOf(mn) + " for access to their toys.");
+        break;
+      case "rcLockReq":
+        send("rcLockReq", { mode: d.mode === "hardcore" ? "hardcore" : "normal" }, mn);
+        local("Asked " + nameOf(mn) + " to lock their remote settings (" + (d.mode === "hardcore" ? "hardcore" : "normal") + ").");
+        break;
+      case "rcPreset":
+        if (r.holds[mn] && RC_PRESETS[d.id]) send("rcSet", { patch: { acts: RC_PRESETS[d.id][1] } }, mn);
+        break;
+      case "rcResetOk":
+        if (r.holds[mn]) {
+          send("rcResetOk", { hours: 24 }, mn);
+          local("Told " + nameOf(mn) + " they may reset for 24 hours.");
+        }
+        break;
+      case "rcRelease":
+        if (r.holds[mn]) {
+          send("rcRelease", {}, mn);
+          delete r.holds[mn];
+          save();
+        }
+        break;
+      case "rcUse":
+        send("toy", { key: d.key, act: d.act }, mn);
+        break;
+    }
+    drawRemote();
+    refreshPage();
+  }
+  function remoteStatusHtml() {
+    const r = R(), L = lockOf(), paused = now() < r.pauseUntil;
+    const b = (label, attrs, cls) => `<button class="pm-b ${cls || ""}" ${attrs}>${esc(label)}</button>`;
+    return `<div class="pm-card"><h3>Lock</h3><div class="pm-sub" style="margin:0 0 10px">${esc(lockText())}</div><div class="pm-btns">${L ? b("Take control back", 'data-do="rcTakeBack"', canTakeBack() ? "" : "dim") : ""}${b("Open the remote", 'data-do="rcOpen"')}${paused ? b("Resume remote control", 'data-do="rcResume"') : b("Pause remote control for an hour", 'data-do="rcPause"')}</div></div>`;
+  }
+  function remoteActsHtml() {
+    const cur = S.remoteActs || [], L = remoteLocked(), toys = myToys(), off = S.remoteToyOff || [];
+    return `<div class="pm-card"><h3>What others can make your toys do</h3><div class="pm-btns">${RC_ACTS.map((a) => `<button class="pm-b ${cur.includes(a) ? "" : "dim"}" data-do="rcAct" data-act="${a}" aria-pressed="${cur.includes(a)}" ${L ? "disabled" : ""}>${esc(RC_NAME[a])}${cur.includes(a) ? "" : " (off)"}</button>`).join("")}</div>
+    <div class="pm-sub" style="margin:10px 0 0">Forced orgasm is off until you switch it on. A toy's own limits (inflation caps and so on) still apply.</div></div>
+  <div class="pm-card"><h3>Your toys</h3>${toys.length ? toys.map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(toyActs(t).join(", "))}</small></div><button class="pm-b sm ${off.includes(t.key) ? "dim" : ""}" data-do="rcToy" data-key="${esc(t.key)}" ${L ? "disabled" : ""}>${off.includes(t.key) ? "Off limits" : "Others can use it"}</button></div>`).join("") : `<div class="pm-sub">No crafted toys on you right now.</div>`}</div>`;
+  }
+  var remotePageExtras = () => remoteStatusHtml() + remoteActsHtml();
+  var rbox = null;
+  var RCSS = `#pm-remote{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--gold:#e8c86a;--red:#b44a5f;
+ position:fixed;right:16px;bottom:16px;width:min(340px,92vw);max-height:min(640px,86vh);z-index:2147483001;background:var(--bg);color:var(--ink);border:1px dashed #5a2f3b;border-radius:18px;box-shadow:0 12px 40px #000c;display:flex;flex-direction:column;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif}
+#pm-remote *{box-sizing:border-box}
+#pm-remote .rc-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px;font:700 17px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff}
+#pm-remote .rc-b{padding:4px 14px 14px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+#pm-remote .rc-s{border-top:1px solid var(--line);padding-top:10px}
+#pm-remote .rc-s h4{margin:0 0 6px;font-size:14px;color:#fff}
+#pm-remote small{display:block;color:var(--dim)}
+#pm-remote .rc-t{margin-left:6px;color:var(--gold);font-size:12px}
+#pm-remote button{font:600 13px 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);background:#2e1520;border:1px solid var(--line);border-radius:999px;padding:5px 11px;margin:3px 4px 0 0;cursor:pointer}
+#pm-remote button:hover{border-color:var(--pink)}#pm-remote button:disabled,#pm-remote button.dim{opacity:.5}
+#pm-remote button.red{color:#ffc2c2;border-color:var(--red)}`;
+  function remoteHtml() {
+    const r = R(), L = lockOf(), out = [], btn = (label, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label)}</button>`;
+    for (const [mn, a] of Object.entries(r.asks)) out.push(`<div class="rc-s"><b>${esc(a.name)}</b> asks to work your toys.<div>${btn("30 min", `data-do="rcAllow" data-mn="${mn}" data-min="30"`)}${btn("2 hours", `data-do="rcAllow" data-mn="${mn}" data-min="120"`)}${btn("Until I take it back", `data-do="rcAllow" data-mn="${mn}" data-min="0"`)}${btn("No", `data-do="rcDeny" data-mn="${mn}"`, "red")}</div></div>`);
+    if (r.pending) out.push(`<div class="rc-s"><b>${esc(r.pending.name)}</b> asks to lock your remote settings (${r.pending.mode}).<small>${r.pending.mode === "hardcore" ? "Hardcore starts after 7 days. After that you can't take control back unless they let you. The safeword always pauses everything." : "You can take control back any time."}</small><div>${btn("Accept", 'data-do="rcAccept"')}${btn("Decline", 'data-do="rcDecline"', "red")}</div></div>`);
+    if (L) out.push(`<div class="rc-s"><h4>Your settings are locked</h4><small>${esc(lockText())}</small><div>${btn("Take control back", 'data-do="rcTakeBack"', canTakeBack() ? "" : "dim")}</div></div>`);
+    const paused = now() < r.pauseUntil;
+    out.push(`<div class="rc-s"><h4>Your toys</h4><small>${paused ? "Remote control is paused." : "Who: " + esc((RC_WHO.find(([v]) => v === S.remoteWho) || [0, "?"])[1]) + ". Change it on the Remote control page."}</small><div>${paused ? btn("Resume", 'data-do="rcResume"') : btn("Pause for an hour", 'data-do="rcPause"', "red")}</div></div>`);
+    for (const [mn, g] of Object.entries(r.grants)) if (g === 1 || g > now()) out.push(`<div class="rc-s"><b>${esc(nameOf(Number(mn)))}</b> can work your toys${g === 1 ? "" : " for " + days(g - now())}. ${btn("Take it back", `data-do="rcRevoke" data-mn="${mn}"`)}</div>`);
+    const list = [...peers.entries()].filter(([mn]) => charOf(mn));
+    out.push(`<div class="rc-s"><h4>People here</h4>${list.length ? "" : "<small>Nobody here runs Playmates.</small>"}</div>`);
+    for (const [mn, p] of list) {
+      const rc = p.rc, hold = r.holds[mn], toys = p.toys || [];
+      out.push(`<div class="rc-s"><b>${esc(nameOf(mn))}</b>${rc && rc.lock ? `<span class="rc-t">locked (${rc.lock})</span>` : ""}${rc && rc.paused ? `<span class="rc-t">paused</span>` : ""}
+      ${toys.length ? toys.map((t) => `<div><small>${esc(t.label)}</small>${(t.acts || []).filter((a) => !rc || rc.a.includes(a)).map((a) => btn(RC_NAME[a] || a, `data-do="rcUse" data-mn="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}"`)).join("") || "<small>Nothing allowed right now.</small>"}</div>`).join("") : "<small>No crafted toys.</small>"}
+      <div>${btn("Ask for access", `data-do="rcAsk" data-mn="${mn}"`)}${hold ? "" : btn("Ask to lock (normal)", `data-do="rcLockReq" data-mn="${mn}" data-mode="normal"`) + btn("Ask to lock (hardcore)", `data-do="rcLockReq" data-mn="${mn}" data-mode="hardcore"`)}</div>
+      ${hold ? `<small>You control their settings (${hold.mode}${hold.mode === "hardcore" && now() < hold.activeAt ? ", starts in " + days(hold.activeAt - now()) : ""}).</small><div>${Object.entries(RC_PRESETS).map(([id, [l]]) => btn(l, `data-do="rcPreset" data-mn="${mn}" data-id="${id}"`)).join("")}${btn("Allow reset for 24 h", `data-do="rcResetOk" data-mn="${mn}"`)}${btn("Release", `data-do="rcRelease" data-mn="${mn}"`, "red")}</div>` : ""}</div>`);
+    }
+    return `<div class="rc-h"><span>Remote control</span><button data-do="rcClose" aria-label="Close">Close</button></div><div class="rc-b">${out.join("")}</div>`;
+  }
+  function drawRemote() {
+    if (rbox) rbox.innerHTML = remoteHtml();
+  }
+  function openRemote() {
+    if (rbox) {
+      drawRemote();
+      return;
+    }
+    if (!document.getElementById("pm-remote-style")) {
+      const s = document.createElement("style");
+      s.id = "pm-remote-style";
+      s.textContent = RCSS;
+      document.head.appendChild(s);
+    }
+    rbox = document.createElement("div");
+    rbox.id = "pm-remote";
+    rbox.addEventListener("click", (e) => {
+      const el = e.target.closest("button");
+      if (!el || !el.dataset.do) return;
+      if (el.dataset.do === "rcClose") {
+        closeRemote();
+        return;
+      }
+      rcDo(el.dataset);
+    });
+    rbox.addEventListener("keydown", (e) => e.stopPropagation());
+    document.body.appendChild(rbox);
+    drawRemote();
+  }
+  function closeRemote() {
+    if (rbox) {
+      rbox.remove();
+      rbox = null;
+    }
+  }
+  function remotePause() {
+    const r = R();
+    r.pauseUntil = now() + HOUR;
+    r.grants = {};
+    r.asks = {};
+    save();
+    helloSoon();
+    drawRemote();
+  }
+
   // src/parts/15-stats-page.js
   var dur = (ms) => {
     const m = Math.round((Number(ms) || 0) / MIN);
@@ -2123,7 +2456,7 @@
     if (typeof W.CommandCombine !== "function") return;
     W.CommandCombine([{
       Tag: "pm",
-      Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+      Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
       Action: (args) => {
         const a = String(args || "").trim(), lw = a.toLowerCase();
         let m;
@@ -2133,6 +2466,10 @@
         }
         if (/^(page|settings|open)$/.test(lw)) {
           openPage();
+          return;
+        }
+        if (lw === "remote") {
+          openRemote();
           return;
         }
         if (/^(safeword|safe|red|reset)$/.test(lw)) {
@@ -2287,6 +2624,7 @@
     lastIn.clear();
     unseal();
     setScene(null);
+    remotePause();
     save();
     bridgeNudge();
     helloSoon();
@@ -2369,7 +2707,7 @@
     const pl = ["butt", "vulva"].filter((h) => (h === "butt" || a.pussy) && plugged(C, h)).map((h) => holeWord(h) + (sealed(h) ? "" : " (" + plugLabel(C, h) + ")"));
     const fill = f > 1 ? "#ff9aa8" : ST.preg ? "#cdb7f6" : "#f2b5c4";
     const notes = [];
-    if (a.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 176H62L100 150"]);
+    if (a.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 184H60L96 176"]);
     notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420))]);
     notes.push([440, "Plugs", pl.join(", ") || "none", ""]);
     return `<svg viewBox="0 0 370 560" width="370" height="560" class="pm-form" role="img" aria-label="Dress form with the belly ${esc(fullWord(f))} and a tape measure beside it">
@@ -2518,16 +2856,16 @@
 #pm-page button.pm-close{all:unset;cursor:pointer;color:var(--text);font-weight:500;font-size:14px;padding:9px 4px}
 #pm-page button.pm-close:hover{color:#fff}
 #pm-wrap{position:relative;flex:1;display:flex;min-height:0}
-#pm-nav{width:214px;flex:none;padding:0 14px 20px 28px;overflow:auto}
+#pm-nav{width:236px;flex:none;padding:0 14px 20px 28px;overflow-x:hidden;overflow-y:auto}
 #pm-find{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line2);padding:8px 2px 10px;font:inherit;font-size:14px;color:var(--ink);outline:none;border-radius:0}
 #pm-find::placeholder{color:var(--dim)}
 #pm-find:focus{border-bottom-color:var(--gold)}
 #pm-nav .nh{font-size:13px;color:var(--soft);margin:22px 0 6px 16px;font-weight:500}
-#pm-nav button{all:unset;display:block;position:relative;padding:8px 16px;font-size:15px;color:var(--text);border-radius:6px;cursor:pointer;width:100%;box-sizing:border-box}
+#pm-nav button{all:unset;display:block;position:relative;padding:8px 16px;font-size:15px;color:var(--text);border-radius:6px;cursor:pointer;width:100%;box-sizing:border-box;white-space:nowrap}
 #pm-nav button:hover{background:#26111a}
 #pm-nav button.on{color:#fff;font-weight:600;background:var(--sel)}
 #pm-nav button.on:before{content:"";position:absolute;left:0;top:9px;width:3px;height:16px;background:var(--gold);border-radius:2px}
-#pm-body{flex:1;min-width:0;overflow:auto;padding:12px 40px 30px 16px}
+#pm-body{flex:1;min-width:0;overflow:auto;padding:12px 40px 52px 16px}
 #pm-page code{background:#2a1019;border:1px solid var(--line2);border-radius:5px;padding:0 5px;color:#ffd9a8;font-size:13px}
 /* sections */
 .pm-card{border-top:1px solid var(--line);padding:16px 0 8px;margin:0}
@@ -2614,6 +2952,25 @@
 .pm-ach-t{display:flex;justify-content:space-between;gap:8px}.pm-ach-t b{color:#fff;font-weight:600}.pm-ach-t span{color:var(--dim);font-size:13px;white-space:nowrap}
 .pm-ach .pm-sub{font-size:13px}
 .pm-hit{color:var(--dim);font-size:12px;margin:14px 0 0}
+/* thin wine-and-rose scrollbars */
+#pm-nav,#pm-body{scrollbar-width:thin;scrollbar-color:var(--rose) var(--line)}
+@supports not (scrollbar-color:auto){
+ #pm-nav::-webkit-scrollbar,#pm-body::-webkit-scrollbar{width:8px}
+ #pm-nav::-webkit-scrollbar-track,#pm-body::-webkit-scrollbar-track{background:var(--line)}
+ #pm-nav::-webkit-scrollbar-thumb,#pm-body::-webkit-scrollbar-thumb{background:var(--rose);border-radius:8px}
+}
+/* "more below" fade, hidden once you reach the end */
+#pm-wrap{--nav:236px}
+#pm-wrap:after{content:"";position:absolute;left:var(--nav);right:10px;bottom:0;height:44px;background:linear-gradient(transparent,var(--bg));pointer-events:none;z-index:1;transition:opacity .15s}
+#pm-wrap.end:after{opacity:0}
+@media (max-width:760px){#pm-wrap:after{left:0}}
+/* toy keyword lists */
+.pm-kwl{margin:8px 0 4px}
+.pm-kwr{display:grid;grid-template-columns:minmax(150px,38%) 1fr;gap:6px 24px;padding:9px 0;border-top:1px solid var(--line)}
+.pm-kwr:first-child{border-top:0}
+.pm-kww{display:flex;flex-wrap:wrap;gap:4px 6px;align-content:flex-start}
+.pm-kwd{color:var(--muted);font-size:14px;line-height:1.45}
+@media (max-width:760px){.pm-kwr{grid-template-columns:1fr}}
 @media (max-width:980px){.pm-ov-fig{display:none}}
 @media (max-width:760px){#pm-page{left:0;top:0;transform:none;width:100vw;height:100vh;border-radius:0}#pm-page .pm-dash{display:none}
  #pm-head{height:auto;flex-wrap:wrap;gap:10px 16px;padding:12px 16px}#pm-head .pm-sp{display:none}
@@ -2627,7 +2984,7 @@
   var NAV = [
     ["Now", [["overview", "Overview"], ["room", "Scene and mood"], ["partners", "Partners"]]],
     ["My body", [["belly", "Body and belly"], ["gape", "Stretch and soreness"], ["breasts", "Breasts and breeding"]]],
-    ["Rules", [["consent", "Consent"], ["giving", "Giving and toys"]]],
+    ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["giving", "Giving"], ["toys", "Toys"]]],
     ["More", [["ach", "Achievements"], ["stats", "All stats"], ["narration", "Narration"], ["bnb", "BnB link"]]]
   ];
   var TABS = NAV.flatMap(([, items]) => items);
@@ -2654,7 +3011,7 @@
       ["squirtMl", "Squirt size (mL)", "", "num", [1, 5e3]],
       ["finishAsk", "Ask where to finish", "When you're close while inside someone, chat shows buttons: inside, inside + plug them, or pull out onto their face, chest or belly.", "bool"],
       ["sealMin", "Plug stays in (min)", "How long a plug you put in someone after cumming holds it all in (their setting decides theirs).", "num", [1, 1440]],
-      ["ballsOn", "Balls that refill", "Cumming empties your balls; loads are smaller until they refill. Shown on Giving and toys and the Overview.", "bool"],
+      ["ballsOn", "Balls that refill", "Cumming empties your balls; loads are smaller until they refill. Shown on Giving and the Overview.", "bool"],
       ["ballsRefill", "Balls refill in (hours)", "From empty to full.", "num", [0.25, 72]]
     ],
     belly: [
@@ -2694,7 +3051,7 @@
       ["actEvery", "Seconds between touching lines", "Per person and action.", "num", [5, 600]],
       ["desireLines", "Desire lines", "The longer you're wound up, locked up or kept waiting, the needier your lines get. Cumming a lot makes them oversensitive and worn out.", "bool"],
       ["desireEvery", "Desire lines every (min)", "Base gap between them. The needier you are, the more often.", "num", [1, 60]],
-      ["desireTouch", "Reactions to touch", "Your body reacts to headpats, kisses, hugs, mouths, spanking and fucking more the needier you are.", "bool"],
+      ["desireTouch", "Reactions to touch", "Your body reacts to headpats, mouths, spanking and fucking more the needier you are.", "bool"],
       ["recap", "Scene recap", "When a scene ends you get a short summary: who did what, how much, how stretched. /pm recap.", "bool"],
       ["recapRoom", "Recap to the room", "Also narrate the recap to the room.", "bool"],
       ["sceneIdle", "A scene ends after (min)", "Minutes with nothing happening.", "num", [2, 120]],
@@ -2728,6 +3085,15 @@
     ["anatomy", "Body type", 'Auto reads your game body and crafted items ("futa", "real cock"...). Pick one to decide it yourself; Both = futa (cums and squirts).', "sel", [["auto", "Auto"], ["pussy", "Pussy"], ["cock", "Cock"], ["both", "Both (futa)"]]],
     ["breasts", "Breasts", "Auto: flat-chested bodies have none (no milk card, no cup growth lines).", "sel", [["auto", "Auto"], ["yes", "Yes"], ["no", "No (flat)"]]]
   ];
+  ROWS.remote = [
+    ["allowToys", "Others can work my toys", "The master switch. Off: nobody can use your crafted toys remotely.", "bool"],
+    ["remoteWho", "Who can work them", "Everyone else has to ask first, and you answer in the Remote window (/pm remote).", "sel", RC_WHO],
+    ["remoteCrafter", "A toy's crafter can use it", "Whoever crafted a toy can always work it, unless you block them or turn this off.", "bool"],
+    ["remoteMax", "Most commands per person per minute", "Stops anyone flooding you.", "num", [1, 60]],
+    ["remoteLockFrom", "Who may ask to lock these settings", "They still need your OK every time, and a lock can't stop the safeword.", "sel", [["owner", "Owner and lovers"], ["whitelist", "Whitelist, owner, lovers"]]],
+    ["remoteAllow", "Always allow (member numbers)", "These people can work your toys whatever the setting above says.", "list"],
+    ["remoteDeny", "Never allow (member numbers)", "These people never can, not even if they ask.", "list"]
+  ];
   ROWS.toys = [
     ["autoEvery", "Auto toys every (min)", "How often a toy with auto / random / possessed / timer acts on its own (power makes it faster).", "num", [0.5, 120]]
   ];
@@ -2759,19 +3125,44 @@
     })()}${p.sum ? "<br>" + esc(p.sum) : ""}</div>
     ${(p.toys || []).map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(t.key)}</small></div>${(t.acts || []).map((a) => `<button class="pm-b sm" data-rtoy="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}">${esc(a)}</button>`).join(" ")}</div>`).join("") || `<div class="pm-muted">No toys.</div>`}</div>`).join("");
   }
+  var KW_TOYS = [
+    ["inflatable · expanding · swells", "Pumps your belly up (and deflates it). “up to 3 L” sets the max."],
+    ["squirting · injects · floods", "Squirts a liquid inside you: cum, milk, slime, honey or water. “500ml” sets how much each time. In the nipple or breast slot it fills your breasts."],
+    ["breeding · potent", "Its cum can get you pregnant (the sire is the crafter)."],
+    ["vibrating · buzzing", "Raises arousal."],
+    ["thrusting · moving · squirming", "Raises arousal more."],
+    ["milker · breast pump · suction", "Milks you."],
+    ["lactation · let-down", "Makes you lactate while worn."],
+    ["auto · random · possessed · timer", "Acts on its own every few minutes."],
+    ["leaky · dripping · oozing", "Leaks its liquid on its own every few minutes (words like “stops leaking” are ignored)."],
+    ["forced orgasm · makes you cum", "Its climax action pushes you over the edge (never random)."],
+    ["gentle · strong · brutal", "Sets the power."]
+  ];
+  var KW_PLUGS = [
+    ["hollow · tunnel · leaky · draining", "Stops the item sealing, so cum is not held in."],
+    ["cock cage · chastity cage", "Counts as a cage."],
+    ["chastity belt", "Counts as a belt."]
+  ];
+  var KW_SIZES = [
+    ["tiny · small", "Moves the size down."],
+    ["big · thick", "Moves it up."],
+    ["huge · monster", "Moves it up a lot."],
+    ["size 8", "Sets the size exactly (1 to 10)."],
+    ["trainer · stretcher · gaper", "Trains you twice as fast."],
+    ["cruel", "Hurts and trains faster."]
+  ];
+  var kwList = (rows) => `<div class="pm-kwl">${rows.map(([w, d]) => `<div class="pm-kwr"><div class="pm-kww">${w.split(" · ").map((x) => `<code>${esc(x)}</code>`).join(" ")}</div><div class="pm-kwd">${esc(d)}</div></div>`).join("")}</div>`;
   function toysHtml() {
-    return `<div class="pm-card pm-kw"><h3>Crafting toys</h3><p class="pm-muted">Craft any item (plug, dildo, vibrator, nipple clamps, gag...) and put these words in its <b>name or description</b>. Wear it (or have it put on you) and the script finds it. You get a note in chat when it does, and <code>/pm debug</code> shows how every crafted item was read.</p><p class="pm-muted">Amounts are small next to your belly capacity (2 L by default): <code>100ml</code> is a few percent, so no belly shows until it adds up. Use bigger amounts like <code>500ml</code>, or lower Belly capacity on the Body and belly page. The belly and breasts are only drawn if BnB's Companion is installed.</p><ul>
-    <li><code>inflatable</code> / <code>expanding</code> / <code>swells</code>: pumps your belly up (deflate too). <code>up to 3 L</code> sets the max.</li>
-    <li><code>squirting</code> / <code>injects</code> / <code>floods</code> + a liquid (<code>cum</code>, <code>milk</code>, <code>slime</code>, <code>honey</code>, <code>water</code>): squirts it inside you. <code>500ml</code> sets how much each time. In the nipple/breast slot it fills your breasts.</li>
-    <li><code>breeding</code> / <code>potent</code>: its cum can get you pregnant (sire: the crafter).</li>
-    <li><code>vibrating</code> / <code>buzzing</code>: arousal. <code>thrusting</code> / <code>moving</code> / <code>squirming</code>: more arousal.</li>
-    <li><code>milker</code> / <code>breast pump</code> / <code>suction</code>: milks you. <code>lactation</code> / <code>let-down</code>: makes you lactate while worn.</li>
-    <li><code>auto</code> / <code>random</code> / <code>possessed</code> / <code>timer</code>: it acts on its own every few minutes.</li>
-    <li><code>leaky</code> / <code>dripping</code> / <code>oozing</code>: it leaks its liquid on its own every few minutes (words like "stops leaking" are ignored).</li>
-    <li><code>forced orgasm</code> / <code>makes you cum</code>: its climax action pushes you over the edge (never random).</li>
-    <li><code>gentle</code> / <code>strong</code> / <code>brutal</code>: power.</li></ul>
-    <h3>Plugs, cages and belts</h3><p class="pm-muted">Anything worn in the butt or pussy slot plugs that hole: cum stays in, you get "held in" lines, and pulling it out lets most of it gush out. Put <code>hollow</code>, <code>tunnel</code>, <code>leaky</code> or <code>draining</code> in the craft to make it NOT seal. A crafted item with <code>cock cage</code> or <code>chastity cage</code> counts as a cage, and <code>chastity belt</code> counts as a belt. Hyphens and underscores count as spaces. If a craft does nothing, type <code>/pm debug</code> to see exactly how it was read. BnB's Dispensary owns the words <code>horny</code>, <code>hungry</code> and its seed/breeding gear, so those aren't read here.</p><h3>Sizes and stretching</h3><p class="pm-muted">Whatever is worn in the butt or pussy slot has a size from 1 to 10: plugs about 3, beads and eggs about 2, dildos about 5, pump-ups grow with their inflation. Put <code>tiny</code> / <code>small</code>, <code>big</code> / <code>thick</code>, <code>huge</code> or <code>monster</code> in the craft to move it, or <code>size 8</code> to set it exactly. <code>trainer</code> / <code>stretcher</code> / <code>gaper</code> trains you twice as fast; <code>cruel</code> hurts and trains faster. See the Stretch and soreness page.</p>
-    <h3>Strap-ons and dildos that cum</h3><p class="pm-muted">A crafted strap-on or dildo used with the game's <b>Penetrate</b> action, with <code>cum</code> / <code>ejaculating</code> / <code>squirting</code> / <code>breeding</code> in its craft and an amount (e.g. <code>750ml</code>), fills them when the wearer cums. <code>/pm toy &lt;who&gt; &lt;action&gt;</code> works others' toys (if they allow you).</p></div>`;
+    return `<div class="pm-card"><h3>Crafting toys</h3>
+    <p class="pm-muted">Craft any item (plug, dildo, vibrator, nipple clamps, gag...) and put these words in its <b>name or description</b>. Wear it (or have it put on you) and the script finds it. You get a note in chat when it does, and <code>/pm debug</code> shows how every crafted item was read.</p>
+    <p class="pm-muted">Amounts are small next to your belly capacity (2 L by default): <code>100ml</code> is a few percent, so no belly shows until it adds up. Use bigger amounts like <code>500ml</code>, or lower Belly capacity on the Body and belly page. The belly and breasts are only drawn if BnB's Companion is installed.</p>${kwList(KW_TOYS)}</div>
+  <div class="pm-card"><h3>Plugs, cages and belts</h3>
+    <p class="pm-muted">Anything worn in the butt or pussy slot plugs that hole: cum stays in, you get “held in” lines, and pulling it out lets most of it gush out. Hyphens and underscores count as spaces.</p>${kwList(KW_PLUGS)}
+    <p class="pm-muted">If a craft does nothing, type <code>/pm debug</code> to see exactly how it was read. BnB's Dispensary owns the words <code>horny</code>, <code>hungry</code> and its seed/breeding gear, so those aren't read here.</p></div>
+  <div class="pm-card"><h3>Sizes and stretching</h3>
+    <p class="pm-muted">Whatever is worn in the butt or pussy slot has a size from 1 to 10: plugs about 3, beads and eggs about 2, dildos about 5, pump-ups grow with their inflation. These words change it. See the Stretch and soreness page.</p>${kwList(KW_SIZES)}</div>
+  <div class="pm-card"><h3>Strap-ons and dildos that cum</h3>
+    <p class="pm-muted">A crafted strap-on or dildo used with the game's <b>Penetrate</b> action, with <code>cum</code> / <code>ejaculating</code> / <code>squirting</code> / <code>breeding</code> in its craft and an amount (e.g. <code>750ml</code>), fills them when the wearer cums. <code>/pm toy &lt;who&gt; &lt;action&gt;</code> works others' toys (if they allow you).</p></div>`;
   }
   function bnbHtml() {
     const comp = companionHere(), disp = realDispensary(), mah = !!W.__MAH_LOADED__;
@@ -2795,7 +3186,7 @@
       case "overview":
         return overviewHtml();
       case "room":
-        return pageHead("Scene and mood", "Pick a mood: a scene uses whichever of you picked last, so it changes the narration for both of you.") + `<div class="pm-card"><h3>Mood</h3><div class="pm-btns" style="margin-top:4px">${MOODS.map((m) => `<button class="pm-b ${moodWith(0) === m ? "on" : ""}" data-mood="${m}">${MOOD_NAME[m]}</button>`).join("")}</div><div class="pm-muted">Sweet is slow and tender, Dirty is the default, Rough is hard (and soreness builds faster, but hurts less).</div></div>` + statsHtml(["scenes"]) + roomHtml() + `<div class="pm-card"><h3>Finishing</h3><div class="pm-btns" style="margin-top:4px"><button class="pm-b" data-finish="in">Stay in next time</button><button class="pm-b" data-finish="plug">Stay in + plug them</button><button class="pm-b" data-do="pullout">Pull out next time</button></div><div class="pm-muted">When you're close, chat also asks with buttons (Giving and toys → Ask where to finish).</div></div>`;
+        return pageHead("Scene and mood", "Pick a mood: a scene uses whichever of you picked last, so it changes the narration for both of you.") + `<div class="pm-card"><h3>Mood</h3><div class="pm-btns" style="margin-top:4px">${MOODS.map((m) => `<button class="pm-b ${moodWith(0) === m ? "on" : ""}" data-mood="${m}">${MOOD_NAME[m]}</button>`).join("")}</div><div class="pm-muted">Sweet is slow and tender, Dirty is the default, Rough is hard (and soreness builds faster, but hurts less).</div></div>` + statsHtml(["scenes"]) + roomHtml() + `<div class="pm-card"><h3>Finishing</h3><div class="pm-btns" style="margin-top:4px"><button class="pm-b" data-finish="in">Stay in next time</button><button class="pm-b" data-finish="plug">Stay in + plug them</button><button class="pm-b" data-do="pullout">Pull out next time</button></div><div class="pm-muted">When you're close, chat also asks with buttons (Giving → Ask where to finish).</div></div>`;
       case "partners":
         return pageHead("Partners", "Everyone you've played with: how often, favourite holes, and whether your consent settings let them use you.") + partnersHtml();
       case "belly":
@@ -2804,10 +3195,14 @@
         return pageHead("Stretch and soreness") + gapeHtml() + `<div class="pm-sgrid">${statsHtml(["butt", "vulva", "throat", "sore"], true)}</div>` + rowsCard("Stretch settings", ROWS.gape);
       case "breasts":
         return pageHead(a.breasts ? "Breasts and breeding" : "Breeding") + `<div class="pm-sgrid">${statsHtml(["breasts", "breed"], true)}</div>` + rowsCard("Breasts", ROWS.breasts) + rowsCard("Breeding", ROWS.breeding);
+      case "remote":
+        return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() ? "disabled" : ""}>${rowsCard("Access", ROWS.remote)}</fieldset>`;
       case "consent":
         return pageHead("Consent", "Anything that changes your body checks this first. People it doesn't allow are still narrated, but nothing happens to you.") + rowsCard("", ROWS.consent);
       case "giving":
-        return pageHead("Giving and toys") + `<div class="pm-sgrid">${statsHtml(["cock", "balls", "giving", "touch"], true)}</div>` + rowsCard("Giving", ROWS.giving) + toysListHtml() + rowsCard("Toys", ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).concat(ROWS.toys)) + toysHtml();
+        return pageHead("Giving") + `<div class="pm-sgrid">${statsHtml(["cock", "balls", "giving", "touch"], true)}</div>` + rowsCard("Giving", ROWS.giving);
+      case "toys":
+        return pageHead("Toys", "Craft an item with the right words in its name or description, wear it, and it shows up here.") + toysListHtml() + rowsCard("Toy settings", ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).concat(ROWS.toys)) + toysHtml();
       case "ach":
         return achHtml();
       case "stats":
@@ -2821,7 +3216,7 @@
     }
     return "";
   }
-  var ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "giving" };
+  var ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote" };
   function searchHtml() {
     const q = query.trim().toLowerCase();
     const hits = [];
@@ -2849,6 +3244,7 @@
     const find = box.querySelector("#pm-find"), hadFocus = find && document.activeElement === find, caret = find ? find.selectionStart : 0;
     box.innerHTML = GRAIN + `<div class="pm-dash"></div>` + headHtml() + `<div id="pm-wrap"><div id="pm-nav">${navHtml()}</div><div id="pm-body">${pageHtml(tab)}</div></div>`;
     box.querySelector("#pm-body").scrollTop = scroll;
+    fadeCheck();
     if (hadFocus) {
       const f = box.querySelector("#pm-find");
       f.focus();
@@ -2858,12 +3254,17 @@
       }
     }
   }
+  function fadeCheck() {
+    const b = box && box.querySelector("#pm-body"), w = box && box.querySelector("#pm-wrap");
+    if (b && w) w.classList.toggle("end", b.scrollHeight - b.scrollTop - b.clientHeight < 8);
+  }
   function drawBody() {
     const b = box && box.querySelector("#pm-body");
     if (b) {
       b.innerHTML = pageHtml(tab);
       b.scrollTop = 0;
     }
+    fadeCheck();
     box.querySelectorAll("#pm-nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab));
   }
   function onBoxClick(e) {
@@ -2883,6 +3284,15 @@
     if (el.dataset.toy) {
       const t = myToys().find((x) => x.key === el.dataset.toy);
       if (t) toyAct(t, el.dataset.act, me());
+      draw();
+      return;
+    }
+    if (el.dataset.do === "rcOpen") {
+      openRemote();
+      return;
+    }
+    if (/^rc[A-Z]/.test(el.dataset.do || "")) {
+      rcDo(el.dataset);
       draw();
       return;
     }
@@ -2973,6 +3383,11 @@
   function onBoxChange(e) {
     const el = e.target, k = el.dataset && el.dataset.k;
     if (!k) return;
+    if (/^remote/.test(k) && remoteLocked()) {
+      local("These settings are locked. Take control back first (Rules, Remote control).");
+      draw();
+      return;
+    }
     if (k === "mood") {
       setMood(el.value);
       draw();
@@ -3013,6 +3428,7 @@
     box.id = "pm-page";
     box.addEventListener("click", onBoxClick);
     box.addEventListener("change", onBoxChange);
+    box.addEventListener("scroll", fadeCheck, true);
     box.addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Escape" && e.target.id === "pm-find" && query) {
@@ -3274,8 +3690,8 @@
     if (!key) return "";
     return line(mkey(key, moodWith(giver === me() ? receiver : giver)), giver, { t: receiver, hole: pen.hole, toy: pen.label });
   }
-  function bodyKey(R, pen, isMe) {
-    const pe = hasPenis(R), cg = chastity(R);
+  function bodyKey(R2, pen, isMe) {
+    const pe = hasPenis(R2), cg = chastity(R2);
     if (isMe && soreOf(soreSpot(pen.hole)) >= 6 && LINES["fuckin_" + pen.hole + "_sore"] && Math.random() < 0.6) return "fuckin_" + pen.hole + "_sore";
     let key = "fuckin_" + pen.hole + (pen.hole === "butt" && pe ? cg.cage ? "_cage" : "_free" : "");
     if (isMe && S.gapeOn && (pen.hole === "butt" || pen.hole === "vulva") && ST.gape[pen.hole]) {
@@ -3322,14 +3738,14 @@
     let body = "", bodyNote = "";
     const bodyMine = iTake || iGive && !otherHasPM;
     if (bodyMine && due(fuckNext, "in:" + k, fuckGap())) {
-      const R = charOf(receiver), key = R ? bodyKey(R, pen, iTake) : "";
+      const R2 = charOf(receiver), key = R2 ? bodyKey(R2, pen, iTake) : "";
       if (key) body = line(/_sore$/.test(key) ? key : mkey(key, mood), receiver, { t: giver, hole: pen.hole });
       bodyNote = key;
     } else if (iGive && !act && due(fuckNext, "out:" + k, fuckGap())) {
       body = line(pen.strap ? "fuckout_strap" : "fuckout_cock", me(), { t: receiver, hole: pen.hole });
       bodyNote = "giver line";
     }
-    if (iTake) {
+    if (iTake && allowed(giver)) {
       const spot = soreSpot(pen.hole), over = Math.max(0, (Number(pen.size) || 3) - ((ST.gape[pen.hole] || {}).trained || 5));
       soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over * 0.1) * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
       addArousal(soreOf(spot) >= 8 && mood !== "rough" ? 1 : pen.rough ? 4 : 3);
@@ -3368,7 +3784,7 @@
     let what = "";
     if (pen) {
       lastIn.set(f.src, Object.assign({ at: now() }, pen));
-      gapeUse(pen.hole, pen.tool === "cock" ? Number(S.cockSize) || 4 : pen.size || 3);
+      if (allowed(f.src)) gapeUse(pen.hole, pen.tool === "cock" ? Number(S.cockSize) || 4 : pen.size || 3);
       what = "I take: " + penLines(f.src, me(), pen);
     }
     if (f.grp === "ItemVulva" && /Lick|Kiss|Suck|Tongue/.test(f.name)) mouthOnMe.set(f.src, now());
@@ -3547,6 +3963,7 @@
           stage: clamp(m.stage | 0, 0, 4),
           cups: clamp(m.cups | 0, 0, 8),
           preg: !!m.preg,
+          rc: cleanRc(m.rc),
           ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
           sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
           mood: MOODS.includes(m.mood) ? m.mood : p.mood,
@@ -3590,16 +4007,29 @@
           send("toyNo", { why: "none" }, from);
           break;
         }
-        if (!S.allowToys || !(allowed(from) || from === ty.crafter)) {
-          send("toyNo", { why: "consent" }, from);
-          local(nameOf(from) + " tried to use your " + ty.label + " (not allowed by your settings).");
-          break;
+        {
+          const why = remoteCan(from, ty, String(m.act));
+          if (why) {
+            send("toyNo", { why }, from);
+            local(nameOf(from) + " tried to use your " + ty.label + " (" + (RC_WHY[why] || "not allowed") + ").");
+            break;
+          }
         }
         if (!toyAct(ty, String(m.act), from)) send("toyNo", { why: "cant" }, from);
         break;
       }
+      case "rcAsk":
+      case "rcAnswer":
+      case "rcLockReq":
+      case "rcLockAck":
+      case "rcSet":
+      case "rcRelease":
+      case "rcResetOk":
+      case "rcEnd":
+        remoteMsg(m, from);
+        break;
       case "toyNo":
-        local("Couldn't: " + { none: "they have no toy that does that", consent: "their settings don't allow you", cant: "the toy can't do that right now", wash: "their settings don't let you wash them" }[m.why] || "no");
+        local("Couldn't: " + (Object.assign({ none: "they have no toy that does that", cant: "the toy can't do that right now", wash: "their settings don't let you wash them" }, RC_WHY)[m.why] || "no"));
         break;
     }
   }
@@ -3622,6 +4052,7 @@
       sum: S.shareStats ? statSummary() : null,
       mood: S.mood,
       moodAt: Number(S.moodAt) || 0,
+      rc: rcSummary(),
       toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) }))
     });
   }
@@ -3845,7 +4276,7 @@
   }
   var holeStat = (h) => h === "stomach" ? "throat" : h;
   var holeWord = (h) => h === "butt" ? "ass" : h === "vulva" ? "pussy" : h === "stomach" ? "throat" : String(h || "hole");
-  function allowed(mn) {
+  function allowed(mn, mode) {
     mn = Number(mn) || 0;
     if (!mn || mn === me()) return true;
     if (S.blacklist.includes(mn)) return false;
@@ -3854,7 +4285,7 @@
     const lover = Array.isArray(p.Lovership) && p.Lovership.some((l) => l && l.MemberNumber === mn);
     const white = S.whitelist.includes(mn) || Array.isArray(p.WhiteList) && p.WhiteList.includes(mn);
     const friend = Array.isArray(p.FriendList) && p.FriendList.includes(mn);
-    switch (S.consentMode) {
+    switch (mode || S.consentMode) {
       case "everyone":
         return !(Array.isArray(p.BlackList) && p.BlackList.includes(mn));
       case "friends":

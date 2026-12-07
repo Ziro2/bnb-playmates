@@ -12,6 +12,7 @@ import { safeword } from "./13-commands.js";
 import { resetCard, statsHtml } from "./15-stats-page.js";
 import { MOODS, MOOD_NAME, moodWith, setMood } from "./16-moods-actions.js";
 import { finishPick } from "./17-sore-balls-finish.js";
+import { RC_WHO, openRemote, rcDo, remoteLocked, remotePageExtras } from "./22-remote.js";
 import { achHtml, consentOpts, overviewHtml } from "./20-overview.js";
 import { partnerButton, partnersHtml } from "./19-partners-page.js";
 
@@ -45,16 +46,16 @@ const CSS = `
 #pm-page button.pm-close{all:unset;cursor:pointer;color:var(--text);font-weight:500;font-size:14px;padding:9px 4px}
 #pm-page button.pm-close:hover{color:#fff}
 #pm-wrap{position:relative;flex:1;display:flex;min-height:0}
-#pm-nav{width:214px;flex:none;padding:0 14px 20px 28px;overflow:auto}
+#pm-nav{width:236px;flex:none;padding:0 14px 20px 28px;overflow-x:hidden;overflow-y:auto}
 #pm-find{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line2);padding:8px 2px 10px;font:inherit;font-size:14px;color:var(--ink);outline:none;border-radius:0}
 #pm-find::placeholder{color:var(--dim)}
 #pm-find:focus{border-bottom-color:var(--gold)}
 #pm-nav .nh{font-size:13px;color:var(--soft);margin:22px 0 6px 16px;font-weight:500}
-#pm-nav button{all:unset;display:block;position:relative;padding:8px 16px;font-size:15px;color:var(--text);border-radius:6px;cursor:pointer;width:100%;box-sizing:border-box}
+#pm-nav button{all:unset;display:block;position:relative;padding:8px 16px;font-size:15px;color:var(--text);border-radius:6px;cursor:pointer;width:100%;box-sizing:border-box;white-space:nowrap}
 #pm-nav button:hover{background:#26111a}
 #pm-nav button.on{color:#fff;font-weight:600;background:var(--sel)}
 #pm-nav button.on:before{content:"";position:absolute;left:0;top:9px;width:3px;height:16px;background:var(--gold);border-radius:2px}
-#pm-body{flex:1;min-width:0;overflow:auto;padding:12px 40px 30px 16px}
+#pm-body{flex:1;min-width:0;overflow:auto;padding:12px 40px 52px 16px}
 #pm-page code{background:#2a1019;border:1px solid var(--line2);border-radius:5px;padding:0 5px;color:#ffd9a8;font-size:13px}
 /* sections */
 .pm-card{border-top:1px solid var(--line);padding:16px 0 8px;margin:0}
@@ -141,6 +142,25 @@ const CSS = `
 .pm-ach-t{display:flex;justify-content:space-between;gap:8px}.pm-ach-t b{color:#fff;font-weight:600}.pm-ach-t span{color:var(--dim);font-size:13px;white-space:nowrap}
 .pm-ach .pm-sub{font-size:13px}
 .pm-hit{color:var(--dim);font-size:12px;margin:14px 0 0}
+/* thin wine-and-rose scrollbars */
+#pm-nav,#pm-body{scrollbar-width:thin;scrollbar-color:var(--rose) var(--line)}
+@supports not (scrollbar-color:auto){
+ #pm-nav::-webkit-scrollbar,#pm-body::-webkit-scrollbar{width:8px}
+ #pm-nav::-webkit-scrollbar-track,#pm-body::-webkit-scrollbar-track{background:var(--line)}
+ #pm-nav::-webkit-scrollbar-thumb,#pm-body::-webkit-scrollbar-thumb{background:var(--rose);border-radius:8px}
+}
+/* "more below" fade, hidden once you reach the end */
+#pm-wrap{--nav:236px}
+#pm-wrap:after{content:"";position:absolute;left:var(--nav);right:10px;bottom:0;height:44px;background:linear-gradient(transparent,var(--bg));pointer-events:none;z-index:1;transition:opacity .15s}
+#pm-wrap.end:after{opacity:0}
+@media (max-width:760px){#pm-wrap:after{left:0}}
+/* toy keyword lists */
+.pm-kwl{margin:8px 0 4px}
+.pm-kwr{display:grid;grid-template-columns:minmax(150px,38%) 1fr;gap:6px 24px;padding:9px 0;border-top:1px solid var(--line)}
+.pm-kwr:first-child{border-top:0}
+.pm-kww{display:flex;flex-wrap:wrap;gap:4px 6px;align-content:flex-start}
+.pm-kwd{color:var(--muted);font-size:14px;line-height:1.45}
+@media (max-width:760px){.pm-kwr{grid-template-columns:1fr}}
 @media (max-width:980px){.pm-ov-fig{display:none}}
 @media (max-width:760px){#pm-page{left:0;top:0;transform:none;width:100vw;height:100vh;border-radius:0}#pm-page .pm-dash{display:none}
  #pm-head{height:auto;flex-wrap:wrap;gap:10px 16px;padding:12px 16px}#pm-head .pm-sp{display:none}
@@ -153,7 +173,7 @@ let box = null, tab = "overview", query = "";
 const NAV = [
   ["Now", [["overview", "Overview"], ["room", "Scene and mood"], ["partners", "Partners"]]],
   ["My body", [["belly", "Body and belly"], ["gape", "Stretch and soreness"], ["breasts", "Breasts and breeding"]]],
-  ["Rules", [["consent", "Consent"], ["giving", "Giving and toys"]]],
+  ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["giving", "Giving"], ["toys", "Toys"]]],
   ["More", [["ach", "Achievements"], ["stats", "All stats"], ["narration", "Narration"], ["bnb", "BnB link"]]],
 ];
 const TABS = NAV.flatMap(([, items]) => items);
@@ -181,7 +201,7 @@ const ROWS = {
     ["squirtMl", "Squirt size (mL)", "", "num", [1, 5000]],
     ["finishAsk", "Ask where to finish", "When you're close while inside someone, chat shows buttons: inside, inside + plug them, or pull out onto their face, chest or belly.", "bool"],
     ["sealMin", "Plug stays in (min)", "How long a plug you put in someone after cumming holds it all in (their setting decides theirs).", "num", [1, 1440]],
-    ["ballsOn", "Balls that refill", "Cumming empties your balls; loads are smaller until they refill. Shown on Giving and toys and the Overview.", "bool"],
+    ["ballsOn", "Balls that refill", "Cumming empties your balls; loads are smaller until they refill. Shown on Giving and the Overview.", "bool"],
     ["ballsRefill", "Balls refill in (hours)", "From empty to full.", "num", [0.25, 72]],
   ],
   belly: [
@@ -221,7 +241,7 @@ const ROWS = {
     ["actEvery", "Seconds between touching lines", "Per person and action.", "num", [5, 600]],
     ["desireLines", "Desire lines", "The longer you're wound up, locked up or kept waiting, the needier your lines get. Cumming a lot makes them oversensitive and worn out.", "bool"],
     ["desireEvery", "Desire lines every (min)", "Base gap between them. The needier you are, the more often.", "num", [1, 60]],
-    ["desireTouch", "Reactions to touch", "Your body reacts to headpats, kisses, hugs, mouths, spanking and fucking more the needier you are.", "bool"],
+    ["desireTouch", "Reactions to touch", "Your body reacts to headpats, mouths, spanking and fucking more the needier you are.", "bool"],
     ["recap", "Scene recap", "When a scene ends you get a short summary: who did what, how much, how stretched. /pm recap.", "bool"],
     ["recapRoom", "Recap to the room", "Also narrate the recap to the room.", "bool"],
     ["sceneIdle", "A scene ends after (min)", "Minutes with nothing happening.", "num", [2, 120]],
@@ -255,6 +275,15 @@ ROWS.body = [
   ["anatomy", "Body type", "Auto reads your game body and crafted items (\"futa\", \"real cock\"...). Pick one to decide it yourself; Both = futa (cums and squirts).", "sel", [["auto", "Auto"], ["pussy", "Pussy"], ["cock", "Cock"], ["both", "Both (futa)"]]],
   ["breasts", "Breasts", "Auto: flat-chested bodies have none (no milk card, no cup growth lines).", "sel", [["auto", "Auto"], ["yes", "Yes"], ["no", "No (flat)"]]],
 ];
+ROWS.remote = [
+  ["allowToys", "Others can work my toys", "The master switch. Off: nobody can use your crafted toys remotely.", "bool"],
+  ["remoteWho", "Who can work them", "Everyone else has to ask first, and you answer in the Remote window (/pm remote).", "sel", RC_WHO],
+  ["remoteCrafter", "A toy's crafter can use it", "Whoever crafted a toy can always work it, unless you block them or turn this off.", "bool"],
+  ["remoteMax", "Most commands per person per minute", "Stops anyone flooding you.", "num", [1, 60]],
+  ["remoteLockFrom", "Who may ask to lock these settings", "They still need your OK every time, and a lock can't stop the safeword.", "sel", [["owner", "Owner and lovers"], ["whitelist", "Whitelist, owner, lovers"]]],
+  ["remoteAllow", "Always allow (member numbers)", "These people can work your toys whatever the setting above says.", "list"],
+  ["remoteDeny", "Never allow (member numbers)", "These people never can, not even if they ask.", "list"],
+];
 ROWS.toys = [
   ["autoEvery", "Auto toys every (min)", "How often a toy with auto / random / possessed / timer acts on its own (power makes it faster).", "num", [0.5, 120]],
 ];
@@ -284,19 +313,44 @@ function roomHtml() {
     <div class="pm-muted">${(() => { const C = charOf(mn); return C ? "Body: " + esc(anaWord(anatomy(C))) : ""; })()}${p.sum ? "<br>" + esc(p.sum) : ""}</div>
     ${(p.toys || []).map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(t.key)}</small></div>${(t.acts || []).map((a) => `<button class="pm-b sm" data-rtoy="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}">${esc(a)}</button>`).join(" ")}</div>`).join("") || `<div class="pm-muted">No toys.</div>`}</div>`).join("");
 }
+const KW_TOYS = [
+  ["inflatable · expanding · swells", "Pumps your belly up (and deflates it). “up to 3 L” sets the max."],
+  ["squirting · injects · floods", "Squirts a liquid inside you: cum, milk, slime, honey or water. “500ml” sets how much each time. In the nipple or breast slot it fills your breasts."],
+  ["breeding · potent", "Its cum can get you pregnant (the sire is the crafter)."],
+  ["vibrating · buzzing", "Raises arousal."],
+  ["thrusting · moving · squirming", "Raises arousal more."],
+  ["milker · breast pump · suction", "Milks you."],
+  ["lactation · let-down", "Makes you lactate while worn."],
+  ["auto · random · possessed · timer", "Acts on its own every few minutes."],
+  ["leaky · dripping · oozing", "Leaks its liquid on its own every few minutes (words like “stops leaking” are ignored)."],
+  ["forced orgasm · makes you cum", "Its climax action pushes you over the edge (never random)."],
+  ["gentle · strong · brutal", "Sets the power."],
+];
+const KW_PLUGS = [
+  ["hollow · tunnel · leaky · draining", "Stops the item sealing, so cum is not held in."],
+  ["cock cage · chastity cage", "Counts as a cage."],
+  ["chastity belt", "Counts as a belt."],
+];
+const KW_SIZES = [
+  ["tiny · small", "Moves the size down."],
+  ["big · thick", "Moves it up."],
+  ["huge · monster", "Moves it up a lot."],
+  ["size 8", "Sets the size exactly (1 to 10)."],
+  ["trainer · stretcher · gaper", "Trains you twice as fast."],
+  ["cruel", "Hurts and trains faster."],
+];
+const kwList = (rows) => `<div class="pm-kwl">${rows.map(([w, d]) => `<div class="pm-kwr"><div class="pm-kww">${w.split(" · ").map((x) => `<code>${esc(x)}</code>`).join(" ")}</div><div class="pm-kwd">${esc(d)}</div></div>`).join("")}</div>`;
 function toysHtml() {
-  return `<div class="pm-card pm-kw"><h3>Crafting toys</h3><p class="pm-muted">Craft any item (plug, dildo, vibrator, nipple clamps, gag...) and put these words in its <b>name or description</b>. Wear it (or have it put on you) and the script finds it. You get a note in chat when it does, and <code>/pm debug</code> shows how every crafted item was read.</p><p class="pm-muted">Amounts are small next to your belly capacity (2 L by default): <code>100ml</code> is a few percent, so no belly shows until it adds up. Use bigger amounts like <code>500ml</code>, or lower Belly capacity on the Body and belly page. The belly and breasts are only drawn if BnB's Companion is installed.</p><ul>
-    <li><code>inflatable</code> / <code>expanding</code> / <code>swells</code>: pumps your belly up (deflate too). <code>up to 3 L</code> sets the max.</li>
-    <li><code>squirting</code> / <code>injects</code> / <code>floods</code> + a liquid (<code>cum</code>, <code>milk</code>, <code>slime</code>, <code>honey</code>, <code>water</code>): squirts it inside you. <code>500ml</code> sets how much each time. In the nipple/breast slot it fills your breasts.</li>
-    <li><code>breeding</code> / <code>potent</code>: its cum can get you pregnant (sire: the crafter).</li>
-    <li><code>vibrating</code> / <code>buzzing</code>: arousal. <code>thrusting</code> / <code>moving</code> / <code>squirming</code>: more arousal.</li>
-    <li><code>milker</code> / <code>breast pump</code> / <code>suction</code>: milks you. <code>lactation</code> / <code>let-down</code>: makes you lactate while worn.</li>
-    <li><code>auto</code> / <code>random</code> / <code>possessed</code> / <code>timer</code>: it acts on its own every few minutes.</li>
-    <li><code>leaky</code> / <code>dripping</code> / <code>oozing</code>: it leaks its liquid on its own every few minutes (words like "stops leaking" are ignored).</li>
-    <li><code>forced orgasm</code> / <code>makes you cum</code>: its climax action pushes you over the edge (never random).</li>
-    <li><code>gentle</code> / <code>strong</code> / <code>brutal</code>: power.</li></ul>
-    <h3>Plugs, cages and belts</h3><p class="pm-muted">Anything worn in the butt or pussy slot plugs that hole: cum stays in, you get "held in" lines, and pulling it out lets most of it gush out. Put <code>hollow</code>, <code>tunnel</code>, <code>leaky</code> or <code>draining</code> in the craft to make it NOT seal. A crafted item with <code>cock cage</code> or <code>chastity cage</code> counts as a cage, and <code>chastity belt</code> counts as a belt. Hyphens and underscores count as spaces. If a craft does nothing, type <code>/pm debug</code> to see exactly how it was read. BnB's Dispensary owns the words <code>horny</code>, <code>hungry</code> and its seed/breeding gear, so those aren't read here.</p><h3>Sizes and stretching</h3><p class="pm-muted">Whatever is worn in the butt or pussy slot has a size from 1 to 10: plugs about 3, beads and eggs about 2, dildos about 5, pump-ups grow with their inflation. Put <code>tiny</code> / <code>small</code>, <code>big</code> / <code>thick</code>, <code>huge</code> or <code>monster</code> in the craft to move it, or <code>size 8</code> to set it exactly. <code>trainer</code> / <code>stretcher</code> / <code>gaper</code> trains you twice as fast; <code>cruel</code> hurts and trains faster. See the Stretch and soreness page.</p>
-    <h3>Strap-ons and dildos that cum</h3><p class="pm-muted">A crafted strap-on or dildo used with the game's <b>Penetrate</b> action, with <code>cum</code> / <code>ejaculating</code> / <code>squirting</code> / <code>breeding</code> in its craft and an amount (e.g. <code>750ml</code>), fills them when the wearer cums. <code>/pm toy &lt;who&gt; &lt;action&gt;</code> works others' toys (if they allow you).</p></div>`;
+  return `<div class="pm-card"><h3>Crafting toys</h3>
+    <p class="pm-muted">Craft any item (plug, dildo, vibrator, nipple clamps, gag...) and put these words in its <b>name or description</b>. Wear it (or have it put on you) and the script finds it. You get a note in chat when it does, and <code>/pm debug</code> shows how every crafted item was read.</p>
+    <p class="pm-muted">Amounts are small next to your belly capacity (2 L by default): <code>100ml</code> is a few percent, so no belly shows until it adds up. Use bigger amounts like <code>500ml</code>, or lower Belly capacity on the Body and belly page. The belly and breasts are only drawn if BnB's Companion is installed.</p>${kwList(KW_TOYS)}</div>
+  <div class="pm-card"><h3>Plugs, cages and belts</h3>
+    <p class="pm-muted">Anything worn in the butt or pussy slot plugs that hole: cum stays in, you get “held in” lines, and pulling it out lets most of it gush out. Hyphens and underscores count as spaces.</p>${kwList(KW_PLUGS)}
+    <p class="pm-muted">If a craft does nothing, type <code>/pm debug</code> to see exactly how it was read. BnB's Dispensary owns the words <code>horny</code>, <code>hungry</code> and its seed/breeding gear, so those aren't read here.</p></div>
+  <div class="pm-card"><h3>Sizes and stretching</h3>
+    <p class="pm-muted">Whatever is worn in the butt or pussy slot has a size from 1 to 10: plugs about 3, beads and eggs about 2, dildos about 5, pump-ups grow with their inflation. These words change it. See the Stretch and soreness page.</p>${kwList(KW_SIZES)}</div>
+  <div class="pm-card"><h3>Strap-ons and dildos that cum</h3>
+    <p class="pm-muted">A crafted strap-on or dildo used with the game's <b>Penetrate</b> action, with <code>cum</code> / <code>ejaculating</code> / <code>squirting</code> / <code>breeding</code> in its craft and an amount (e.g. <code>750ml</code>), fills them when the wearer cums. <code>/pm toy &lt;who&gt; &lt;action&gt;</code> works others' toys (if they allow you).</p></div>`;
 }
 function bnbHtml() {
   const comp = companionHere(), disp = realDispensary(), mah = !!W.__MAH_LOADED__;
@@ -319,13 +373,15 @@ function pageHtml(t) {
     case "room": return pageHead("Scene and mood", "Pick a mood: a scene uses whichever of you picked last, so it changes the narration for both of you.") +
       `<div class="pm-card"><h3>Mood</h3><div class="pm-btns" style="margin-top:4px">${MOODS.map((m) => `<button class="pm-b ${moodWith(0) === m ? "on" : ""}" data-mood="${m}">${MOOD_NAME[m]}</button>`).join("")}</div><div class="pm-muted">Sweet is slow and tender, Dirty is the default, Rough is hard (and soreness builds faster, but hurts less).</div></div>` +
       statsHtml(["scenes"]) + roomHtml() +
-      `<div class="pm-card"><h3>Finishing</h3><div class="pm-btns" style="margin-top:4px"><button class="pm-b" data-finish="in">Stay in next time</button><button class="pm-b" data-finish="plug">Stay in + plug them</button><button class="pm-b" data-do="pullout">Pull out next time</button></div><div class="pm-muted">When you're close, chat also asks with buttons (Giving and toys → Ask where to finish).</div></div>`;
+      `<div class="pm-card"><h3>Finishing</h3><div class="pm-btns" style="margin-top:4px"><button class="pm-b" data-finish="in">Stay in next time</button><button class="pm-b" data-finish="plug">Stay in + plug them</button><button class="pm-b" data-do="pullout">Pull out next time</button></div><div class="pm-muted">When you're close, chat also asks with buttons (Giving → Ask where to finish).</div></div>`;
     case "partners": return pageHead("Partners", "Everyone you've played with: how often, favourite holes, and whether your consent settings let them use you.") + partnersHtml();
     case "belly": return pageHead("Body and belly") + `<div class="pm-sgrid">${statsHtml(["body", "belly"], true)}</div>` + rowsCard("Belly settings", ROWS.belly) + statsHtml(["mess"]) + washHtml() + rowsCard("Washing", ROWS.wash);
     case "gape": return pageHead("Stretch and soreness") + gapeHtml() + `<div class="pm-sgrid">${statsHtml(["butt", "vulva", "throat", "sore"], true)}</div>` + rowsCard("Stretch settings", ROWS.gape);
     case "breasts": return pageHead(a.breasts ? "Breasts and breeding" : "Breeding") + `<div class="pm-sgrid">${statsHtml(["breasts", "breed"], true)}</div>` + rowsCard("Breasts", ROWS.breasts) + rowsCard("Breeding", ROWS.breeding);
+    case "remote": return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() ? "disabled" : ""}>${rowsCard("Access", ROWS.remote)}</fieldset>`;
     case "consent": return pageHead("Consent", "Anything that changes your body checks this first. People it doesn't allow are still narrated, but nothing happens to you.") + rowsCard("", ROWS.consent);
-    case "giving": return pageHead("Giving and toys") + `<div class="pm-sgrid">${statsHtml(["cock", "balls", "giving", "touch"], true)}</div>` + rowsCard("Giving", ROWS.giving) + toysListHtml() + rowsCard("Toys", ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).concat(ROWS.toys)) + toysHtml();
+    case "giving": return pageHead("Giving") + `<div class="pm-sgrid">${statsHtml(["cock", "balls", "giving", "touch"], true)}</div>` + rowsCard("Giving", ROWS.giving);
+    case "toys": return pageHead("Toys", "Craft an item with the right words in its name or description, wear it, and it shows up here.") + toysListHtml() + rowsCard("Toy settings", ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).concat(ROWS.toys)) + toysHtml();
     case "ach": return achHtml();
     case "stats": return pageHead("All stats", "Every card in one place. Each one has its own reset.") + statsHtml() + `<div class="pm-btns"><button class="pm-b red" data-do="resetStats">Reset all stats</button><button class="pm-b" data-do="resetStretch">Reset stretch</button></div>`;
     case "narration": return pageHead("Narration") + rowsCard("", ROWS.narration);
@@ -335,7 +391,7 @@ function pageHtml(t) {
   return "";
 }
 // "Find a setting": every settings row whose name or help matches
-const ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "giving" };
+const ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote" };
 function searchHtml() {
   const q = query.trim().toLowerCase();
   const hits = [];
@@ -365,15 +421,21 @@ function draw() {
   const find = box.querySelector("#pm-find"), hadFocus = find && document.activeElement === find, caret = find ? find.selectionStart : 0;
   box.innerHTML = GRAIN + `<div class="pm-dash"></div>` + headHtml() +
     `<div id="pm-wrap"><div id="pm-nav">${navHtml()}</div><div id="pm-body">${pageHtml(tab)}</div></div>`;
-  box.querySelector("#pm-body").scrollTop = scroll;
+  box.querySelector("#pm-body").scrollTop = scroll; fadeCheck();
   if (hadFocus) { const f = box.querySelector("#pm-find"); f.focus(); try { f.setSelectionRange(caret, caret); } catch (e) { /* fine */ } }
 }
-function drawBody() { const b = box && box.querySelector("#pm-body"); if (b) { b.innerHTML = pageHtml(tab); b.scrollTop = 0; } box.querySelectorAll("#pm-nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab)); }
+function fadeCheck() {
+  const b = box && box.querySelector("#pm-body"), w = box && box.querySelector("#pm-wrap");
+  if (b && w) w.classList.toggle("end", b.scrollHeight - b.scrollTop - b.clientHeight < 8);
+}
+function drawBody() { const b = box && box.querySelector("#pm-body"); if (b) { b.innerHTML = pageHtml(tab); b.scrollTop = 0; } fadeCheck(); box.querySelectorAll("#pm-nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab)); }
 function onBoxClick(e) {
   const el = e.target.closest("button"); if (!el) return;
   if (el.dataset.tab) { tab = el.dataset.tab; query = ""; draw(); box.querySelector("#pm-body").scrollTop = 0; return; }
   if (el.dataset.finish) { finishPick(el.dataset.finish); return; }
   if (el.dataset.toy) { const t = myToys().find((x) => x.key === el.dataset.toy); if (t) toyAct(t, el.dataset.act, me()); draw(); return; }
+  if (el.dataset.do === "rcOpen") { openRemote(); return; }
+  if (/^rc[A-Z]/.test(el.dataset.do || "")) { rcDo(el.dataset); draw(); return; }
   if (el.dataset.rtoy) { send("toy", { key: el.dataset.key, act: el.dataset.act }, Number(el.dataset.rtoy)); return; }
   if (el.dataset.wash) { send("wash", { mode: "wash" }, Number(el.dataset.wash)); local("Washing " + nameOf(Number(el.dataset.wash)) + "..."); return; }
   if (el.dataset.reset) { if (W.confirm && !W.confirm("Reset these stats?")) return; resetCard(el.dataset.reset); save(); draw(); return; }
@@ -394,6 +456,7 @@ function onBoxClick(e) {
 }
 function onBoxChange(e) {
   const el = e.target, k = el.dataset && el.dataset.k; if (!k) return;
+  if (/^remote/.test(k) && remoteLocked()) { local("These settings are locked. Take control back first (Rules, Remote control)."); draw(); return; }
   if (k === "mood") { setMood(el.value); draw(); return; }
   if (el.type === "radio" && !el.checked) return;
   if (el.type === "checkbox") S[k] = el.checked;
@@ -413,7 +476,7 @@ function openBox() {
     document.head.appendChild(l);
   }
   box = document.createElement("div"); box.id = "pm-page";
-  box.addEventListener("click", onBoxClick); box.addEventListener("change", onBoxChange);
+  box.addEventListener("click", onBoxClick); box.addEventListener("change", onBoxChange); box.addEventListener("scroll", fadeCheck, true);
   box.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape" && e.target.id === "pm-find" && query) { query = ""; e.target.value = ""; tab = "overview"; drawBody(); } });   // typing in fields mustn't reach the game
   box.addEventListener("input", (e) => { if (e.target.id !== "pm-find") return; query = e.target.value; if (query.trim()) tab = "search"; else if (tab === "search") tab = "overview"; drawBody(); });
   document.body.appendChild(box); draw();
