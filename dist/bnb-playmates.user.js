@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.11.0
+// @version      0.11.1
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/parts/00-core.js
   var W = window;
-  var VERSION = "0.11.0";
+  var VERSION = "0.11.1";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -578,10 +578,10 @@
   // src/parts/21-desire.js
   var DESIRE_NAME = ["Calm", "Warm", "Needy", "Desperate", "Frantic"];
   var D_LINES = {
-    // ── ambient wanting: [context]_[tier 1-4] ──
-    want_cock_1: ["{n} fidgets, a low warmth settling in that keeps pulling {his} thoughts back.", "{n} catches {himself} staring at nothing, lost in a pleasant, restless heat.", "A slow flush creeps up {n}'s neck as {his} mind wanders somewhere warm.", "{n} shifts {his} weight and bites {his} lip, a little distracted."],
+    // ── ambient wanting: want_[cock|pussy|cage|belt]_[tier 1-4] ──
+    want_cock_1: ["{n} fidgets, a low warmth settling in that keeps pulling {his} thoughts away.", "{n} catches {himself} staring at nothing, lost in a pleasant, restless heat.", "A slow flush creeps up {n}'s neck as {his} mind wanders somewhere warm.", "{n} shifts {his} weight and bites {his} lip, a little distracted."],
     want_cock_2: ["{n} can't sit still, shifting around as the ache grows.", "{n} lets out a shaky breath, clearly needing more than this.", "Every brush of fabric makes {n} twitch; {his} body is getting impatient.", "{n} squirms, cheeks flushed, eyes flicking hopefully toward anyone nearby."],
-    want_cock_3: ["{n} is trembling with need, breath coming in short, desperate bursts.", "{n} whines under {his} breath, so wound up that standing still is hard.", "{n} can barely string a thought together; all {his} focus is on the ache.", "{n} rocks {his} hips helplessly, begging with {his} eyes for someone to take pity."],
+    want_cock_3: ["{n} is trembling with need, breath coming in short, desperate bursts.", "{n} whines under {his} breath, so wound up that standing still is hard.", "{n} can barely string a thought together; every bit of {his} focus is on the ache.", "{n} rocks {his} hips helplessly, begging with {his} eyes for someone to take pity."],
     want_cock_4: ["{n} is frantic with need, shaking all over and begging for release.", "{n} gasps out a pleading whimper, completely unravelled by how badly {his} body wants to finish.", "{n} is a trembling mess, mindless with wanting, ready to promise anything for relief.", "Nothing exists for {n} except the need; {his} whole body is strung tight and aching."],
     want_pussy_1: ["{n} presses {his} thighs together, a warm flush spreading as {his} thoughts wander.", "{n} shifts restlessly, a soft heat building low in {his} belly.", "{n} traces absent circles on {his} thigh, cheeks pink.", "{n} sighs, distracted by a gentle, growing warmth."],
     want_pussy_2: ["{n} rocks {his} hips slightly, squeezing {his} thighs together, wanting far more than this.", "{n} is visibly flustered, the ache between {his} legs impossible to ignore.", "{n} lets out a restless sigh, every shift of {his} clothes a tease.", "{n} fans {himself}, flushed and fidgety."],
@@ -595,65 +595,67 @@
     want_belt_2: ["{n} squirms in {his} belt, thighs pressing together to no effect.", "{n} lets out a frustrated little huff; the belt won't give {him} an inch.", "{n} rocks {his} hips against the steel, wanting touch the belt refuses to allow.", "Heat pools under the locked belt, and {n} can do nothing but fidget."],
     want_belt_3: ["{n} whines, tugging uselessly at {his} belt, the need growing unbearable.", "{n} presses {his} palms to the steel, trembling, wishing it would simply disappear.", "{n}'s breath hitches with every shift; the belt keeps all that heat locked in.", "{n} pleads quietly to nobody, shaking in {his} belt and unable to get any relief."],
     want_belt_4: ["{n} is wrecked by {his} belt, shaking and desperate, begging for even a moment of mercy.", "{n} trembles from head to toe, the belt turning every thought into a pleading ache.", "{n} is past all pride now, whimpering for anyone with a key to take pity.", "Locked in and on the edge, {n} can only whimper and plead, unable to do anything for {himself}."],
-    // ── how long you've been locked up ──
+    // ── how long you've been locked up: lock_[1-4] (1-4 h, 4-12 h, 12-48 h, 48 h+) ──
     lock_1: ["{n} has gotten used to the weight of the lock, but not to the way it keeps {him} on edge.", "An hour or two locked up, and {n} is already catching {himself} thinking about the key.", "{n} taps the lock idly; it's only just sinking in how long this could go.", "The novelty of the chastity is wearing off, replaced by a steady, simmering want."],
     lock_2: ["Hours in chastity have {n} restless and snappish, the want never quite leaving.", "{n} has been locked up so long that every little thing feels like a tease.", "{n} aches in {his} chastity, the day dragging on with that constant need underneath.", "The lock hasn't budged all day, and {n} is starting to bargain with {himself} for relief."],
     lock_3: ["{n} has lost count of the hours locked away, and {his} patience is long gone.", "Day after day in chastity has {n} trembling at the slightest thing, hopelessly pent up.", "{n} is so desperate after all this time locked up that even a stray thought makes {him} shiver.", "{n} is soft-voiced and shaky, worn thin by how long {his} chastity has gone on."],
     lock_4: ["{n} has been locked away so long that need has become {his} whole world.", "After days of denial, {n} is mindless with it, begging for release with every breath.", "Days locked up have {n} so sensitive that everything, even a breeze, feels unbearable.", "{n} is thoroughly broken down by the denial: desperate, dazed, and ready to promise anything."],
-    // ── how long since you last came (no chastity) ──
+    // ── how long since you last came (not locked): wait_[1-3] (3-12 h, 12-36 h, 36 h+) ──
     wait_1: ["It's been a while, and {n} is beginning to feel it, a restless hum under {his} skin.", "{n} realizes how long it's been and shivers, the thought alone warming {him} up.", "{n} is getting a little needy, the hours since the last release catching up with {him}.", "A familiar ache settles in for {n}, a reminder it's been a while."],
     wait_2: ["{n} has been wound up for the better part of a day and it shows, every touch making {him} twitch.", "The longer {n} goes without release, the harder it is to think about anything else.", "{n} is jittery and flushed, so pent up that {his} whole body hums.", "{n} squirms, painfully aware it's been far too long since {his} last release."],
     wait_3: ["{n} has gone so long without release that {his} whole body is on a hair trigger.", "{n} is almost shaking, so pent up that concentrating is hopeless.", "Days without relief have {n} dazed, aching, and begging for anyone to help.", "{n} is overwhelmed by how long it's been, thighs trembling, mind completely fogged."],
-    // ── after cumming again and again ──
+    // ── after cumming again and again (2, 3, 4+ in the last hour) ──
     after_2: ["{n} is still catching {his} breath, so sensitive that every little touch makes {him} jump.", "{n} shivers in the afterglow, oversensitive and giggly from that second round.", "{n} melts, boneless and warm, still twitching from the last wave.", "{n} lets out a breathless laugh, flushed and a little dizzy."],
     after_3: ["{n} is trembling, overstimulated, every nerve raw after cumming again and again.", "{n} gasps at the faintest touch, too sensitive to handle more and not wanting it to stop either.", "{n} has gone a bit glassy-eyed, limbs shaking, thoroughly worn out and oversensitive.", "{n} squirms away from every touch, overwhelmed, yet hovering right at the edge again."],
     after_4: ["{n} is completely wrecked, a shivering, overstimulated mess that can barely speak.", "{n} is spent, dazed, and limp, twitching helplessly with every little aftershock.", "After so many, {n} is boneless and trembling, begging for a break and for more in the same breath.", "{n} has been pushed far past the limit, whimpering at every touch, utterly drained."],
     spent: ["{n} lies there in a daze, twitching with aftershocks.", "{n} breathes slowly, still tingling all over, utterly spent.", "{n} flops back, limbs heavy and warm, content in a worn-out haze.", "{n} gives a weak, blissful sigh, too tired to move."],
-    // ── reactions to being touched ({t} = who) ──
+    // ── reactions to being touched ({t} = who): react_[tier], react_[cage|belt]_[tier] ──
     react_1: ["{n} shivers at {t}'s touch, a pleased little flush rising.", "{n} leans into {t}, breath catching.", "{n} bites {his} lip as {t} touches {him}, warm all over."],
     react_2: ["{n} squirms under {t}'s touch, eager for more.", "{n} lets out a needy little sound as {t} touches {him}.", "{n} arches into {t}, cheeks flushed, not even trying to hide the want."],
     react_3: ["{n} whimpers at {t}'s touch, trembling, so sensitive from the long wait.", "{n} clutches at {t}, begging with {his} eyes for more.", "Every touch from {t} makes {n} shake; {n} is so close to losing it."],
     react_4: ["{n} cries out at {t}'s touch, wound so tight that it's almost too much.", "{n} sobs {t}'s name, shaking and begging, ready to fall apart at any moment.", "{n} clings to {t}, utterly desperate, pleading for release with every shaky breath."],
-    react_cage_1: ["{n} gasps as {t} touches {him}, the cage making every sensation feel trapped.", "{n} shivers under {t}'s hands, very aware of the steel keeping it all contained."],
-    react_cage_2: ["{n} whines as {t} teases {him}, the cage allowing nothing but frustration.", "{n} squirms under {t}'s touch, pressed hopelessly against the steel."],
-    react_cage_3: ["{n} whimpers, shaking in {his} cage as {t}'s touch winds {him} higher with nowhere to go.", "{n} begs {t} for mercy, locked up tight and trembling."],
-    react_cage_4: ["{n} sobs and pleads for the key as {t}'s touch pushes {him} to the edge of madness.", "{n} is a shaking, desperate mess in {his} cage, every touch from {t} pure torture."],
-    react_belt_1: ["{n} shivers at {t}'s touch, aware of the steel keeping everything out of reach.", "{n} flushes as {t} touches {him}, the belt a firm reminder of the rules."],
-    react_belt_2: ["{n} squirms as {t} touches {him}, the belt making it all tantalizingly out of reach.", "{n} huffs and wriggles under {t}'s hands, frustrated by the belt."],
-    react_belt_3: ["{n} whines, pressing into {t}'s hands, desperate against the unyielding belt.", "{n} shakes as {t} teases {him}, begging with every breath for the belt to come off."],
-    react_belt_4: ["{n} pleads with {t}, trembling and wrecked, begging for the belt to come off.", "{n} is shaking and tearful under {t}'s touch, utterly at the mercy of {his} belt."],
-    // headpats (tier 0 = calm)
+    react_cage_1: ["{n} gasps as {t} touches {him}, the cage making every sensation feel trapped.", "{n} shivers under {t}'s hands, very aware of the steel keeping it all contained.", "{n} flushes at {t}'s touch, the cage turning every tingle into a tease.", "{n} bites {his} lip as {t} touches {him}, the cage allowing only so much."],
+    react_cage_2: ["{n} whines as {t} teases {him}, the cage allowing nothing but frustration.", "{n} squirms under {t}'s touch, pressed hopelessly against the steel.", "{n} lets out a frustrated sigh as {t} touches {him}; the cage swallows every bit of it.", "{n} shifts under {t}'s hands, the steel pinching with every twitch."],
+    react_cage_3: ["{n} whimpers, shaking in {his} cage as {t}'s touch winds {him} higher with nowhere to go.", "{n} begs {t} for mercy, locked up tight and trembling.", "{n} whines {t}'s name, hips jerking against the cage, nowhere for the feeling to go.", "{n} trembles under {t}'s touch, each caress winding {him} tighter inside the cage."],
+    react_cage_4: ["{n} sobs and pleads for the key as {t}'s touch pushes {him} to the edge of madness.", "{n} is a shaking, desperate mess in {his} cage, every touch from {t} pure torture.", "{n} begs {t} for the key, shaking so hard the cage rattles.", "{n} is a sobbing, helpless wreck in {his} cage, {t}'s touch pushing {him} past all reason."],
+    react_belt_1: ["{n} shivers at {t}'s touch, aware of the steel keeping everything out of reach.", "{n} flushes as {t} touches {him}, the belt a firm reminder of the rules.", "{n} sighs at {t}'s touch, the belt turning every tingle into a tease.", "{n} fidgets under {t}'s hands, very aware of the steel in the way."],
+    react_belt_2: ["{n} squirms as {t} touches {him}, the belt making it all tantalizingly out of reach.", "{n} huffs and wriggles under {t}'s hands, frustrated by the belt.", "{n} presses into {t}'s touch, the belt giving {him} nothing but frustration.", "{n} lets out a needy whimper as {t} teases {him}, the belt in the way of everything."],
+    react_belt_3: ["{n} whines, pressing into {t}'s hands, desperate against the unyielding belt.", "{n} shakes as {t} teases {him}, begging with every breath for the belt to come off.", "{n} clutches at {t}, trembling, the belt keeping every bit of relief out of reach.", "{n} whimpers {t}'s name, grinding against the steel, wishing it would just disappear."],
+    react_belt_4: ["{n} pleads with {t}, trembling and wrecked, begging for the belt to come off.", "{n} is shaking and tearful under {t}'s touch, utterly at the mercy of {his} belt.", "{n} sobs and clings to {t}, begging for the key with every shaky breath.", "{n} is frantic under {t}'s hands, the belt turning every touch into sweet torture."],
+    // soft touches react even when calm: headpats, kisses and hugs (tier 0-4)
     react_pat_0: ["{n} smiles and leans into {t}'s hand, content.", "{n} closes {his} eyes and hums happily at the headpats.", "{n} beams, soaking up the attention from {t}."],
     react_pat_1: ["{n} melts a little under {t}'s head pats, cheeks warming.", "{n} leans into {t}'s palm, a soft, flustered sound escaping.", "{n} is pleasantly flushed by the gentle pats, a bit too warm."],
     react_pat_2: ["{n} squirms at {t}'s headpats, so on edge that even this feels like too much.", "{n} lets out a needy sigh and nuzzles into {t}'s hand, wanting far more.", "{n} blushes hard under the pats, clearly craving something else entirely."],
     react_pat_3: ["{n} trembles under {t}'s hand; even a headpat sends a shiver through {him}.", "{n} whimpers into {t}'s palm, so wound up that gentle pats feel torturous.", "{n} leans into {t}'s hand with a desperate little whine, begging to be touched properly."],
     react_pat_4: ["{n} nearly breaks down at {t}'s headpats, shaking, desperate for anything more.", "{n} clings to {t}'s hand, whimpering, so wound up that even this much affection is overwhelming.", "{n} dissolves under the headpats, a pleading, shivering mess."],
-    react_oral_1: ["{n} sighs happily as {t}'s mouth gets to work, warm and relaxed."],
-    react_oral_2: ["{n} squirms and whimpers as {t} teases {him} with {t_his} mouth, hips shifting eagerly.", "{n} gasps, fingers curling, trying not to rush {t}."],
-    react_oral_3: ["{n} shakes as {t}'s mouth works {him}, so sensitive that every flick is torture and bliss.", "{n} whines {t}'s name, thighs trembling, begging {t_him} not to stop."],
-    react_oral_4: ["{n} is shaking apart under {t}'s mouth, begging, nearly sobbing, so close that everything blurs.", "{n} cries out, gripping anything in reach, completely lost to {t}'s attention."],
-    react_pen_1: ["{n} sighs and sinks into the rhythm with {t}, warm and willing."],
-    react_pen_2: ["{n} gasps, moving along with {t}, wanting more with every motion."],
-    react_pen_3: ["{n} cries out, trembling, every movement from {t} pushing {him} higher."],
-    react_pen_4: ["{n} is shaking and breathless, so desperate that {t} has {him} hanging by a thread."],
-    react_spank_1: ["{n} yelps and flushes at {t}'s spanking, not entirely displeased."],
-    react_spank_2: ["{n} squirms under {t}'s hand, wiggling for more despite the sting."],
-    react_spank_3: ["{n} whimpers at each smack from {t}, the sting blurring into a need that makes {him} shake."],
-    react_spank_4: ["{n} is a quivering mess under {t}'s hand, begging for more through tears and gasps."],
-    // headpats from the giver's side ({n} = giver, {t} = receiver)
-    act_headpat: ["{n} pats {t}'s head with a teasing smile, ruffling {t_his} hair.", "{n} gives {t}'s head a few playful pats, looking pleased with {himself}.", "{n} strokes {t}'s hair and pats {t_him} like a good pet.", "{n} cups {t}'s cheek and gives {t_his} head a slow, affectionate pat."],
-    act_headpat_sweet: ["{n} gently pats {t}'s head and smiles.", "{n} strokes {t}'s hair softly, murmuring praise.", "{n} gives {t} a few warm headpats, eyes full of affection."],
-    act_headpat_rough: ["{n} pats {t}'s head firmly and tells {t_him} to be a good pet.", "{n} pats {t}'s head in a way that makes it clear who's in charge.", "{n} ruffles {t}'s hair, a little too firmly, and smirks."]
+    react_kiss_0: ["{n} smiles into {t}'s kiss, warm and content.", "{n} kisses {t} back, soft and unhurried.", "{n} hums happily against {t}'s lips."],
+    react_kiss_1: ["{n} melts into {t}'s kiss, a flush creeping up {his} cheeks.", "{n} sighs against {t}'s lips, a little breathless.", "{n} kisses {t} back with a shy, warm eagerness."],
+    react_kiss_2: ["{n} kisses {t} hungrily, clearly wanting much more than a kiss.", "{n} whimpers into {t}'s mouth, clinging closer.", "{n} presses against {t}, the kiss turning needy and unhurried no more."],
+    react_kiss_3: ["{n} trembles into {t}'s kiss, so wound up that it's almost too much.", "{n} gasps against {t}'s lips, pleading without words.", "{n} kisses {t} desperately, hands shaking, aching for more."],
+    react_kiss_4: ["{n} comes apart in {t}'s kiss, shaking and desperate for more.", "{n} clings to {t}, sobbing a needy breath between kisses.", "{n} melts completely against {t}, a pleading, trembling mess."],
+    react_hug_0: ["{n} sinks into {t}'s hug with a happy sigh.", "{n} hugs {t} back, content and warm.", "{n} nuzzles into {t}'s shoulder, smiling."],
+    react_hug_1: ["{n} melts into {t}'s arms, cheeks warming.", "{n} holds on to {t} a little longer than usual, flushed.", "{n} leans into the hug, breath catching softly."],
+    react_hug_2: ["{n} presses close to {t}, squirming, wanting a lot more than a hug.", "{n} clings to {t}, a restless sigh escaping.", "{n} burrows into {t}'s arms, flushed and fidgety."],
+    react_hug_3: ["{n} trembles in {t}'s arms, so wound up that even a hug feels like too much.", "{n} whimpers against {t}'s shoulder, holding on tight.", "{n} shakes in the hug, begging quietly to be touched properly."],
+    react_hug_4: ["{n} nearly collapses into {t}'s arms, shaking and desperate.", "{n} clings to {t}, sobbing a needy breath into {t_his} shoulder.", "{n} dissolves into the hug, a trembling, pleading mess."],
+    // sex acts: react_[oral|pen|spank]_[tier 1-4]
+    react_oral_1: ["{n} sighs happily as {t}'s mouth gets to work, warm and relaxed.", "{n} lets out a soft breath as {t} focuses on {him}, relaxed and warm.", "{n} settles back with a pleased hum under {t}'s attention."],
+    react_oral_2: ["{n} squirms and whimpers as {t} teases {him} with {t_his} mouth, hips shifting eagerly.", "{n} gasps, fingers curling, trying not to rush {t}.", "{n} lets out a needy moan, hips rolling toward {t}'s mouth."],
+    react_oral_3: ["{n} shakes as {t}'s mouth works {him}, so sensitive that every flick is torture and bliss.", "{n} whines {t}'s name, thighs trembling, begging {t_him} not to stop.", "{n} grips the nearest thing and cries out, so close it hurts."],
+    react_oral_4: ["{n} is shaking apart under {t}'s mouth, begging, nearly sobbing, so close that everything blurs.", "{n} cries out, gripping anything in reach, completely lost to {t}'s attention.", "{n} babbles pleas to {t}, wound so tight that one more touch could end it."],
+    react_pen_1: ["{n} sighs and sinks into the rhythm with {t}, warm and willing.", "{n} lets out a low, content breath as {t} sets the pace.", "{n} moves along with {t}, flushed and relaxed."],
+    react_pen_2: ["{n} gasps, moving along with {t}, wanting more with every motion.", "{n} shifts eagerly with {t}, breath coming a little faster.", "{n} clings to {t}, a needy whimper escaping with every move."],
+    react_pen_3: ["{n} cries out, trembling, every movement from {t} pushing {him} higher.", "{n} whines breathlessly, gripping {t} as the pace builds.", "{n} shakes with every motion, so sensitive it's almost too much."],
+    react_pen_4: ["{n} is shaking and breathless, so desperate that {t} has {him} hanging by a thread.", "{n} gasps and trembles, barely holding onto {himself} as {t} pushes {him} right to the edge.", "{n} sobs {t}'s name, wound up so tight that {his} whole body is begging."],
+    react_spank_1: ["{n} yelps and flushes at {t}'s spanking, not entirely displeased.", "{n} squirms a little at the sting from {t}, cheeks warming.", "{n} bites {his} lip at the smack, a flush spreading."],
+    react_spank_2: ["{n} squirms under {t}'s hand, wiggling for more despite the sting.", "{n} gasps softly, shifting {his} hips right back into {t}'s hand.", "{n} whines at the smack, eager and flushed."],
+    react_spank_3: ["{n} whimpers at each smack from {t}, the sting blurring into a need that makes {him} shake.", "{n} shivers and whines, caught between the sting and how badly {his} body wants more.", "{n} cries out at each smack, tears pricking, trembling for more."],
+    react_spank_4: ["{n} is a quivering mess under {t}'s hand, begging for more through tears and gasps.", "{n} sobs and shivers with every strike from {t}, completely overwhelmed.", "{n} is wrecked by the spanking, pleading and shaking, needing so much more."]
   };
-  var ready = false;
-  function ensureLines() {
-    if (ready) return;
-    ready = true;
-    for (const [k, v] of Object.entries(D_LINES)) LINES[k] = (LINES[k] || []).concat(v);
-  }
+  for (const [k, v] of Object.entries(D_LINES)) more(k, v);
   function dstate() {
     let D = ST.desire;
-    if (!D || typeof D !== "object") D = ST.desire = {};
+    if (!D || typeof D !== "object" || Array.isArray(D)) D = ST.desire = {};
     if (!Array.isArray(D.climaxes)) D.climaxes = [];
     if (!Number.isFinite(Number(D.chasteSince))) D.chasteSince = 0;
     return D;
@@ -664,7 +666,7 @@
     const hSince = ST.lastClimax ? Math.max(0, (t - ST.lastClimax) / HOUR) : 0;
     const hLocked = cg.any && D.chasteSince ? Math.max(0, (t - D.chasteSince) / HOUR) : 0;
     const recent = D.climaxes.filter((x) => t - x < HOUR).length;
-    const score = clamp(prog * 0.85 + Math.min(25, hSince * 2) + Math.min(70, hLocked * 2) - recent * 8, 0, 100);
+    const score = clamp(prog * 0.55 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) - recent * 8, 0, 100);
     const tier = score < 18 ? 0 : score < 38 ? 1 : score < 58 ? 2 : score < 78 ? 3 : 4;
     const pe = hasPenis(C), va = hasVagina(C);
     const ctx = cg.cage ? "cage" : cg.belt ? "belt" : pe && va ? pick(["cock", "pussy"]) : pe ? "cock" : "pussy";
@@ -675,13 +677,13 @@
   var seen = null;
   var nextWant = now() + 4 * MIN;
   function desireTick() {
-    ensureLines();
-    if (!S.on || S.desireLines === false || !P()) return;
+    if (!S.on || !P()) return;
     const D = dstate(), t = now(), cg = chastity(P());
     if (cg.any) {
       if (!D.chasteSince) D.chasteSince = t;
     } else D.chasteSince = 0;
-    const oc = Number(ST.stats.orgasms) || 0;
+    if (S.desireLines === false) return;
+    const oc = Number(ST.stats && ST.stats.orgasms) || 0;
     if (seen === null || oc < seen) seen = oc;
     if (oc > seen) {
       for (let i = 0; i < Math.min(5, oc - seen); i++) D.climaxes.push(t);
@@ -689,7 +691,11 @@
       D.climaxes = D.climaxes.filter((x) => t - x < 6 * HOUR).slice(-12);
       const n = Math.min(4, D.climaxes.filter((x) => t - x < HOUR).length);
       if (n >= 2) setTimeout(() => {
-        if (LINES["after_" + n]) say(line("after_" + n, me()), { ambient: true });
+        try {
+          if (LINES["after_" + n]) say(line("after_" + n, me()), { ambient: true });
+        } catch (e) {
+          oops("desire", e);
+        }
       }, rnd(5, 8) * 1e3);
       return;
     }
@@ -704,20 +710,28 @@
     const k = keys.length ? pick(keys) : "";
     if (k && LINES[k]) say(line(k, me()), { ambient: true });
   }
-  var ACT_POOL = { headpat: "pat", eat: "oral", suck: "oral", rim: "oral", spank: "spank", pen: "pen" };
+  var ACT_POOL = { headpat: "pat", kiss: "kiss", hug: "hug", eat: "oral", suck: "oral", rim: "oral", spank: "spank", pen: "pen" };
+  var SOFT = /* @__PURE__ */ new Set(["pat", "kiss", "hug"]);
   var reactAt = {};
   function desireTouch(giver, id) {
     if (!S.on || S.desireLines === false || S.desireTouch === false) return;
-    ensureLines();
     const d = desire(), pool = ACT_POOL[id] || "";
-    if (d.tier === 0 && pool !== "pat") return;
+    if (d.tier === 0 && !SOFT.has(pool)) return;
     if (Math.random() > [0.3, 0.35, 0.55, 0.75, 0.9][d.tier]) return;
     if (now() < (reactAt[giver] || 0)) return;
     reactAt[giver] = now() + rnd(20, 40) * 1e3;
     const keys = [];
     if (pool && LINES["react_" + pool + "_" + d.tier]) keys.push("react_" + pool + "_" + d.tier);
     if (d.tier >= 1) keys.push(LINES["react_" + d.ctx + "_" + d.tier] ? "react_" + d.ctx + "_" + d.tier : "react_" + d.tier);
-    if (keys.length) say(line(pick(keys), me(), { t: giver }), { ambient: true });
+    if (!keys.length) return;
+    const k = pick(keys);
+    setTimeout(() => {
+      try {
+        say(line(k, me(), { t: giver }));
+      } catch (e) {
+        oops("desire", e);
+      }
+    }, rnd(1500, 3500));
   }
 
   // src/parts/16-moods-actions.js
@@ -753,7 +767,9 @@
     { id: "bellyrub", grp: /^ItemPelvis$/, name: /^(?:Rub|Caress|Massage|Pet|Kiss|Lick|RubItem)/, key: "act_belly_rub", narr: "receiver", belly: "rub", fx: { arousal: 1 }, label: "belly rubs" },
     { id: "poke", grp: /^ItemPelvis$/, name: /^(?:Poke|Pinch|Tickle|Slap|Squeeze|Press|Push|TickleItem)/, key: "act_belly_poke", narr: "receiver", belly: "poke", label: "belly pokes" },
     { id: "care", grp: /^Item(?:Head|Hood|Ears|Neck|Mouth|Cheeks|Torso|Arms|Hands|Nose)$/, name: /^(?:Pet|Caress|Cuddle|Hug|Kiss|PoliteKiss|Nuzzle|RestHead|Stroke|Brush|Comfort|LegHug|Massage|Hold)/, key: "aftercare", care: true, cd: 30, label: "aftercare" },
-    { id: "headpat", grp: /^Item(?:Head|Hood|Ears)$/, name: /^(?:Pet|Pat|Stroke|Caress|Brush)/, key: "act_headpat", fx: { arousal: 1 }, label: "headpats", cd: 25 }
+    { id: "headpat", grp: /^Item(?:Head|Hood|Ears)$/, name: /^(?:Pet|Pat|Stroke|Caress|Brush)/, key: "act_headpat", fx: { arousal: 1 }, label: "headpats", cd: 25, soft: true },
+    { id: "kiss", grp: /^Item(?:Mouth|Cheeks|Neck|Head|Nose)$/, name: /^(?:Kiss|PoliteKiss)/, key: "act_kiss", fx: { arousal: 1 }, label: "kisses", cd: 25, soft: true },
+    { id: "hug", grp: /^Item(?:Arms|Torso|Hands)$/, name: /^(?:Hug|Cuddle|LegHug|Hold)/, key: "act_hug", fx: { arousal: 1 }, label: "hugs", cd: 25, soft: true }
   ];
   var ZONE_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemPenis: "cock", ItemGlans: "cock" };
   function actionOf(f, R2) {
@@ -772,7 +788,7 @@
     let A = actionOf(f, R2);
     if (!A) return "";
     if (A.care && !careMatters(receiver)) {
-      A = ACTIONS.find((x) => x.id === "headpat" && x.grp.test(f.grp) && x.name.test(f.name));
+      A = ACTIONS.find((x) => x.soft && x.grp.test(f.grp) && x.name.test(f.name));
       if (!A) return "";
     }
     const other = iGive ? receiver : giver, hole = ZONE_HOLE[f.grp] || "", mood = moodWith(other);
@@ -789,7 +805,7 @@
       lastTouch.set(giver, { id: A.id, at: now() });
       if (!A.care) {
         partnerHit(giver, A.label, { act: A.id });
-        sceneTouch(giver, "got " + A.id);
+        if (!A.soft) sceneTouch(giver, "got " + A.id);
       }
       desireTouch(giver, A.id);
       note += " (effects applied)";
@@ -799,7 +815,7 @@
         partnerHit(receiver, "you gave aftercare", { act: "care" });
       } else {
         partnerHit(receiver, "you gave " + A.label, { act: A.id });
-        sceneTouch(receiver, "gave " + A.id);
+        if (!A.soft) sceneTouch(receiver, "gave " + A.id);
       }
       addArousal(1);
     }
@@ -869,6 +885,9 @@
     act_breasts_rough: ["{n} squeezes {t}'s breasts hard, fingers digging in.", "{n} slaps {t}'s breasts, watching them bounce."],
     act_belly_rub: ["{n} rubs slow circles on {t}'s belly.", "{n} strokes {t}'s tummy with a warm hand.", "{n} runs {his} hand over {t}'s belly.", "{n} massages {t}'s belly gently."],
     act_belly_poke: ["{n} pokes {t}'s belly.", "{n} jabs a playful finger into {t}'s tummy.", "{n} pokes {t}'s belly and grins.", "{n} prods {t}'s soft middle."],
+    act_headpat: ["{n} pats {t}'s head.", "{n} ruffles {t}'s hair and smiles.", "{n} gives {t} a gentle headpat.", "{n} strokes {t}'s hair, soft and slow."],
+    act_kiss: ["{n} kisses {t} softly.", "{n} leans in and kisses {t}, unhurried.", "{n} presses a warm kiss to {t}.", "{n} gives {t} a lingering kiss."],
+    act_hug: ["{n} hugs {t} tight.", "{n} pulls {t} into a warm hug.", "{n} wraps {his} arms around {t} and squeezes.", "{n} cuddles up to {t} in a long hug."],
     aftercare: ["{n} wraps {t} up in {his} arms and holds {t_him} close.", "{n} strokes {t}'s hair and murmurs that {t} did so well.", "{n} cuddles {t}, rubbing {t_his} back until {t} relaxes.", "{n} kisses {t}'s forehead and holds {t_him}, warm and safe."],
     aftercare_sweet: ["{n} tucks {t} against {his} chest, peppering {t_him} with soft kisses.", "{n} wraps {t} in a blanket and holds {t_him}, whispering how proud {he} is.", "{n} brushes {t}'s hair back and cuddles {t_him} until {t_his} breathing slows."],
     aftercare_rough: ["{n} pulls {t} close, softer now, and rubs the sore spots {he} left.", "{n} holds {t} tight after all that, letting {t_him} come down slowly.", "{n} checks on {t}, gentle hands where the rough ones were."],
@@ -1982,7 +2001,7 @@
     if (Array.isArray(p.deny)) S.remoteDeny = ints(p.deny);
     if (Array.isArray(p.toyOff)) S.remoteToyOff = p.toyOff.map((x) => String(x).slice(0, 40)).slice(0, 12);
     save();
-    helloSoon();
+    helloSoon(true);
   }
   var rcSummary = () => ({ a: (S.remoteActs || []).filter((x) => RC_ACTS.includes(x)), who: S.remoteWho, lock: lockOf() ? hardOn(lockOf()) ? "hardcore" : lockOf().mode : null, paused: now() < R().pauseUntil });
   function cleanRc(o) {
@@ -2157,6 +2176,22 @@
       case "rcPreset":
         if (r.holds[mn] && RC_PRESETS[d.id]) send("rcSet", { patch: { acts: RC_PRESETS[d.id][1] } }, mn);
         break;
+      case "rcWho":
+        if (r.holds[mn] && RC_WHO.some(([v]) => v === d.v)) {
+          send("rcSet", { patch: { who: d.v } }, mn);
+          const pr = peers.get(mn);
+          if (pr && pr.rc) pr.rc.who = d.v;
+        }
+        break;
+      case "rcClimax": {
+        const pr = peers.get(mn), cur = pr && pr.rc ? pr.rc.a : [];
+        if (r.holds[mn]) {
+          const acts = cur.includes("climax") ? cur.filter((x) => x !== "climax") : cur.concat(["climax"]);
+          send("rcSet", { patch: { acts } }, mn);
+          if (pr && pr.rc) pr.rc.a = acts;
+        }
+        break;
+      }
       case "rcResetOk":
         if (r.holds[mn]) {
           send("rcResetOk", { hours: 24 }, mn);
@@ -2217,7 +2252,7 @@
       out.push(`<div class="rc-s"><b>${esc(nameOf(mn))}</b>${rc && rc.lock ? `<span class="rc-t">locked (${rc.lock})</span>` : ""}${rc && rc.paused ? `<span class="rc-t">paused</span>` : ""}
       ${toys.length ? toys.map((t) => `<div><small>${esc(t.label)}</small>${(t.acts || []).filter((a) => !rc || rc.a.includes(a)).map((a) => btn(RC_NAME[a] || a, `data-do="rcUse" data-mn="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}"`)).join("") || "<small>Nothing allowed right now.</small>"}</div>`).join("") : "<small>No crafted toys.</small>"}
       <div>${btn("Ask for access", `data-do="rcAsk" data-mn="${mn}"`)}${hold ? "" : btn("Ask to lock (normal)", `data-do="rcLockReq" data-mn="${mn}" data-mode="normal"`) + btn("Ask to lock (hardcore)", `data-do="rcLockReq" data-mn="${mn}" data-mode="hardcore"`)}</div>
-      ${hold ? `<small>You control their settings (${hold.mode}${hold.mode === "hardcore" && now() < hold.activeAt ? ", starts in " + days(hold.activeAt - now()) : ""}).</small><div>${Object.entries(RC_PRESETS).map(([id, [l]]) => btn(l, `data-do="rcPreset" data-mn="${mn}" data-id="${id}"`)).join("")}${btn("Allow reset for 24 h", `data-do="rcResetOk" data-mn="${mn}"`)}${btn("Release", `data-do="rcRelease" data-mn="${mn}"`, "red")}</div>` : ""}</div>`);
+      ${hold ? `<small>You control their settings (${hold.mode}${hold.mode === "hardcore" && now() < hold.activeAt ? ", starts in " + days(hold.activeAt - now()) : ""}).</small><div>${Object.entries(RC_PRESETS).map(([id, [l]]) => btn(l, `data-do="rcPreset" data-mn="${mn}" data-id="${id}"`)).join("")}</div><small>Who can work their toys: ${esc((RC_WHO.find(([v]) => v === (rc ? rc.who : "")) || [0, "?"])[1])}</small><div>${RC_WHO.map(([v, l]) => btn(l, `data-do="rcWho" data-mn="${mn}" data-v="${v}"`, rc && rc.who === v ? "dim" : "")).join("")}${btn(rc && rc.a.includes("climax") ? "Forced orgasm: on" : "Forced orgasm: off", `data-do="rcClimax" data-mn="${mn}"`)}</div><div>${btn("Allow reset for 24 h", `data-do="rcResetOk" data-mn="${mn}"`)}${btn("Release", `data-do="rcRelease" data-mn="${mn}"`, "red")}</div>` : ""}</div>`);
     }
     return `<div class="rc-h"><span>Remote control</span><button data-do="rcClose" aria-label="Close">Close</button></div><div class="rc-b">${out.join("")}</div>`;
   }

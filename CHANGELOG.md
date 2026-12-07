@@ -2,6 +2,12 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.11.1 — 2026-12-07
+
+- **Remote window, controller side:** while you hold someone's lock you can now also set **who may work their toys** (Nobody, Owner and lovers, Whitelist, Friends, Everyone) and switch **forced orgasm** on or off, next to the presets. The wearer gets the change straight away and the window updates at once.
+- **Headpats, kisses and hugs** now get their own lines (`act_headpat`, `act_kiss`, `act_hug`) when there's no scene to give aftercare for. They no longer start a scene, which had made the next kiss count as aftercare. This was the cause of three failing checks in `tests/desire.mjs`.
+- `tests/remote.mjs` covers the new buttons.
+
 ## 0.11.0 — 2026-12-07
 
 Remote control, and some fixes.

@@ -63,7 +63,7 @@ function applyPatch(p) {
   if (Array.isArray(p.allow)) S.remoteAllow = ints(p.allow);
   if (Array.isArray(p.deny)) S.remoteDeny = ints(p.deny);
   if (Array.isArray(p.toyOff)) S.remoteToyOff = p.toyOff.map((x) => String(x).slice(0, 40)).slice(0, 12);
-  save(); helloSoon();
+  save(); helloSoon(true);
 }
 const rcSummary = () => ({ a: (S.remoteActs || []).filter((x) => RC_ACTS.includes(x)), who: S.remoteWho, lock: lockOf() ? (hardOn(lockOf()) ? "hardcore" : lockOf().mode) : null, paused: now() < R().pauseUntil });
 function cleanRc(o) {
@@ -118,6 +118,8 @@ function rcDo(d) {
     case "rcAsk": send("rcAsk", {}, mn); local("Asked " + nameOf(mn) + " for access to their toys."); break;
     case "rcLockReq": send("rcLockReq", { mode: d.mode === "hardcore" ? "hardcore" : "normal" }, mn); local("Asked " + nameOf(mn) + " to lock their remote settings (" + (d.mode === "hardcore" ? "hardcore" : "normal") + ")."); break;
     case "rcPreset": if (r.holds[mn] && RC_PRESETS[d.id]) send("rcSet", { patch: { acts: RC_PRESETS[d.id][1] } }, mn); break;
+    case "rcWho": if (r.holds[mn] && RC_WHO.some(([v]) => v === d.v)) { send("rcSet", { patch: { who: d.v } }, mn); const pr = peers.get(mn); if (pr && pr.rc) pr.rc.who = d.v; } break;
+    case "rcClimax": { const pr = peers.get(mn), cur = pr && pr.rc ? pr.rc.a : []; if (r.holds[mn]) { const acts = cur.includes("climax") ? cur.filter((x) => x !== "climax") : cur.concat(["climax"]); send("rcSet", { patch: { acts } }, mn); if (pr && pr.rc) pr.rc.a = acts; } break; }
     case "rcResetOk": if (r.holds[mn]) { send("rcResetOk", { hours: 24 }, mn); local("Told " + nameOf(mn) + " they may reset for 24 hours."); } break;
     case "rcRelease": if (r.holds[mn]) { send("rcRelease", {}, mn); delete r.holds[mn]; save(); } break;
     case "rcUse": send("toy", { key: d.key, act: d.act }, mn); break;
@@ -168,7 +170,7 @@ function remoteHtml() {
     out.push(`<div class="rc-s"><b>${esc(nameOf(mn))}</b>${rc && rc.lock ? `<span class="rc-t">locked (${rc.lock})</span>` : ""}${rc && rc.paused ? `<span class="rc-t">paused</span>` : ""}
       ${toys.length ? toys.map((t) => `<div><small>${esc(t.label)}</small>${(t.acts || []).filter((a) => !rc || rc.a.includes(a)).map((a) => btn(RC_NAME[a] || a, `data-do="rcUse" data-mn="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}"`)).join("") || "<small>Nothing allowed right now.</small>"}</div>`).join("") : "<small>No crafted toys.</small>"}
       <div>${btn("Ask for access", `data-do="rcAsk" data-mn="${mn}"`)}${hold ? "" : btn("Ask to lock (normal)", `data-do="rcLockReq" data-mn="${mn}" data-mode="normal"`) + btn("Ask to lock (hardcore)", `data-do="rcLockReq" data-mn="${mn}" data-mode="hardcore"`)}</div>
-      ${hold ? `<small>You control their settings (${hold.mode}${hold.mode === "hardcore" && now() < hold.activeAt ? ", starts in " + days(hold.activeAt - now()) : ""}).</small><div>${Object.entries(RC_PRESETS).map(([id, [l]]) => btn(l, `data-do="rcPreset" data-mn="${mn}" data-id="${id}"`)).join("")}${btn("Allow reset for 24 h", `data-do="rcResetOk" data-mn="${mn}"`)}${btn("Release", `data-do="rcRelease" data-mn="${mn}"`, "red")}</div>` : ""}</div>`);
+      ${hold ? `<small>You control their settings (${hold.mode}${hold.mode === "hardcore" && now() < hold.activeAt ? ", starts in " + days(hold.activeAt - now()) : ""}).</small><div>${Object.entries(RC_PRESETS).map(([id, [l]]) => btn(l, `data-do="rcPreset" data-mn="${mn}" data-id="${id}"`)).join("")}</div><small>Who can work their toys: ${esc((RC_WHO.find(([v]) => v === (rc ? rc.who : "")) || [0, "?"])[1])}</small><div>${RC_WHO.map(([v, l]) => btn(l, `data-do="rcWho" data-mn="${mn}" data-v="${v}"`, rc && rc.who === v ? "dim" : "")).join("")}${btn(rc && rc.a.includes("climax") ? "Forced orgasm: on" : "Forced orgasm: off", `data-do="rcClimax" data-mn="${mn}"`)}</div><div>${btn("Allow reset for 24 h", `data-do="rcResetOk" data-mn="${mn}"`)}${btn("Release", `data-do="rcRelease" data-mn="${mn}"`, "red")}</div>` : ""}</div>`);
   }
   return `<div class="rc-h"><span>Remote control</span><button data-do="rcClose" aria-label="Close">Close</button></div><div class="rc-b">${out.join("")}</div>`;
 }

@@ -76,6 +76,17 @@ try {
   await bob(() => wait(200));
   const afterPreset = await zoe(() => { document.querySelector('#pm-nav button[data-tab="remote"]').click(); return document.querySelector("#pm-body").innerText; });
   check(/Vibrate \(off\)/.test(afterPreset) && /Inflate \(off\)/.test(afterPreset), "Bob's \"Look only\" preset switched Zoe's actions off", afterPreset.slice(0, 300));
+  // Bob also sets who may use her toys and switches forced orgasm on
+  await bob(() => { document.querySelector('#pm-remote [data-do="rcWho"][data-v="owner"]').click(); });
+  await bob(() => wait(150));
+  await bob(() => { document.querySelector('#pm-remote [data-do="rcClimax"]').click(); });
+  await bob(() => wait(200));
+  const afterWho = await zoe(() => { document.querySelector('#pm-nav button[data-tab="remote"]').click(); const t = document.querySelector("#pm-body").innerText; return { who: (document.querySelector('[data-k="remoteWho"]:checked') || {}).value, climax: /Forced orgasm(?! \(off\))/.test(t), t: t.slice(0, 300) }; });
+  check(afterWho.who === "owner" && afterWho.climax, "Bob's \"who\" and \"forced orgasm\" buttons change Zoe's settings while he holds the lock", afterWho);
+  await bob(() => { document.querySelector('#pm-remote [data-do="rcWho"][data-v="friends"]').click(); });
+  await bob(() => wait(150));
+  await bob(() => { document.querySelector('#pm-remote [data-do="rcClimax"]').click(); });
+  await bob(() => wait(200));
   await zoe(() => { document.querySelector('[data-do="rcTakeBack"]').click(); });
   await bob(() => wait(200));
   check(/took control of their remote settings back/.test(txt(await bob(() => roomText()))), "in normal mode Zoe takes control back whenever she likes");
