@@ -5,11 +5,12 @@ import { local, send } from "./03-talking.js";
 import { myToys, toyActs } from "./06-toys.js";
 import { helloSoon, peers } from "./09-room.js";
 import { esc, refreshPage } from "./14-page.js";
+import { closePhone, drawPhone, openPhone } from "./23-phone.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  REMOTE CONTROL (0.11.0): other players work your crafted toys, only as far as YOU allow.
 //   · what you allow: who, which actions, which toys, a rate limit, people you always allow or never allow, timed grants
-//   · asking: someone asks, you answer from the Remote window (30 min / 2 h / until you take it back / no)
+//   · asking: someone asks, you answer from the Remote app on the phone (30 min / 2 h / until you take it back / no)
 //   · locks: an owner, lover or whitelisted person can ask to lock these settings. You have to accept.
 //       Normal: you can take control back whenever you like.   Hardcore: after a 7-day wait you can't, unless they let you.
 //   · the safeword always works: it pauses all remote control for an hour. Nothing here can stop that.
@@ -78,14 +79,14 @@ function remoteMsg(m, from) {
     case "rcAsk":   // someone asks to work my toys
       if (!S.on || !S.allowToys || S.blacklist.includes(from) || (S.remoteDeny || []).includes(from)) break;
       r.asks[from] = { at: now(), name }; save();
-      local(name + " asks to work your toys. Answer in the Remote window: /pm remote"); break;
+      local(name + " asks to work your toys. Answer in the Remote app on your phone (the round phone button, or /pm remote)."); break;
     case "rcAnswer": local(name + (m.ok ? " lets you work their toys" + (m.mins ? " for " + days(m.mins * MIN) : "") + "." : " said no.")); break;
     case "rcLockReq": {   // someone asks to lock my remote settings
       const mode = m.mode === "hardcore" ? "hardcore" : "normal";
       if (!S.on || !allowed(from, S.remoteLockFrom || "owner") || S.blacklist.includes(from)) { send("rcLockAck", { ok: false, why: "your settings don't allow it" }, from); break; }
       if (r.lock && r.lock.by !== from) { send("rcLockAck", { ok: false, why: "already locked by someone else" }, from); break; }
       r.pending = { by: from, name, mode, at: now() }; save();
-      local(name + " asks to lock your remote settings (" + mode + "). Accept or decline in the Remote window: /pm remote"); break;
+      local(name + " asks to lock your remote settings (" + mode + "). Accept or decline in the Remote app on your phone (the round phone button, or /pm remote)."); break;
     }
     case "rcLockAck":
       if (m.ok) { r.holds[from] = { name, mode: m.mode === "hardcore" ? "hardcore" : "normal", at: now(), activeAt: Number(m.activeAt) || now() }; save(); local(name + " accepted. You now control their remote settings (" + r.holds[from].mode + ")."); }
@@ -141,21 +142,10 @@ function remoteActsHtml() {
 }
 const remotePageExtras = () => remoteStatusHtml() + remoteActsHtml();
 
-// ── the mini window: /pm remote ──
-let rbox = null;
-const RCSS = `#pm-remote{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--gold:#e8c86a;--red:#b44a5f;
- position:fixed;right:16px;bottom:16px;width:min(340px,92vw);max-height:min(640px,86vh);z-index:2147483001;background:var(--bg);color:var(--ink);border:1px dashed #5a2f3b;border-radius:18px;box-shadow:0 12px 40px #000c;display:flex;flex-direction:column;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif}
-#pm-remote *{box-sizing:border-box}
-#pm-remote .rc-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px;font:700 17px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff}
-#pm-remote .rc-b{padding:4px 14px 14px;overflow:auto;display:flex;flex-direction:column;gap:10px}
-#pm-remote .rc-s{border-top:1px solid var(--line);padding-top:10px}
-#pm-remote .rc-s h4{margin:0 0 6px;font-size:14px;color:#fff}
-#pm-remote small{display:block;color:var(--dim)}
-#pm-remote .rc-t{margin-left:6px;color:var(--gold);font-size:12px}
-#pm-remote button{font:600 13px 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);background:#2e1520;border:1px solid var(--line);border-radius:999px;padding:5px 11px;margin:3px 4px 0 0;cursor:pointer}
-#pm-remote button:hover{border-color:var(--pink)}#pm-remote button:disabled,#pm-remote button.dim{opacity:.5}
-#pm-remote button.red{color:#ffc2c2;border-color:var(--red)}`;
-function remoteHtml() {
+// ── the Remote app (it lives inside the phone, 23-phone.js): /pm remote opens it ──
+const rcBadge = () => { const r = R(); return Object.keys(r.asks).length + (r.pending ? 1 : 0); };   // waiting asks, for the red dot
+function remoteLine() { const r = R(); return now() < r.pauseUntil ? "Paused" : (RC_WHO.find(([v]) => v === S.remoteWho) || [0, "?"])[1]; }
+function remoteBody() {
   const r = R(), L = lockOf(), out = [], btn = (label, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label)}</button>`;
   for (const [mn, a] of Object.entries(r.asks)) out.push(`<div class="rc-s"><b>${esc(a.name)}</b> asks to work your toys.<div>${btn("30 min", `data-do="rcAllow" data-mn="${mn}" data-min="30"`)}${btn("2 hours", `data-do="rcAllow" data-mn="${mn}" data-min="120"`)}${btn("Until I take it back", `data-do="rcAllow" data-mn="${mn}" data-min="0"`)}${btn("No", `data-do="rcDeny" data-mn="${mn}"`, "red")}</div></div>`);
   if (r.pending) out.push(`<div class="rc-s"><b>${esc(r.pending.name)}</b> asks to lock your remote settings (${r.pending.mode}).<small>${r.pending.mode === "hardcore" ? "Hardcore starts after 7 days. After that you can't take control back unless they let you. The safeword always pauses everything." : "You can take control back any time."}</small><div>${btn("Accept", 'data-do="rcAccept"')}${btn("Decline", 'data-do="rcDecline"', "red")}</div></div>`);
@@ -172,19 +162,12 @@ function remoteHtml() {
       <div>${btn("Ask for access", `data-do="rcAsk" data-mn="${mn}"`)}${hold ? "" : btn("Ask to lock (normal)", `data-do="rcLockReq" data-mn="${mn}" data-mode="normal"`) + btn("Ask to lock (hardcore)", `data-do="rcLockReq" data-mn="${mn}" data-mode="hardcore"`)}</div>
       ${hold ? `<small>You control their settings (${hold.mode}${hold.mode === "hardcore" && now() < hold.activeAt ? ", starts in " + days(hold.activeAt - now()) : ""}).</small><div>${Object.entries(RC_PRESETS).map(([id, [l]]) => btn(l, `data-do="rcPreset" data-mn="${mn}" data-id="${id}"`)).join("")}</div><small>Who can work their toys: ${esc((RC_WHO.find(([v]) => v === (rc ? rc.who : "")) || [0, "?"])[1])}</small><div>${RC_WHO.map(([v, l]) => btn(l, `data-do="rcWho" data-mn="${mn}" data-v="${v}"`, rc && rc.who === v ? "dim" : "")).join("")}${btn(rc && rc.a.includes("climax") ? "Forced orgasm: on" : "Forced orgasm: off", `data-do="rcClimax" data-mn="${mn}"`)}</div><div>${btn("Allow reset for 24 h", `data-do="rcResetOk" data-mn="${mn}"`)}${btn("Release", `data-do="rcRelease" data-mn="${mn}"`, "red")}</div>` : ""}</div>`);
   }
-  return `<div class="rc-h"><span>Remote control</span><button data-do="rcClose" aria-label="Close">Close</button></div><div class="rc-b">${out.join("")}</div>`;
+  return out.join("");
 }
-function drawRemote() { if (rbox) rbox.innerHTML = remoteHtml(); }
-function openRemote() {
-  if (rbox) { drawRemote(); return; }
-  if (!document.getElementById("pm-remote-style")) { const s = document.createElement("style"); s.id = "pm-remote-style"; s.textContent = RCSS; document.head.appendChild(s); }
-  rbox = document.createElement("div"); rbox.id = "pm-remote";
-  rbox.addEventListener("click", (e) => { const el = e.target.closest("button"); if (!el || !el.dataset.do) return; if (el.dataset.do === "rcClose") { closeRemote(); return; } rcDo(el.dataset); });
-  rbox.addEventListener("keydown", (e) => e.stopPropagation());
-  document.body.appendChild(rbox); drawRemote();
-}
-function closeRemote() { if (rbox) { rbox.remove(); rbox = null; } }
+const drawRemote = () => drawPhone();
+const openRemote = () => openPhone("remote");
+const closeRemote = () => closePhone();
 // the safeword calls this: remote control stops for an hour, whatever the lock says
 function remotePause() { const r = R(); r.pauseUntil = now() + HOUR; r.grants = {}; r.asks = {}; save(); helloSoon(); drawRemote(); }
 
-export { RC_ACTS, RC_NAME, RC_WHO, RC_WHY, RC_PRESETS, remoteLocked, canTakeBack, lockText, remoteCan, applyPatch, rcSummary, cleanRc, remoteMsg, rcDo, remoteStatusHtml, remoteActsHtml, remotePageExtras, openRemote, closeRemote, drawRemote, remotePause };
+export { RC_ACTS, RC_NAME, RC_WHO, RC_WHY, RC_PRESETS, remoteLocked, canTakeBack, lockText, remoteCan, applyPatch, rcSummary, cleanRc, remoteMsg, rcDo, remoteStatusHtml, remoteActsHtml, remotePageExtras, rcBadge, remoteLine, remoteBody, openRemote, closeRemote, drawRemote, remotePause };

@@ -13,6 +13,7 @@ import { resetCard, statsHtml } from "./15-stats-page.js";
 import { MOODS, MOOD_NAME, moodWith, setMood } from "./16-moods-actions.js";
 import { finishPick } from "./17-sore-balls-finish.js";
 import { RC_WHO, openRemote, rcDo, remoteLocked, remotePageExtras } from "./22-remote.js";
+import { openPhone } from "./23-phone.js";
 import { achHtml, consentOpts, overviewHtml } from "./20-overview.js";
 import { partnerButton, partnersHtml } from "./19-partners-page.js";
 
@@ -181,6 +182,7 @@ const TABS = NAV.flatMap(([, items]) => items);
 const ROWS = {
   consent: [
     ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
+    ["phoneBtn", "Phone button", "A small round phone button on the game screen. Tap it for the Remote app and Settings. Drag it wherever it suits you.", "bool"],
     ["consentMode", "Who can use me", "Who may cum in/on you, breed you, milk you and work your toys.", "sel", [["everyone", "Everyone (not blacklisted)"], ["friends", "Friends, whitelist, owner, lovers"], ["whitelist", "Whitelist, owner, lovers"], ["owner", "Owner and lovers only"]]],
     ["allowInside", "Cum inside me", "Off: loads land on you instead.", "bool"],
     ["allowOn", "Cum on me", "Off (with inside off): nothing changes on your body.", "bool"],
@@ -277,7 +279,7 @@ ROWS.body = [
 ];
 ROWS.remote = [
   ["allowToys", "Others can work my toys", "The master switch. Off: nobody can use your crafted toys remotely.", "bool"],
-  ["remoteWho", "Who can work them", "Everyone else has to ask first, and you answer in the Remote window (/pm remote).", "sel", RC_WHO],
+  ["remoteWho", "Who can work them", "Everyone else has to ask first, and you answer in the Remote app on your phone (the round phone button, or /pm remote).", "sel", RC_WHO],
   ["remoteCrafter", "A toy's crafter can use it", "Whoever crafted a toy can always work it, unless you block them or turn this off.", "bool"],
   ["remoteMax", "Most commands per person per minute", "Stops anyone flooding you.", "num", [1, 60]],
   ["remoteLockFrom", "Who may ask to lock these settings", "They still need your OK every time, and a lock can't stop the safeword.", "sel", [["owner", "Owner and lovers"], ["whitelist", "Whitelist, owner, lovers"]]],
@@ -408,7 +410,7 @@ function headHtml() {
   return `<div id="pm-head"><h2>Playmates</h2><span class="pm-ver">${esc(VERSION)}</span><div class="pm-sp"></div>
     <div class="pm-mood"><span>Mood</span><div class="pm-slider" role="radiogroup" aria-label="Mood"><div class="tr"></div>${MOODS.map((x) => `<button role="radio" aria-checked="${m === x}" class="${m === x ? "on" : ""}" style="${pos[x]}" data-mood="${x}"><i style="background:${MOOD_DOT[x]}"></i>${MOOD_NAME[x]}</button>`).join("")}</div></div>
     <button class="pm-safe" data-do="safeword"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h9M18 12v4"></path></svg>Safeword</button>
-    <button class="pm-close" data-do="close">Close</button></div>`;
+    <button class="pm-close" data-do="phone">Phone</button><button class="pm-close" data-do="close">Close</button></div>`;
 }
 function navHtml() {
   return `<input id="pm-find" type="text" placeholder="Find a setting" aria-label="Find a setting" value="${esc(query)}">` +
@@ -444,6 +446,7 @@ function onBoxClick(e) {
   if (el.dataset.out) { setNextFinish({ mode: "on", area: null }); local("Next time you finish, you'll pull out."); return; }
   switch (el.dataset.do) {
     case "close": closePage(true); break;
+    case "phone": openPhone("home"); break;
     case "safeword": if (W.confirm && !W.confirm("Safeword: empty you, take out plugs and stop everything?")) break; safeword(); draw(); break;
     case "resetStretch": ST.stretch = 0; ST.breast.stretchCups = 0; save(); bridgeNudge(); draw(); break;
     case "gapeClose": gapeClose(false); bridgeNudge(); draw(); break;

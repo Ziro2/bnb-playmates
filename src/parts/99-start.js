@@ -14,6 +14,7 @@ import { box, openPage, refreshPage, registerPage, tab } from "./14-page.js";
 import { moodWith, setMood } from "./16-moods-actions.js";
 import { finishClicks } from "./17-sore-balls-finish.js";
 import { recapText, scene } from "./18-scene-achievements.js";
+import { phoneSync } from "./23-phone.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  START
@@ -45,12 +46,14 @@ function start() {
   installHooks();
   commands();
   registerPage();
+  try { phoneSync(); } catch (e) { warn("phone:", e); }
   finishClicks();
   setLastStage(fillStage()); setLastPregStage(pregStage());
   if (W.__MAH_LOADED__) warn("BC Master Addon is also running: turn off its \"Feed the Farmhand Companion\" so the two bridges don't fight.");
   setInterval(() => {
     try {
       tick();
+      phoneSync();
       const rn = inRoom() && W.ChatRoomData ? String(W.ChatRoomData.Name || "") : "";
       if (rn && rn !== lastRoom) { lastRoom = rn; peers.clear(); setTimeout(() => hello(true), 2000); }
       if (!rn) lastRoom = "";

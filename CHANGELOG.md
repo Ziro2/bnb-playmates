@@ -2,6 +2,22 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.12.0 — 2026-12-07
+
+The phone.
+
+- **A phone on the game screen.** A small round button opens it. **Drag the button anywhere** and it stays there. Turn the button off with **Phone button** on the Consent page (next to "Playmates on"); `/pm phone` still opens it.
+- **Home screen** with a clock, a "right now" card (your desire level and who may work your toys) and the apps.
+- **Remote app:** the old Remote window now lives inside the phone (`/pm remote` opens the phone straight on it). A **red dot** with a number shows on the button and on the app when someone is waiting for an answer (access requests and lock requests).
+- **Settings app:** opens the whole Playmates window. The full window has a **Phone** button in its header to get back.
+- Chat messages about requests now point at the phone.
+- `tests/phone.mjs` covers the button, the apps, the red dot, dragging and the setting.
+
+**NOTES 0.12.0**
+
+- `23-phone.js` is the shell: `APPS` lists the apps, `appBody()` draws an app's screen, `phoneSync()` runs from the main clock (outside `tick()`, so the button works even with Playmates switched off). Settings: `phoneBtn`, `phoneBtnPos` (fractions of the window).
+- The Remote app's content is `remoteBody()` in `22-remote.js`, inside `<div id="pm-remote">` (the tests still look for that id). `openRemote`, `closeRemote` and `drawRemote` kept their names and now call the phone.
+
 ## 0.11.1 — 2026-12-07
 
 - **Remote window, controller side:** while you hold someone's lock you can now also set **who may work their toys** (Nobody, Owner and lovers, Whitelist, Friends, Everyone) and switch **forced orgasm** on or off, next to the presets. The wearer gets the change straight away and the window updates at once.

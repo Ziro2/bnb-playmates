@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.11.1
+// @version      0.12.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/parts/00-core.js
   var W = window;
-  var VERSION = "0.11.1";
+  var VERSION = "0.12.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -158,7 +158,10 @@
     // 0.10 desire lines
     desireLines: true,
     desireEvery: 6,
-    desireTouch: true
+    desireTouch: true,
+    // 0.12 phone: the round button on the game screen (position saved as fractions of the window)
+    phoneBtn: true,
+    phoneBtnPos: null
   };
   var freshStats = () => ({
     loadsIn: 0,
@@ -1945,6 +1948,262 @@
     sdk = v;
   }
 
+  // src/parts/23-phone.js
+  var SVG = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  var ICON = {
+    remote: SVG('<rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="8" r="1.6"/><path d="M10.5 13h3M10.5 16.5h3M4.5 7.5a8 8 0 0 0 0 7M19.5 7.5a8 8 0 0 1 0 7"/>'),
+    settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
+    phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>')
+  };
+  var APPS = [
+    { id: "remote", name: "Remote", badge: () => rcBadge() },
+    { id: "settings", name: "Settings", badge: () => 0 }
+  ];
+  var CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
+#pm-phone *{box-sizing:border-box}
+#pm-phone{position:fixed;right:16px;bottom:16px;width:min(320px,calc(100vw - 24px));height:min(640px,calc(100vh - 32px));z-index:2147483001;background:#0d0408;border-radius:42px;padding:8px;box-shadow:0 0 0 2px #3a1d29,inset 0 0 0 1px #5a2f3b,0 18px 54px #000d}
+#pm-phone .ph-screen{position:relative;height:100%;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(165deg,#3b1627 0%,#1d0e15 52%,#12060a 100%)}
+#pm-phone .ph-status{position:relative;flex:none;height:38px;display:flex;align-items:center;justify-content:space-between;padding:6px 18px 0;font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f2d3da}
+#pm-phone .ph-notch{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:84px;height:21px;border-radius:12px;background:#0d0408}
+#pm-phone .ph-x{all:unset;cursor:pointer;width:22px;height:22px;line-height:20px;text-align:center;border-radius:50%;font-size:17px;color:var(--muted);background:#ffffff12}
+#pm-phone .ph-x:hover{background:#ffffff26;color:#fff}
+#pm-phone .ph-view{flex:1;min-height:0;display:flex;flex-direction:column}
+#pm-phone .ph-home{flex:1;min-height:0;overflow:auto;padding:8px 20px 12px;display:flex;flex-direction:column;gap:16px}
+#pm-phone .ph-clock{padding-top:6px}
+#pm-phone .ph-clock b{display:block;font:700 46px/1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff;letter-spacing:-.02em}
+#pm-phone .ph-clock span{color:var(--muted);font-size:13px}
+#pm-phone .ph-card{background:#ffffff0d;border:1px solid #ffffff14;border-radius:18px;padding:11px 14px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+#pm-phone .ph-card div{display:flex;justify-content:space-between;gap:10px}
+#pm-phone .ph-card span{color:var(--dim)}#pm-phone .ph-card b{color:var(--ink);font-weight:600;text-align:right}
+#pm-phone .ph-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px}
+#pm-phone .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+#pm-phone .ph-ico{position:relative;width:54px;height:54px;border-radius:16px;display:grid;place-items:center;color:#fff;box-shadow:0 6px 14px #0008,inset 0 1px 0 #ffffff30;transition:transform .12s}
+#pm-phone .ph-app:hover .ph-ico,#pm-phone .ph-app:focus-visible .ph-ico{transform:translateY(-2px) scale(1.04)}
+#pm-phone .ph-app:focus-visible{outline:2px solid var(--pink);outline-offset:3px;border-radius:12px}
+#pm-phone .ph-ico svg{width:28px;height:28px}
+#pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
+#pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
+#pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
+#pm-phone .ph-bar{flex:none;display:flex;align-items:center;gap:8px;padding:2px 14px 8px}
+#pm-phone .ph-bar b{flex:1;text-align:center;font:700 16px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff}
+#pm-phone .ph-back{all:unset;cursor:pointer;color:var(--pink);font-weight:600;font-size:14px;min-width:56px;padding:2px 0}
+#pm-phone .ph-sp{min-width:56px}
+#pm-phone .ph-body{flex:1;min-height:0;overflow:auto;padding:4px 16px 14px;display:flex;flex-direction:column;gap:10px}
+#pm-phone .ph-home,#pm-phone .ph-body{scrollbar-width:thin;scrollbar-color:var(--rose) transparent}
+#pm-phone .ph-body .rc-s{border-top:1px solid var(--line);padding-top:10px}
+#pm-phone .ph-body .rc-s h4{margin:0 0 6px;font-size:14px;color:#fff}
+#pm-phone small{display:block;color:var(--dim)}
+#pm-phone .rc-t{margin-left:6px;color:var(--gold);font-size:12px}
+#pm-phone .ph-body button{font:600 13px 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);background:#2e1520;border:1px solid var(--line);border-radius:999px;padding:5px 11px;margin:3px 4px 0 0;cursor:pointer}
+#pm-phone .ph-body button:hover{border-color:var(--pink)}
+#pm-phone .ph-body button:disabled,#pm-phone .ph-body button.dim{opacity:.5}
+#pm-phone .ph-body button.red{color:#ffc2c2;border-color:var(--red)}
+#pm-phone .ph-pill{all:unset;cursor:pointer;flex:none;display:block;height:22px;position:relative}
+#pm-phone .ph-pill:after{content:"";position:absolute;left:50%;top:9px;transform:translateX(-50%);width:104px;height:4px;border-radius:3px;background:#f7e9ec66}
+#pm-phone .ph-pill:hover:after{background:#f7e9ecaa}
+#pm-phone-btn{all:unset;position:fixed;z-index:2147483000;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;cursor:grab;touch-action:none;color:#fff;background:linear-gradient(145deg,#c8566f,#6b2740);box-shadow:0 6px 18px #000a,inset 0 1px 0 #ffffff40;opacity:.82;transition:opacity .15s,transform .15s;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif}
+#pm-phone-btn:hover{opacity:1;transform:scale(1.06)}
+#pm-phone-btn:focus-visible{outline:2px solid #f2b5c4;outline-offset:2px}
+#pm-phone-btn svg{width:24px;height:24px}
+@media (prefers-reduced-motion:reduce){#pm-phone *,#pm-phone-btn{transition:none!important}}`;
+  var pbox = null;
+  var btn = null;
+  var app = "home";
+  var lastHome = "";
+  var drag = null;
+  var clock = () => (/* @__PURE__ */ new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  var dateLine = () => (/* @__PURE__ */ new Date()).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  var badgeHtml = (n) => n > 0 ? `<i class="ph-bd">${n > 9 ? "9+" : n}</i>` : "";
+  function homeHtml() {
+    let want = "-";
+    try {
+      want = desire().name;
+    } catch (e) {
+    }
+    const apps = APPS.map((a) => `<button class="ph-app" data-app="${a.id}" aria-label="${esc(a.name)}${a.badge() ? ", " + a.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a.id]}${badgeHtml(a.badge())}</span>${esc(a.name)}</button>`).join("");
+    return `<div class="ph-home"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
+    <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div></div>
+    <div class="ph-grid">${apps}</div></div>`;
+  }
+  function appBody() {
+    if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
+    return { title: "", html: "" };
+  }
+  function phoneHtml() {
+    let view;
+    if (app === "home") view = homeHtml();
+    else {
+      const a = appBody();
+      view = `<div class="ph-bar"><button class="ph-back" data-home="1">‹ Home</button><b>${esc(a.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a.html}</div>`;
+    }
+    return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><button class="ph-x" data-close="1" aria-label="Close phone">×</button></div>
+    <div class="ph-view">${view}</div><button class="ph-pill" data-home="1" aria-label="Home"></button></div>`;
+  }
+  function drawPhone() {
+    if (pbox) {
+      const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, html = phoneHtml();
+      pbox.innerHTML = html;
+      lastHome = app === "home" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
+      const b = pbox.querySelector(".ph-body");
+      if (b) b.scrollTop = top;
+    }
+    syncBadge();
+  }
+  function onPhoneClick(e) {
+    const el = e.target.closest("button");
+    if (!el) return;
+    if (el.dataset.close) {
+      closePhone();
+      return;
+    }
+    if (el.dataset.home) {
+      app = "home";
+      drawPhone();
+      return;
+    }
+    if (el.dataset.app === "settings") {
+      closePhone();
+      openPage();
+      return;
+    }
+    if (el.dataset.app) {
+      app = el.dataset.app;
+      drawPhone();
+      return;
+    }
+    if (el.dataset.do) rcDo(el.dataset);
+  }
+  function ensureStyle() {
+    if (!document.getElementById("pm-phone-style")) {
+      const s = document.createElement("style");
+      s.id = "pm-phone-style";
+      s.textContent = CSS;
+      document.head.appendChild(s);
+    }
+    if (S.pageFonts !== false && !document.getElementById("pm-fonts")) {
+      const l = document.createElement("link");
+      l.id = "pm-fonts";
+      l.rel = "stylesheet";
+      l.href = "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Hanken+Grotesk:wght@400;500;600&display=swap";
+      document.head.appendChild(l);
+    }
+  }
+  function openPhone(which) {
+    app = APPS.some((a) => a.id === which) ? which : "home";
+    if (pbox) {
+      drawPhone();
+      return;
+    }
+    ensureStyle();
+    pbox = document.createElement("div");
+    pbox.id = "pm-phone";
+    pbox.setAttribute("role", "dialog");
+    pbox.setAttribute("aria-label", "Playmates phone");
+    pbox.addEventListener("click", onPhoneClick);
+    for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());
+    document.body.appendChild(pbox);
+    drawPhone();
+    placeButton();
+  }
+  function closePhone() {
+    if (pbox) {
+      pbox.remove();
+      pbox = null;
+      lastHome = "";
+    }
+    placeButton();
+  }
+  function btnPos() {
+    const p = S.phoneBtnPos, w = window.innerWidth, h = window.innerHeight, sz = 46, M = 12;
+    const fx = Array.isArray(p) && Number.isFinite(p[0]) ? p[0] : 1, fy = Array.isArray(p) && Number.isFinite(p[1]) ? p[1] : 0.72;
+    return [Math.round(Math.min(Math.max(0, fx), 1) * Math.max(0, w - sz - 2 * M)) + M, Math.round(Math.min(Math.max(0, fy), 1) * Math.max(0, h - sz - 2 * M)) + M];
+  }
+  function placeButton() {
+    if (!btn) return;
+    const [x, y] = btnPos();
+    btn.style.left = x + "px";
+    btn.style.top = y + "px";
+    btn.style.display = pbox ? "none" : "";
+  }
+  function syncBadge() {
+    if (!btn) return;
+    const n = APPS.reduce((s, a) => s + (Number(a.badge()) || 0), 0);
+    btn.innerHTML = ICON.phone + badgeHtml(n);
+    btn.setAttribute("aria-label", "Open the phone" + (n ? ", " + n + " waiting" : ""));
+  }
+  function makeButton() {
+    ensureStyle();
+    btn = document.createElement("button");
+    btn.id = "pm-phone-btn";
+    btn.type = "button";
+    btn.title = "Playmates phone (drag to move)";
+    btn.addEventListener("pointerdown", (e) => {
+      drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+      try {
+        btn.setPointerCapture(e.pointerId);
+      } catch (x) {
+      }
+    });
+    btn.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.moved = true;
+      btn.style.cursor = "grabbing";
+      btn.style.left = Math.min(Math.max(12, e.clientX - 23), window.innerWidth - 58) + "px";
+      btn.style.top = Math.min(Math.max(12, e.clientY - 23), window.innerHeight - 58) + "px";
+    });
+    btn.addEventListener("pointerup", () => {
+      const d = drag;
+      drag = null;
+      btn.style.cursor = "";
+      if (!d) return;
+      if (d.moved) {
+        const r = btn.getBoundingClientRect();
+        S.phoneBtnPos = [Math.min(1, Math.max(0, (r.left - 12) / Math.max(1, window.innerWidth - 70))), Math.min(1, Math.max(0, (r.top - 12) / Math.max(1, window.innerHeight - 70)))];
+        save();
+        placeButton();
+        return;
+      }
+      if (pbox) closePhone();
+      else openPhone("home");
+    });
+    btn.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (pbox) closePhone();
+        else openPhone("home");
+      }
+    });
+    btn.addEventListener("pointercancel", () => {
+      drag = null;
+      btn.style.cursor = "";
+    });
+    document.body.appendChild(btn);
+    syncBadge();
+    placeButton();
+  }
+  function phoneSync() {
+    if (!document.body) return;
+    const want = S.phoneBtn !== false;
+    if (want && !btn) makeButton();
+    else if (!want && btn) {
+      btn.remove();
+      btn = null;
+    }
+    if (btn) {
+      placeButton();
+      syncBadge();
+    }
+    if (pbox) {
+      for (const t of pbox.querySelectorAll(".ph-time")) t.textContent = clock();
+      if (app === "home") {
+        const html = phoneHtml().replace(/<(b|span) class="ph-time">[^<]*</g, "<");
+        if (html !== lastHome) drawPhone();
+      }
+    }
+  }
+
   // src/parts/22-remote.js
   var RC_ACTS = ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak", "climax"];
   var RC_NAME = { buzz: "Vibrate", thrust: "Thrust", inflate: "Inflate", deflate: "Deflate", squirt: "Squirt", pump: "Pump", leak: "Leak", climax: "Forced orgasm" };
@@ -2015,7 +2274,7 @@
         if (!S.on || !S.allowToys || S.blacklist.includes(from) || (S.remoteDeny || []).includes(from)) break;
         r.asks[from] = { at: now(), name };
         save();
-        local(name + " asks to work your toys. Answer in the Remote window: /pm remote");
+        local(name + " asks to work your toys. Answer in the Remote app on your phone (the round phone button, or /pm remote).");
         break;
       case "rcAnswer":
         local(name + (m.ok ? " lets you work their toys" + (m.mins ? " for " + days(m.mins * MIN) : "") + "." : " said no."));
@@ -2032,7 +2291,7 @@
         }
         r.pending = { by: from, name, mode, at: now() };
         save();
-        local(name + " asks to lock your remote settings (" + mode + "). Accept or decline in the Remote window: /pm remote");
+        local(name + " asks to lock your remote settings (" + mode + "). Accept or decline in the Remote app on your phone (the round phone button, or /pm remote).");
         break;
       }
       case "rcLockAck":
@@ -2224,73 +2483,35 @@
   <div class="pm-card"><h3>Your toys</h3>${toys.length ? toys.map((t) => `<div class="pm-row"><div class="pm-l"><b>${esc(t.label)}</b><small>${esc(toyActs(t).join(", "))}</small></div><button class="pm-b sm ${off.includes(t.key) ? "dim" : ""}" data-do="rcToy" data-key="${esc(t.key)}" ${L ? "disabled" : ""}>${off.includes(t.key) ? "Off limits" : "Others can use it"}</button></div>`).join("") : `<div class="pm-sub">No crafted toys on you right now.</div>`}</div>`;
   }
   var remotePageExtras = () => remoteStatusHtml() + remoteActsHtml();
-  var rbox = null;
-  var RCSS = `#pm-remote{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--gold:#e8c86a;--red:#b44a5f;
- position:fixed;right:16px;bottom:16px;width:min(340px,92vw);max-height:min(640px,86vh);z-index:2147483001;background:var(--bg);color:var(--ink);border:1px dashed #5a2f3b;border-radius:18px;box-shadow:0 12px 40px #000c;display:flex;flex-direction:column;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif}
-#pm-remote *{box-sizing:border-box}
-#pm-remote .rc-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px;font:700 17px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff}
-#pm-remote .rc-b{padding:4px 14px 14px;overflow:auto;display:flex;flex-direction:column;gap:10px}
-#pm-remote .rc-s{border-top:1px solid var(--line);padding-top:10px}
-#pm-remote .rc-s h4{margin:0 0 6px;font-size:14px;color:#fff}
-#pm-remote small{display:block;color:var(--dim)}
-#pm-remote .rc-t{margin-left:6px;color:var(--gold);font-size:12px}
-#pm-remote button{font:600 13px 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);background:#2e1520;border:1px solid var(--line);border-radius:999px;padding:5px 11px;margin:3px 4px 0 0;cursor:pointer}
-#pm-remote button:hover{border-color:var(--pink)}#pm-remote button:disabled,#pm-remote button.dim{opacity:.5}
-#pm-remote button.red{color:#ffc2c2;border-color:var(--red)}`;
-  function remoteHtml() {
-    const r = R(), L = lockOf(), out = [], btn = (label, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label)}</button>`;
-    for (const [mn, a] of Object.entries(r.asks)) out.push(`<div class="rc-s"><b>${esc(a.name)}</b> asks to work your toys.<div>${btn("30 min", `data-do="rcAllow" data-mn="${mn}" data-min="30"`)}${btn("2 hours", `data-do="rcAllow" data-mn="${mn}" data-min="120"`)}${btn("Until I take it back", `data-do="rcAllow" data-mn="${mn}" data-min="0"`)}${btn("No", `data-do="rcDeny" data-mn="${mn}"`, "red")}</div></div>`);
-    if (r.pending) out.push(`<div class="rc-s"><b>${esc(r.pending.name)}</b> asks to lock your remote settings (${r.pending.mode}).<small>${r.pending.mode === "hardcore" ? "Hardcore starts after 7 days. After that you can't take control back unless they let you. The safeword always pauses everything." : "You can take control back any time."}</small><div>${btn("Accept", 'data-do="rcAccept"')}${btn("Decline", 'data-do="rcDecline"', "red")}</div></div>`);
-    if (L) out.push(`<div class="rc-s"><h4>Your settings are locked</h4><small>${esc(lockText())}</small><div>${btn("Take control back", 'data-do="rcTakeBack"', canTakeBack() ? "" : "dim")}</div></div>`);
+  var rcBadge = () => {
+    const r = R();
+    return Object.keys(r.asks).length + (r.pending ? 1 : 0);
+  };
+  function remoteLine() {
+    const r = R();
+    return now() < r.pauseUntil ? "Paused" : (RC_WHO.find(([v]) => v === S.remoteWho) || [0, "?"])[1];
+  }
+  function remoteBody() {
+    const r = R(), L = lockOf(), out = [], btn2 = (label, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label)}</button>`;
+    for (const [mn, a] of Object.entries(r.asks)) out.push(`<div class="rc-s"><b>${esc(a.name)}</b> asks to work your toys.<div>${btn2("30 min", `data-do="rcAllow" data-mn="${mn}" data-min="30"`)}${btn2("2 hours", `data-do="rcAllow" data-mn="${mn}" data-min="120"`)}${btn2("Until I take it back", `data-do="rcAllow" data-mn="${mn}" data-min="0"`)}${btn2("No", `data-do="rcDeny" data-mn="${mn}"`, "red")}</div></div>`);
+    if (r.pending) out.push(`<div class="rc-s"><b>${esc(r.pending.name)}</b> asks to lock your remote settings (${r.pending.mode}).<small>${r.pending.mode === "hardcore" ? "Hardcore starts after 7 days. After that you can't take control back unless they let you. The safeword always pauses everything." : "You can take control back any time."}</small><div>${btn2("Accept", 'data-do="rcAccept"')}${btn2("Decline", 'data-do="rcDecline"', "red")}</div></div>`);
+    if (L) out.push(`<div class="rc-s"><h4>Your settings are locked</h4><small>${esc(lockText())}</small><div>${btn2("Take control back", 'data-do="rcTakeBack"', canTakeBack() ? "" : "dim")}</div></div>`);
     const paused = now() < r.pauseUntil;
-    out.push(`<div class="rc-s"><h4>Your toys</h4><small>${paused ? "Remote control is paused." : "Who: " + esc((RC_WHO.find(([v]) => v === S.remoteWho) || [0, "?"])[1]) + ". Change it on the Remote control page."}</small><div>${paused ? btn("Resume", 'data-do="rcResume"') : btn("Pause for an hour", 'data-do="rcPause"', "red")}</div></div>`);
-    for (const [mn, g] of Object.entries(r.grants)) if (g === 1 || g > now()) out.push(`<div class="rc-s"><b>${esc(nameOf(Number(mn)))}</b> can work your toys${g === 1 ? "" : " for " + days(g - now())}. ${btn("Take it back", `data-do="rcRevoke" data-mn="${mn}"`)}</div>`);
+    out.push(`<div class="rc-s"><h4>Your toys</h4><small>${paused ? "Remote control is paused." : "Who: " + esc((RC_WHO.find(([v]) => v === S.remoteWho) || [0, "?"])[1]) + ". Change it on the Remote control page."}</small><div>${paused ? btn2("Resume", 'data-do="rcResume"') : btn2("Pause for an hour", 'data-do="rcPause"', "red")}</div></div>`);
+    for (const [mn, g] of Object.entries(r.grants)) if (g === 1 || g > now()) out.push(`<div class="rc-s"><b>${esc(nameOf(Number(mn)))}</b> can work your toys${g === 1 ? "" : " for " + days(g - now())}. ${btn2("Take it back", `data-do="rcRevoke" data-mn="${mn}"`)}</div>`);
     const list = [...peers.entries()].filter(([mn]) => charOf(mn));
     out.push(`<div class="rc-s"><h4>People here</h4>${list.length ? "" : "<small>Nobody here runs Playmates.</small>"}</div>`);
     for (const [mn, p] of list) {
       const rc = p.rc, hold = r.holds[mn], toys = p.toys || [];
       out.push(`<div class="rc-s"><b>${esc(nameOf(mn))}</b>${rc && rc.lock ? `<span class="rc-t">locked (${rc.lock})</span>` : ""}${rc && rc.paused ? `<span class="rc-t">paused</span>` : ""}
-      ${toys.length ? toys.map((t) => `<div><small>${esc(t.label)}</small>${(t.acts || []).filter((a) => !rc || rc.a.includes(a)).map((a) => btn(RC_NAME[a] || a, `data-do="rcUse" data-mn="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}"`)).join("") || "<small>Nothing allowed right now.</small>"}</div>`).join("") : "<small>No crafted toys.</small>"}
-      <div>${btn("Ask for access", `data-do="rcAsk" data-mn="${mn}"`)}${hold ? "" : btn("Ask to lock (normal)", `data-do="rcLockReq" data-mn="${mn}" data-mode="normal"`) + btn("Ask to lock (hardcore)", `data-do="rcLockReq" data-mn="${mn}" data-mode="hardcore"`)}</div>
-      ${hold ? `<small>You control their settings (${hold.mode}${hold.mode === "hardcore" && now() < hold.activeAt ? ", starts in " + days(hold.activeAt - now()) : ""}).</small><div>${Object.entries(RC_PRESETS).map(([id, [l]]) => btn(l, `data-do="rcPreset" data-mn="${mn}" data-id="${id}"`)).join("")}</div><small>Who can work their toys: ${esc((RC_WHO.find(([v]) => v === (rc ? rc.who : "")) || [0, "?"])[1])}</small><div>${RC_WHO.map(([v, l]) => btn(l, `data-do="rcWho" data-mn="${mn}" data-v="${v}"`, rc && rc.who === v ? "dim" : "")).join("")}${btn(rc && rc.a.includes("climax") ? "Forced orgasm: on" : "Forced orgasm: off", `data-do="rcClimax" data-mn="${mn}"`)}</div><div>${btn("Allow reset for 24 h", `data-do="rcResetOk" data-mn="${mn}"`)}${btn("Release", `data-do="rcRelease" data-mn="${mn}"`, "red")}</div>` : ""}</div>`);
+      ${toys.length ? toys.map((t) => `<div><small>${esc(t.label)}</small>${(t.acts || []).filter((a) => !rc || rc.a.includes(a)).map((a) => btn2(RC_NAME[a] || a, `data-do="rcUse" data-mn="${mn}" data-key="${esc(t.key)}" data-act="${esc(a)}"`)).join("") || "<small>Nothing allowed right now.</small>"}</div>`).join("") : "<small>No crafted toys.</small>"}
+      <div>${btn2("Ask for access", `data-do="rcAsk" data-mn="${mn}"`)}${hold ? "" : btn2("Ask to lock (normal)", `data-do="rcLockReq" data-mn="${mn}" data-mode="normal"`) + btn2("Ask to lock (hardcore)", `data-do="rcLockReq" data-mn="${mn}" data-mode="hardcore"`)}</div>
+      ${hold ? `<small>You control their settings (${hold.mode}${hold.mode === "hardcore" && now() < hold.activeAt ? ", starts in " + days(hold.activeAt - now()) : ""}).</small><div>${Object.entries(RC_PRESETS).map(([id, [l]]) => btn2(l, `data-do="rcPreset" data-mn="${mn}" data-id="${id}"`)).join("")}</div><small>Who can work their toys: ${esc((RC_WHO.find(([v]) => v === (rc ? rc.who : "")) || [0, "?"])[1])}</small><div>${RC_WHO.map(([v, l]) => btn2(l, `data-do="rcWho" data-mn="${mn}" data-v="${v}"`, rc && rc.who === v ? "dim" : "")).join("")}${btn2(rc && rc.a.includes("climax") ? "Forced orgasm: on" : "Forced orgasm: off", `data-do="rcClimax" data-mn="${mn}"`)}</div><div>${btn2("Allow reset for 24 h", `data-do="rcResetOk" data-mn="${mn}"`)}${btn2("Release", `data-do="rcRelease" data-mn="${mn}"`, "red")}</div>` : ""}</div>`);
     }
-    return `<div class="rc-h"><span>Remote control</span><button data-do="rcClose" aria-label="Close">Close</button></div><div class="rc-b">${out.join("")}</div>`;
+    return out.join("");
   }
-  function drawRemote() {
-    if (rbox) rbox.innerHTML = remoteHtml();
-  }
-  function openRemote() {
-    if (rbox) {
-      drawRemote();
-      return;
-    }
-    if (!document.getElementById("pm-remote-style")) {
-      const s = document.createElement("style");
-      s.id = "pm-remote-style";
-      s.textContent = RCSS;
-      document.head.appendChild(s);
-    }
-    rbox = document.createElement("div");
-    rbox.id = "pm-remote";
-    rbox.addEventListener("click", (e) => {
-      const el = e.target.closest("button");
-      if (!el || !el.dataset.do) return;
-      if (el.dataset.do === "rcClose") {
-        closeRemote();
-        return;
-      }
-      rcDo(el.dataset);
-    });
-    rbox.addEventListener("keydown", (e) => e.stopPropagation());
-    document.body.appendChild(rbox);
-    drawRemote();
-  }
-  function closeRemote() {
-    if (rbox) {
-      rbox.remove();
-      rbox = null;
-    }
-  }
+  var drawRemote = () => drawPhone();
+  var openRemote = () => openPhone("remote");
   function remotePause() {
     const r = R();
     r.pauseUntil = now() + HOUR;
@@ -2491,7 +2712,7 @@
     if (typeof W.CommandCombine !== "function") return;
     W.CommandCombine([{
       Tag: "pm",
-      Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+      Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
       Action: (args) => {
         const a = String(args || "").trim(), lw = a.toLowerCase();
         let m;
@@ -2505,6 +2726,10 @@
         }
         if (lw === "remote") {
           openRemote();
+          return;
+        }
+        if (lw === "phone") {
+          openPhone("home");
           return;
         }
         if (/^(safeword|safe|red|reset)$/.test(lw)) {
@@ -2864,7 +3089,7 @@
   }
 
   // src/parts/14-page.js
-  var CSS = `
+  var CSS2 = `
 #pm-page{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;
  --pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;
  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1180px,96vw);height:min(760px,94vh);z-index:2147483000;
@@ -3026,6 +3251,7 @@
   var ROWS = {
     consent: [
       ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
+      ["phoneBtn", "Phone button", "A small round phone button on the game screen. Tap it for the Remote app and Settings. Drag it wherever it suits you.", "bool"],
       ["consentMode", "Who can use me", "Who may cum in/on you, breed you, milk you and work your toys.", "sel", [["everyone", "Everyone (not blacklisted)"], ["friends", "Friends, whitelist, owner, lovers"], ["whitelist", "Whitelist, owner, lovers"], ["owner", "Owner and lovers only"]]],
       ["allowInside", "Cum inside me", "Off: loads land on you instead.", "bool"],
       ["allowOn", "Cum on me", "Off (with inside off): nothing changes on your body.", "bool"],
@@ -3122,7 +3348,7 @@
   ];
   ROWS.remote = [
     ["allowToys", "Others can work my toys", "The master switch. Off: nobody can use your crafted toys remotely.", "bool"],
-    ["remoteWho", "Who can work them", "Everyone else has to ask first, and you answer in the Remote window (/pm remote).", "sel", RC_WHO],
+    ["remoteWho", "Who can work them", "Everyone else has to ask first, and you answer in the Remote app on your phone (the round phone button, or /pm remote).", "sel", RC_WHO],
     ["remoteCrafter", "A toy's crafter can use it", "Whoever crafted a toy can always work it, unless you block them or turn this off.", "bool"],
     ["remoteMax", "Most commands per person per minute", "Stops anyone flooding you.", "num", [1, 60]],
     ["remoteLockFrom", "Who may ask to lock these settings", "They still need your OK every time, and a lock can't stop the safeword.", "sel", [["owner", "Owner and lovers"], ["whitelist", "Whitelist, owner, lovers"]]],
@@ -3267,7 +3493,7 @@
     return `<div id="pm-head"><h2>Playmates</h2><span class="pm-ver">${esc(VERSION)}</span><div class="pm-sp"></div>
     <div class="pm-mood"><span>Mood</span><div class="pm-slider" role="radiogroup" aria-label="Mood"><div class="tr"></div>${MOODS.map((x) => `<button role="radio" aria-checked="${m === x}" class="${m === x ? "on" : ""}" style="${pos[x]}" data-mood="${x}"><i style="background:${MOOD_DOT[x]}"></i>${MOOD_NAME[x]}</button>`).join("")}</div></div>
     <button class="pm-safe" data-do="safeword"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h9M18 12v4"></path></svg>Safeword</button>
-    <button class="pm-close" data-do="close">Close</button></div>`;
+    <button class="pm-close" data-do="phone">Phone</button><button class="pm-close" data-do="close">Close</button></div>`;
   }
   function navHtml() {
     return `<input id="pm-find" type="text" placeholder="Find a setting" aria-label="Find a setting" value="${esc(query)}">` + NAV.map(([g, items]) => `<div class="nh">${esc(g)}</div>` + items.map(([id, l]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${esc(l)}</button>`).join("")).join("");
@@ -3368,6 +3594,9 @@
       case "close":
         closePage(true);
         break;
+      case "phone":
+        openPhone("home");
+        break;
       case "safeword":
         if (W.confirm && !W.confirm("Safeword: empty you, take out plugs and stop everything?")) break;
         safeword();
@@ -3449,7 +3678,7 @@
     if (!document.getElementById("pm-style")) {
       const s = document.createElement("style");
       s.id = "pm-style";
-      s.textContent = CSS;
+      s.textContent = CSS2;
       document.head.appendChild(s);
     }
     if (S.pageFonts !== false && !document.getElementById("pm-fonts")) {
@@ -4380,6 +4609,11 @@
     installHooks();
     commands();
     registerPage();
+    try {
+      phoneSync();
+    } catch (e) {
+      warn("phone:", e);
+    }
     finishClicks();
     setLastStage(fillStage());
     setLastPregStage(pregStage());
@@ -4387,6 +4621,7 @@
     setInterval(() => {
       try {
         tick();
+        phoneSync();
         const rn = inRoom() && W.ChatRoomData ? String(W.ChatRoomData.Name || "") : "";
         if (rn && rn !== lastRoom) {
           lastRoom = rn;
