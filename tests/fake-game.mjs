@@ -20,6 +20,8 @@ window.Player = mkChar(__T.p.mn, __T.p.name, __T.p.pussy, __T.p.pron); if (__T.p
 const cast = { 1: () => mkChar(1, "Zoe", "PussyLight1", "SheHer"), 2: () => mkChar(2, "Bob", "Penis", "HeHim"), 3: () => mkChar(3, "Amy", "PussyLight1", "SheHer") };
 window.Zoe = __T.p.mn === 1 ? Player : cast[1](); window.Bob = __T.p.mn === 2 ? Player : cast[2](); window.Amy = __T.p.mn === 3 ? Player : cast[3]();
 Player.FriendList = [1, 2, 3].filter((x) => x !== __T.p.mn);
+Player.FriendNames = new Map([[1, "Zoe"], [2, "Bob"], [3, "Amy"]]); Player.BlackList = []; Player.GhostList = [];
+window.ServerSocket = { _h: {}, on(ev, cb) { (this._h[ev] = this._h[ev] || []).push(cb); }, emit(ev, d) { (this._h[ev] || []).forEach((f) => f(d)); } };
 window.ChatRoomCharacter = [Zoe, Bob, Amy]; window.CurrentScreen = "ChatRoom"; window.ChatRoomData = { Name: "Test" };
 window.OUT = []; window.SENT = [];
 window.ServerSend = (t, d) => { SENT.push([t, d]); if (t === "ChatRoomChat" && d.Type === "Action") OUT.push("ROOM: " + JSON.stringify(d.Dictionary).slice(0, 400)); };

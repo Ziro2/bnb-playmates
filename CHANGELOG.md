@@ -2,6 +2,22 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.13.0 — 2026-12-07
+
+Messages.
+
+- **A Messages app on the phone:** chat with your friends like an instant messenger. The home screen shows it first, with a red dot for unread messages. Online friends are listed first (with the room they're in), then the rest. Tap one to open the chat, type, and press Enter or Send.
+- **It rings.** A new message plays a **tune** (Chime, Bubbles, Purr, Marimba or Classic, with a volume), **shakes** the phone and its button, **buzzes** a real phone if the browser allows it, and shows a **pop-up preview** you can tap to open the chat. All of it can be switched off, and **Do not disturb** keeps messages arriving quietly with just the red dot.
+- Messages travel as the game's own friend beeps, so they follow the game's friend rules: they reach friends who are **online**. People on your blacklist or ghost list are ignored. Chats are saved **in this browser only**, never in your synced settings. "Delete all chats" asks twice.
+- New settings on the Consent page: Messages, Do not disturb, Message tune, Tune, Tune volume, Vibrate, Pop-up preview.
+- `tests/messages.mjs` covers the list, sending, receiving, the red dots, the tune, the buzz, the pop-up, Do not disturb, blocked senders and the settings.
+
+**NOTES 0.13.0**
+
+- `24-messages.js` listens on `ServerSocket` for `AccountBeep` and `AccountQueryResult` and sends with `ServerSend("AccountBeep" | "AccountQuery")`. Only beeps with an empty `BeepType` and a text `Message` count. The fake game in the tests now has a `ServerSocket` with `emit`, plus `FriendNames`, `BlackList` and `GhostList`.
+- Chats live in `localStorage` under `BnBPlaymates:msgs:<member number>` (`MS.data`), not in `ST`, because `ST` is synced to the account. Max 40 chats of 120 messages.
+- The phone shell got `phoneState()`, a `foot` area under an app's body (the message box) and a per-app back button; `drawPhone()` keeps a half-typed message and the scroll position.
+
 ## 0.12.0 — 2026-12-07
 
 The phone.

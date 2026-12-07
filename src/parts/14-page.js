@@ -183,6 +183,13 @@ const ROWS = {
   consent: [
     ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
     ["phoneBtn", "Phone button", "A small round phone button on the game screen. Tap it for the Remote app and Settings. Drag it wherever it suits you.", "bool"],
+    ["msgOn", "Messages", "The Messages app on the phone: chat with friends who are online (it uses the game's friend beeps). Chats stay in this browser.", "bool"],
+    ["msgDnd", "Do not disturb", "No tune, shake or pop-up when a message arrives. They still land in the app with a red dot.", "bool"],
+    ["msgSound", "Message tune", "Play a little tune when a message arrives.", "bool"],
+    ["msgTune", "Tune", "Pick one. The Messages app has a Play button too.", "sel", [["chime", "Chime"], ["bubbles", "Bubbles"], ["purr", "Purr"], ["marimba", "Marimba"], ["classic", "Classic"]]],
+    ["msgVolume", "Tune volume", "0 to 100.", "num", [0, 100]],
+    ["msgVibrate", "Vibrate", "The phone and its button shake, and a real phone buzzes if your browser allows it.", "bool"],
+    ["msgToast", "Pop-up preview", "A small pop-up shows who messaged and what they said. Tap it to open the chat.", "bool"],
     ["consentMode", "Who can use me", "Who may cum in/on you, breed you, milk you and work your toys.", "sel", [["everyone", "Everyone (not blacklisted)"], ["friends", "Friends, whitelist, owner, lovers"], ["whitelist", "Whitelist, owner, lovers"], ["owner", "Owner and lovers only"]]],
     ["allowInside", "Cum inside me", "Off: loads land on you instead.", "bool"],
     ["allowOn", "Cum on me", "Off (with inside off): nothing changes on your body.", "bool"],

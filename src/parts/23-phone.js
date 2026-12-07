@@ -2,10 +2,12 @@ import { S, save } from "./01-settings.js";
 import { desire } from "./21-desire.js";
 import { esc, openPage } from "./14-page.js";
 import { rcBadge, rcDo, remoteBody, remoteLine } from "./22-remote.js";
+import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, msgOpened, msgStick, msgTitle } from "./24-messages.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  THE PHONE (0.12): a little phone on the game screen. A round button opens it (drag the button wherever you like).
 //  The bar at the bottom of the phone goes Home inside an app and closes the phone on the home screen.
+//  Apps: Messages (friends chat), Remote (remote control), Settings (the whole Playmates window).
 //  Home screen: a clock, a "right now" card and the apps. Apps: Remote (the remote-control window) and Settings
 //  (opens the whole Playmates window). To add an app: put it in APPS and give appBody() something to show.
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -13,9 +15,11 @@ const SVG = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 const ICON = {
   remote: SVG('<rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="8" r="1.6"/><path d="M10.5 13h3M10.5 16.5h3M4.5 7.5a8 8 0 0 0 0 7M19.5 7.5a8 8 0 0 1 0 7"/>'),
   settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
+  messages: SVG('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/>'),
   phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
 };
 const APPS = [
+  { id: "messages", name: "Messages", badge: () => msgBadge() },
   { id: "remote", name: "Remote", badge: () => rcBadge() },
   { id: "settings", name: "Settings", badge: () => 0 },
 ];
@@ -39,6 +43,7 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-app:hover .ph-ico,#pm-phone .ph-app:focus-visible .ph-ico{transform:translateY(-2px) scale(1.04)}
 #pm-phone .ph-app:focus-visible{outline:2px solid var(--pink);outline-offset:3px;border-radius:12px}
 #pm-phone .ph-ico svg{width:28px;height:28px}
+#pm-phone .ph-app[data-app=messages] .ph-ico{background:linear-gradient(145deg,#e6a95e,#a8583a)}
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
@@ -78,21 +83,26 @@ function homeHtml() {
     <div class="ph-grid">${apps}</div></div>`;
 }
 function appBody() {
+  if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
   if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
   return { title: "", html: "" };
 }
 function phoneHtml() {
   let view;
   if (app === "home") view = homeHtml();
-  else { const a = appBody(); view = `<div class="ph-bar"><button class="ph-back" data-home="1">‹ Home</button><b>${esc(a.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a.html}</div>`; }
+  else { const a = appBody(); view = `<div class="ph-bar"><button class="ph-back" ${a.back ? a.back.attr : 'data-home="1"'}>${esc(a.back ? a.back.label : "‹ Home")}</button><b>${esc(a.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a.html}</div>${a.foot || ""}`; }
   return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><span></span></div>
     <div class="ph-view">${view}</div><button class="ph-pill" ${app === "home" ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
 }
 function drawPhone() {
   if (pbox) {
-    const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, html = phoneHtml();
+    const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, atBottom = keep ? keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40 : true;
+    const inp = pbox.querySelector("#pm-msg-in"), draft = inp ? { v: inp.value, th: inp.dataset.th, focus: document.activeElement === inp, s: inp.selectionStart, e: inp.selectionEnd } : null;   // don't lose a half-typed message
+    const html = phoneHtml();
     pbox.innerHTML = html; lastHome = app === "home" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
-    const b = pbox.querySelector(".ph-body"); if (b) b.scrollTop = top;
+    const b = pbox.querySelector(".ph-body"); if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
+    const ni = pbox.querySelector("#pm-msg-in");
+    if (ni && draft && ni.dataset.th === draft.th) { ni.value = draft.v; if (draft.focus && !ni.disabled) { ni.focus(); try { ni.setSelectionRange(draft.s, draft.e); } catch (x) { /* fine */ } } }
   }
   syncBadge();
 }
@@ -100,8 +110,9 @@ function onPhoneClick(e) {
   const el = e.target.closest("button"); if (!el) return;
   if (el.dataset.close) { closePhone(); return; }
   if (el.dataset.home) { app = "home"; drawPhone(); return; }
+  if (el.dataset.msg) { msgClick(el.dataset); return; }
   if (el.dataset.app === "settings") { closePhone(); openPage(); return; }
-  if (el.dataset.app) { app = el.dataset.app; drawPhone(); return; }
+  if (el.dataset.app) { app = el.dataset.app; if (app === "messages") msgOpened(); drawPhone(); return; }
   if (el.dataset.do) rcDo(el.dataset);
 }
 function ensureStyle() {
@@ -114,10 +125,12 @@ function ensureStyle() {
 }
 function openPhone(which) {
   app = APPS.some((a) => a.id === which) ? which : "home";
+  if (app === "messages") msgOpened();
   if (pbox) { drawPhone(); return; }
   ensureStyle();
   pbox = document.createElement("div"); pbox.id = "pm-phone"; pbox.setAttribute("role", "dialog"); pbox.setAttribute("aria-label", "Playmates phone");
   pbox.addEventListener("click", onPhoneClick);
+  pbox.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) { e.preventDefault(); msgEnter(); } });
   for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());   // typing and scrolling here mustn't reach the game
   document.body.appendChild(pbox); drawPhone(); placeButton();
 }
@@ -170,4 +183,5 @@ function phoneSync() {
     if (app === "home") { const html = phoneHtml().replace(/<(b|span) class="ph-time">[^<]*</g, "<"); if (html !== lastHome) drawPhone(); }
   }
 }
-export { openPhone, closePhone, drawPhone, phoneSync };
+const phoneState = () => ({ open: !!pbox, app });
+export { openPhone, closePhone, drawPhone, phoneSync, phoneState };

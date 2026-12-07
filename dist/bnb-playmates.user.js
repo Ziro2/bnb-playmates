@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.12.0
+// @version      0.13.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/parts/00-core.js
   var W = window;
-  var VERSION = "0.12.0";
+  var VERSION = "0.13.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -161,7 +161,15 @@
     desireTouch: true,
     // 0.12 phone: the round button on the game screen (position saved as fractions of the window)
     phoneBtn: true,
-    phoneBtnPos: null
+    phoneBtnPos: null,
+    // 0.13 messages: the friends messenger on the phone
+    msgOn: true,
+    msgDnd: false,
+    msgSound: true,
+    msgTune: "chime",
+    msgVolume: 40,
+    msgVibrate: true,
+    msgToast: true
   };
   var freshStats = () => ({
     loadsIn: 0,
@@ -377,9 +385,9 @@
     lastRoomLine = now();
     roomAction(text);
   }
-  function send(type, data, target) {
+  function send(type, data2, target) {
     if (!inRoom()) return false;
-    const m = { Content: TAG, Type: "Hidden", Dictionary: [{ BnBPM: Object.assign({ v: PROTO, t: type }, data || {}) }] };
+    const m = { Content: TAG, Type: "Hidden", Dictionary: [{ BnBPM: Object.assign({ v: PROTO, t: type }, data2 || {}) }] };
     if (target) m.Target = target;
     try {
       W.ServerSend("ChatRoomChat", m);
@@ -388,10 +396,10 @@
       return false;
     }
   }
-  function readMsg(data) {
-    if (!data || data.Type !== "Hidden" || data.Content !== TAG || !Array.isArray(data.Dictionary)) return null;
-    const d = data.Dictionary[0] && data.Dictionary[0].BnBPM;
-    return d && typeof d === "object" && typeof d.t === "string" ? Object.assign({}, d, { from: data.Sender }) : null;
+  function readMsg(data2) {
+    if (!data2 || data2.Type !== "Hidden" || data2.Content !== TAG || !Array.isArray(data2.Dictionary)) return null;
+    const d = data2.Dictionary[0] && data2.Dictionary[0].BnBPM;
+    return d && typeof d === "object" && typeof d.t === "string" ? Object.assign({}, d, { from: data2.Sender }) : null;
   }
   function setTraceLive(v) {
     traceLive = v;
@@ -1922,12 +1930,12 @@
   function installHooks() {
     hookState.room = !!hook("ChatRoomMessage", 5, (args, next) => {
       try {
-        const data = args[0];
-        if (data && data.Type === "Activity") {
-          if (/^Orgasm\d$/.test(String(data.Content || "")) && typeof data.Sender === "number" && data.Sender !== me()) onOtherClimax(data.Sender);
-          else onActivity(data);
-        } else if (data && data.Type === "Hidden") {
-          const m = readMsg(data);
+        const data2 = args[0];
+        if (data2 && data2.Type === "Activity") {
+          if (/^Orgasm\d$/.test(String(data2.Content || "")) && typeof data2.Sender === "number" && data2.Sender !== me()) onOtherClimax(data2.Sender);
+          else onActivity(data2);
+        } else if (data2 && data2.Type === "Hidden") {
+          const m = readMsg(data2);
           if (m) onMsg(m);
         }
       } catch (e) {
@@ -1948,18 +1956,396 @@
     sdk = v;
   }
 
+  // src/parts/24-messages.js
+  var TUNES = {
+    chime: ["Chime", "sine", [[784, 0.11], [988, 0.11], [1319, 0.28]]],
+    bubbles: ["Bubbles", "sine", [[660, 0.07], [880, 0.07], [1100, 0.07], [880, 0.15]]],
+    purr: ["Purr", "triangle", [[220, 0.15], [262, 0.15], [220, 0.15], [330, 0.3]]],
+    marimba: ["Marimba", "sine", [[523, 0.1], [659, 0.1], [784, 0.1], [1047, 0.28]]],
+    classic: ["Classic", "square", [[880, 0.12], [0, 0.05], [880, 0.12]]]
+  };
+  var CSS = `#pm-phone .mg-list{display:flex;flex-direction:column;gap:2px}
+#pm-phone .mg-h{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:8px 6px 2px}
+#pm-phone .ph-body button.mg-row{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:14px;color:var(--ink)}
+#pm-phone .ph-body button.mg-row:hover,#pm-phone .ph-body button.mg-row:focus-visible{background:#ffffff12}
+#pm-phone .ph-body button.mg-row:focus-visible{outline:2px solid var(--pink)}
+#pm-phone .mg-av{position:relative;flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 16px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff;background:linear-gradient(145deg,#8d3550,#3d2447)}
+#pm-phone .mg-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#7bd88f;box-shadow:0 0 0 2px #1d0e15}
+#pm-phone .mg-main{flex:1;min-width:0;display:flex;flex-direction:column}
+#pm-phone .mg-name{font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pm-phone .mg-sub{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pm-phone .mg-n{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--gold);color:#2a1018;font:700 12px/20px 'Hanken Grotesk',system-ui,sans-serif;text-align:center}
+#pm-phone .mg-empty{color:var(--dim);font-size:13px;padding:6px}
+#pm-phone .mg-thread{display:flex;flex-direction:column;gap:6px;padding-bottom:4px}
+#pm-phone .mg-b{max-width:84%;padding:7px 12px;border-radius:17px;overflow-wrap:anywhere;font-size:14px;line-height:1.35}
+#pm-phone .mg-b.me{align-self:flex-end;background:linear-gradient(145deg,#c8566f,#8d3550);color:#fff;border-bottom-right-radius:5px}
+#pm-phone .mg-b.they{align-self:flex-start;background:#ffffff18;border-bottom-left-radius:5px}
+#pm-phone .mg-b i{display:block;font-style:normal;font-size:10px;opacity:.6;margin-top:1px}
+#pm-phone .mg-note{align-self:center;color:var(--dim);font-size:12px;text-align:center;padding:2px 8px}
+#pm-phone .mg-compose{flex:none;display:flex;gap:6px;padding:6px 12px 2px}
+#pm-phone .mg-in{flex:1;min-width:0;font:14px 'Hanken Grotesk',system-ui,sans-serif;color:#fff;background:#ffffff12;border:1px solid var(--line);border-radius:999px;padding:8px 14px;outline:none}
+#pm-phone .mg-in:focus{border-color:var(--pink)}
+#pm-phone .mg-in:disabled{opacity:.5}
+#pm-phone .mg-send{all:unset;cursor:pointer;flex:none;padding:0 14px;border-radius:999px;background:linear-gradient(145deg,#c8566f,#8d3550);color:#fff;font:700 13px/34px 'Hanken Grotesk',system-ui,sans-serif}
+#pm-phone .mg-send:hover{filter:brightness(1.12)}
+#pm-phone .mg-vol{display:inline-block;min-width:38px;text-align:center;color:var(--muted);font-weight:600;font-size:13px}
+#pm-phone .mg-thread button{align-self:center}
+#pm-phone .mg-ctl{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+#pm-toast{all:unset;box-sizing:border-box;position:fixed;top:14px;right:16px;z-index:2147483002;max-width:min(300px,calc(100vw - 32px));cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:18px;background:#2a1018f2;border:1px solid #c8566f88;color:#f7e9ec;box-shadow:0 8px 26px #000a;font:14px/1.35 'Hanken Grotesk',system-ui,sans-serif;animation:pm-toast .22s ease-out}
+#pm-toast b{color:#fff}#pm-toast span{color:#f2d3da;overflow-wrap:anywhere}
+@keyframes pm-toast{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes pm-ring{0%,100%{transform:translate(0,0) rotate(0)}15%{transform:translate(-3px,1px) rotate(-1.5deg)}30%{transform:translate(3px,-1px) rotate(1.5deg)}45%{transform:translate(-3px,0) rotate(-1deg)}60%{transform:translate(3px,1px) rotate(1deg)}75%{transform:translate(-2px,0)}}
+#pm-phone.ring,#pm-phone-btn.ring{animation:pm-ring .5s ease-in-out 2}
+@media (prefers-reduced-motion:reduce){#pm-phone.ring,#pm-phone-btn.ring,#pm-toast{animation:none}}`;
+  var MS = { data: null, dataKey: "", saveT: 0, thread: null, online: /* @__PURE__ */ new Map(), onlineAt: 0, askedAt: 0, stick: false, lastSend: 0, sock: false, ctx: null, toastT: 0, wipe: 0, err: "" };
+  var bn = (x) => S[x] === false ? false : true;
+  function ensureStyle() {
+    if (!document.getElementById("pm-msg-style")) {
+      const s = document.createElement("style");
+      s.id = "pm-msg-style";
+      s.textContent = CSS;
+      document.head.appendChild(s);
+    }
+  }
+  var myMn = () => Number(P() && P().MemberNumber) || 0;
+  function data() {
+    const mn = myMn();
+    if (!mn) return { threads: {} };
+    const k = "BnBPlaymates:msgs:" + mn;
+    if (MS.data && MS.dataKey === k) return MS.data;
+    let d = null;
+    try {
+      d = JSON.parse(localStorage.getItem(k) || "null");
+    } catch (e) {
+      d = null;
+    }
+    if (!d || typeof d !== "object" || !d.threads || typeof d.threads !== "object") d = { threads: {} };
+    MS.data = d;
+    MS.dataKey = k;
+    return d;
+  }
+  var threads = () => data().threads;
+  function saveMsgs() {
+    clearTimeout(MS.saveT);
+    MS.saveT = setTimeout(() => {
+      if (MS.data) {
+        try {
+          localStorage.setItem(MS.dataKey, JSON.stringify(MS.data));
+        } catch (e) {
+        }
+      }
+    }, 800);
+  }
+  var clean = (m) => String(m == null ? "" : m).replace(/[\u0000-\u001f\u007f\uE000-\uF8FF]/g, " ").replace(/\s+/g, " ").trim().slice(0, 600);
+  var blocked = (mn) => {
+    const C = P() || {};
+    return [C.BlackList, C.GhostList].some((l) => Array.isArray(l) && l.includes(mn));
+  };
+  function nameOf2(mn) {
+    const t = threads()[mn];
+    if (t && t.name) return t.name;
+    const o = MS.online.get(mn);
+    if (o && o.name) return o.name;
+    const fn = P() && P().FriendNames, n = fn instanceof Map ? fn.get(mn) : fn && fn[mn];
+    return n ? String(n) : "#" + mn;
+  }
+  var fresh = () => MS.onlineAt > 0 && Date.now() - MS.onlineAt < 18e4;
+  var hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  function addMsg(mn, name, mine, x) {
+    const th = threads(), t = th[mn] || (th[mn] = { name: "", list: [], unread: 0, last: 0 });
+    if (name) t.name = name;
+    t.list.push({ t: Date.now(), me: !!mine, x });
+    if (t.list.length > 120) t.list.splice(0, t.list.length - 120);
+    t.last = Date.now();
+    const ks = Object.keys(th);
+    if (ks.length > 40) ks.sort((a, b) => th[a].last - th[b].last).slice(0, ks.length - 40).forEach((k) => delete th[k]);
+    return t;
+  }
+  function playTune(name, vol) {
+    try {
+      const AC = W.AudioContext || W.webkitAudioContext;
+      if (!AC) return false;
+      const v = Math.min(100, Math.max(0, Number(vol === void 0 || vol === null ? 40 : vol)));
+      if (!v) return false;
+      const ctx = MS.ctx || (MS.ctx = new AC());
+      if (ctx.state === "suspended" && ctx.resume) ctx.resume();
+      const [, type, seq] = TUNES[name] || TUNES.chime, peak = v / 100 * (type === "square" ? 0.08 : 0.22);
+      let t = ctx.currentTime + 0.03;
+      for (const [f, d] of seq) {
+        if (f) {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(1e-4, t);
+          g.gain.linearRampToValueAtTime(peak, t + 0.015);
+          g.gain.exponentialRampToValueAtTime(1e-4, t + d + 0.12);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(t);
+          o.stop(t + d + 0.14);
+        }
+        t += d;
+      }
+      return true;
+    } catch (e) {
+      warn("tune:", e);
+      return false;
+    }
+  }
+  function buzz() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([120, 70, 120]);
+    } catch (e) {
+    }
+    for (const el of [document.getElementById("pm-phone"), document.getElementById("pm-phone-btn")]) if (el) {
+      el.classList.remove("ring");
+      void el.offsetWidth;
+      el.classList.add("ring");
+      setTimeout(() => el.classList.remove("ring"), 1300);
+    }
+  }
+  function toast(mn, name, x) {
+    ensureStyle();
+    let el = document.getElementById("pm-toast");
+    if (!el) {
+      el = document.createElement("button");
+      el.id = "pm-toast";
+      el.type = "button";
+      el.addEventListener("click", () => {
+        const m = Number(el.dataset.mn);
+        el.remove();
+        openPhone("messages");
+        openThread(m);
+      });
+      document.body.appendChild(el);
+    }
+    el.dataset.mn = String(mn);
+    el.innerHTML = `<b>${esc(name)}</b><span>${esc(x.length > 90 ? x.slice(0, 89) + "…" : x)}</span>`;
+    clearTimeout(MS.toastT);
+    MS.toastT = setTimeout(() => {
+      const t = document.getElementById("pm-toast");
+      if (t) t.remove();
+    }, 6500);
+  }
+  function ring(mn, name, x) {
+    if (S.msgDnd) return;
+    if (bn("msgSound")) playTune(S.msgTune, S.msgVolume);
+    if (bn("msgVibrate")) buzz();
+    if (bn("msgToast")) toast(mn, name, x);
+  }
+  function onBeep(d) {
+    try {
+      if (!bn("msgOn") || !d || d.BeepType) return;
+      const x = clean(d.Message), mn = Number(d.MemberNumber);
+      if (!x || !mn || mn === myMn() || blocked(mn)) return;
+      const ph = phoneState(), viewing = ph.open && ph.app === "messages" && MS.thread === mn;
+      const t = addMsg(mn, String(d.MemberName || "").slice(0, 40), false, x);
+      if (!viewing) {
+        t.unread = (t.unread || 0) + 1;
+        ring(mn, t.name || nameOf2(mn), x);
+      } else MS.stick = true;
+      saveMsgs();
+      drawPhone();
+    } catch (e) {
+      warn("message:", e);
+    }
+  }
+  function onQueryResult(d) {
+    if (!d || d.Query !== "OnlineFriends" || !Array.isArray(d.Result)) return;
+    MS.online = new Map(d.Result.filter((r) => r && Number(r.MemberNumber)).map((r) => [Number(r.MemberNumber), { name: String(r.MemberName || ""), room: r.Private ? "" : String(r.ChatRoomName || "") }]));
+    MS.onlineAt = Date.now();
+    const ph = phoneState();
+    if (ph.open && ph.app === "messages") drawPhone();
+  }
+  function queryOnline(force) {
+    const t = Date.now();
+    if (t - MS.askedAt < (force ? 4e3 : 3e4)) return;
+    MS.askedAt = t;
+    try {
+      if (typeof W.ServerSend === "function") W.ServerSend("AccountQuery", { Query: "OnlineFriends" });
+    } catch (e) {
+      warn("online query:", e);
+    }
+  }
+  function msgSync() {
+    ensureStyle();
+    const s = W.ServerSocket;
+    if (!MS.sock && s && typeof s.on === "function") {
+      s.on("AccountBeep", onBeep);
+      s.on("AccountQueryResult", onQueryResult);
+      MS.sock = true;
+    }
+    const ph = phoneState();
+    if (ph.open && ph.app === "messages") queryOnline(false);
+    if (MS.wipe && Date.now() > MS.wipe) {
+      MS.wipe = 0;
+      if (ph.open && ph.app === "messages") drawPhone();
+    }
+  }
+  var msgBadge = () => Object.values(threads()).reduce((s, t) => s + (Number(t.unread) || 0), 0);
+  var msgInThread = () => MS.thread !== null;
+  var msgTitle = () => MS.thread ? nameOf2(MS.thread) : "Messages";
+  var msgBack = () => MS.thread ? { label: "‹ Messages", attr: 'data-msg="back"' } : { label: "‹ Home", attr: 'data-home="1"' };
+  function msgStick() {
+    const s = MS.stick;
+    MS.stick = false;
+    return s;
+  }
+  function friendRows() {
+    const C = P() || {}, th = threads(), set = /* @__PURE__ */ new Set();
+    for (const m of Array.isArray(C.FriendList) ? C.FriendList : []) set.add(Number(m));
+    for (const m of Object.keys(th)) set.add(Number(m));
+    for (const m of MS.online.keys()) set.add(m);
+    set.delete(myMn());
+    set.delete(0);
+    return [...set].filter((m) => !blocked(m)).map((m) => ({ mn: m, name: nameOf2(m), on: MS.online.has(m), room: (MS.online.get(m) || {}).room || "", t: th[m] || null })).sort((a, b) => (b.t ? b.t.unread || 0 : 0) - (a.t ? a.t.unread || 0 : 0) || (a.on === b.on ? 0 : a.on ? -1 : 1) || (b.t ? b.t.last : 0) - (a.t ? a.t.last : 0) || a.name.localeCompare(b.name));
+  }
+  function rowHtml(f) {
+    const last = f.t && f.t.list.length ? f.t.list[f.t.list.length - 1] : null, un = f.t ? f.t.unread || 0 : 0;
+    const sub = last ? (last.me ? "You: " : "") + last.x : f.on ? f.room ? "in " + f.room : "online" : "offline";
+    return `<button class="mg-row" data-msg="open" data-mn="${f.mn}" aria-label="${esc(f.name)}${f.on ? ", online" : ""}${un ? ", " + un + " unread" : ""}"><span class="mg-av">${esc(f.name.replace(/^#/, "").charAt(0).toUpperCase() || "?")}${f.on ? '<i class="mg-dot"></i>' : ""}</span><span class="mg-main"><span class="mg-name">${esc(f.name)}</span><span class="mg-sub">${esc(sub)}</span></span>${un ? `<span class="mg-n">${un > 99 ? "99+" : un}</span>` : ""}</button>`;
+  }
+  function controlsHtml() {
+    const tune = (TUNES[S.msgTune] || TUNES.chime)[0], vol = Number(S.msgVolume === void 0 ? 40 : S.msgVolume);
+    return `<div class="mg-ctl"><small>Messages go as the game's friend beeps, so they reach friends who are online. Chats stay in this browser.</small>
+    <button data-msg="dnd">Do not disturb: ${S.msgDnd ? "on" : "off"}</button><button data-msg="sound">Tune: ${bn("msgSound") ? "on" : "off"}</button><button data-msg="tune">${esc(tune)}</button><button data-msg="play">▶ Play</button>
+    <button data-msg="vol" data-d="-10">Vol −</button><span class="mg-vol">${vol}%</span><button data-msg="vol" data-d="10">Vol +</button>
+    <button data-msg="vib">Vibrate: ${bn("msgVibrate") ? "on" : "off"}</button><button data-msg="wipe" class="red">${MS.wipe ? "Really delete everything?" : "Delete all chats"}</button></div>`;
+  }
+  function listHtml() {
+    if (!bn("msgOn")) return `<p class="mg-empty">Messages are switched off. Turn them on with <b>Messages</b> on the Consent page.</p>`;
+    const rows = friendRows(), on = rows.filter((f) => f.on), off = rows.filter((f) => !f.on);
+    let h = `<div class="mg-list">`;
+    if (!rows.length) h += `<p class="mg-empty">No friends to message yet. Add friends in the game's Friends screen and they'll show up here.</p>`;
+    if (on.length) h += `<div class="mg-h">Online</div>` + on.map(rowHtml).join("");
+    if (off.length) h += `<div class="mg-h">${fresh() ? "Offline" : "Friends"}</div>` + off.slice(0, 60).map(rowHtml).join("");
+    return h + `</div>` + controlsHtml();
+  }
+  function threadHtml() {
+    const t = threads()[MS.thread], list = t ? t.list : [], off = fresh() && !MS.online.has(MS.thread);
+    let h = `<div class="mg-thread">`;
+    if (!list.length) h += `<p class="mg-note">Say hi to ${esc(nameOf2(MS.thread))}.</p>`;
+    h += list.map((m) => `<div class="mg-b ${m.me ? "me" : "they"}">${esc(m.x)}<i>${esc(hhmm(m.t))}</i></div>`).join("");
+    if (off) h += `<p class="mg-note">${esc(nameOf2(MS.thread))} is offline. Messages only reach friends who are online.</p>`;
+    if (MS.err) h += `<p class="mg-note">${esc(MS.err)}</p>`;
+    if (list.length) h += `<button data-msg="clear" class="dim">Clear this chat</button>`;
+    return h + `</div>`;
+  }
+  function msgBody() {
+    ensureStyle();
+    return MS.thread ? threadHtml() : listHtml();
+  }
+  function msgFoot() {
+    if (!MS.thread) return "";
+    const off = fresh() && !MS.online.has(MS.thread);
+    return `<div class="mg-compose"><input id="pm-msg-in" class="mg-in" data-th="${MS.thread}" maxlength="300" autocomplete="off" placeholder="${off ? "Offline right now" : "Message " + esc(nameOf2(MS.thread))}"${off ? " disabled" : ""}><button class="mg-send" data-msg="send" aria-label="Send">Send</button></div>`;
+  }
+  function openThread(mn) {
+    MS.thread = mn;
+    MS.err = "";
+    const t = threads()[mn];
+    if (t) t.unread = 0;
+    MS.stick = true;
+    queryOnline(true);
+    saveMsgs();
+    drawPhone();
+    const i = document.getElementById("pm-msg-in");
+    if (i && !i.disabled) i.focus();
+  }
+  function send2() {
+    const inp = document.getElementById("pm-msg-in"), mn = MS.thread;
+    if (!inp || !mn) return;
+    const x = clean(inp.value);
+    if (!x) return;
+    const t02 = Date.now();
+    if (t02 - MS.lastSend < 600) return;
+    MS.lastSend = t02;
+    if (typeof W.ServerSend !== "function") {
+      MS.err = "Messages need the game's server connection.";
+      drawPhone();
+      return;
+    }
+    try {
+      W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: x });
+    } catch (e) {
+      warn("send:", e);
+      MS.err = "That didn't send. Try again.";
+      drawPhone();
+      return;
+    }
+    MS.err = "";
+    addMsg(mn, "", true, x);
+    inp.value = "";
+    saveMsgs();
+    MS.stick = true;
+    drawPhone();
+    const i = document.getElementById("pm-msg-in");
+    if (i && !i.disabled) i.focus();
+  }
+  function msgClick(ds) {
+    const a = ds.msg;
+    if (a === "open") {
+      openThread(Number(ds.mn));
+      return;
+    }
+    if (a === "back") {
+      MS.thread = null;
+      MS.err = "";
+      drawPhone();
+      return;
+    }
+    if (a === "send") {
+      send2();
+      return;
+    }
+    if (a === "clear") {
+      const th = threads();
+      if (MS.thread && th[MS.thread]) th[MS.thread].list = [];
+      saveMsgs();
+      drawPhone();
+      return;
+    }
+    if (a === "dnd") S.msgDnd = !S.msgDnd;
+    else if (a === "sound") S.msgSound = !bn("msgSound");
+    else if (a === "vib") {
+      S.msgVibrate = !bn("msgVibrate");
+      if (S.msgVibrate) buzz();
+    } else if (a === "tune") {
+      const k = Object.keys(TUNES), i = k.indexOf(S.msgTune);
+      S.msgTune = k[(i + 1) % k.length];
+      playTune(S.msgTune, S.msgVolume);
+    } else if (a === "play") playTune(S.msgTune, S.msgVolume);
+    else if (a === "vol") {
+      S.msgVolume = Math.min(100, Math.max(0, (Number(S.msgVolume === void 0 ? 40 : S.msgVolume) || 0) + Number(ds.d)));
+      playTune(S.msgTune, S.msgVolume);
+    } else if (a === "wipe") {
+      if (MS.wipe && Date.now() < MS.wipe) {
+        data().threads = {};
+        saveMsgs();
+        MS.wipe = 0;
+        MS.thread = null;
+      } else MS.wipe = Date.now() + 5e3;
+    }
+    save();
+    drawPhone();
+  }
+  var msgEnter = () => send2();
+  var msgOpened = () => queryOnline(true);
+
   // src/parts/23-phone.js
   var SVG = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   var ICON = {
     remote: SVG('<rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="8" r="1.6"/><path d="M10.5 13h3M10.5 16.5h3M4.5 7.5a8 8 0 0 0 0 7M19.5 7.5a8 8 0 0 1 0 7"/>'),
     settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
+    messages: SVG('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/>'),
     phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>')
   };
   var APPS = [
+    { id: "messages", name: "Messages", badge: () => msgBadge() },
     { id: "remote", name: "Remote", badge: () => rcBadge() },
     { id: "settings", name: "Settings", badge: () => 0 }
   ];
-  var CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
+  var CSS2 = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
 #pm-phone *{box-sizing:border-box}
 #pm-phone{position:fixed;right:16px;bottom:16px;width:min(320px,calc(100vw - 24px));height:min(640px,calc(100vh - 32px));z-index:2147483001;background:#0d0408;border-radius:42px;padding:8px;box-shadow:0 0 0 2px #3a1d29,inset 0 0 0 1px #5a2f3b,0 18px 54px #000d}
 #pm-phone .ph-screen{position:relative;height:100%;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(165deg,#3b1627 0%,#1d0e15 52%,#12060a 100%)}
@@ -1979,6 +2365,7 @@
 #pm-phone .ph-app:hover .ph-ico,#pm-phone .ph-app:focus-visible .ph-ico{transform:translateY(-2px) scale(1.04)}
 #pm-phone .ph-app:focus-visible{outline:2px solid var(--pink);outline-offset:3px;border-radius:12px}
 #pm-phone .ph-ico svg{width:28px;height:28px}
+#pm-phone .ph-app[data-app=messages] .ph-ico{background:linear-gradient(145deg,#e6a95e,#a8583a)}
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
@@ -2024,6 +2411,7 @@
     <div class="ph-grid">${apps}</div></div>`;
   }
   function appBody() {
+    if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
     if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
     return { title: "", html: "" };
   }
@@ -2032,18 +2420,31 @@
     if (app === "home") view = homeHtml();
     else {
       const a = appBody();
-      view = `<div class="ph-bar"><button class="ph-back" data-home="1">‹ Home</button><b>${esc(a.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a.html}</div>`;
+      view = `<div class="ph-bar"><button class="ph-back" ${a.back ? a.back.attr : 'data-home="1"'}>${esc(a.back ? a.back.label : "‹ Home")}</button><b>${esc(a.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a.html}</div>${a.foot || ""}`;
     }
     return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><span></span></div>
     <div class="ph-view">${view}</div><button class="ph-pill" ${app === "home" ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
   }
   function drawPhone() {
     if (pbox) {
-      const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, html = phoneHtml();
+      const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, atBottom = keep ? keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40 : true;
+      const inp = pbox.querySelector("#pm-msg-in"), draft = inp ? { v: inp.value, th: inp.dataset.th, focus: document.activeElement === inp, s: inp.selectionStart, e: inp.selectionEnd } : null;
+      const html = phoneHtml();
       pbox.innerHTML = html;
       lastHome = app === "home" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
       const b = pbox.querySelector(".ph-body");
-      if (b) b.scrollTop = top;
+      if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
+      const ni = pbox.querySelector("#pm-msg-in");
+      if (ni && draft && ni.dataset.th === draft.th) {
+        ni.value = draft.v;
+        if (draft.focus && !ni.disabled) {
+          ni.focus();
+          try {
+            ni.setSelectionRange(draft.s, draft.e);
+          } catch (x) {
+          }
+        }
+      }
     }
     syncBadge();
   }
@@ -2059,6 +2460,10 @@
       drawPhone();
       return;
     }
+    if (el.dataset.msg) {
+      msgClick(el.dataset);
+      return;
+    }
     if (el.dataset.app === "settings") {
       closePhone();
       openPage();
@@ -2066,16 +2471,17 @@
     }
     if (el.dataset.app) {
       app = el.dataset.app;
+      if (app === "messages") msgOpened();
       drawPhone();
       return;
     }
     if (el.dataset.do) rcDo(el.dataset);
   }
-  function ensureStyle() {
+  function ensureStyle2() {
     if (!document.getElementById("pm-phone-style")) {
       const s = document.createElement("style");
       s.id = "pm-phone-style";
-      s.textContent = CSS;
+      s.textContent = CSS2;
       document.head.appendChild(s);
     }
     if (S.pageFonts !== false && !document.getElementById("pm-fonts")) {
@@ -2088,16 +2494,23 @@
   }
   function openPhone(which) {
     app = APPS.some((a) => a.id === which) ? which : "home";
+    if (app === "messages") msgOpened();
     if (pbox) {
       drawPhone();
       return;
     }
-    ensureStyle();
+    ensureStyle2();
     pbox = document.createElement("div");
     pbox.id = "pm-phone";
     pbox.setAttribute("role", "dialog");
     pbox.setAttribute("aria-label", "Playmates phone");
     pbox.addEventListener("click", onPhoneClick);
+    pbox.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) {
+        e.preventDefault();
+        msgEnter();
+      }
+    });
     for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());
     document.body.appendChild(pbox);
     drawPhone();
@@ -2130,7 +2543,7 @@
     btn.setAttribute("aria-label", "Open the phone" + (n ? ", " + n + " waiting" : ""));
   }
   function makeButton() {
-    ensureStyle();
+    ensureStyle2();
     btn = document.createElement("button");
     btn.id = "pm-phone-btn";
     btn.type = "button";
@@ -2201,6 +2614,7 @@
       }
     }
   }
+  var phoneState = () => ({ open: !!pbox, app });
 
   // src/parts/22-remote.js
   var RC_ACTS = ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak", "climax"];
@@ -2548,7 +2962,7 @@
   function statsHtml(only, bare) {
     const C = P(), a = anatomy(C), s = ST.stats, cg = chastity(C), pr = pronouns(C), f = bellyFrac(), mc = milkCap();
     const cards = [];
-    cards.push(statCard("Body", statRow("Body", anaWord(a), "From " + a.source + (a.source === "setting" ? "" : ". Change it below if it's wrong.")) + statRow("Pronouns", pr.he + "/" + pr.him) + statRow("Chastity", cg.cage ? "caged" + (cg.belt ? " + belt" : "") : cg.belt ? "belted" : "free") + statRow("Plugs in", ["butt", "vulva"].filter((h) => plugItem(C, h) && (h === "butt" || a.pussy)).map((h) => holeWord(h) + " (" + plugLabel(C, h) + ")").join(", ") || "none") + statRow("Arousal", arousal() ? Math.round(wetness() * 100) + "%" : "meter off") + statRow("Orgasms", s.orgasms + (s.ruined ? " · " + s.ruined + " ruined" : ""), ST.lastClimax ? "Last " + ago(ST.lastClimax) : "None yet") + statRow("Time caged / belted / plugged", dur(s.ms.cage) + " / " + dur(s.ms.belt) + " / " + dur(s.ms.plug)) + ROWS.body.map(rowHtml).join(""), "body"));
+    cards.push(statCard("Body", statRow("Body", anaWord(a), "From " + a.source + (a.source === "setting" ? "" : ". Change it below if it's wrong.")) + statRow("Pronouns", pr.he + "/" + pr.him) + statRow("Chastity", cg.cage ? "caged" + (cg.belt ? " + belt" : "") : cg.belt ? "belted" : "free") + statRow("Plugs in", ["butt", "vulva"].filter((h) => plugItem(C, h) && (h === "butt" || a.pussy)).map((h) => holeWord(h) + " (" + plugLabel(C, h) + ")").join(", ") || "none") + statRow("Arousal", arousal() ? Math.round(wetness() * 100) + "%" : "meter off") + statRow("Orgasms", s.orgasms + (s.ruined ? " · " + s.ruined + " ruined" : ""), ST.lastClimax ? "Last " + ago(ST.lastClimax) : "None yet") + statRow("Time caged / belted / plugged", dur(s.ms.cage) + " / " + dur(s.ms.belt) + " / " + dur(s.ms.plug)) + ROWS.body.map(rowHtml2).join(""), "body"));
     cards.push(statCard("Belly", meter(f, f > 1 ? "over" : "") + statRow("Fullness", Math.round(f * 100) + "% · stage " + ourBellyStage() + " of 4", amountSay(liquidTotal() + airTotal()) + " of " + amountSay(bellyCap())) + statRow("Inside", (a.pussy ? "pussy " + amountSay(ST.belly.vulva.ml) + " · " : "") + "ass " + amountSay(ST.belly.butt.ml) + " · stomach " + amountSay(ST.belly.stomach.ml) + (airTotal() ? " · toys " + amountSay(airTotal()) : "")) + statRow("Stretched", "+" + amountSay(ST.stretch), "Extra room earned by overfilling.") + statRow("Loads taken", s.loadsIn + " · " + amountSay(s.mlTaken)) + statRow("Overfills", String(s.overfills)) + statRow("Sent to BnB", "belly stage " + bridgeStageOut()), "belly"));
     cards.push(statCard("Ass", holeStatsHtml("butt", "butt") + statRow("Ass size sent to BnB", ourAssStep() + " / 3", "BnB's drawn body doesn't show ass size yet."), "butt"));
     if (a.pussy) cards.push(statCard("Pussy", holeStatsHtml("vulva", "vulva") + statRow("Wetness", Math.round(wetness() * 100) + "%") + statRow("Squirts", s.squirts + (s.squirtFaces ? " · " + s.squirtFaces + " in someone's face" : "")), "vulva"));
@@ -3087,7 +3501,7 @@
   }
 
   // src/parts/14-page.js
-  var CSS2 = `
+  var CSS3 = `
 #pm-page{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;
  --pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;
  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1180px,96vw);height:min(760px,94vh);z-index:2147483000;
@@ -3250,6 +3664,13 @@
     consent: [
       ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
       ["phoneBtn", "Phone button", "A small round phone button on the game screen. Tap it for the Remote app and Settings. Drag it wherever it suits you.", "bool"],
+      ["msgOn", "Messages", "The Messages app on the phone: chat with friends who are online (it uses the game's friend beeps). Chats stay in this browser.", "bool"],
+      ["msgDnd", "Do not disturb", "No tune, shake or pop-up when a message arrives. They still land in the app with a red dot.", "bool"],
+      ["msgSound", "Message tune", "Play a little tune when a message arrives.", "bool"],
+      ["msgTune", "Tune", "Pick one. The Messages app has a Play button too.", "sel", [["chime", "Chime"], ["bubbles", "Bubbles"], ["purr", "Purr"], ["marimba", "Marimba"], ["classic", "Classic"]]],
+      ["msgVolume", "Tune volume", "0 to 100.", "num", [0, 100]],
+      ["msgVibrate", "Vibrate", "The phone and its button shake, and a real phone buzzes if your browser allows it.", "bool"],
+      ["msgToast", "Pop-up preview", "A small pop-up shows who messaged and what they said. Tap it to open the chat.", "bool"],
       ["consentMode", "Who can use me", "Who may cum in/on you, breed you, milk you and work your toys.", "sel", [["everyone", "Everyone (not blacklisted)"], ["friends", "Friends, whitelist, owner, lovers"], ["whitelist", "Whitelist, owner, lovers"], ["owner", "Owner and lovers only"]]],
       ["allowInside", "Cum inside me", "Off: loads land on you instead.", "bool"],
       ["allowOn", "Cum on me", "Off (with inside off): nothing changes on your body.", "bool"],
@@ -3357,7 +3778,7 @@
     ["autoEvery", "Auto toys every (min)", "How often a toy with auto / random / possessed / timer acts on its own (power makes it faster).", "num", [0.5, 120]]
   ];
   var esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  function rowHtml([k, label, help, type, opt]) {
+  function rowHtml2([k, label, help, type, opt]) {
     if (k === "consentMode") return `<div class="pm-row" data-row="${k}" style="display:block"><div class="pm-l"><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${consentOpts()}</div>`;
     let ctl = "";
     if (type === "bool") ctl = `<label class="pm-sw"><input type="checkbox" data-k="${k}" aria-label="${esc(label)}" ${S[k] ? "checked" : ""}><span></span></label>`;
@@ -3366,7 +3787,7 @@
     else if (type === "list") ctl = `<input type="text" data-k="${k}" data-list="1" placeholder="12345, 67890" value="${esc((S[k] || []).join(", "))}" aria-label="${esc(label)}">`;
     return `<div class="pm-row" data-row="${k}"><div class="pm-l"><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${ctl}</div>`;
   }
-  var rowsCard = (title, rows) => rows && rows.length ? `<div class="pm-card">${title ? `<h3>${esc(title)}</h3>` : ""}${rows.map(rowHtml).join("")}</div>` : "";
+  var rowsCard = (title, rows) => rows && rows.length ? `<div class="pm-card">${title ? `<h3>${esc(title)}</h3>` : ""}${rows.map(rowHtml2).join("")}</div>` : "";
   var pageHead = (title, sub) => `<div class="pm-pagehead"><div class="pm-hl">${esc(title)}</div>${sub ? `<div class="pm-sub" style="margin-top:6px">${sub}</div>` : ""}</div>`;
   var meter = (frac, cls) => `<div class="pm-meter ${cls || ""}"><i style="width:${Math.round(clamp(frac, 0, 1) * 100)}%"></i></div>`;
   function toysListHtml() {
@@ -3481,7 +3902,7 @@
     const hits = [];
     for (const [group, rows] of Object.entries(ROWS)) for (const r of rows) if ((r[1] + " " + (r[2] || "") + " " + r[0]).toLowerCase().includes(q) && !hits.some((h) => h[1][0] === r[0])) hits.push([group, r]);
     const pageName = (g) => (TABS.find(([id]) => id === ROW_PAGE[g]) || [, ""])[1];
-    return pageHead(hits.length ? hits.length + " setting" + (hits.length > 1 ? "s" : "") + " for “" + query.trim() + "”" : "Nothing matches “" + query.trim() + "”", hits.length ? "" : "Try a shorter word, like belly, plug, mood or wash.") + (hits.length ? `<div class="pm-card">${hits.map(([g, r]) => rowHtml(r) + `<div class="pm-hit" style="margin:-6px 0 4px">on ${esc(pageName(g))}</div>`).join("")}</div>` : "");
+    return pageHead(hits.length ? hits.length + " setting" + (hits.length > 1 ? "s" : "") + " for “" + query.trim() + "”" : "Nothing matches “" + query.trim() + "”", hits.length ? "" : "Try a shorter word, like belly, plug, mood or wash.") + (hits.length ? `<div class="pm-card">${hits.map(([g, r]) => rowHtml2(r) + `<div class="pm-hit" style="margin:-6px 0 4px">on ${esc(pageName(g))}</div>`).join("")}</div>` : "");
   }
   var GRAIN = `<svg class="pm-grain" aria-hidden="true"><filter id="pm-g"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" stitchTiles="stitch"></feTurbulence><feColorMatrix values="0 0 0 0 1  0 0 0 0 .8  0 0 0 0 .85  0 0 0 .9 0"></feColorMatrix></filter><rect width="100%" height="100%" filter="url(#pm-g)"></rect></svg>`;
   var MOOD_DOT = { sweet: "var(--pink)", dirty: "var(--rose)", rough: "var(--wine)" };
@@ -3676,7 +4097,7 @@
     if (!document.getElementById("pm-style")) {
       const s = document.createElement("style");
       s.id = "pm-style";
-      s.textContent = CSS2;
+      s.textContent = CSS3;
       document.head.appendChild(s);
     }
     if (S.pageFonts !== false && !document.getElementById("pm-fonts")) {
@@ -3902,13 +4323,13 @@
     const e = (Array.isArray(D) ? D : []).find((x) => x && x.Tag === tag);
     return e ? e[field] : null;
   };
-  function activityFacts(data) {
-    const D = Array.isArray(data.Dictionary) ? data.Dictionary : [];
-    const cm = /^Chat(?:Other|Self)-(\w+)-(\w+)/.exec(String(data.Content || ""));
+  function activityFacts(data2) {
+    const D = Array.isArray(data2.Dictionary) ? data2.Dictionary : [];
+    const cm = /^Chat(?:Other|Self)-(\w+)-(\w+)/.exec(String(data2.Content || ""));
     const name = String(dictGet(D, "ActivityName") || dictTag(D, "ActivityName", "Text") || (cm ? cm[2] : "") || "");
-    const src = Number(dictGet(D, "SourceCharacter")) || Number(dictTag(D, "SourceCharacter", "MemberNumber")) || Number(data.Sender) || 0;
+    const src = Number(dictGet(D, "SourceCharacter")) || Number(dictTag(D, "SourceCharacter", "MemberNumber")) || Number(data2.Sender) || 0;
     let tgt = Number(dictGet(D, "TargetCharacter")) || Number(dictTag(D, "TargetCharacter", "MemberNumber")) || 0;
-    if (!tgt && cm && /^ChatSelf/.test(String(data.Content))) tgt = src;
+    if (!tgt && cm && /^ChatSelf/.test(String(data2.Content))) tgt = src;
     const grp = String(dictGet(D, "FocusGroupName") || (cm ? cm[1] : "") || "");
     const A = D.find((x) => x && x.Tag === "ActivityAsset");
     return { name, src, tgt, grp, assetName: A ? String(A.AssetName || "") : "", assetGroup: A ? String(A.GroupName || "") : "", craftName: A ? String(A.CraftName || "") : "" };
@@ -4022,8 +4443,8 @@
     say(text, { ambient: !act || phase === "rough" });
     return "penetration " + pen.hole + " by " + pen.tool + (act ? ", act " + phase : "") + (body ? ", body " + bodyNote : "");
   }
-  function onActivity(data) {
-    const f = activityFacts(data);
+  function onActivity(data2) {
+    const f = activityFacts(data2);
     if (!f.name) return;
     let what = "ignored";
     try {
@@ -4609,6 +5030,7 @@
     registerPage();
     try {
       phoneSync();
+      msgSync();
     } catch (e) {
       warn("phone:", e);
     }
@@ -4620,6 +5042,7 @@
       try {
         tick();
         phoneSync();
+        msgSync();
         const rn = inRoom() && W.ChatRoomData ? String(W.ChatRoomData.Name || "") : "";
         if (rn && rn !== lastRoom) {
           lastRoom = rn;
