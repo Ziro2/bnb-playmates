@@ -1,4 +1,5 @@
 import { KEY, W, warn } from "./00-core.js";
+import { petCleanSaved } from "./25-pet.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  SETTINGS + STATE (saved on your account: Player.ExtensionSettings, same place BnB keeps its own)
@@ -43,6 +44,7 @@ const DEFAULTS = {
   desireLines: true, desireEvery: 6, desireTouch: true,
   // 0.12 phone: the round button on the game screen (position saved as fractions of the window)
   phoneBtn: true, phoneBtnPos: null,
+  petAlerts: true, petBadge: true, petSocial: true,    // 0.14 pet: chat reminders, red dot, saying hi to other pets
   // 0.13 messages: the friends messenger on the phone
   msgOn: true, msgDnd: false, msgSound: true, msgTune: "chime", msgVolume: 40, msgVibrate: true, msgToast: true,
 };
@@ -61,6 +63,7 @@ const freshState = () => ({
   stats: freshStats(),
   partners: {},                // mn → { name, n, last, what }
   log: [],                     // last 25 events: [time, text]
+  pet: null,                   // 0.14: the phone pet (see 25-pet.js)
   remote: freshRemote(),       // 0.11: lock, grants, asks (see 22-remote.js)
   lastClimax: 0, lastTick: 0,
   sore: { butt: 0, vulva: 0, throat: 0, cheeks: 0 }, careUntil: 0,   // 0.7
@@ -92,6 +95,7 @@ function loadStore() {
     for (const [k, v] of Object.entries(freshStats())) if (typeof v === "number" && !Number.isFinite(Number(ST.stats[k]))) ST.stats[k] = v;
     if (!ST.partners || typeof ST.partners !== "object" || Array.isArray(ST.partners)) ST.partners = {};
     if (!Array.isArray(ST.log)) ST.log = [];
+    ST.pet = ST.pet && typeof ST.pet === "object" ? petCleanSaved(ST.pet) : null;
     ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
     for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
     // 0.7 / 0.8

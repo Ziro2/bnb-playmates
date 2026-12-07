@@ -2,6 +2,25 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.14.0 — 2026-12-07
+
+The Pet app: a Tamagotchi on your phone.
+
+- **Adopt an egg** (pick one of 6 colours and name it). It hatches a few minutes later, then grows **baby → child → teen → adult** in real time (6 hours, 1 day, 3 days), **even while the game is closed**. How well you looked after it decides whether it grows up sweet, plain or scruffy.
+- **Look after it:** Meal, Treat, Play, Clean, Lights off/on, Cuddle and Medicine. It gets hungry and lonely, makes a mess an hour or so after eating, gets tired and sleeps on its own, and gets sick if it's left dirty or hungry for too long. Cleaning and medicine work while it sleeps; feeding, playing and cuddling don't.
+- **Play:** five rounds of "which way will it look?".
+- **It can't die.** Needs never drop to zero, and any pet comes back with care.
+- **A red dot** on the Pet app and the phone button when it needs you, and an optional reminder in chat (at most once every 2 hours per need).
+- **Pets nearby:** other Playmates players' pets in your room are listed, with a **Say hi** button that makes both pets happier (once a minute per person). Turn it off with Pet: say hi.
+- `/pm pet` opens it. New settings on the Consent page: Pet: red dot, Pet: reminders in chat, Pet: say hi.
+- `tests/pet.mjs` covers adopting, hatching, feeding, the mess, sleep, the game, growing, getting sick and being cured, the red dot, saying hi between two players, and saying goodbye.
+
+**NOTES 0.14.0**
+
+- `25-pet.js`. The pet is `ST.pet` (synced with the account, about 300 bytes; `petCleanSaved()` checks it on load): `{name, kind, stage, born, hatchAt, food, joy, energy, clean, health, mess, digestAt, sleeping, sick, badMin, care, forms, lastTick, ...}`. `petTick()` runs from `phoneSync()` every ~5 s; it catches up on time away, at most 10 hours at a go. The stage comes from real age, so a long absence can skip stages.
+- Sprites are text grids (`GRID`) drawn as SVG rectangles, with face pixels in `face()` and looks in `accessory()`. `petSig()` tells the phone when to redraw the Pet screen so the animation doesn't restart for nothing.
+- `hello` carries `pet: {n, k, s, f}` (name, kind, stage, look). New message: `petHi {n}`.
+
 ## 0.13.1 — 2026-12-07
 
 - **Messages: a message no longer disappears when the game complains while sending.** Before, if the game (or another add-on watching the game) threw an error after handing the beep over, the phone showed "That didn't send" and dropped your message even though it had gone out. Now your message always shows in the chat, and if the game did report an error, a small note under the chat shows the reason.

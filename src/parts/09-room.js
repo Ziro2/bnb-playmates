@@ -16,6 +16,7 @@ import { ballsDrain, finishPrompt, loadFactor, sealHole, soreAdd, soreOf, soreSp
 import { achCheck, scene, sceneAdd, sceneTouch } from "./18-scene-achievements.js";
 import { desireTouch } from "./21-desire.js";
 import { RC_WHY, cleanRc, rcSummary, remoteCan, remoteMsg } from "./22-remote.js";
+import { cleanPet, petMsg, petSummary } from "./25-pet.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  HEARING THE ROOM: activities, orgasms, and other Playmates scripts
@@ -299,7 +300,7 @@ function onMsg(m) {
   const p = peers.get(from) || {};
   p.at = now(); p.name = nameOf(from); peers.set(from, p);
   switch (m.t) {
-    case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg, rc: cleanRc(m.rc),
+    case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg, pet: cleanPet(m.pet), rc: cleanRc(m.rc),
         ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
         sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
         mood: MOODS.includes(m.mood) ? m.mood : p.mood, moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0 }); anaCache.delete(from); if (m.ask) helloSoon(true); refreshPage(); break;
@@ -319,6 +320,7 @@ function onMsg(m) {
       if (!toyAct(ty, String(m.act), from)) send("toyNo", { why: "cant" }, from);
       break;
     }
+    case "petHi": petMsg(m, from); break;
     case "rcAsk": case "rcAnswer": case "rcLockReq": case "rcLockAck": case "rcSet": case "rcRelease": case "rcResetOk": case "rcEnd": remoteMsg(m, from); break;
     case "toyNo": local("Couldn't: " + (Object.assign({ none: "they have no toy that does that", cant: "the toy can't do that right now", wash: "their settings don't let you wash them" }, RC_WHY)[m.why] || "no")); break;
   }
@@ -333,7 +335,7 @@ function hello(ask) {
   lastHello = now();
   send("hello", { ver: VERSION, ask: !!ask, stage: ourBellyStage(), cups: ourCups(), preg: !!ST.preg && pregStage() >= 1,
     ana: { o: S.anatomy || "auto", b: S.breasts || "auto" }, sum: S.shareStats ? statSummary() : null, mood: S.mood, moodAt: Number(S.moodAt) || 0,
-    rc: rcSummary(), toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) })) });
+    rc: rcSummary(), pet: petSummary(), toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) })) });
 }
 
 export function setLastOut(v) { lastOut = v; }

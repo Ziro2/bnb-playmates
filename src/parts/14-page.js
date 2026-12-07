@@ -183,6 +183,9 @@ const ROWS = {
   consent: [
     ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
     ["phoneBtn", "Phone button", "A small round phone button on the game screen. Tap it for the Remote app and Settings. Drag it wherever it suits you.", "bool"],
+    ["petBadge", "Pet: red dot", "Show a red dot on the phone when your pet needs you.", "bool"],
+    ["petAlerts", "Pet: reminders in chat", "A short note in chat when your pet is hungry, tired, dirty or sick (at most every 2 hours each).", "bool"],
+    ["petSocial", "Pet: say hi", "Pets of other Playmates players in the room can say hi to yours, and yours to theirs.", "bool"],
     ["msgOn", "Messages", "The Messages app on the phone: chat with friends who are online (it uses the game's friend beeps). Chats stay in this browser.", "bool"],
     ["msgDnd", "Do not disturb", "No tune, shake or pop-up when a message arrives. They still land in the app with a red dot.", "bool"],
     ["msgSound", "Message tune", "Play a little tune when a message arrives.", "bool"],

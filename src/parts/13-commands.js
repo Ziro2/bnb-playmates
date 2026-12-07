@@ -66,7 +66,7 @@ function commands() {
   if (typeof W.CommandCombine !== "function") return;
   W.CommandCombine([{
     Tag: "pm",
-    Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+    Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | pet | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
     Action: (args) => {
       const a = String(args || "").trim(), lw = a.toLowerCase();
       let m;
@@ -74,6 +74,7 @@ function commands() {
       if (/^(page|settings|open)$/.test(lw)) { openPage(); return; }
       if (lw === "remote") { openRemote(); return; }
       if (lw === "phone") { openPhone("home"); return; }
+      if (lw === "pet") { openPhone("pet"); return; }
       if (/^(safeword|safe|red|reset)$/.test(lw)) { safeword(); return; }
       if ((m = /^out(?:\s+(face|forehead|chest|tummy|belly|hair|thighs|back))?$/.exec(lw))) { setNextFinish({ mode: "on", area: m[1] === "belly" ? "tummy" : m[1] || null }); local("Next time you finish, you'll pull out" + (m[1] ? " onto their " + m[1] : "") + "."); return; }
       if (lw === "in") { setNextFinish({ mode: "in" }); local("Next time you finish, it's going inside."); return; }
