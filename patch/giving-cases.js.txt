@@ -1,0 +1,2 @@
+    case "giving": return pageHead("Giving") + `<div class="pm-sgrid">${statsHtml(["cock", "balls", "giving", "touch"], true)}</div>` + rowsCard("Giving", ROWS.giving);
+    case "toys": return pageHead("Toys", "Craft an item with the right words in its name or description, wear it, and it shows up here.") + toysListHtml() + rowsCard("Toy settings", ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).concat(ROWS.toys)) + toysHtml();

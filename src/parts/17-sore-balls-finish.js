@@ -1,0 +1,121 @@
+import { HOUR, MIN, W, clamp, now } from "./00-core.js";
+import { S, ST } from "./01-settings.js";
+import { P, addArousal, arousal, hasVagina, me, nameOf, partnerHit } from "./02-game-helpers.js";
+import { local, say } from "./03-talking.js";
+import { LINES, line } from "./04-lines.js";
+import { areaWord, nextFinish, setNextFinish } from "./09-room.js";
+import { scene } from "./18-scene-achievements.js";
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+//  SORENESS + AFTERCARE, BALLS THAT REFILL, PULL OUT OR STAY IN, PLUGGING SOMEONE (0.7.0)
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+// ── soreness: 0 to 10 per spot. Rough use and fisting add a lot, rest takes it away, aftercare speeds that up ──
+const SORE_SPOTS = ["butt", "vulva", "throat", "cheeks"];
+const SORE_NAME = { butt: "ass", vulva: "pussy", throat: "throat", cheeks: "ass cheeks" };
+const SORE_RECOVER = { slow: 0.5, normal: 1.2, fast: 3 };   // points per hour
+const soreOf = (spot) => (S.soreOn && ST.sore ? Number(ST.sore[spot]) || 0 : 0);
+const soreMax = () => Math.max(0, ...SORE_SPOTS.map(soreOf));
+const soreSpot = (hole) => (hole === "stomach" ? "throat" : hole);
+function soreAdd(spot, x) {
+  if (!S.soreOn || !SORE_SPOTS.includes(spot) || !(x > 0)) return;
+  if (spot === "vulva" && !hasVagina(P())) return;
+  const before = soreOf(spot), after = clamp(before + x, 0, 10);
+  ST.sore[spot] = after;
+  if (scene) scene.soreMax = Math.max(scene.soreMax || 0, after);
+  // a line when it crosses 4 (sore) and 8 (really sore)
+  if ((before < 4 && after >= 4) || (before < 8 && after >= 8)) say(line("sore_" + spot + (after >= 8 ? "_bad" : ""), me(), { hole: spot === "cheeks" ? "butt" : spot === "throat" ? "stomach" : spot }), { ambient: true });
+}
+function soreTick(dtH) {
+  if (!ST.sore) return;
+  const r = (SORE_RECOVER[S.soreRecover] || 1.2) * (now() < (ST.careUntil || 0) ? 3 : 1);
+  for (const k of SORE_SPOTS) if (ST.sore[k] > 0) ST.sore[k] = Math.max(0, ST.sore[k] - r * dtH);
+}
+function soreAmbient() {
+  if (!S.soreOn) return [];
+  return SORE_SPOTS.filter((k) => soreOf(k) >= 5 && LINES["sore_idle_" + k]).map((k) => ["sore_idle_" + k, { hole: k === "cheeks" ? "butt" : k === "throat" ? "stomach" : k }]);
+}
+function aftercareGot(from) {
+  ST.careUntil = now() + 30 * MIN;
+  for (const k of SORE_SPOTS) if (ST.sore[k] > 0) ST.sore[k] = Math.max(0, ST.sore[k] - 1.5);
+  ST.stats.aftercareGot = (Number(ST.stats.aftercareGot) || 0) + 1;
+  partnerHit(from, "gave you aftercare", { act: "care" });
+  if (scene) scene.care = (scene.care || 0) + 1;
+  addArousal(-3);
+}
+const soreWord = (v) => (v < 1 ? "fine" : v < 4 ? "a little tender" : v < 6 ? "sore" : v < 8 ? "very sore" : "aching");
+
+// ── balls: a level from 0 to 1. Cumming drains it, it refills over S.ballsRefill hours ──
+const ballsLevel = () => (S.ballsOn ? clamp(Number(ST.balls), 0, 1) : 1);
+const loadFactor = (lvl) => 0.15 + 0.85 * clamp(lvl, 0, 1);
+function ballsTick(dtH) { if (ST.balls < 1) ST.balls = Math.min(1, (Number(ST.balls) || 0) + dtH / clamp(Number(S.ballsRefill) || 6, 0.25, 72)); }
+function ballsDrain(ruined) { const lvl = ballsLevel(); if (S.ballsOn) ST.balls = clamp(lvl * (ruined ? 0.6 : 0.15), 0, 1); return lvl; }
+const ballsEta = () => { const left = 1 - ballsLevel(); return left <= 0.01 ? 0 : left * clamp(Number(S.ballsRefill) || 6, 0.25, 72) * HOUR; };
+
+// ── pull out or stay in: a choice in chat when you're close while inside someone ──
+const asked = {};
+function finishPrompt(target, pen) {
+  if (!S.finishAsk || !pen || !pen.cum || nextFinish) return;
+  const A = arousal(); if (!A || Number(A.Progress) < 80) return;
+  if (now() - (asked[target] || 0) < 3 * MIN) return;
+  asked[target] = now();
+  try {
+    if (typeof W.ChatRoomSendLocal !== "function" || W.CurrentScreen !== "ChatRoom") return;
+    const d = document.createElement("div");
+    d.style.cssText = "color:#e8a0c8";
+    d.textContent = "💦 You're close, inside " + nameOf(target) + ". Where does it go? ";
+    const opts = [["in", "Inside"], ["plug", "Inside + plug them"], ["face", "Face"], ["chest", "Chest"], [pen.hole === "butt" ? "back" : "tummy", pen.hole === "butt" ? "Back" : "Belly"]];
+    for (const [v, l] of opts) {
+      const b = document.createElement("button");
+      b.textContent = l; b.setAttribute("data-pm-finish", v); b.setAttribute("data-pm-t", String(target));
+      b.style.cssText = "margin:2px 4px 0 0;font:inherit;font-size:12px;cursor:pointer;border-radius:6px;border:1px solid #7a4a6b;background:#33232f;color:#f6dbe9;padding:1px 8px";
+      d.appendChild(b);
+    }
+    W.ChatRoomSendLocal(d.outerHTML);
+  } catch (e) { /* a missing prompt isn't worth an error note */ }
+}
+function finishPick(v) {
+  if (v === "in") setNextFinish({ mode: "in" });
+  else if (v === "plug") setNextFinish({ mode: "in", plug: true });
+  else if (["face", "chest", "tummy", "back", "thighs", "hair", "forehead"].includes(v)) setNextFinish({ mode: "on", area: v });
+  else return false;
+  local(nextFinish.mode === "in" ? "Staying in" + (nextFinish.plug ? " and plugging them after" : "") + "." : "Pulling out onto their " + areaWord(v) + ".");
+  return true;
+}
+let finishClick = false;
+function finishClicks() {
+  if (finishClick) return; finishClick = true;
+  document.addEventListener("click", (e) => {
+    const b = e.target && e.target.closest ? e.target.closest("[data-pm-finish]") : null;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (finishPick(b.getAttribute("data-pm-finish"))) b.parentElement && b.parentElement.querySelectorAll("button").forEach((x) => { x.disabled = true; x.style.opacity = x === b ? "1" : ".4"; });
+  }, true);
+}
+
+// ── plugging: a load sent with plug:true seals that hole for S.sealMin minutes (a "virtual" plug) ──
+const sealed = (hole) => !!(ST.seal && ST.seal[hole] && ST.seal[hole].until > now());
+function sealHole(hole, by) {
+  if (hole !== "vulva" && hole !== "butt") return false;
+  ST.seal[hole] = { until: now() + clamp(Number(S.sealMin) || 20, 1, 1440) * MIN, by: nameOf(by) };
+  return true;
+}
+function unseal(hole) { for (const h of hole ? [hole] : ["vulva", "butt"]) delete ST.seal[h]; }
+function sealTick() { for (const h of Object.keys(ST.seal || {})) if (!(ST.seal[h].until > now())) delete ST.seal[h]; }
+
+Object.assign(LINES, {
+  sore_butt: ["{n} shifts gingerly; {his} ass is getting sore.", "{n}'s ass throbs, tender from all the use."],
+  sore_butt_bad: ["{n}'s ass is raw and aching; even sitting hurts now.", "{n} winces at every movement, {his} ass well and truly sore."],
+  sore_vulva: ["{n}'s pussy is starting to feel tender and swollen.", "{n} presses {his} thighs together; {his} pussy is getting sore."],
+  sore_vulva_bad: ["{n}'s pussy is swollen and aching, used raw.", "{n} whimpers; {his} pussy is so sore it throbs."],
+  sore_throat: ["{n}'s voice has gone hoarse, {his} throat sore.", "{n} swallows carefully, {his} throat tender."],
+  sore_throat_bad: ["{n} can barely talk, {his} throat raw and aching.", "{n} coughs, throat fucked raw."],
+  sore_cheeks: ["{n}'s ass cheeks are pink and stinging.", "{n} rubs {his} warm, stinging ass."],
+  sore_cheeks_bad: ["{n}'s ass is glowing red and covered in handprints.", "{n} can't sit still, {his} ass burning from the spanking."],
+  sore_idle_butt: ["{n} shifts carefully, {his} sore ass still throbbing.", "{n} winces as {he} sits down, {his} ass tender."],
+  sore_idle_vulva: ["{n} squirms, {his} well-used pussy still swollen and sore.", "{n} walks a little bow-legged, pussy aching."],
+  sore_idle_throat: ["{n} clears {his} sore throat, voice still rough.", "{n} sips some water for {his} aching throat."],
+  sore_idle_cheeks: ["{n} rubs {his} red, stinging ass.", "{n}'s ass still burns, handprints fading slowly."],
+  plug_after: ["{n} pulls out and pushes a plug into {t}'s {hole} before a drop can escape.", "{n} slides a plug into {t}'s freshly filled {hole}, sealing every drop inside.", "{n} keeps {t} full, working a plug into {t_his} dripping {hole}.", "Before {t} can leak, {n} plugs {t_his} {hole} shut."],
+});
+
+export { SORE_SPOTS, SORE_NAME, SORE_RECOVER, soreOf, soreMax, soreSpot, soreAdd, soreTick, soreAmbient, aftercareGot, soreWord, ballsLevel, loadFactor, ballsTick, ballsDrain, ballsEta, asked, finishPrompt, finishPick, finishClick, finishClicks, sealed, sealHole, unseal, sealTick };

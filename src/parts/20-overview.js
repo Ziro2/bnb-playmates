@@ -1,0 +1,156 @@
+import { HOUR, clamp, now } from "./00-core.js";
+import { S, ST } from "./01-settings.js";
+import { P, amountSay, anatomy, chastity, holeWord, plugLabel, plugged } from "./02-game-helpers.js";
+import { bellyCap, bellyFrac, lactating, liquidTotal, airTotal, milkCap, ourBellyStage, pregProgress } from "./05-body.js";
+import { pentUpX } from "./09-room.js";
+import { esc } from "./14-page.js";
+import { ago, dur } from "./15-stats-page.js";
+import { MOOD_NAME, moodWith } from "./16-moods-actions.js";
+import { SORE_RECOVER, ballsEta, ballsLevel, loadFactor, sealed, soreMax } from "./17-sore-balls-finish.js";
+import { ACH, achCount } from "./18-scene-achievements.js";
+import { desire } from "./21-desire.js";
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+//  OVERVIEW AND ACHIEVEMENTS PAGES (0.9.0): the dress form, one sentence about you, the few numbers that matter now
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+// how far along a locked achievement is (0-1), with a short "3 so far" text. Achievements not listed have no progress.
+const ACH_PROGRESS = {
+  ten_partners: (s, st) => [(st.met || []).length / 10, (st.met || []).length + " so far"],
+  gallon: (s) => [s.mlTaken / 3785, amountSay(s.mlTaken) + " so far"],
+  litre_scene: (s) => [(s.bestSceneMl || 0) / 1000, "best " + amountSay(s.bestSceneMl || 0)],
+  stretched: (s, st) => [Math.max(st.gape.butt.trained, st.gape.vulva.trained) / 6, "trained " + Math.max(st.gape.butt.trained, st.gape.vulva.trained).toFixed(1)],
+  gaping: (s, st) => [Math.max(st.gape.butt.trained, st.gape.vulva.trained) / 8.5, "trained " + Math.max(st.gape.butt.trained, st.gape.vulva.trained).toFixed(1)],
+  dairy_queen: (s) => [s.milked / 5000, amountSay(s.milked) + " so far"],
+  caged_day: (s) => [s.ms.cage / (24 * HOUR), dur(s.ms.cage) + " so far"],
+  plugged_day: (s) => [s.ms.plug / (24 * HOUR), dur(s.ms.plug) + " so far"],
+  ruined: (s) => [s.ruined / 5, s.ruined + " so far"],
+  hundred: (s) => [s.orgasms / 100, s.orgasms + " so far"],
+  spanked: (s) => [(s.spanked || 0) / 50, (s.spanked || 0) + " spanks so far"],
+  caregiver: (s) => [(s.aftercareGiven || 0) / 5, (s.aftercareGiven || 0) + " so far"],
+  stud: (s) => [s.loadsGiven / 25, s.loadsGiven + " so far"],
+  throat: (s) => [s.uses.throat / 25, s.uses.throat + " so far"],
+  scenes: (s) => [(s.scenes || 0) / 10, (s.scenes || 0) + " so far"],
+  mood: (s, st) => [(st.moodsUsed || []).length / 3, (st.moodsUsed || []).length + " of 3 moods"],
+};
+function achProgress(id) {
+  const f = ACH_PROGRESS[id]; if (!f) return null;
+  try { const [p, t] = f(ST.stats, ST); return [clamp(Number(p) || 0, 0, 1), t]; } catch (e) { return null; }
+}
+// the locked achievement you're closest to
+function nextAch() {
+  let best = null;
+  for (const [id, title, how] of ACH) {
+    if (ST.ach[id]) continue;
+    const p = achProgress(id); if (!p) continue;
+    if (!best || p[0] > best.p) best = { id, title, how, p: p[0], text: p[1] };
+  }
+  return best;
+}
+const ruler = (frac, cls) => `<div class="pm-meter ${cls || ""}"><i style="width:${Math.round(clamp(frac, 0, 1) * 100)}%"></i></div>`;
+
+// ── words for the headline ──
+function fullWord(f) {
+  return f < 0.03 ? "empty" : f < 0.2 ? "a little full" : f < 0.42 ? "a third full" : f < 0.62 ? "half full" : f < 0.85 ? "very full" : f <= 1.02 ? "full to the brim" : "overfilled";
+}
+function soreWords(v) { return v < 1 ? "not sore" : v < 4 ? "a little tender" : v < 6 ? "a little sore" : v < 8 ? "sore" : "aching"; }
+function headline() {
+  const C = P(), f = bellyFrac(), a = anatomy(C);
+  const plugs = ["butt", "vulva"].filter((h) => (h === "butt" || a.pussy) && plugged(C, h));
+  const parts = [ST.preg ? "pregnant" + (f >= 0.2 ? " and " + fullWord(f) : "") : fullWord(f), soreWords(soreMax())];
+  const last = plugs.length ? "your " + plugs.map(holeWord).join(" and ") + (plugs.length > 1 ? " are" : " is") + " plugged" : "nothing is plugged";
+  return "You're " + parts.join(", ") + ", and " + last + ".";
+}
+// how long until soreness is gone
+function soreFade() {
+  const m = soreMax(); if (m < 0.05) return "";
+  const r = (SORE_RECOVER[S.soreRecover] || 1.2) * (now() < (ST.careUntil || 0) ? 3 : 1);
+  return dur(m / r * HOUR);
+}
+const litres = (ml) => (ml >= 1000 ? (ml / 1000).toFixed(ml >= 10000 ? 0 : 1) + " L" : Math.round(ml) + " mL");
+
+// ── the dress form: torso outline, belly filled to how full you are, a tape measure in litres ──
+const TORSO = "M118 62C100 66 70 78 62 100C56 130 70 170 92 215C104 240 108 262 104 290C98 330 70 362 66 400C64 420 80 432 150 432C220 432 236 420 234 400C230 362 202 330 196 290C192 262 196 240 208 215C230 170 244 130 238 100C230 78 200 66 182 62C172 70 128 70 118 62Z";
+function figureSvg() {
+  const C = P(), a = anatomy(C), cap = bellyCap(), held = liquidTotal() + airTotal(), f = bellyFrac();
+  // the belly fills the lower torso: empty sits at the hips (y 432), full reaches the waist (y 250), overfull goes higher
+  const top = 432 - clamp(f, 0, 1.25) * 182, wave = `M40 ${top}C80 ${top - 8} 110 ${top + 8} 150 ${top}C190 ${top - 8} 220 ${top + 8} 260 ${top}V440H40Z`;
+  // the tape: 0 at y 408 to the capacity at y 270, a long tick and a label every third
+  const ty = (ml) => 408 - (ml / cap) * 138;
+  let ticks = "", labels = "";
+  for (let i = 0; i <= 12; i++) { const y = 408 - i * 11.5; ticks += `M258 ${y.toFixed(1)}h${i % 4 === 0 ? 12 : 6}`; }
+  for (let i = 1; i <= 3; i++) labels += `<text x="290" y="${(ty(cap * i / 3) + 4).toFixed(1)}">${esc(litres(cap * i / 3))}</text>`;
+  const arrowY = clamp(ty(Math.min(held, cap * 1.1)), 262, 408);
+  const pl = ["butt", "vulva"].filter((h) => (h === "butt" || a.pussy) && plugged(C, h)).map((h) => holeWord(h) + (sealed(h) ? "" : " (" + plugLabel(C, h) + ")"));
+  const fill = f > 1 ? "#ff9aa8" : ST.preg ? "#cdb7f6" : "#f2b5c4";
+  // labels left of the form: a name and a value on two short lines, with a leader line to the body
+  const notes = [];
+  if (a.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 184H60L96 176"]);
+  notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420))]);
+  notes.push([440, "Plugs", pl.join(", ") || "none", ""]);
+  return `<svg viewBox="0 0 370 560" width="370" height="560" class="pm-form" role="img" aria-label="Dress form with the belly ${esc(fullWord(f))} and a tape measure beside it">
+    <defs><clipPath id="pm-torso"><path d="${TORSO}"></path></clipPath></defs>
+    <g transform="translate(30,16)">
+      <ellipse cx="150" cy="38" rx="20" ry="9" fill="none" stroke="#c9a7b1" stroke-width="1.5"></ellipse>
+      <path d="${TORSO}" fill="#2a1019" stroke="#e9cdd3" stroke-width="1.6"></path>
+      <g clip-path="url(#pm-torso)"><path d="${wave}" fill="${fill}" opacity=".88"></path></g>
+      <path d="M150 62V250M104 290C130 300 170 300 196 290" stroke="#6a3a47" stroke-width="1" stroke-dasharray="3 4" fill="none"></path>
+      <path d="M150 432V500M96 512L150 500L204 512" stroke="#c9a7b1" stroke-width="1.5" fill="none"></path>
+      <rect x="258" y="270" width="26" height="138" rx="2" fill="#e8c86a"></rect>
+      <path d="${ticks}" stroke="#1d0e15" stroke-width="1.2"></path>
+      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="11" fill="#e8c86a" font-weight="600">${labels}</g>
+      <path d="M250 ${arrowY.toFixed(1)}H236" stroke="#f2b5c4" stroke-width="1.5"></path>
+      <text x="258" y="424" font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12" fill="#fff" font-weight="600">${esc(litres(held))} now</text>
+      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p]) => `<text x="0" y="${y}" fill="#c9a7b1">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text>${p ? `<path d="${p}" stroke="#8a5260" fill="none"></path>` : ""}`).join("")}</g>
+    </g></svg>`;
+}
+
+const CONSENT_OPTS = [
+  ["owner", "Cautious.", "Only your owner and lovers."],
+  ["whitelist", "Trusted.", "Your whitelist, owner and lovers."],
+  ["friends", "Friends only.", "Friends, whitelist, owner and lovers. Everyone else is narrated but nothing changes on your body."],
+  ["everyone", "Open.", "Everyone except people you have blocked."],
+];
+// the consent choice as a list of options (Overview and Consent pages)
+function consentOpts() {
+  return `<div class="pm-opts">${CONSENT_OPTS.map(([v, t, d]) => `<label class="pm-opt ${S.consentMode === v ? "sel" : ""}"><input type="radio" name="pm-consentMode" data-k="consentMode" value="${v}" ${S.consentMode === v ? "checked" : ""}><i></i><div><b>${t}</b> ${esc(d)}</div></label>`).join("")}</div>`;
+}
+function leader(label, value) { return `<div class="pm-lead"><span>${esc(label)}</span><u></u><b>${esc(value)}</b></div>`; }
+
+function overviewHtml() {
+  const C = P(), a = anatomy(C), cg = chastity(C), held = liquidTotal() + airTotal();
+  const rows = [leader("Belly", litres(held) + " of " + litres(bellyCap()))];
+  if (a.cock) {
+    const lvl = ballsLevel(), eta = ballsEta(), ml = Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl));
+    rows.push(leader("Next load", amountSay(ml) + (eta ? ", full in " + dur(eta) : ", ready")));
+  }
+  if (S.soreOn) { const m = soreMax(); rows.push(leader("Soreness", m < 0.05 ? "None" : (m < 4 ? "Mild" : m < 8 ? "Sore" : "Aching") + ", fades in " + soreFade())); }
+  if (a.breasts && lactating()) rows.push(leader("Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap())));
+  if (ST.preg) rows.push(leader("Pregnant", Math.round(pregProgress() * 100) + "% by " + (ST.preg.sireName || "someone")));
+  rows.push(leader("Room earned by stretching", "+" + amountSay(ST.stretch)));
+  rows.push(leader("Chastity", cg.cage ? "Caged" + (cg.belt ? " and belted" : "") : cg.belt ? "Belted" : "Free"));
+  rows.push(leader("Mood", MOOD_NAME[moodWith(0)] || "Dirty"));
+  rows.push(leader("Desire", desire().name));
+  const na = nextAch();
+  const earlier = ST.log.slice(-3).reverse();
+  return `<div class="pm-ov">
+    <div class="pm-ov-fig">${figureSvg()}</div>
+    <div class="pm-ov-main">
+      <div class="pm-hl">${esc(headline())}</div>
+      <div class="pm-leads">${rows.join("")}</div>
+      <div class="pm-sec">Who can use you</div>${consentOpts()}
+      <div class="pm-ov-two">
+        <div><div class="pm-sec">Next achievement</div>${na ? `<div class="pm-sub">${esc(na.title)}: ${esc(na.how.replace(/\.$/, ""))}, ${esc(na.text)}</div>${ruler(na.p, "gold")}` : `<div class="pm-sub">${achCount()} of ${ACH.length} unlocked.</div>`}</div>
+        <div><div class="pm-sec">Earlier</div>${earlier.length ? earlier.map(([t, x]) => `<div class="pm-lg"><span>${esc(x)}</span><span>${esc(ago(t))}</span></div>`).join("") : `<div class="pm-sub">Nothing yet.</div>`}</div>
+      </div>
+    </div></div>`;
+}
+
+function achHtml() {
+  const rows = ACH.map(([id, title, how]) => {
+    const got = ST.ach[id], p = got ? null : achProgress(id);
+    return `<div class="pm-ach ${got ? "got" : ""}"><div class="pm-ach-t"><b>${got ? "🏆 " : ""}${esc(title)}</b><span>${got ? esc(ago(got)) : p ? esc(p[1]) : "locked"}</span></div><div class="pm-sub">${esc(how)}</div>${p ? ruler(p[0], "gold") : ""}</div>`;
+  });
+  return `<div class="pm-hl" style="font-size:28px">${achCount()} of ${ACH.length} unlocked.</div><div class="pm-sub" style="margin:6px 0 14px">A note appears in chat when you unlock one (Narration → Achievement notes). <code>/pm ach</code> lists them too.</div><div class="pm-achs">${rows.join("")}</div><div style="margin-top:14px"><button class="pm-b sm" data-reset="ach">Reset achievements</button></div>`;
+}
+
+export { ACH_PROGRESS, achProgress, nextAch, headline, figureSvg, consentOpts, overviewHtml, achHtml, CONSENT_OPTS };

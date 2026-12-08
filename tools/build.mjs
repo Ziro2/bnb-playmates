@@ -1,0 +1,48 @@
+// Builds dist/bnb-playmates.user.js from src/ with esbuild.
+//
+// src/main.js imports every part in src/parts/ (real ES modules with their own imports/exports). esbuild bundles them
+// into one IIFE, the userscript header from src/header.txt goes on top, and __VERSION__ is filled in from package.json.
+//   node tools/build.mjs           build once
+//   node tools/build.mjs --watch   rebuild whenever something in src/ changes
+import { readFileSync, writeFileSync, mkdirSync, watch } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const OUT = join(ROOT, "dist", "bnb-playmates.user.js");
+const require = createRequire(import.meta.url);
+let esbuild;
+try { esbuild = require("esbuild"); }
+catch (e) { console.error("✗ esbuild isn't installed. Run: npm install"); process.exit(1); }
+
+async function build() {
+  const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  const header = readFileSync(join(ROOT, "src", "header.txt"), "utf8").replace(/__VERSION__/g, version).replace(/\s+$/, "");
+  let res;
+  try {
+    res = await esbuild.build({
+      entryPoints: [join(ROOT, "src", "main.js")], bundle: true, write: false, format: "iife", target: "es2020",
+      charset: "utf8", legalComments: "none", logLevel: "silent",
+    });
+  } catch (e) {
+    console.error("✗ build failed:\n" + (e.errors || []).map((x) => "  " + (x.location ? x.location.file + ":" + x.location.line + " " : "") + x.text).join("\n"));
+    process.exitCode = 1; return false;
+  }
+  const body = res.outputFiles[0].text.replace(/__VERSION__/g, version);
+  const out = header + "\n\n" + body;
+  mkdirSync(dirname(OUT), { recursive: true });
+  writeFileSync(OUT, out);
+  try { execFileSync(process.execPath, ["--check", OUT], { stdio: "pipe" }); }
+  catch (e) { console.error("✗ the built file has a syntax error:\n" + String(e.stderr || e.message)); process.exitCode = 1; return false; }
+  console.log("✓ built dist/bnb-playmates.user.js v" + version + " (" + Math.round(out.length / 1024) + " KB)");
+  return true;
+}
+
+await build();
+if (process.argv.includes("--watch")) {
+  let t = null;
+  watch(join(ROOT, "src"), { recursive: true }, () => { clearTimeout(t); t = setTimeout(build, 150); });
+  console.log("watching src/ …");
+}
