@@ -15,6 +15,7 @@ import { moodWith, setMood } from "./16-moods-actions.js";
 import { finishClicks } from "./17-sore-balls-finish.js";
 import { recapText, scene } from "./18-scene-achievements.js";
 import { phoneSync } from "./23-phone.js";
+import { updateStart } from "./27-update.js";
 import { msgSync } from "./24-messages.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -48,6 +49,7 @@ function start() {
   commands();
   registerPage();
   try { phoneSync(); msgSync(); } catch (e) { warn("phone:", e); }
+  try { updateStart(); } catch (e) { warn("updates:", e); }
   finishClicks();
   setLastStage(fillStage()); setLastPregStage(pregStage());
   if (W.__MAH_LOADED__) warn("BC Master Addon is also running: turn off its \"Feed the Farmhand Companion\" so the two bridges don't fight.");

@@ -1,5 +1,6 @@
 import { KEY, W, warn } from "./00-core.js";
 import { petCleanSaved } from "./25-pet.js";
+import { tetrisClean } from "./26-tetris.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  SETTINGS + STATE (saved on your account: Player.ExtensionSettings, same place BnB keeps its own)
@@ -13,6 +14,7 @@ const DEFAULTS = {
   // body
   anatomy: "auto", breasts: "auto",   // auto | pussy | cock | both ;  auto | yes | no
   // narration
+  updCheck: true, updTold: "", updSeen: "",   // 0.15: update notices (see 27-update.js)
   pageFonts: true,             // load Bricolage Grotesque + Hanken Grotesk from Google Fonts for the settings window
   narrate: "room",              // room | local | off
   ambient: true, ambientEvery: 8,
@@ -64,6 +66,7 @@ const freshState = () => ({
   partners: {},                // mn → { name, n, last, what }
   log: [],                     // last 25 events: [time, text]
   pet: null,                   // 0.14: the phone pet (see 25-pet.js)
+  tetris: { best: 0, lines: 0, games: 0 },   // 0.15: Tetris on the phone (see 26-tetris.js)
   remote: freshRemote(),       // 0.11: lock, grants, asks (see 22-remote.js)
   lastClimax: 0, lastTick: 0,
   sore: { butt: 0, vulva: 0, throat: 0, cheeks: 0 }, careUntil: 0,   // 0.7
@@ -96,6 +99,7 @@ function loadStore() {
     if (!ST.partners || typeof ST.partners !== "object" || Array.isArray(ST.partners)) ST.partners = {};
     if (!Array.isArray(ST.log)) ST.log = [];
     ST.pet = ST.pet && typeof ST.pet === "object" ? petCleanSaved(ST.pet) : null;
+    ST.tetris = tetrisClean(ST.tetris);
     ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
     for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
     // 0.7 / 0.8

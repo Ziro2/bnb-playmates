@@ -3,12 +3,13 @@ import { desire } from "./21-desire.js";
 import { esc, openPage } from "./14-page.js";
 import { rcBadge, rcDo, remoteBody, remoteLine } from "./22-remote.js";
 import { petBadge, petBody, petClick, petTick, petTitle } from "./25-pet.js";
+import { tetrisBody, tetrisClick, tetrisKey, tetrisMount, tetrisStop, tetrisTitle } from "./26-tetris.js";
 import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, msgOpened, msgStick, msgTitle } from "./24-messages.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  THE PHONE (0.12): a little phone on the game screen. A round button opens it (drag the button wherever you like).
 //  The bar at the bottom of the phone goes Home inside an app and closes the phone on the home screen.
-//  Apps: Messages (friends chat), Remote (remote control), Settings (the whole Playmates window).
+//  Apps: Messages (friends chat), Remote (remote control), Pet, Tetris, Settings (the whole Playmates window).
 //  Home screen: a clock, a "right now" card and the apps. Apps: Remote (the remote-control window) and Settings
 //  (opens the whole Playmates window). To add an app: put it in APPS and give appBody() something to show.
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -18,12 +19,14 @@ const ICON = {
   pet: SVG('<path d="M12 3.5c3.6 0 6 3.6 6 7.6 0 3.8-2.6 6.4-6 6.4s-6-2.6-6-6.4c0-4 2.4-7.6 6-7.6z"/><path d="M9.5 10.5h.01M14.5 10.5h.01M10.5 13.5c.9.8 2.1.8 3 0M8 20.5h8"/>'),
   settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
   messages: SVG('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/>'),
+  tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
   phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
 };
 const APPS = [
   { id: "messages", name: "Messages", badge: () => msgBadge() },
   { id: "remote", name: "Remote", badge: () => rcBadge() },
   { id: "pet", name: "Pet", badge: () => petBadge() },
+  { id: "tetris", name: "Tetris", badge: () => 0 },
   { id: "settings", name: "Settings", badge: () => 0 },
 ];
 const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
@@ -49,6 +52,7 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-app[data-app=messages] .ph-ico{background:linear-gradient(145deg,#e6a95e,#a8583a)}
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
+#pm-phone .ph-app[data-app=tetris] .ph-ico{background:linear-gradient(145deg,#7fa6ea,#3f5fa0)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
 #pm-phone .ph-bar{flex:none;display:flex;align-items:center;gap:8px;padding:2px 14px 8px}
@@ -89,6 +93,7 @@ function homeHtml() {
 function appBody() {
   if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
   if (app === "pet") return { title: petTitle(), html: petBody() };
+  if (app === "tetris") return { title: tetrisTitle(), html: tetrisBody() };
   if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
   return { title: "", html: "" };
 }
@@ -104,7 +109,7 @@ function drawPhone() {
     const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, atBottom = keep ? keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40 : true;
     const inp = pbox.querySelector("#pm-msg-in"), draft = inp ? { v: inp.value, th: inp.dataset.th, focus: document.activeElement === inp, s: inp.selectionStart, e: inp.selectionEnd } : null;   // don't lose a half-typed message
     const html = phoneHtml();
-    pbox.innerHTML = html; lastHome = app === "home" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
+    pbox.innerHTML = html; if (app === "tetris") tetrisMount(pbox); else tetrisStop(); lastHome = app === "home" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
     const b = pbox.querySelector(".ph-body"); if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
     const ni = pbox.querySelector("#pm-msg-in");
     if (ni && draft && ni.dataset.th === draft.th) { ni.value = draft.v; if (draft.focus && !ni.disabled) { ni.focus(); try { ni.setSelectionRange(draft.s, draft.e); } catch (x) { /* fine */ } } }
@@ -113,6 +118,7 @@ function drawPhone() {
 }
 function onPhoneClick(e) {
   const el = e.target.closest("button"); if (!el) return;
+  if (el.dataset.tet) { tetrisClick(e, el.dataset); return; }
   if (el.dataset.close) { closePhone(); return; }
   if (el.dataset.home) { app = "home"; drawPhone(); return; }
   if (el.dataset.msg) { msgClick(el.dataset); return; }
@@ -136,11 +142,11 @@ function openPhone(which) {
   ensureStyle();
   pbox = document.createElement("div"); pbox.id = "pm-phone"; pbox.setAttribute("role", "dialog"); pbox.setAttribute("aria-label", "Playmates phone");
   pbox.addEventListener("click", onPhoneClick);
-  pbox.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) { e.preventDefault(); msgEnter(); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
+  pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) { e.preventDefault(); msgEnter(); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
   for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());   // typing and scrolling here mustn't reach the game
   document.body.appendChild(pbox); drawPhone(); placeButton();
 }
-function closePhone() { if (pbox) { pbox.remove(); pbox = null; lastHome = ""; } placeButton(); }
+function closePhone() { tetrisStop(); if (pbox) { pbox.remove(); pbox = null; lastHome = ""; } placeButton(); }
 
 // ── the round button ──
 function btnPos() {

@@ -2,6 +2,28 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.15.0 — 2026-12-08
+
+Tetris on your phone, and update notices.
+
+- **New Tetris app** on the phone home screen (also `/pm tetris`). The normal game: a 10 × 20 board, the seven pieces dealt from a shuffled bag, a **Next** box, **Hold**, a **ghost** outline showing where the piece will land, soft drop and hard drop. Clear lines to score (100 / 300 / 500 / 800 for 1 to 4 lines, times your level) and speed up every 10 lines.
+- **Keys:** ← → move, ↑ or X turn, Z turn back, ↓ soft drop, Space hard drop, C or Shift hold, P or Esc pause, Enter starts. **Buttons** do the same for touch screens: ◀ ▶ ↻ ▼ (hold ◀ ▶ ▼ to repeat), Drop, Hold, Pause, New.
+- **Keys stay in the game:** while Tetris is open the arrow keys and Space never reach Bondage Club.
+- **It never runs behind your back:** leaving the app, closing the phone or switching browser tabs pauses it, and coming back shows it paused where you left it.
+- **Update notices:** the script now tells you when a newer version is on GitHub. A **game beep** (the banner at the top, and an entry in your friend list's beeps) says which version is out and gives a short change list: the headline and the names of the new things. A longer note in chat lists the news for every version you're missing and how to update. After Violentmonkey has updated the script you get one more beep, "updated to 0.15.0", with what changed. Each version beeps once. `/pm update` checks right now and says what it found. It reads two small files from `raw.githubusercontent.com` (package.json and CHANGELOG.md) every 6 hours and sends nothing about you; the **Update notices** setting (BnB link page) turns it off.
+- **Updating without reinstalling:** the script header already had `@updateURL` and `@downloadURL`, so Violentmonkey replaces the script by itself (it checks about once a day) whenever `@version` on GitHub is higher than yours. For it to work, each release needs a new version in `package.json` and a rebuilt `dist/` pushed together. To update right away: Violentmonkey dashboard, the refresh icon on BnB Playmates, then reload the game.
+- **Best score** (plus total lines and games played) is saved with your account. The game in progress is not.
+- `tests/update.mjs` fakes GitHub and covers the automatic beep, the change list, `/pm update`, being up to date, and GitHub being unreachable.
+- `tests/tetris.mjs` covers opening it, the keys and buttons, gravity, hold, pause, hard drop, clearing 1 and 4 lines, the level, game over and the best score, pausing on leaving, `/pm tetris`, and keys not leaking out.
+
+**NOTES 0.15.0**
+
+- `26-tetris.js`. The game is one plain object `g` (`board`, `cur`, `next`, `hold`, `score`, `lines`, `level`, `state`: ready, play, pause, over). The board is a canvas the file draws itself. The phone calls `tetrisMount(box)` after every redraw of the screen while the app is open (it re-attaches the buttons, restarts the 33 ms timer and focuses the board) and `tetrisStop()` when you leave or close, so state lives in the module and survives redraws.
+- Buttons use `data-tet="left|right|rot|soft|drop|hold|pause|new|start"`. The pad acts on `pointerdown` (so it feels instant and can repeat); the Play and Resume buttons on the board act on `click`. A keyboard-triggered click has `detail === 0`.
+- Turning tries eight small wall-kick offsets, not the full SRS tables. A piece on the floor locks after 450 ms, and moving it resets that up to 12 times.
+- `27-update.js`. `updateCheck()` fetches `package.json` and `CHANGELOG.md` from `raw.githubusercontent.com/Ziro2/bnb-playmates/main/` with `cache: "no-store"` (GitHub's CDN still caches for about 5 minutes). `sections()` turns the changelog into `{v, head, items}`: the first plain line under `## x.y.z` is the headline, each `- **Bold lead-in**` bullet gives one short title, and everything from `**NOTES` on is skipped, so write bullets that start with a bold title. The beep calls the game's own `ServerAccountBeep` with your own member number (so it also lands in the friend list's beep log); the chat note waits until you're in a room. Settings: `updCheck`, and `updTold` / `updSeen` (the last version announced and the last version seen running, so each only beeps once; a first install says nothing).
+- `ST.tetris = {best, lines, games}`, cleaned on load by `tetrisClean()`. The test reaches the game through `board.__game()`, an expando on the board element.
+
 ## 0.14.1 — 2026-12-07
 
 Messages: notifications clear properly, and you can see when your message was read.

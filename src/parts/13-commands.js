@@ -12,6 +12,7 @@ import { sdk } from "./12-hooks.js";
 import { openPage, refreshPage } from "./14-page.js";
 import { openRemote, remotePause } from "./22-remote.js";
 import { openPhone } from "./23-phone.js";
+import { updateCheck, updateStatus } from "./27-update.js";
 import { ago, statsText } from "./15-stats-page.js";
 import { MOOD_NAME, moodWith, setMood } from "./16-moods-actions.js";
 import { SORE_NAME, SORE_SPOTS, finishPick, sealed, soreOf, soreWord, unseal } from "./17-sore-balls-finish.js";
@@ -66,7 +67,7 @@ function commands() {
   if (typeof W.CommandCombine !== "function") return;
   W.CommandCombine([{
     Tag: "pm",
-    Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | pet | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+    Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | pet | tetris | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
     Action: (args) => {
       const a = String(args || "").trim(), lw = a.toLowerCase();
       let m;
@@ -75,6 +76,8 @@ function commands() {
       if (lw === "remote") { openRemote(); return; }
       if (lw === "phone") { openPhone("home"); return; }
       if (lw === "pet") { openPhone("pet"); return; }
+      if (lw === "tetris") { openPhone("tetris"); return; }
+      if (lw === "update" || lw === "updates") { local("Checking GitHub for a newer version…"); updateCheck(true).then(() => local(updateStatus())); return; }
       if (/^(safeword|safe|red|reset)$/.test(lw)) { safeword(); return; }
       if ((m = /^out(?:\s+(face|forehead|chest|tummy|belly|hair|thighs|back))?$/.exec(lw))) { setNextFinish({ mode: "on", area: m[1] === "belly" ? "tummy" : m[1] || null }); local("Next time you finish, you'll pull out" + (m[1] ? " onto their " + m[1] : "") + "."); return; }
       if (lw === "in") { setNextFinish({ mode: "in" }); local("Next time you finish, it's going inside."); return; }

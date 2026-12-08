@@ -22,4 +22,6 @@ import "./parts/18-scene-achievements.js";
 import "./parts/19-partners-page.js";
 import "./parts/22-remote.js";
 import "./parts/25-pet.js";
+import "./parts/26-tetris.js";
+import "./parts/27-update.js";
 import "./parts/99-start.js";

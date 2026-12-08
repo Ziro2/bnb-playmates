@@ -37,7 +37,9 @@ Dispensary**) for the drawn belly, breasts and messes, without loading any of th
 2. Install BnB Farms' **Farmhand Companion** the way its repo describes (optional but recommended; it draws the body
    and the messes). The **Dispensary** is optional too.
 3. Click **[install BnB Playmates](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js)**.
-   Your userscript manager picks up new versions from here by itself.
+   Your userscript manager picks up new versions from here by itself (Violentmonkey checks about once a day; to update
+   right now, click the refresh icon on BnB Playmates in its dashboard and reload the game). The game also beeps you when a
+   newer version is out, with a short list of what's new; turn that off with **Update notices** on the BnB link page.
 4. Log in to Bondage Club. You'll see *"BnB Playmates vX is running"* in chat.
 
 If you had an older copy that you pasted in by hand, remove it first so you don't run two.

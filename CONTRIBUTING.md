@@ -56,6 +56,8 @@ npx playwright install chromium  # once
 | `23-phone.js` | the phone: button, home screen and the app list (`APPS`) |
 | `24-messages.js` | the Messages app: friend chat over beeps, tunes, read receipts |
 | `25-pet.js` | the Pet app: a Tamagotchi that grows in real time |
+| `26-tetris.js` | the Tetris app: the game rules, the canvas, keys and buttons |
+| `27-update.js` | update notices: checks GitHub for a newer version and beeps with a short change list |
 | `99-start.js` | the public `window.BnBPlaymates`, boot and the clock loop |
 
 **Modules.** Every part is an ES module: it imports what it uses from other parts and exports what it defines.
