@@ -12,6 +12,9 @@ try {
   const G = () => zoe(() => { const g = document.querySelector(".tt-board").__game(); return { state: g.state, x: g.cur && g.cur.x, y: g.cur && g.cur.y, k: g.cur && g.cur.k, score: g.score, lines: g.lines, level: g.level, hold: g.hold, held: g.held, next: g.next, cells: g.cur && g.cur.cells.map((c) => c.join()).join(";") }; });
   const key = (k) => A.pg.keyboard.press(k);
 
+  // the game page styles every canvas as position:absolute; the phone has to cope with that
+  await A.pg.addStyleTag({ content: "canvas{position:absolute;width:10px;height:10px;max-width:50%}" });
+
   // 1. the app
   await A.pg.click("#pm-phone-btn");
   check(await zoe(() => !!document.querySelector('#pm-phone [data-app="tetris"]')), "the phone has a Tetris app");
@@ -123,6 +126,14 @@ try {
     check(f.boardBottom <= f.padTop + 0.5 && (vh > 450 ? f.padBottom <= f.bodyBottom + 1 : true) && f.sideRight <= f.bodyRight + 1 && f.boardH >= 120, "in a " + vh + "px tall window the board, side panel and buttons never overlap" + (vh > 450 ? " and all fit" : " (it scrolls when there is no room)"), f);
     await A.pg.click("#pm-phone .ph-pill"); await A.pg.click("#pm-phone .ph-pill");
   }
+  await A.pg.setViewportSize({ width: 1100, height: 760 });
+
+  // 10c. with those hostile canvas rules the layout still holds (everything in order, nothing on top of the buttons)
+  await A.pg.setViewportSize({ width: 270, height: 500 }); await A.pg.waitForTimeout(150);
+  await zoe(() => CMD.Action("tetris")); await A.pg.waitForTimeout(200);
+  const hc = await zoe(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), bd = r("#pm-tet-board"), pd = r(".tt-pad"), hl = r("#pm-tet-hold"), nx = r("#pm-tet-next"), sd = r(".tt-side"), ov = r("#pm-tet-ov");
+    return { boardW: bd.width, boardH: bd.height, ratio: bd.height / bd.width, padTop: pd.top, boardBottom: bd.bottom, holdInSide: hl.left >= sd.left - 1 && hl.right <= sd.right + 1, nextBelowHold: nx.top >= hl.bottom - 1, nextAbovePad: nx.bottom <= pd.top, sideRightOfBoard: sd.left >= bd.right - 1, ovInBoard: ov.left >= bd.left - 1 && ov.right <= bd.right + 1 && ov.top >= bd.top - 1 }; });
+  check(Math.abs(hc.ratio - 2) < 0.1 && hc.boardW >= 60 && hc.boardBottom <= hc.padTop && hc.holdInSide && hc.nextBelowHold && hc.nextAbovePad && hc.sideRightOfBoard && hc.ovInBoard, "even when the game page makes every canvas absolute and tiny, the board, side boxes and overlay stay where they belong", hc);
   await A.pg.setViewportSize({ width: 1100, height: 760 });
 
   // 11. /pm tetris, reload keeps the best

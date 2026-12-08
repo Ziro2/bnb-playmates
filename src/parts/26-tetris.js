@@ -137,7 +137,7 @@ function cell(ctx, x, y, s, col, a) {
   ctx.fillStyle = "#00000044"; ctx.fillRect(x, y + s - 2, s, 2); ctx.fillRect(x + s - 2, y, 2, s);
   ctx.globalAlpha = 1;
 }
-function sized(cv, w, h) { const r = Math.max(1, Math.min(3, window.devicePixelRatio || 1)); cv.width = w * r; cv.height = h * r; cv.style.width = w + "px"; cv.style.height = h + "px"; const x = cv.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); return x; }
+function sized(cv, w, h) { const r = Math.max(1, Math.min(3, window.devicePixelRatio || 1)); cv.width = w * r; cv.height = h * r; cv.style.setProperty("width", w + "px", "important"); cv.style.setProperty("height", h + "px", "important"); const x = cv.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); return x; }
 function drawBoard() {
   const cv = root && root.querySelector("#pm-tet-board"); if (!cv || !g) return;
   const ctx = sized(cv, COLS * C, ROWS * C);
@@ -197,7 +197,8 @@ const CSS = `#pm-phone .tt{flex:none;display:flex;flex-direction:column;gap:10px
 #pm-phone .tt-main{flex:none;display:flex;gap:10px;align-items:flex-start;justify-content:center}
 #pm-phone .tt-board{flex:none;position:relative;border:3px solid #6b2a40;border-radius:6px;background:#150910;box-shadow:inset 0 0 14px #000c,0 6px 16px #0008;line-height:0;outline:none}
 #pm-phone .tt-board:focus-visible{border-color:var(--pink)}
-#pm-phone .tt-board canvas{display:block}
+/* the game page has its own rules for canvas elements (it makes them absolutely positioned), so these must win */
+#pm-phone .tt canvas{position:static!important;display:block!important;float:none!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;transform:none!important;opacity:1!important;visibility:visible!important;filter:none!important}
 #pm-phone .tt-ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;line-height:1.35;background:#150910d9;text-align:center;font-size:13px;color:var(--muted)}
 #pm-phone .tt-ov[hidden]{display:none}
 #pm-phone .tt-ov b{font:700 20px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff}

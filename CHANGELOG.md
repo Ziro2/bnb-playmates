@@ -2,6 +2,18 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.15.2 — 2026-12-08
+
+Tetris works on the real game page.
+
+- **Fix:** on the game's own page the board was squashed and its Play button, Hold and Next boxes floated over the buttons. The game page styles every `<canvas>` as absolutely positioned, which pulled the board and the side boxes out of the layout. Tetris's canvases now ignore the page's rules (position, size, margins, max sizes), so the layout holds whatever the page says.
+- `tests/tetris.mjs` now loads a hostile `canvas{position:absolute; width:10px; max-width:50%}` rule and checks the board, Hold, Next and the overlay stay in place. The earlier tests passed because the test page had no such rule, which is why 0.15.1 looked fine here and broken in the game.
+- The update notice from 0.15.0 works: a beep and a chat note said "updated to 0.15.1" with the change list.
+
+**NOTES 0.15.2**
+
+- If a part of the phone ever looks different in the game than in the tests, suspect a host-page rule: the page styles bare element names (`canvas`, probably `button` and others), and the tests' fake page doesn't. Use `#pm-phone .something` selectors with `!important` for anything the layout depends on.
+
 ## 0.15.1 — 2026-12-08
 
 Tetris fits small windows.
