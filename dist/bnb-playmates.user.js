@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.14.0
+// @version      0.14.1
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/parts/00-core.js
   var W = window;
-  var VERSION = "0.14.0";
+  var VERSION = "0.14.1";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1725,6 +1725,8 @@
 #pm-phone .mg-vol{display:inline-block;min-width:38px;text-align:center;color:var(--muted);font-weight:600;font-size:13px}
 #pm-phone .mg-thread button{align-self:center}
 #pm-phone .mg-ctl{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+#pm-phone .mg-st{align-self:flex-end;color:var(--dim);font-size:11px;margin:-3px 6px 0}
+#pm-phone .mg-st.rd{color:var(--pink)}
 #pm-toast{all:unset;box-sizing:border-box;position:fixed;top:14px;right:16px;z-index:2147483002;max-width:min(300px,calc(100vw - 32px));cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:18px;background:#2a1018f2;border:1px solid #c8566f88;color:#f7e9ec;box-shadow:0 8px 26px #000a;font:14px/1.35 'Hanken Grotesk',system-ui,sans-serif;animation:pm-toast .22s ease-out}
 #pm-toast b{color:#fff}#pm-toast span{color:#f2d3da;overflow-wrap:anywhere}
 @keyframes pm-toast{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
@@ -1785,15 +1787,25 @@
   }
   var fresh = () => MS.onlineAt > 0 && Date.now() - MS.onlineAt < 18e4;
   var hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  function addMsg(mn, name, mine, x) {
-    const th = threads(), t = th[mn] || (th[mn] = { name: "", list: [], unread: 0, last: 0 });
+  function getThread(mn) {
+    const th = threads();
+    return th[mn] || (th[mn] = { name: "", list: [], unread: 0, last: 0 });
+  }
+  function addMsg(mn, name, mine, x, extra) {
+    const th = threads(), t = getThread(mn);
     if (name) t.name = name;
-    t.list.push({ t: Date.now(), me: !!mine, x });
+    t.list.push(Object.assign({ t: Date.now(), me: !!mine, x }, extra || {}));
     if (t.list.length > 120) t.list.splice(0, t.list.length - 120);
     t.last = Date.now();
     const ks = Object.keys(th);
     if (ks.length > 40) ks.sort((a2, b) => th[a2].last - th[b].last).slice(0, ks.length - 40).forEach((k) => delete th[k]);
     return t;
+  }
+  var RC = "BnBPMRead";
+  var encodeId = (n) => "⁣" + (n & 65535).toString(2).padStart(16, "0").replace(/0/g, "​").replace(/1/g, "‌") + "⁣";
+  function decodeId(raw) {
+    const m = /\u2063([\u200B\u200C]{16})\u2063\s*$/.exec(raw);
+    return m ? { text: raw.slice(0, m.index), id: parseInt(m[1].replace(/\u200B/g, "0").replace(/\u200C/g, "1"), 2) || 0 } : { text: raw, id: 0 };
   }
   function playTune(name, vol) {
     try {
@@ -1869,20 +1881,83 @@
   }
   function onBeep(d) {
     try {
-      if (!bn("msgOn") || !d || d.BeepType) return;
-      const x = clean(d.Message), mn = Number(d.MemberNumber);
+      if (!bn("msgOn") || !d) return;
+      const mn = Number(d.MemberNumber);
+      if (d.BeepType === RC) {
+        const r = /^BnBPMRead:(\d{1,5})$/.exec(String(d.Message || ""));
+        if (r && mn && mn !== myMn() && !blocked(mn)) gotRead(mn, Number(r[1]));
+        return;
+      }
+      if (d.BeepType) return;
+      const mk = decodeId(String(d.Message == null ? "" : d.Message)), x = clean(mk.text);
       if (!x || !mn || mn === myMn() || blocked(mn)) return;
       const ph = phoneState(), viewing = ph.open && ph.app === "messages" && MS.thread === mn;
       const t = addMsg(mn, String(d.MemberName || "").slice(0, 40), false, x);
+      t.lastIn = mk.id ? { id: mk.id, sent: false } : null;
       if (!viewing) {
         t.unread = (t.unread || 0) + 1;
         ring(mn, t.name || nameOf2(mn), x);
       } else MS.stick = true;
       saveMsgs();
       drawPhone();
+      if (viewing) seeThread();
     } catch (e) {
       warn("message:", e);
     }
+  }
+  function gotRead(mn, id) {
+    if (S.msgReceipts === false) return;
+    const t = threads()[mn];
+    if (!t) return;
+    let idx = -1;
+    for (let i = t.list.length - 1; i >= 0; i--) if (t.list[i].me && t.list[i].id === id) {
+      idx = i;
+      break;
+    }
+    if (idx < 0) return;
+    const at = Date.now();
+    let ch = false;
+    for (let i = 0; i <= idx; i++) if (t.list[i].me && !t.list[i].read) {
+      t.list[i].read = at;
+      ch = true;
+    }
+    if (ch) {
+      saveMsgs();
+      drawPhone();
+    }
+  }
+  function receiptFor(mn, t) {
+    if (!t || S.msgReceipts === false || !t.lastIn || t.lastIn.sent) return;
+    try {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    } catch (e) {
+    }
+    t.lastIn.sent = true;
+    saveMsgs();
+    const id = t.lastIn.id;
+    try {
+      if (peers.has(mn) && charOf(mn)) send("msgRead", { id }, mn);
+      else if (typeof W.ServerSend === "function") W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: RC, Message: RC + ":" + id });
+    } catch (e) {
+      warn("receipt:", e);
+    }
+  }
+  function seeThread() {
+    const mn = MS.thread, ph = phoneState();
+    if (!mn || !ph.open || ph.app !== "messages") return false;
+    const t = threads()[mn];
+    const el = document.getElementById("pm-toast");
+    if (el && Number(el.dataset.mn) === mn) {
+      clearTimeout(MS.toastT);
+      el.remove();
+    }
+    if (t && t.unread) {
+      t.unread = 0;
+      saveMsgs();
+      drawPhone();
+    }
+    receiptFor(mn, t);
+    return true;
   }
   function onQueryResult(d) {
     if (!d || d.Query !== "OnlineFriends" || !Array.isArray(d.Result)) return;
@@ -1909,8 +1984,23 @@
       s.on("AccountQueryResult", onQueryResult);
       MS.sock = true;
     }
+    if (!MS.hooked) {
+      MS.hooked = true;
+      try {
+        hook("ServerAccountBeep", 0, (args, next) => {
+          const d = args && args[0];
+          if (d && d.BeepType === RC) return void 0;
+          return next(args);
+        });
+      } catch (e) {
+        warn("receipt hook:", e);
+      }
+    }
     const ph = phoneState();
-    if (ph.open && ph.app === "messages") queryOnline(false);
+    if (ph.open && ph.app === "messages") {
+      queryOnline(false);
+      seeThread();
+    }
     if (MS.wipe && Date.now() > MS.wipe) {
       MS.wipe = 0;
       if (ph.open && ph.app === "messages") drawPhone();
@@ -1955,11 +2045,12 @@
     if (off.length) h += `<div class="mg-h">${fresh() ? "Offline" : "Friends"}</div>` + off.slice(0, 60).map(rowHtml).join("");
     return h + `</div>` + controlsHtml();
   }
+  var stateHtml = (m) => `<div class="mg-st${m.read ? " rd" : ""}" role="status">${m.read ? "Read " + esc(hhmm(m.read)) : m.st === "unsure" ? "Sent (the game reported an error)" : "Sent"}</div>`;
   function threadHtml() {
     const t = threads()[MS.thread], list = t ? t.list : [], off = fresh() && !MS.online.has(MS.thread);
     let h = `<div class="mg-thread">`;
     if (!list.length) h += `<p class="mg-note">Say hi to ${esc(nameOf2(MS.thread))}.</p>`;
-    h += list.map((m) => `<div class="mg-b ${m.me ? "me" : "they"}">${esc(m.x)}<i>${esc(hhmm(m.t))}</i></div>`).join("");
+    h += list.map((m, i) => `<div class="mg-b ${m.me ? "me" : "they"}">${esc(m.x)}<i>${esc(hhmm(m.t))}</i></div>` + (i === list.length - 1 && m.me ? stateHtml(m) : "")).join("");
     if (off) h += `<p class="mg-note">${esc(nameOf2(MS.thread))} is offline. Messages only reach friends who are online.</p>`;
     if (MS.err) h += `<p class="mg-note">${esc(MS.err)}</p>`;
     if (list.length) h += `<button data-msg="clear" class="dim">Clear this chat</button>`;
@@ -1983,6 +2074,7 @@
     queryOnline(true);
     saveMsgs();
     drawPhone();
+    seeThread();
     const i = document.getElementById("pm-msg-in");
     if (i && !i.disabled) i.focus();
   }
@@ -1999,15 +2091,16 @@
       drawPhone();
       return;
     }
+    const tt = getThread(mn), id = tt.seq = (Number(tt.seq) || 0) % 65534 + 1, wire = S.msgReceipts === false ? x : x + encodeId(id);
     let why = "";
     try {
-      W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: x });
+      W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: wire });
     } catch (e) {
       warn("send:", e);
       why = String(e && e.message || e).slice(0, 90);
     }
     MS.err = why ? "The game reported an error while sending (" + why + "). It may still have gone through." : "";
-    addMsg(mn, "", true, x);
+    addMsg(mn, "", true, x, { id, st: why ? "unsure" : "sent" });
     inp.value = "";
     saveMsgs();
     MS.stick = true;
@@ -2063,7 +2156,10 @@
     drawPhone();
   }
   var msgEnter = () => send2();
-  var msgOpened = () => queryOnline(true);
+  var msgOpened = () => {
+    queryOnline(true);
+    seeThread();
+  };
 
   // src/parts/23-phone.js
   var SVG = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
@@ -3425,6 +3521,7 @@
       ["msgTune", "Tune", "Pick one. The Messages app has a Play button too.", "sel", [["chime", "Chime"], ["bubbles", "Bubbles"], ["purr", "Purr"], ["marimba", "Marimba"], ["classic", "Classic"]]],
       ["msgVolume", "Tune volume", "0 to 100.", "num", [0, 100]],
       ["msgVibrate", "Vibrate", "The phone and its button shake, and a real phone buzzes if your browser allows it.", "bool"],
+      ["msgReceipts", "Read receipts", "Show when your message was read, and let people with Playmates see when you have read theirs. Needs Playmates on both sides. Off: your messages go out as plain text.", "bool"],
       ["msgToast", "Pop-up preview", "A small pop-up shows who messaged and what they said. Tap it to open the chat.", "bool"],
       ["consentMode", "Who can use me", "Who may cum in/on you, breed you, milk you and work your toys.", "sel", [["everyone", "Everyone (not blacklisted)"], ["friends", "Friends, whitelist, owner, lovers"], ["whitelist", "Whitelist, owner, lovers"], ["owner", "Owner and lovers only"]]],
       ["allowInside", "Cum inside me", "Off: loads land on you instead.", "bool"],
@@ -4460,6 +4557,9 @@
       case "petHi":
         petMsg(m, from);
         break;
+      case "msgRead":
+        if (rateOk(from, "msgRead", 300)) gotRead(from, Number(m.id) || 0);
+        break;
       case "rcAsk":
       case "rcAnswer":
       case "rcLockReq":
@@ -5361,7 +5461,8 @@
     msgTune: "chime",
     msgVolume: 40,
     msgVibrate: true,
-    msgToast: true
+    msgToast: true,
+    msgReceipts: true
   };
   var freshStats = () => ({
     loadsIn: 0,

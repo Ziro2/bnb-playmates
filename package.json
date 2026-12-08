@@ -1,13 +1,13 @@
 {
   "name": "bnb-playmates",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "private": true,
   "description": "BnB Playmates: player-to-player RP add-on for Bondage Club that rides on BnB Farms' Farmhand Companion and Dispensary.",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
     "watch": "node tools/build.mjs --watch",
-    "test": "node tools/build.mjs && node tests/smoke.mjs && node tests/features.mjs && node tests/two-players.mjs && node tests/consent.mjs && node tests/remote.mjs && node tests/phone.mjs && node tests/messages.mjs && node tests/pet.mjs",
+    "test": "node tools/build.mjs && node tests/smoke.mjs && node tests/features.mjs && node tests/two-players.mjs && node tests/consent.mjs && node tests/remote.mjs && node tests/phone.mjs && node tests/messages.mjs && node tests/pet.mjs && node tests/receipts.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:features": "node tests/features.mjs",
     "test:two": "node tests/two-players.mjs",
@@ -16,7 +16,8 @@
     "test:remote": "node tests/remote.mjs",
     "test:phone": "node tests/phone.mjs",
     "test:messages": "node tests/messages.mjs",
-    "test:pet": "node tests/pet.mjs"
+    "test:pet": "node tests/pet.mjs",
+    "test:receipts": "node tests/receipts.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

@@ -192,6 +192,7 @@ const ROWS = {
     ["msgTune", "Tune", "Pick one. The Messages app has a Play button too.", "sel", [["chime", "Chime"], ["bubbles", "Bubbles"], ["purr", "Purr"], ["marimba", "Marimba"], ["classic", "Classic"]]],
     ["msgVolume", "Tune volume", "0 to 100.", "num", [0, 100]],
     ["msgVibrate", "Vibrate", "The phone and its button shake, and a real phone buzzes if your browser allows it.", "bool"],
+    ["msgReceipts", "Read receipts", "Show when your message was read, and let people with Playmates see when you have read theirs. Needs Playmates on both sides. Off: your messages go out as plain text.", "bool"],
     ["msgToast", "Pop-up preview", "A small pop-up shows who messaged and what they said. Tap it to open the chat.", "bool"],
     ["consentMode", "Who can use me", "Who may cum in/on you, breed you, milk you and work your toys.", "sel", [["everyone", "Everyone (not blacklisted)"], ["friends", "Friends, whitelist, owner, lovers"], ["whitelist", "Whitelist, owner, lovers"], ["owner", "Owner and lovers only"]]],
     ["allowInside", "Cum inside me", "Off: loads land on you instead.", "bool"],

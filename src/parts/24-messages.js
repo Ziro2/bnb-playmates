@@ -1,7 +1,10 @@
 import { W, warn } from "./00-core.js";
 import { S, save } from "./01-settings.js";
-import { P } from "./02-game-helpers.js";
+import { P, charOf } from "./02-game-helpers.js";
+import { send as pmSend } from "./03-talking.js";
 import { esc } from "./14-page.js";
+import { peers } from "./09-room.js";
+import { hook } from "./12-hooks.js";
 import { drawPhone, openPhone, phoneState } from "./23-phone.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -10,6 +13,9 @@ import { drawPhone, openPhone, phoneState } from "./23-phone.js";
 //  "BnBPlaymates:msgs:<member number>"), never in ST, because ST is synced to your account.
 //  Incoming: ServerSocket "AccountBeep". Sending: ServerSend("AccountBeep", { MemberNumber, BeepType: "", Message }).
 //  Who's online: ServerSend("AccountQuery", { Query: "OnlineFriends" }) -> ServerSocket "AccountQueryResult".
+//  Read receipts (0.14.1): every message carries an invisible tag (a message number in zero-width characters). When you open a chat,
+//  your phone tells the sender "read up to number N" (a hidden room message if they are in your room, otherwise a beep with
+//  BeepType \"BnBPMRead\", which the game is asked to hide). Needs Playmates on both sides; the setting \"Read receipts\" turns it off.
 //  A message rings (tune + buzz + pop-up) unless Do not disturb is on, you're looking at that chat, or they're blocked.
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 const TUNES = {
@@ -46,6 +52,8 @@ const CSS = `#pm-phone .mg-list{display:flex;flex-direction:column;gap:2px}
 #pm-phone .mg-vol{display:inline-block;min-width:38px;text-align:center;color:var(--muted);font-weight:600;font-size:13px}
 #pm-phone .mg-thread button{align-self:center}
 #pm-phone .mg-ctl{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+#pm-phone .mg-st{align-self:flex-end;color:var(--dim);font-size:11px;margin:-3px 6px 0}
+#pm-phone .mg-st.rd{color:var(--pink)}
 #pm-toast{all:unset;box-sizing:border-box;position:fixed;top:14px;right:16px;z-index:2147483002;max-width:min(300px,calc(100vw - 32px));cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:18px;background:#2a1018f2;border:1px solid #c8566f88;color:#f7e9ec;box-shadow:0 8px 26px #000a;font:14px/1.35 'Hanken Grotesk',system-ui,sans-serif;animation:pm-toast .22s ease-out}
 #pm-toast b{color:#fff}#pm-toast span{color:#f2d3da;overflow-wrap:anywhere}
 @keyframes pm-toast{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
@@ -77,13 +85,21 @@ function nameOf(mn) {
 }
 const fresh = () => MS.onlineAt > 0 && Date.now() - MS.onlineAt < 180000;
 const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-function addMsg(mn, name, mine, x) {
-  const th = threads(), t = th[mn] || (th[mn] = { name: "", list: [], unread: 0, last: 0 });
+function getThread(mn) { const th = threads(); return th[mn] || (th[mn] = { name: "", list: [], unread: 0, last: 0 }); }
+function addMsg(mn, name, mine, x, extra) {
+  const th = threads(), t = getThread(mn);
   if (name) t.name = name;
-  t.list.push({ t: Date.now(), me: !!mine, x }); if (t.list.length > 120) t.list.splice(0, t.list.length - 120);
+  t.list.push(Object.assign({ t: Date.now(), me: !!mine, x }, extra || {})); if (t.list.length > 120) t.list.splice(0, t.list.length - 120);
   t.last = Date.now();
   const ks = Object.keys(th); if (ks.length > 40) ks.sort((a, b) => th[a].last - th[b].last).slice(0, ks.length - 40).forEach((k) => delete th[k]);
   return t;
+}
+// the invisible message number: U+2063, 16 zero-width characters (U+200B = 0, U+200C = 1), U+2063
+const RC = "BnBPMRead";
+const encodeId = (n) => "\u2063" + (n & 0xffff).toString(2).padStart(16, "0").replace(/0/g, "\u200B").replace(/1/g, "\u200C") + "\u2063";
+function decodeId(raw) {
+  const m = /\u2063([\u200B\u200C]{16})\u2063\s*$/.exec(raw);
+  return m ? { text: raw.slice(0, m.index), id: parseInt(m[1].replace(/\u200B/g, "0").replace(/\u200C/g, "1"), 2) || 0 } : { text: raw, id: 0 };
 }
 
 // ── tune, buzz, pop-up ──
@@ -126,14 +142,47 @@ function ring(mn, name, x) {
 // ── talking to the game ──
 function onBeep(d) {
   try {
-    if (!bn("msgOn") || !d || d.BeepType) return;
-    const x = clean(d.Message), mn = Number(d.MemberNumber);
+    if (!bn("msgOn") || !d) return;
+    const mn = Number(d.MemberNumber);
+    if (d.BeepType === RC) { const r = /^BnBPMRead:(\d{1,5})$/.exec(String(d.Message || "")); if (r && mn && mn !== myMn() && !blocked(mn)) gotRead(mn, Number(r[1])); return; }
+    if (d.BeepType) return;
+    const mk = decodeId(String(d.Message == null ? "" : d.Message)), x = clean(mk.text);
     if (!x || !mn || mn === myMn() || blocked(mn)) return;
     const ph = phoneState(), viewing = ph.open && ph.app === "messages" && MS.thread === mn;
     const t = addMsg(mn, String(d.MemberName || "").slice(0, 40), false, x);
+    t.lastIn = mk.id ? { id: mk.id, sent: false } : null;
     if (!viewing) { t.unread = (t.unread || 0) + 1; ring(mn, t.name || nameOf(mn), x); } else MS.stick = true;
     saveMsgs(); drawPhone();
+    if (viewing) seeThread();
   } catch (e) { warn("message:", e); }
+}
+// they read my messages up to number id: mark them and every earlier one of mine
+function gotRead(mn, id) {
+  if (S.msgReceipts === false) return;
+  const t = threads()[mn]; if (!t) return;
+  let idx = -1; for (let i = t.list.length - 1; i >= 0; i--) if (t.list[i].me && t.list[i].id === id) { idx = i; break; }
+  if (idx < 0) return;
+  const at = Date.now(); let ch = false; for (let i = 0; i <= idx; i++) if (t.list[i].me && !t.list[i].read) { t.list[i].read = at; ch = true; }
+  if (ch) { saveMsgs(); drawPhone(); }
+}
+// I'm looking at this chat: the red dot and pop-up for it go away, and the sender is told I've read it
+function receiptFor(mn, t) {
+  if (!t || S.msgReceipts === false || !t.lastIn || t.lastIn.sent) return;
+  try { if (typeof document !== "undefined" && document.visibilityState === "hidden") return; } catch (e) { /* fine */ }
+  t.lastIn.sent = true; saveMsgs();
+  const id = t.lastIn.id;
+  try {
+    if (peers.has(mn) && charOf(mn)) pmSend("msgRead", { id }, mn);
+    else if (typeof W.ServerSend === "function") W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: RC, Message: RC + ":" + id });
+  } catch (e) { warn("receipt:", e); }
+}
+function seeThread() {
+  const mn = MS.thread, ph = phoneState(); if (!mn || !ph.open || ph.app !== "messages") return false;
+  const t = threads()[mn];
+  const el = document.getElementById("pm-toast"); if (el && Number(el.dataset.mn) === mn) { clearTimeout(MS.toastT); el.remove(); }
+  if (t && t.unread) { t.unread = 0; saveMsgs(); drawPhone(); }
+  receiptFor(mn, t);
+  return true;
 }
 function onQueryResult(d) {
   if (!d || d.Query !== "OnlineFriends" || !Array.isArray(d.Result)) return;
@@ -150,7 +199,8 @@ function msgSync() {
   ensureStyle();
   const s = W.ServerSocket;
   if (!MS.sock && s && typeof s.on === "function") { s.on("AccountBeep", onBeep); s.on("AccountQueryResult", onQueryResult); MS.sock = true; }
-  const ph = phoneState(); if (ph.open && ph.app === "messages") queryOnline(false);
+  if (!MS.hooked) { MS.hooked = true; try { hook("ServerAccountBeep", 0, (args, next) => { const d = args && args[0]; if (d && d.BeepType === RC) return undefined; return next(args); }); } catch (e) { warn("receipt hook:", e); } }
+  const ph = phoneState(); if (ph.open && ph.app === "messages") { queryOnline(false); seeThread(); }
   if (MS.wipe && Date.now() > MS.wipe) { MS.wipe = 0; if (ph.open && ph.app === "messages") drawPhone(); }
 }
 
@@ -190,11 +240,12 @@ function listHtml() {
   if (off.length) h += `<div class="mg-h">${fresh() ? "Offline" : "Friends"}</div>` + off.slice(0, 60).map(rowHtml).join("");
   return h + `</div>` + controlsHtml();
 }
+const stateHtml = (m) => `<div class="mg-st${m.read ? " rd" : ""}" role="status">${m.read ? "Read " + esc(hhmm(m.read)) : m.st === "unsure" ? "Sent (the game reported an error)" : "Sent"}</div>`;
 function threadHtml() {
   const t = threads()[MS.thread], list = t ? t.list : [], off = fresh() && !MS.online.has(MS.thread);
   let h = `<div class="mg-thread">`;
   if (!list.length) h += `<p class="mg-note">Say hi to ${esc(nameOf(MS.thread))}.</p>`;
-  h += list.map((m) => `<div class="mg-b ${m.me ? "me" : "they"}">${esc(m.x)}<i>${esc(hhmm(m.t))}</i></div>`).join("");
+  h += list.map((m, i) => `<div class="mg-b ${m.me ? "me" : "they"}">${esc(m.x)}<i>${esc(hhmm(m.t))}</i></div>` + (i === list.length - 1 && m.me ? stateHtml(m) : "")).join("");
   if (off) h += `<p class="mg-note">${esc(nameOf(MS.thread))} is offline. Messages only reach friends who are online.</p>`;
   if (MS.err) h += `<p class="mg-note">${esc(MS.err)}</p>`;
   if (list.length) h += `<button data-msg="clear" class="dim">Clear this chat</button>`;
@@ -210,7 +261,7 @@ function msgFoot() {
 // ── actions ──
 function openThread(mn) {
   MS.thread = mn; MS.err = ""; const t = threads()[mn]; if (t) t.unread = 0;
-  MS.stick = true; queryOnline(true); saveMsgs(); drawPhone();
+  MS.stick = true; queryOnline(true); saveMsgs(); drawPhone(); seeThread();
   const i = document.getElementById("pm-msg-in"); if (i && !i.disabled) i.focus();
 }
 function send() {
@@ -220,10 +271,11 @@ function send() {
   if (typeof W.ServerSend !== "function") { MS.err = "Messages need the game's server connection."; drawPhone(); return; }
   // The beep is handed to the game first. If the game (or another add-on watching it) complains afterwards, the beep has very
   // likely gone out anyway, so the message still goes in the chat and the reason is shown instead of being thrown away.
+  const tt = getThread(mn), id = (tt.seq = ((Number(tt.seq) || 0) % 65534) + 1), wire = S.msgReceipts === false ? x : x + encodeId(id);
   let why = "";
-  try { W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: x }); } catch (e) { warn("send:", e); why = String((e && e.message) || e).slice(0, 90); }
+  try { W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: wire }); } catch (e) { warn("send:", e); why = String((e && e.message) || e).slice(0, 90); }
   MS.err = why ? "The game reported an error while sending (" + why + "). It may still have gone through." : "";
-  addMsg(mn, "", true, x); inp.value = ""; saveMsgs(); MS.stick = true; drawPhone();
+  addMsg(mn, "", true, x, { id, st: why ? "unsure" : "sent" }); inp.value = ""; saveMsgs(); MS.stick = true; drawPhone();
   const i = document.getElementById("pm-msg-in"); if (i && !i.disabled) i.focus();
 }
 function msgClick(ds) {
@@ -242,5 +294,5 @@ function msgClick(ds) {
   save(); drawPhone();
 }
 const msgEnter = () => send();
-const msgOpened = () => queryOnline(true);   // the phone calls this when you open the app
-export { TUNES, msgOpened, msgBadge, msgInThread, msgTitle, msgBack, msgStick, msgBody, msgFoot, msgClick, msgEnter, msgSync, playTune };
+const msgOpened = () => { queryOnline(true); seeThread(); };   // the phone calls this when you open the app (a chat left open is seen again right away)
+export { TUNES, gotRead as msgReadIn, msgOpened, msgBadge, msgInThread, msgTitle, msgBack, msgStick, msgBody, msgFoot, msgClick, msgEnter, msgSync, playTune };

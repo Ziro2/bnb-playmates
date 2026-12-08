@@ -17,6 +17,7 @@ import { achCheck, scene, sceneAdd, sceneTouch } from "./18-scene-achievements.j
 import { desireTouch } from "./21-desire.js";
 import { RC_WHY, cleanRc, rcSummary, remoteCan, remoteMsg } from "./22-remote.js";
 import { cleanPet, petMsg, petSummary } from "./25-pet.js";
+import { msgReadIn } from "./24-messages.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  HEARING THE ROOM: activities, orgasms, and other Playmates scripts
@@ -321,6 +322,7 @@ function onMsg(m) {
       break;
     }
     case "petHi": petMsg(m, from); break;
+    case "msgRead": if (rateOk(from, "msgRead", 300)) msgReadIn(from, Number(m.id) || 0); break;
     case "rcAsk": case "rcAnswer": case "rcLockReq": case "rcLockAck": case "rcSet": case "rcRelease": case "rcResetOk": case "rcEnd": remoteMsg(m, from); break;
     case "toyNo": local("Couldn't: " + (Object.assign({ none: "they have no toy that does that", cant: "the toy can't do that right now", wash: "their settings don't let you wash them" }, RC_WHY)[m.why] || "no")); break;
   }

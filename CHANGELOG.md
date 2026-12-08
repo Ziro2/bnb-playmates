@@ -2,6 +2,20 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.14.1 — 2026-12-07
+
+Messages: notifications clear properly, and you can see when your message was read.
+
+- **Fix:** the pop-up and the red dot now disappear when you open that person's chat. They used to stay if you had left the chat open and closed the phone: a new message rang, and reopening Messages showed the chat but didn't count it as seen. An open chat now counts as seen the moment you look at it, whichever way you got there.
+- **Sent / Read:** under your latest message in a chat it says **Sent**, then **Read 14:32** once the other person has opened the chat. It only works when they run Playmates too (without it you just see Sent).
+- **How it works:** every message carries an invisible tag with a message number. When someone opens the chat, their phone tells yours "read up to number N", as a hidden message if you're in the same room, otherwise as a friend beep that the game is asked to hide. Turn it off with **Read receipts** on the Consent page: your messages then go out as plain text, you send no receipts, and you don't see anyone's.
+- `tests/receipts.mjs` covers both notification paths, Sent and Read, both receipt routes, the tag staying invisible, and the setting.
+
+**NOTES 0.14.1**
+
+- Outgoing text is `text + U+2063 + 16 zero-width bits (U+200B = 0, U+200C = 1) + U+2063` (`encodeId`/`decodeId` in `24-messages.js`). The number counts per chat (`thread.seq`), the newest incoming one is `thread.lastIn = {id, sent}`, and my own messages get `{id, st, read}`.
+- Receipt routes: room message `msgRead {id}` (09-room) when the sender is in my room, else `AccountBeep` with `BeepType "BnBPMRead"` and `Message "BnBPMRead:<id>"`. `onBeep` handles the beep before the usual "ignore anything with a BeepType"; a hook on `ServerAccountBeep` stops the game showing it. Not checked on the real game server: if a receipt shows up as a visible beep, switch Read receipts off and tell me.
+
 ## 0.14.0 — 2026-12-07
 
 The Pet app: a Tamagotchi on your phone.

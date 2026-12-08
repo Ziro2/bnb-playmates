@@ -40,7 +40,7 @@ try {
   check(await zoe(() => /Bob/.test(document.querySelector("#pm-phone .ph-bar b").innerText) && !!document.getElementById("pm-msg-in")), "opening Bob shows the chat with a message box");
   await A.pg.fill("#pm-msg-in", "hi bob"); await A.pg.press("#pm-msg-in", "Enter");
   const sent = await zoe(() => SENT.filter(([t]) => t === "AccountBeep").map(([, d]) => d));
-  check(sent.length === 1 && sent[0].MemberNumber === 2 && sent[0].BeepType === "" && sent[0].Message === "hi bob", "Enter sends it as a friend beep", sent);
+  check(sent.length === 1 && sent[0].MemberNumber === 2 && sent[0].BeepType === "" && sent[0].Message.replace(/\u2063[\u200B\u200C]{16}\u2063$/, "") === "hi bob", "Enter sends it as a friend beep (plus an invisible read-receipt tag)", sent);
   check(await zoe(() => [...document.querySelectorAll("#pm-phone .mg-b.me")].some((x) => /hi bob/.test(x.innerText)) && document.getElementById("pm-msg-in").value === ""), "your message shows as a bubble and the box clears");
   await A.pg.fill("#pm-msg-in", "x"); await A.pg.press("#pm-msg-in", "Enter");
   check(await zoe(() => SENT.filter(([t]) => t === "AccountBeep").length === 1), "sending twice in a flash is held back");
@@ -50,7 +50,7 @@ try {
   await zoe(() => { window.__realSend = window.ServerSend; window.ServerSend = (t, d) => { window.__realSend(t, d); throw new Error("boom"); }; });
   await A.pg.waitForTimeout(700);
   await A.pg.fill("#pm-msg-in", "oops"); await A.pg.press("#pm-msg-in", "Enter");
-  check(await zoe(() => SENT.some(([t, d]) => t === "AccountBeep" && d.Message === "oops")), "the beep was handed to the game");
+  check(await zoe(() => SENT.some(([t, d]) => t === "AccountBeep" && d.Message.startsWith("oops"))), "the beep was handed to the game");
   check(await zoe(() => [...document.querySelectorAll("#pm-phone .mg-b.me")].some((x) => /oops/.test(x.innerText)) && /boom/.test(document.querySelector("#pm-phone .ph-body").innerText) && document.getElementById("pm-msg-in").value === ""), "an error from the game doesn't lose the message: it shows, with the reason");
   await zoe(() => { window.ServerSend = window.__realSend; });
   await A.pg.waitForTimeout(700);
