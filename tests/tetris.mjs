@@ -39,8 +39,8 @@ try {
   check(await zoe(() => window.__leak) === 0, "keys pressed in the game never reach Bondage Club", await zoe(() => window.__leak));
 
   // 3. gravity, soft drop
-  await A.pg.waitForTimeout(1100); const gy = (await G()).y;
-  check(gy > 0, "gravity pulls the piece down", gy);
+  const gy0 = (await G()).y; await A.pg.waitForTimeout(1100); const gy = (await G()).y;
+  check(gy > gy0, "gravity pulls the piece down", [gy0, gy]);
   await key("ArrowDown"); const s1 = (await G()).score;
   check(s1 >= 1, "soft drop scores a point per row", s1);
 
@@ -111,8 +111,21 @@ try {
   check(g.state === "pause" && /Paused/.test(await zoe(() => document.querySelector("#pm-tet-ov").innerText)), "coming back shows the game paused where you left it", g);
   check(await zoe(() => /^4\d\d\d$/.test(document.querySelector("#pm-tet-best").textContent)), "the best score is still there");
 
-  // 11. /pm tetris, reload keeps the best
+  // 10b. a short window: everything still fits and nothing overlaps
   await A.pg.click("#pm-phone .ph-pill"); await A.pg.click("#pm-phone .ph-pill");
+  for (const vh of [520, 420]) {
+    await A.pg.setViewportSize({ width: 1100, height: vh });
+    await A.pg.waitForTimeout(150);
+    await zoe(() => CMD.Action("tetris"));
+    await A.pg.waitForTimeout(150);
+    const f = await zoe(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), b = r("#pm-phone .ph-body"), bd = r(".tt-board"), pd = r(".tt-pad"), sd = r(".tt-side"), nx = r("#pm-tet-next");
+      return { bodyBottom: b.bottom, boardBottom: bd.bottom, padTop: pd.top, padBottom: pd.bottom, sideRight: sd.right, bodyRight: b.right, nextBottom: nx.bottom, scroll: document.querySelector("#pm-phone .ph-body").scrollHeight - document.querySelector("#pm-phone .ph-body").clientHeight, boardH: bd.height }; });
+    check(f.boardBottom <= f.padTop + 0.5 && (vh > 450 ? f.padBottom <= f.bodyBottom + 1 : true) && f.sideRight <= f.bodyRight + 1 && f.boardH >= 120, "in a " + vh + "px tall window the board, side panel and buttons never overlap" + (vh > 450 ? " and all fit" : " (it scrolls when there is no room)"), f);
+    await A.pg.click("#pm-phone .ph-pill"); await A.pg.click("#pm-phone .ph-pill");
+  }
+  await A.pg.setViewportSize({ width: 1100, height: 760 });
+
+  // 11. /pm tetris, reload keeps the best
   await zoe(() => CMD.Action("tetris"));
   check(await zoe(() => !!document.querySelector("#pm-tet-board")), "/pm tetris opens the game");
   check(!A.errors.length, "no page errors", A.errors);

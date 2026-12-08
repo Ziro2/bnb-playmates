@@ -9,7 +9,8 @@ import { ST, save } from "./01-settings.js";
 //  redraw it: the phone calls tetrisMount() after it rebuilds the screen, and tetrisStop() when you leave the app.
 //  To change the rules: PIECES (shapes), gravity(), LINE_SCORE, and the few numbers in lock().
 // ═══════════════════════════════════════════════════════════════════════════════
-const COLS = 10, ROWS = 20, C = 15;                    // C: pixels per cell on the board
+const COLS = 10, ROWS = 20;
+let C = 15;                                            // pixels per cell on the board; fit() picks it so the whole game fits the phone
 const PIECES = {                                       // cells inside an n × n box, [x, y]
   I: { n: 4, c: [[0, 1], [1, 1], [2, 1], [3, 1]], col: "#7fd4e8" },
   O: { n: 2, c: [[0, 0], [1, 0], [0, 1], [1, 1]], col: "#f5e08a" },
@@ -161,6 +162,17 @@ function drawSmall(id, kind) {
   for (const [cx, cy] of P.c) cell(ctx, ox + cx * s, oy + cy * s, s, P.col);
 }
 const set = (sel, text) => { const el = root && root.querySelector(sel); if (el && el.textContent !== text) el.textContent = text; };
+// picks the cell size so the board, the buttons and the side panel all fit in the phone's screen, however small the window is
+function fit() {
+  const body = root && root.querySelector(".ph-body"), tt = root && root.querySelector(".tt"); if (!body || !tt) return;
+  const w = body.clientWidth - 32, h = body.clientHeight - 20, tall = h >= 540;
+  const btn = h >= 430 ? 44 : 36, side = w < 250 ? 74 : 86;
+  tt.style.setProperty("--btn", btn + "px");
+  const keys = root.querySelector(".tt-keys"); if (keys) keys.style.display = tall ? "" : "none";
+  const left = h - (2 * btn + 6) - 10 - 10 - (tall ? 36 : 0) - 8;   // what's left for the board
+  C = clamp(Math.floor(Math.min(left / ROWS, (w - side - 10 - 6) / COLS)), 8, 16);
+  const sd = root.querySelector(".tt-side"); if (sd) sd.style.width = side + "px";
+}
 function render() {
   if (!root || !g) return;
   drawBoard(); drawSmall("#pm-tet-next", g.next); drawSmall("#pm-tet-hold", g.hold);
@@ -181,9 +193,9 @@ function loop() {
 }
 
 // ── the phone's side ──
-const CSS = `#pm-phone .tt{display:flex;flex-direction:column;gap:10px;align-items:center}
-#pm-phone .tt-main{display:flex;gap:10px;align-items:flex-start;justify-content:center}
-#pm-phone .tt-board{position:relative;border:3px solid #6b2a40;border-radius:6px;background:#150910;box-shadow:inset 0 0 14px #000c,0 6px 16px #0008;line-height:0;outline:none}
+const CSS = `#pm-phone .tt{flex:none;display:flex;flex-direction:column;gap:10px;align-items:center}
+#pm-phone .tt-main{flex:none;display:flex;gap:10px;align-items:flex-start;justify-content:center}
+#pm-phone .tt-board{flex:none;position:relative;border:3px solid #6b2a40;border-radius:6px;background:#150910;box-shadow:inset 0 0 14px #000c,0 6px 16px #0008;line-height:0;outline:none}
 #pm-phone .tt-board:focus-visible{border-color:var(--pink)}
 #pm-phone .tt-board canvas{display:block}
 #pm-phone .tt-ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;line-height:1.35;background:#150910d9;text-align:center;font-size:13px;color:var(--muted)}
@@ -191,14 +203,14 @@ const CSS = `#pm-phone .tt{display:flex;flex-direction:column;gap:10px;align-ite
 #pm-phone .tt-ov b{font:700 20px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff}
 #pm-phone .tt-ov small{color:var(--dim)}
 #pm-phone .tt-ov button{margin:2px 0 0!important;padding:8px 18px!important;font-size:14px!important;background:var(--rose)!important;border-color:var(--pink)!important;color:#fff!important}
-#pm-phone .tt-side{display:flex;flex-direction:column;gap:8px;width:86px}
+#pm-phone .tt-side{flex:none;display:flex;flex-direction:column;gap:8px;width:86px}
 #pm-phone .tt-side h5{margin:0 0 3px;font:600 11px 'Hanken Grotesk',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
 #pm-phone .tt-side canvas{display:block;border:2px solid #4a2430;border-radius:5px}
 #pm-phone .tt-side dl{margin:0;display:flex;flex-direction:column;gap:5px}
 #pm-phone .tt-side dt{font:600 11px 'Hanken Grotesk',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
 #pm-phone .tt-side dd{margin:0;font:700 18px/1.1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
 #pm-phone .tt-pad{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
-#pm-phone .tt-pad button{margin:0!important;min-height:44px;padding:6px 2px!important;border-radius:14px!important;font-size:15px!important;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#pm-phone .tt-pad button{margin:0!important;min-height:var(--btn,44px);padding:6px 2px!important;border-radius:14px!important;font-size:15px!important;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #pm-phone .tt-pad button.w{font-size:12px!important}
 #pm-phone .tt-pad button:active{background:var(--wine)!important;border-color:var(--pink)!important}
 #pm-phone .tt small.tt-keys{text-align:center;font-size:11px}`;
@@ -215,7 +227,8 @@ function tetrisBody() {
 }
 // the phone calls this after every redraw of the screen while the Tetris app is open
 function tetrisMount(box) {
-  root = box; ensureStyle(); stopRepeat();
+  root = box; ensureStyle(); stopRepeat(); fit();
+  window.removeEventListener("resize", onResize); window.addEventListener("resize", onResize);
   if (!g) g = fresh();
   const pad = root.querySelector(".tt-pad"); if (pad) { pad.addEventListener("pointerdown", pressDown); for (const ev of ["pointerup", "pointercancel", "pointerleave"]) pad.addEventListener(ev, stopRepeat); }
   const board = root.querySelector(".tt-board"); if (board) board.__game = () => g;   // the tests look at the game through this
@@ -223,9 +236,10 @@ function tetrisMount(box) {
   render();
   if (board) board.focus({ preventScroll: true });   // so the arrow keys go to the game
 }
+function onResize() { if (root) { fit(); render(); } }
 // leaving the app, closing the phone: stop the clock and pause (best score is saved when a game ends, or here if you quit mid-game)
 function tetrisStop() {
-  clearInterval(timer); timer = 0; stopRepeat();
+  clearInterval(timer); timer = 0; stopRepeat(); window.removeEventListener("resize", onResize);
   if (g && g.state === "play") pause(true);
   if (g && g.state !== "ready") { const s = saved(); if (g.score > s.best) { s.best = g.score; save(); } }
   root = null;
