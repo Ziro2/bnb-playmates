@@ -2,6 +2,12 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.15.1 — 2026-12-08
+
+Tetris fits small windows.
+
+- **Fix:** in a short or narrow window the Tetris board was squashed and its side panel overlapped the buttons. The board, side panel and buttons now size themselves to the phone's screen (see 0.15.0, "Fits any window"). This only bumps the version so you can tell the fixed build from the first 0.15.0.
+
 ## 0.15.0 — 2026-12-08
 
 Tetris on your phone, and update notices.
