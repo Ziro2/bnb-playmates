@@ -1,6 +1,6 @@
 import { DAY, HOUR, MIN, clamp, now } from "./00-core.js";
 import { S, ST, freshRemote, save } from "./01-settings.js";
-import { allowed, charOf, me, nameOf } from "./02-game-helpers.js";
+import { allowed, charOf, nameOf } from "./02-game-helpers.js";
 import { local, send } from "./03-talking.js";
 import { myToys, toyActs } from "./06-toys.js";
 import { helloSoon, peers } from "./09-room.js";

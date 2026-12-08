@@ -1,8 +1,8 @@
 import { MOD, VERSION, W, clamp, warn } from "./00-core.js";
 import { S, ST, freshStats, save } from "./01-settings.js";
-import { P, amountSay, anaCache, anaWord, anatomy, charOf, hasVagina, me, nameOf, plugItem, plugged } from "./02-game-helpers.js";
+import { P, anaCache, anaWord, anatomy, charOf, hasVagina, me, nameOf, plugItem, plugged } from "./02-game-helpers.js";
 import { local, send } from "./03-talking.js";
-import { airTotal, bellyCap, bellyFrac, lactating, liquidTotal, milkCap, ourBellyStage, ourCups, pregProgress } from "./05-body.js";
+import { bellyCap, milkCap } from "./05-body.js";
 import { myToys, toyAct, toyActs } from "./06-toys.js";
 import { gapeClose, gapeLabel, holeName } from "./08-stretch-and-clock.js";
 import { helloSoon, peers, setNextFinish } from "./09-room.js";

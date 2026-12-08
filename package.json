@@ -7,11 +7,12 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "watch": "node tools/build.mjs --watch",
-    "test": "node tools/build.mjs && node tests/smoke.mjs && node tests/features.mjs && node tests/two-players.mjs && node tests/consent.mjs && node tests/remote.mjs && node tests/phone.mjs && node tests/messages.mjs && node tests/pet.mjs && node tests/receipts.mjs",
+    "test": "node tools/build.mjs && node tests/smoke.mjs && node tests/features.mjs && node tests/two-players.mjs && node tests/desire.mjs && node tests/consent.mjs && node tests/remote.mjs && node tests/phone.mjs && node tests/messages.mjs && node tests/pet.mjs && node tests/receipts.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:features": "node tests/features.mjs",
     "test:two": "node tests/two-players.mjs",
     "check": "node tools/build.mjs && node --check dist/bnb-playmates.user.js",
+    "test:desire": "node tests/desire.mjs",
     "test:consent": "node tests/consent.mjs",
     "test:remote": "node tests/remote.mjs",
     "test:phone": "node tests/phone.mjs",

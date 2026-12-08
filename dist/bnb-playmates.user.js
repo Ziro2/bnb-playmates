@@ -304,7 +304,12 @@
     grinds: "grind",
     sinks: "sink",
     rubs: "rub",
-    relaxes: "relax"
+    relaxes: "relax",
+    owns: "own",
+    means: "mean",
+    gushes: "gush",
+    spurts: "spurt",
+    sits: "sit"
   };
   var THEY_RE = new RegExp("\\bthey (" + Object.keys(THEY_VERBS).join("|") + ")\\b", "gi");
   function fixThey(text, pr) {

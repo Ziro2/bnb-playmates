@@ -28,7 +28,7 @@ tools/build.mjs         esbuild → one IIFE, header on top, version filled in, 
 dist/bnb-playmates.user.js   the built file players install (committed; @updateURL points here)
 tests/fake-game.mjs     a tiny fake Bondage Club (Player, chat, inventory, mod SDK with priorities, a fake Companion)
 tests/harness.mjs       opens a page with the fake game + the built script; relays messages for two-player tests
-tests/smoke.mjs         the basics · tests/features.mjs 0.7/0.8 features · tests/two-players.mjs two scripts talking
+tests/smoke.mjs         the basics · tests/features.mjs 0.7/0.8 features · tests/two-players.mjs two scripts talking · tests/desire, consent, remote, phone, messages, receipts and pet.mjs one per feature
 .github/workflows/build.yml   build + all tests on push and PR; commits a rebuilt dist/ on main
 ```
 

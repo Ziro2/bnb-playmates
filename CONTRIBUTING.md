@@ -19,7 +19,7 @@ npx playwright install chromium  # once
 1. Edit files in `src/parts/` (and `src/header.txt` for the userscript header). **Never edit `dist/` by hand.**
 2. `npm run build` (or `npm run watch`).
 3. `npm test`. All checks must pass: `tests/smoke.mjs` (the basics), `tests/features.mjs` (actions, moods, soreness,
-   finishing, scenes, achievements, partners) and `tests/two-players.mjs` (two Playmates players talking to each other).
+   finishing, scenes, achievements, partners) and `tests/two-players.mjs` (two Playmates players talking to each other), plus `desire`, `consent`, `remote`, `phone`, `messages`, `receipts` and `pet` (`npm test` runs them all).
    GitHub Actions runs the same on every push and pull request.
 4. Try it in game: install `dist/bnb-playmates.user.js` in Violentmonkey (drag the file in, or use *Install from URL* with a
    local server), then test with two accounts in a private room. `/pm trace live` shows what Playmates sees.
@@ -51,6 +51,11 @@ npx playwright install chromium  # once
 | `18-scene-achievements.js` | scenes, recaps and achievements (`ACH`) |
 | `19-partners-page.js` | the Partners page |
 | `20-overview.js` | the Overview page (figure, headline, consent options, next achievement) and the Achievements page |
+| `21-desire.js` | desire levels (Calm to Frantic), escalating ambient lines and reactions to touch |
+| `22-remote.js` | remote control: locks, presets, forged-message checks |
+| `23-phone.js` | the phone: button, home screen and the app list (`APPS`) |
+| `24-messages.js` | the Messages app: friend chat over beeps, tunes, read receipts |
+| `25-pet.js` | the Pet app: a Tamagotchi that grows in real time |
 | `99-start.js` | the public `window.BnBPlaymates`, boot and the clock loop |
 
 **Modules.** Every part is an ES module: it imports what it uses from other parts and exports what it defines.

@@ -1,4 +1,4 @@
-import { HOUR, MIN, clamp, now } from "./00-core.js";
+import { HOUR, clamp, now } from "./00-core.js";
 import { S, ST } from "./01-settings.js";
 import { P, amountSay, anatomy, chastity, holeWord, plugLabel, plugged } from "./02-game-helpers.js";
 import { bellyCap, bellyFrac, lactating, liquidTotal, airTotal, milkCap, ourBellyStage, pregProgress } from "./05-body.js";
