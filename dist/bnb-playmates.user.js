@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.16.0
+// @version      0.16.1
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.16.0";
+  var VERSION = "0.16.1";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -4581,9 +4581,10 @@ ${liquid}
   // src/game/29-items.js
   var NAME = "BnbMilker";
   var FAM = "Female3DCG";
-  var GROUP = "ItemVulva";
+  var GROUPS = ["ItemPenis", "ItemVulva"];
   var DESC = "Cock Milker";
-  var IT = { hooked: false, asset: false, group: "", why: "", png: "", prev: "", busy: false, again: false, steps: [] };
+  var TOP = 60;
+  var IT = { hits: 0, base: void 0, hooked: false, asset: false, group: "", why: "", png: "", prev: "", busy: false, again: false, steps: [] };
   var num = (v, d) => Number.isFinite(Number(v)) ? Number(v) : d;
   var pos = () => ({ x: clamp(num(S.itemX, 250), 0, 500), y: clamp(num(S.itemY, 470), 0, 1e3), z: clamp(num(S.itemSize, 100), 40, 250) });
   var step2 = (ok, txt) => {
@@ -4600,7 +4601,9 @@ ${liquid}
     if (typeof v !== "string" || v.indexOf(NAME) < 0 || v.slice(0, 5) === "data:") return v;
     const m = MATCH.exec(v);
     if (!m) return v;
-    return (m[1] ? IT.prev : IT.png) || v;
+    const out = (m[1] ? IT.prev : IT.png) || v;
+    if (!m[1] && out !== v) IT.hits++;
+    return out;
   }
   function installSrcHook() {
     const proto = W.HTMLImageElement && W.HTMLImageElement.prototype, d = proto && Object.getOwnPropertyDescriptor(proto, "src");
@@ -4676,21 +4679,47 @@ ${liquid}
   }
   function addAsset() {
     if (typeof W.AssetGet !== "function" || typeof W.AssetGroupGet !== "function") return fail("the game's asset functions aren't there");
-    if (W.AssetGet(FAM, GROUP, NAME)) {
-      IT.group = GROUP;
+    const G = GROUPS.find((g2) => W.AssetGroupGet(FAM, g2));
+    if (!G) return fail("there's no " + GROUPS.join(" or ") + " group");
+    if (W.AssetGet(FAM, G, NAME)) {
+      IT.group = G;
       IT.asset = true;
+      ensureInventory();
       return step2(true, "item was already registered");
     }
     if (typeof W.AssetAdd !== "function") return fail("this game version has no AssetAdd (send me Scripts/Asset.js and I'll adapt it)");
-    const group = W.AssetGroupGet(FAM, GROUP);
-    if (!group) return fail("there's no " + GROUP + " group");
-    W.AssetAdd(group, { Name: NAME, Value: -1, Random: false, Difficulty: 0, Time: 5, RemoveTime: 5 }, W.AssetFemale3DCGExtended || {});
-    const a2 = W.AssetGet(FAM, GROUP, NAME);
+    W.AssetAdd(W.AssetGroupGet(FAM, G), { Name: NAME, Value: -1, Random: false, Difficulty: 0, Time: 5, RemoveTime: 5 }, W.AssetFemale3DCGExtended || {});
+    const a2 = W.AssetGet(FAM, G, NAME);
     if (!a2) return fail("AssetAdd ran, but the item isn't there afterwards");
     a2.Description = DESC;
-    IT.group = GROUP;
+    IT.group = G;
     IT.asset = true;
-    return step2(true, "registered " + NAME + " in " + GROUP);
+    IT.base = a2.Priority;
+    applyPriority();
+    ensureInventory();
+    return step2(true, "registered " + NAME + " in " + G);
+  }
+  function ensureInventory() {
+    const C2 = P();
+    if (!C2 || !IT.asset || typeof W.InventoryAdd !== "function") return;
+    if (Array.isArray(C2.Inventory) && C2.Inventory.some((i) => i && i.Name === NAME && i.Group === IT.group)) return;
+    try {
+      W.InventoryAdd(C2, NAME, IT.group, false);
+      step2(true, "added to your item menu (" + IT.group + ")");
+    } catch (e) {
+      step2(false, "couldn't add it to your item menu: " + (e && e.message || e));
+    }
+  }
+  function applyPriority() {
+    const a2 = typeof W.AssetGet === "function" && IT.group ? W.AssetGet(FAM, IT.group, NAME) : null;
+    if (!a2) return;
+    const p = S.itemOnTop === false ? IT.base : TOP;
+    a2.Priority = p;
+    if (Array.isArray(a2.Layer)) {
+      for (const l of a2.Layer) if (l) l.Priority = p;
+    }
+    step2(true, S.itemOnTop === false ? "draws in the game's usual order (under clothes)" : "draws over clothes (priority " + TOP + ")");
+    redrawWearers();
   }
   function itemsInit() {
     if (S.itemsOn === false) {
@@ -4711,7 +4740,7 @@ ${liquid}
     }
   }
   var worn = () => {
-    const C2 = P(), it = C2 && typeof W.InventoryGet === "function" ? W.InventoryGet(C2, GROUP) : null;
+    const C2 = P(), it = C2 && IT.group && typeof W.InventoryGet === "function" ? W.InventoryGet(C2, IT.group) : null;
     return !!(it && it.Asset && it.Asset.Name === NAME);
   };
   function wearMilker() {
@@ -4725,11 +4754,11 @@ ${liquid}
       return false;
     }
     try {
-      if (typeof W.InventoryGroupIsBlocked === "function" && W.InventoryGroupIsBlocked(C2, GROUP)) {
+      if (typeof W.InventoryGroupIsBlocked === "function" && W.InventoryGroupIsBlocked(C2, IT.group)) {
         local("Something is blocking that spot (a chastity belt?).");
         return false;
       }
-      const old = typeof W.InventoryGet === "function" ? W.InventoryGet(C2, GROUP) : null;
+      const old = typeof W.InventoryGet === "function" ? W.InventoryGet(C2, IT.group) : null;
       if (old && typeof W.InventoryItemHasEffect === "function" && W.InventoryItemHasEffect(old, "Lock", true)) {
         local("What you're wearing there is locked.");
         return false;
@@ -4789,6 +4818,11 @@ ${liquid}
         save();
         if (IT.asset) buildArt();
         break;
+      case "top":
+        S.itemOnTop = S.itemOnTop === false;
+        save();
+        if (IT.asset) applyPriority();
+        break;
       case "retry":
         IT.steps = [];
         IT.why = "";
@@ -4822,6 +4856,13 @@ ${liquid}
       local("Size " + pos().z + "%.");
       return;
     }
+    if (/^top\b/.test(a2)) {
+      S.itemOnTop = !/\boff\b/.test(a2);
+      save();
+      if (IT.asset) applyPriority();
+      local("The milker now draws " + (S.itemOnTop ? "over" : "under") + " clothes.");
+      return;
+    }
     if (a2 === "reset") {
       itemDo({ item: "reset" });
       local("Position and size reset.");
@@ -4832,9 +4873,9 @@ ${liquid}
       local("Items: " + itemsStatus());
       return;
     }
-    local("/pm item [status | wear | remove | move <x> <y> | size <percent> | reset | retry]");
+    local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry]");
   }
-  var itemsStatus = () => IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it" : "") : "not available: " + (IT.why || "not started");
+  var itemsStatus = () => IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") : "not available: " + (IT.why || "not started");
   function itemsHtml() {
     const ok = IT.asset, w = worn(), p = pos(), nb = (t, dx, dy, label) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label}">${t}</button>`;
     return `<div class="pm-card"><h3>Cock milker</h3>
@@ -4846,9 +4887,14 @@ ${liquid}
     <div class="pm-btns">${nb("◀◀", -25, 0, "left a lot")}${nb("◀", -5, 0, "left a little")}${nb("▶", 5, 0, "right a little")}${nb("▶▶", 25, 0, "right a lot")}</div>
     <div class="pm-btns">${nb("▲▲", 0, -25, "up a lot")}${nb("▲", 0, -5, "up a little")}${nb("▼", 0, 5, "down a little")}${nb("▼▼", 0, 25, "down a lot")}</div>
     <div class="pm-btns"><button class="pm-b" data-item="size" data-d="-5">Smaller</button><button class="pm-b" data-item="size" data-d="5">Bigger</button><button class="pm-b" data-item="reset">Reset</button></div>
+    <div class="pm-btns"><button class="pm-b" data-item="top">Draw over clothes: ${S.itemOnTop === false ? "off" : "on"}</button></div>
+    <small class="pm-muted">If you can't see it, make sure this is on. Things in this slot are normally drawn under underwear and clothes.</small>
     <small class="pm-muted">If you tell me where it ended up (the numbers above), I can make that the default for everyone.</small></div>
   <div class="pm-card"><h3>Details</h3><p class="pm-muted">${IT.steps.length ? IT.steps.map(esc).join("<br>") : "Nothing has run yet."}</p></div>`;
   }
+  var itemsSync = () => {
+    if (IT.asset) ensureInventory();
+  };
 
   // src/physical/06-toys.js
   var TOY_WORDS = {
@@ -6455,6 +6501,7 @@ ${liquid}
     itemX: 250,
     itemY: 470,
     itemSize: 100,
+    itemOnTop: true,
     petAlerts: true,
     petBadge: true,
     petSocial: true,
@@ -6698,6 +6745,7 @@ ${liquid}
         tick();
         phoneSync();
         msgSync();
+        itemsSync();
         const rn = inRoom() && W.ChatRoomData ? String(W.ChatRoomData.Name || "") : "";
         if (rn && rn !== lastRoom) {
           lastRoom = rn;

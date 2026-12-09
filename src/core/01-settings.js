@@ -47,7 +47,7 @@ const DEFAULTS = {
   // 0.12 phone: the round button on the game screen (position saved as fractions of the window)
   phoneBtn: true, phoneBtnPos: null,
   // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
-  itemsOn: true, itemX: 250, itemY: 470, itemSize: 100,
+  itemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true,
   petAlerts: true, petBadge: true, petSocial: true,    // 0.14 pet: chat reminders, red dot, saying hi to other pets
   // 0.13 messages: the friends messenger on the phone
   msgOn: true, msgDnd: false, msgSound: true, msgTune: "chime", msgVolume: 40, msgVibrate: true, msgToast: true, msgReceipts: true,

@@ -2,6 +2,12 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.16.1 — 2026-12-08
+
+- **The cock milker can't be hidden under clothes any more.** Things in the vulva slot are normally drawn *under* underwear and clothes, so a worn milker could be there and still invisible. It now draws **over clothes** by default. **Draw over clothes** on the Items page (or `/pm item top on|off`) switches it back to the game's usual order.
+- **`/pm item` and the Items page tell you whether the game is drawing it:** "the game has asked for its picture N times". If you're wearing it and that stays at 0, the game isn't drawing it at all (send me that line). If it climbs but you still can't see it, nudge it with Line it up.
+- **The cock milker moved to the penis slot (ItemPenis)**, where the cages and cock rings are, and it's now **in the game's own item menu** for that slot (with its picture), so you can pick it like any other item. It's added to your menu locally only, every time the game loads; your saved account inventory isn't touched. Wear it from there, from Items (Wear it) or with `/pm item wear`. A game that has no penis slot gets it in the vulva slot instead.
+
 ## 0.16.0 — 2026-12-08
 
 The cock milker, as a real item.

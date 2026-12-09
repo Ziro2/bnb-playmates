@@ -7,7 +7,7 @@ import { milkerSvg, wornMilkerSvg } from "../ui/28-milker-art.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  PLAYMATES ITEMS (0.16): real items in the game, added by this script. Everyone running Playmates has them; to everyone
-//  else the item simply isn't there. The first one is the COCK MILKER (asset "BnbMilker", worn in ItemVulva). Wearing it
+//  else the item simply isn't there. The first one is the COCK MILKER (asset "BnbMilker", worn in the penis slot ItemPenis, or ItemVulva if the game has none). Wearing it
 //  gives you Milk and Empty jar on the Toys page (06-toys.js treats the worn asset as a cock-milker toy).
 //
 //  How it works, in the order it happens:
@@ -21,8 +21,9 @@ import { milkerSvg, wornMilkerSvg } from "../ui/28-milker-art.js";
 //      puts the group's origin: if it sits wrong on the body you nudge it (Items page or /pm item move) and it redraws.
 //  Wearing: InventoryWear + ChatRoomCharacterUpdate, so others in the room (with Playmates) see it.
 // ════════════════════════════════════════════════════════════════════════════════════════════════
-const NAME = "BnbMilker", FAM = "Female3DCG", GROUP = "ItemVulva", DESC = "Cock Milker";
-const IT = { hooked: false, asset: false, group: "", why: "", png: "", prev: "", busy: false, again: false, steps: [] };
+const NAME = "BnbMilker", FAM = "Female3DCG", GROUPS = ["ItemPenis", "ItemVulva"], DESC = "Cock Milker";   // the penis slot (cock cages, rings) if this game has it, else the vulva slot
+const TOP = 60;   // draw order: higher is drawn later, so on top. Items in the vulva slot normally sit UNDER underwear and clothes.
+const IT = { hits: 0, base: undefined, hooked: false, asset: false, group: "", why: "", png: "", prev: "", busy: false, again: false, steps: [] };
 const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const pos = () => ({ x: clamp(num(S.itemX, 250), 0, 500), y: clamp(num(S.itemY, 470), 0, 1000), z: clamp(num(S.itemSize, 100), 40, 250) });
 const step = (ok, txt) => { IT.steps.push((ok ? "ok: " : "FAILED: ") + txt); if (IT.steps.length > 14) IT.steps.shift(); return ok; };
@@ -33,7 +34,9 @@ const MATCH = /(?:^|\/)(Preview\/)?BnbMilker(?:_[^/]*)?\.png(?:\?.*)?$/;
 function rewrite(v) {
   if (typeof v !== "string" || v.indexOf(NAME) < 0 || v.slice(0, 5) === "data:") return v;
   const m = MATCH.exec(v); if (!m) return v;
-  return (m[1] ? IT.prev : IT.png) || v;
+  const out = (m[1] ? IT.prev : IT.png) || v;
+  if (!m[1] && out !== v) IT.hits++;   // the game is drawing it
+  return out;
 }
 function installSrcHook() {
   const proto = W.HTMLImageElement && W.HTMLImageElement.prototype, d = proto && Object.getOwnPropertyDescriptor(proto, "src");
@@ -85,14 +88,29 @@ async function buildArt() {
 // ── 2. register the item ──
 function addAsset() {
   if (typeof W.AssetGet !== "function" || typeof W.AssetGroupGet !== "function") return fail("the game's asset functions aren't there");
-  if (W.AssetGet(FAM, GROUP, NAME)) { IT.group = GROUP; IT.asset = true; return step(true, "item was already registered"); }
+  const G = GROUPS.find((g) => W.AssetGroupGet(FAM, g)); if (!G) return fail("there's no " + GROUPS.join(" or ") + " group");
+  if (W.AssetGet(FAM, G, NAME)) { IT.group = G; IT.asset = true; ensureInventory(); return step(true, "item was already registered"); }
   if (typeof W.AssetAdd !== "function") return fail("this game version has no AssetAdd (send me Scripts/Asset.js and I'll adapt it)");
-  const group = W.AssetGroupGet(FAM, GROUP); if (!group) return fail("there's no " + GROUP + " group");
-  W.AssetAdd(group, { Name: NAME, Value: -1, Random: false, Difficulty: 0, Time: 5, RemoveTime: 5 }, W.AssetFemale3DCGExtended || {});
-  const a = W.AssetGet(FAM, GROUP, NAME);
+  W.AssetAdd(W.AssetGroupGet(FAM, G), { Name: NAME, Value: -1, Random: false, Difficulty: 0, Time: 5, RemoveTime: 5 }, W.AssetFemale3DCGExtended || {});
+  const a = W.AssetGet(FAM, G, NAME);
   if (!a) return fail("AssetAdd ran, but the item isn't there afterwards");
-  a.Description = DESC; IT.group = GROUP; IT.asset = true;
-  return step(true, "registered " + NAME + " in " + GROUP);
+  a.Description = DESC; IT.group = G; IT.asset = true; IT.base = a.Priority; applyPriority(); ensureInventory();
+  return step(true, "registered " + NAME + " in " + G);
+}
+// so it shows in the game's own item menu for that slot. Local only (Push = false): your account's saved inventory is left alone,
+// and it's added again every time the game loads.
+function ensureInventory() {
+  const C = P(); if (!C || !IT.asset || typeof W.InventoryAdd !== "function") return;
+  if (Array.isArray(C.Inventory) && C.Inventory.some((i) => i && i.Name === NAME && i.Group === IT.group)) return;
+  try { W.InventoryAdd(C, NAME, IT.group, false); step(true, "added to your item menu (" + IT.group + ")"); } catch (e) { step(false, "couldn't add it to your item menu: " + ((e && e.message) || e)); }
+}
+// over the clothes (default) or the game's usual draw order for that slot
+function applyPriority() {
+  const a = typeof W.AssetGet === "function" && IT.group ? W.AssetGet(FAM, IT.group, NAME) : null; if (!a) return;
+  const p = S.itemOnTop === false ? IT.base : TOP;
+  a.Priority = p; if (Array.isArray(a.Layer)) for (const l of a.Layer) if (l) l.Priority = p;
+  step(true, S.itemOnTop === false ? "draws in the game's usual order (under clothes)" : "draws over clothes (priority " + TOP + ")");
+  redrawWearers();
 }
 function itemsInit() {
   if (S.itemsOn === false) { step(false, "switched off (Items page)"); return; }
@@ -105,13 +123,13 @@ function itemsInit() {
 }
 
 // ── 3. wearing it ──
-const worn = () => { const C = P(), it = C && typeof W.InventoryGet === "function" ? W.InventoryGet(C, GROUP) : null; return !!(it && it.Asset && it.Asset.Name === NAME); };
+const worn = () => { const C = P(), it = C && IT.group && typeof W.InventoryGet === "function" ? W.InventoryGet(C, IT.group) : null; return !!(it && it.Asset && it.Asset.Name === NAME); };
 function wearMilker() {
   if (!IT.asset) { local("The cock milker isn't available: " + (IT.why || "not set up") + "."); return false; }
   const C = P(); if (!C || typeof W.InventoryWear !== "function") { local("The game can't put it on right now."); return false; }
   try {
-    if (typeof W.InventoryGroupIsBlocked === "function" && W.InventoryGroupIsBlocked(C, GROUP)) { local("Something is blocking that spot (a chastity belt?)."); return false; }
-    const old = typeof W.InventoryGet === "function" ? W.InventoryGet(C, GROUP) : null;
+    if (typeof W.InventoryGroupIsBlocked === "function" && W.InventoryGroupIsBlocked(C, IT.group)) { local("Something is blocking that spot (a chastity belt?)."); return false; }
+    const old = typeof W.InventoryGet === "function" ? W.InventoryGet(C, IT.group) : null;
     if (old && typeof W.InventoryItemHasEffect === "function" && W.InventoryItemHasEffect(old, "Lock", true)) { local("What you're wearing there is locked."); return false; }
     W.InventoryWear(C, NAME, IT.group);
     if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C);
@@ -137,6 +155,7 @@ function itemDo(ds) {
     case "move": nudge(ds.dx, ds.dy, 0); break;
     case "size": nudge(0, 0, ds.d); break;
     case "reset": S.itemX = 250; S.itemY = 470; S.itemSize = 100; save(); if (IT.asset) buildArt(); break;
+    case "top": S.itemOnTop = S.itemOnTop === false; save(); if (IT.asset) applyPriority(); break;
     case "retry": IT.steps = []; IT.why = ""; itemsInit(); break;
   }
 }
@@ -147,11 +166,12 @@ function itemCmd(arg) {
   if (/^(remove|off|take off)$/.test(a)) { removeMilker(); return; }
   if (/^move\b/.test(a) && n.length >= 2 && n.every(Number.isFinite)) { nudge(n[0], n[1], 0); local("Moved. Now at " + pos().x + ", " + pos().y + "."); return; }
   if (/^size\b/.test(a) && Number.isFinite(n[0])) { S.itemSize = clamp(n[0], 40, 250); save(); if (IT.asset) buildArt(); local("Size " + pos().z + "%."); return; }
+  if (/^top\b/.test(a)) { S.itemOnTop = !/\boff\b/.test(a); save(); if (IT.asset) applyPriority(); local("The milker now draws " + (S.itemOnTop ? "over" : "under") + " clothes."); return; }
   if (a === "reset") { itemDo({ item: "reset" }); local("Position and size reset."); return; }
   if (a === "retry") { itemDo({ item: "retry" }); local("Items: " + itemsStatus()); return; }
-  local("/pm item [status | wear | remove | move <x> <y> | size <percent> | reset | retry]");
+  local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry]");
 }
-const itemsStatus = () => (IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it" : "") : "not available: " + (IT.why || "not started"));
+const itemsStatus = () => (IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") : "not available: " + (IT.why || "not started"));
 function itemsHtml() {
   const ok = IT.asset, w = worn(), p = pos(), nb = (t, dx, dy, label) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label}">${t}</button>`;
   return `<div class="pm-card"><h3>Cock milker</h3>
@@ -163,7 +183,11 @@ function itemsHtml() {
     <div class="pm-btns">${nb("◀◀", -25, 0, "left a lot")}${nb("◀", -5, 0, "left a little")}${nb("▶", 5, 0, "right a little")}${nb("▶▶", 25, 0, "right a lot")}</div>
     <div class="pm-btns">${nb("▲▲", 0, -25, "up a lot")}${nb("▲", 0, -5, "up a little")}${nb("▼", 0, 5, "down a little")}${nb("▼▼", 0, 25, "down a lot")}</div>
     <div class="pm-btns"><button class="pm-b" data-item="size" data-d="-5">Smaller</button><button class="pm-b" data-item="size" data-d="5">Bigger</button><button class="pm-b" data-item="reset">Reset</button></div>
+    <div class="pm-btns"><button class="pm-b" data-item="top">Draw over clothes: ${S.itemOnTop === false ? "off" : "on"}</button></div>
+    <small class="pm-muted">If you can't see it, make sure this is on. Things in this slot are normally drawn under underwear and clothes.</small>
     <small class="pm-muted">If you tell me where it ended up (the numbers above), I can make that the default for everyone.</small></div>
   <div class="pm-card"><h3>Details</h3><p class="pm-muted">${IT.steps.length ? IT.steps.map(esc).join("<br>") : "Nothing has run yet."}</p></div>`;
 }
-export { NAME as MILKER_ASSET, itemsInit, itemsHtml, itemDo, itemCmd, itemsStatus, wearMilker, removeMilker, buildArt };
+// called every few seconds: the item menu is rebuilt from the server on login, so make sure ours is in it
+const itemsSync = () => { if (IT.asset) ensureInventory(); };
+export { NAME as MILKER_ASSET, itemsSync, itemsInit, itemsHtml, itemDo, itemCmd, itemsStatus, wearMilker, removeMilker, buildArt };

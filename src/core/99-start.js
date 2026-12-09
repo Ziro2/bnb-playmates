@@ -17,7 +17,7 @@ import { recapText, scene } from "../advanced/18-scene-achievements.js";
 import { phoneSync } from "../communication/23-phone.js";
 import { updateStart } from "../management/27-update.js";
 import { msgSync } from "../communication/24-messages.js";
-import { itemsInit } from "../game/29-items.js";
+import { itemsInit, itemsSync } from "../game/29-items.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  START
@@ -60,6 +60,7 @@ function start() {
       tick();
       phoneSync();
       msgSync();
+      itemsSync();
       const rn = inRoom() && W.ChatRoomData ? String(W.ChatRoomData.Name || "") : "";
       if (rn && rn !== lastRoom) { lastRoom = rn; peers.clear(); setTimeout(() => hello(true), 2000); }
       if (!rn) lastRoom = "";

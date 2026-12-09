@@ -32,14 +32,15 @@ window.ChatRoomCharacterUpdate = () => {}; window.ActivitySetArousal = (C, v) =>
 window.ServerPlayerExtensionSettingsSync = () => {}; window.CommandCombine = (c) => { window.CMD = c[0]; };
 window.PreferenceRegisterExtensionSetting = () => {};
 if (!__T.p.noAssets) {
-  window.__groups = { ItemVulva: { Name: "ItemVulva", Asset: [] } }; window.Asset = []; window.__ADDED = [];
+  window.__groups = { ItemVulva: { Name: "ItemVulva", Asset: [] } }; if (!__T.p.noPenisGroup) window.__groups.ItemPenis = { Name: "ItemPenis", Asset: [] }; Player.Inventory = []; window.__INV = [];
+  window.InventoryAdd = (C, n, g, push) => { window.__INV.push([n, g, push]); C.Inventory.push({ Name: n, Group: g }); }; window.Asset = []; window.__ADDED = [];
   window.AssetGroupGet = (f, g) => window.__groups[g] || null;
   window.AssetGet = (f, g, n) => (window.__groups[g] ? window.__groups[g].Asset.find((a) => a.Name === n) || null : null);
   window.AssetAdd = (grp, def) => { const a = Object.assign({ Group: grp, Description: def.Name }, def); grp.Asset.push(a); window.Asset.push(a); window.__ADDED.push(def); };
   window.InventoryWear = (C, n, g) => { C.Appearance = C.Appearance.filter((i) => i.Asset.Group.Name !== g); C.Appearance.push({ Asset: window.AssetGet("Female3DCG", g, n) }); };
   window.CharacterRefresh = () => { window.REFRESHED = (window.REFRESHED || 0) + 1; };
   window.DrawCacheImage = new Map();
-} else { window.AssetGet = () => null; window.AssetGroupGet = () => ({ Name: "ItemVulva", Asset: [] }); }
+} else { window.AssetGet = () => null; window.AssetGroupGet = (f, g) => ({ Name: g, Asset: [] }); }
 // a mod SDK with priorities, and a fake Companion hook at priority 10 that swallows FarmhandMsg (like BnB does)
 const hooks = {};
 window.ChatRoomMessage = function (d) { window.LASTGAME = d; };
