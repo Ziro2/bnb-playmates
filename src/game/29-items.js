@@ -1,6 +1,7 @@
 import { W, clamp, warn } from "../core/00-core.js";
 import { S, save } from "../core/01-settings.js";
-import { P, inRoom } from "./02-game-helpers.js";
+import { P, amountSay, inRoom, me } from "./02-game-helpers.js";
+import { jarState, myToys, toyAct } from "../physical/06-toys.js";
 import { local } from "../interaction/03-talking.js";
 import { esc } from "../ui/14-page.js";
 import { milkerSvg, wornMilkerSvg } from "../ui/28-milker-art.js";
@@ -23,7 +24,7 @@ import { milkerSvg, wornMilkerSvg } from "../ui/28-milker-art.js";
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 const NAME = "BnbMilker", FAM = "Female3DCG", GROUPS = ["ItemPenis", "ItemVulva"], DESC = "Cock Milker";   // the penis slot (cock cages, rings) if this game has it, else the vulva slot
 const TOP = 60;   // draw order: higher is drawn later, so on top. Items in the vulva slot normally sit UNDER underwear and clothes.
-const IT = { hits: 0, base: undefined, hooked: false, asset: false, group: "", why: "", png: "", prev: "", busy: false, again: false, steps: [] };
+const IT = { hits: 0, hitsPrev: 0, seen: [], mode: "", blobs: [], panelKey: "", panelOn: false, base: undefined, hooked: false, asset: false, group: "", why: "", png: "", prev: "", busy: false, again: false, steps: [] };
 const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const pos = () => ({ x: clamp(num(S.itemX, 250), 0, 500), y: clamp(num(S.itemY, 470), 0, 1000), z: clamp(num(S.itemSize, 100), 40, 250) });
 const step = (ok, txt) => { IT.steps.push((ok ? "ok: " : "FAILED: ") + txt); if (IT.steps.length > 14) IT.steps.shift(); return ok; };
@@ -32,10 +33,11 @@ const fail = (why) => { IT.why = why; return step(false, why); };
 // ── 1. give the game our pictures ──
 const MATCH = /(?:^|\/)(Preview\/)?BnbMilker(?:_[^/]*)?\.png(?:\?.*)?$/;
 function rewrite(v) {
-  if (typeof v !== "string" || v.indexOf(NAME) < 0 || v.slice(0, 5) === "data:") return v;
+  if (typeof v !== "string" || v.indexOf(NAME) < 0 || v.slice(0, 5) === "data:" || v.slice(0, 5) === "blob:") return v;
+  if (IT.seen.indexOf(v) < 0 && IT.seen.length < 8) IT.seen.push(v);   // what the game really asks for (shown on the Items page)
   const m = MATCH.exec(v); if (!m) return v;
   const out = (m[1] ? IT.prev : IT.png) || v;
-  if (!m[1] && out !== v) IT.hits++;   // the game is drawing it
+  if (out !== v) { if (m[1]) IT.hitsPrev++; else IT.hits++; }   // the game is drawing it / showing its menu icon
   return out;
 }
 function installSrcHook() {
@@ -58,13 +60,22 @@ async function renderWorn() {
   const img = await loadSvg(wornMilkerSvg()), p = pos(), k = 0.7 * p.z / 100, w = 260 * k, h = 290 * k;
   const c = W.document.createElement("canvas"); c.width = 500; c.height = 1000;
   c.getContext("2d").drawImage(img, p.x - w / 2, p.y, w, h);
-  return c.toDataURL("image/png");
+  return c;
 }
 async function renderPreview() {
   const img = await loadSvg(milkerSvg(0.5, false).replace("<svg ", '<svg width="320" height="240" ')), c = W.document.createElement("canvas");
   c.width = 100; c.height = 100;
   c.getContext("2d").drawImage(img, 0, 12.5, 100, 75);
-  return c.toDataURL("image/png");
+  return c;
+}
+// can this page load an image from this address? (some pages block data: or blob: pictures)
+const probe = (url) => new Promise((res) => { const i = new W.Image(); i.onload = () => res(true); i.onerror = () => res(false); setTimeout(() => res(false), 4000); i.src = url; });
+async function usable(c) {
+  const data = c.toDataURL("image/png");
+  if (await probe(data)) return { url: data, mode: "data" };
+  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  if (blob && W.URL && W.URL.createObjectURL) { const u = W.URL.createObjectURL(blob); IT.blobs.push(u); if (await probe(u)) return { url: u, mode: "blob" }; }
+  throw new Error("this page won't load generated pictures (data: and blob: both failed)");
 }
 // the game keeps every picture it has loaded; forget ours so the new one is fetched, then redraw whoever wears it
 function forgetPictures() {
@@ -79,8 +90,14 @@ function redrawWearers() {
 async function buildArt() {
   if (IT.busy) { IT.again = true; return; }
   IT.busy = true;
-  try { IT.png = await renderWorn(); IT.prev = await renderPreview(); forgetPictures(); redrawWearers(); step(true, "pictures drawn (" + pos().x + ", " + pos().y + ", " + pos().z + "%)"); }
-  catch (e) { fail("pictures: " + ((e && e.message) || e)); }
+  try {
+    const old = IT.blobs.splice(0);
+    const a = await usable(await renderWorn()), b = await usable(await renderPreview());
+    IT.png = a.url; IT.prev = b.url; IT.mode = a.mode;
+    for (const u of old) { try { W.URL.revokeObjectURL(u); } catch (e) { /* fine */ } }
+    forgetPictures(); redrawWearers();
+    step(true, "pictures drawn as " + a.mode + " addresses (" + pos().x + ", " + pos().y + ", " + pos().z + "%)");
+  } catch (e) { fail("pictures: " + ((e && e.message) || e)); }
   IT.busy = false;
   if (IT.again) { IT.again = false; buildArt(); }
 }
@@ -112,13 +129,14 @@ function applyPriority() {
   step(true, S.itemOnTop === false ? "draws in the game's usual order (under clothes)" : "draws over clothes (priority " + TOP + ")");
   redrawWearers();
 }
-function itemsInit() {
+async function itemsInit() {
   if (S.itemsOn === false) { step(false, "switched off (Items page)"); return; }
   try {
     if (!step(installSrcHook(), "image hook")) { fail("couldn't hook image loading"); return; }
     IT.hooked = true;
+    await buildArt();          // pictures first, so they exist the first time the game asks for them
     if (!addAsset()) return;
-    buildArt();
+    if (!IT.panelOn) { IT.panelOn = true; setInterval(() => { try { panelTick(); } catch (e) { warn("item panel:", e); } }, 600); }
   } catch (e) { warn("items:", e); fail("error: " + ((e && e.message) || e)); }
 }
 
@@ -141,6 +159,49 @@ function removeMilker() {
   const C = P(); if (!C || !worn()) { local("You aren't wearing the cock milker."); return false; }
   try { W.InventoryRemove(C, IT.group); if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C); } catch (e) { warn("remove:", e); local("Couldn't take it off: " + ((e && e.message) || e)); return false; }
   local("You take off the cock milker."); return true;
+}
+
+// ── the settings panel on the game's own item screen ──
+// When you open the penis slot (the screen with the item list), a small panel shows up with the milker's settings: wear / take off,
+// Milk, Empty jar and its jar, Line it up, Draw over clothes. Same controls as the Items page. Off: "Settings panel" on the Items page.
+const PANEL_CSS = `#pm-itembox{position:fixed;left:12px;bottom:12px;z-index:2147483000;width:244px;padding:10px 12px;border-radius:16px;background:#1d0e15f2;border:1px solid #c8566f88;box-shadow:0 8px 26px #000a;color:#f7e9ec;font:13px/1.4 'Hanken Grotesk',system-ui,sans-serif}
+#pm-itembox .ib-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}#pm-itembox .ib-h b{font-size:15px;color:#fff}#pm-itembox .ib-h span{color:#d9bcc3;font-size:12px}
+#pm-itembox .ib-t{margin:8px 0 3px;color:#a98893;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+#pm-itembox .ib-r{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#pm-itembox button{font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f7e9ec;background:#2e1520;border:1px solid #4a2430;border-radius:999px;padding:4px 10px;cursor:pointer}
+#pm-itembox button:hover:not(:disabled){border-color:#f2b5c4}#pm-itembox button:disabled{opacity:.45;cursor:default}
+#pm-itembox .ib-j{color:#d9bcc3;font-size:12px;margin-left:4px}`;
+function panelHtml() {
+  const w = worn(), t = myToys().find((x) => x.a && x.a.cockmilk), j = t ? jarState(t) : null, p = pos();
+  const b = (act, label, attrs, off) => `<button data-item="${act}"${attrs || ""}${off ? " disabled" : ""}>${label}</button>`;
+  const mv = (t2, dx, dy, l) => b("move", t2, ` data-dx="${dx}" data-dy="${dy}" aria-label="${l}"`);
+  return `<div class="ib-h"><b>Cock Milker</b><span>${w ? "worn" : "not worn"}</span></div>
+    <div class="ib-r">${b("wear", "Wear it", "", w)}${b("remove", "Take it off", "", !w)}</div>
+    <div class="ib-t">Milking</div>
+    <div class="ib-r">${b("milk", "Milk", "", !t)}${b("empty", "Empty jar", "", !t)}<span class="ib-j">${j ? esc(amountSay(j.ml)) + " / " + esc(amountSay(j.cap)) : "wear it first"}</span></div>
+    <div class="ib-t">Line it up (${p.x}, ${p.y}, ${p.z}%)</div>
+    <div class="ib-r">${mv("◀", -5, 0, "left")}${mv("▲", 0, -5, "up")}${mv("▼", 0, 5, "down")}${mv("▶", 5, 0, "right")}${b("size", "−", ' data-d="-5" aria-label="smaller"')}${b("size", "+", ' data-d="5" aria-label="bigger"')}${b("reset", "Reset")}</div>
+    <div class="ib-r" style="margin-top:6px">${b("top", "Over clothes: " + (S.itemOnTop === false ? "off" : "on"))}</div>`;
+}
+function panelClick(e) {
+  const el = e.target.closest ? e.target.closest("button") : null; if (!el || el.disabled) return;
+  const a = el.dataset.item;
+  if (a === "milk" || a === "empty") { const t = myToys().find((x) => x.a && x.a.cockmilk); if (t) toyAct(t, a, me()); }
+  else itemDo(el.dataset);
+  IT.panelKey = ""; panelTick();
+}
+function panelTick() {
+  const C = P(), fg = C && C.FocusGroup && C.FocusGroup.Name, doc = W.document;
+  const show = IT.asset && S.itemsOn !== false && S.itemPanel !== false && fg === IT.group;
+  let el = doc.getElementById("pm-itembox");
+  if (!show) { if (el) el.remove(); IT.panelKey = ""; return; }
+  if (!el) {
+    if (!doc.getElementById("pm-itembox-style")) { const st = doc.createElement("style"); st.id = "pm-itembox-style"; st.textContent = PANEL_CSS; doc.head.appendChild(st); }
+    el = doc.createElement("div"); el.id = "pm-itembox"; el.addEventListener("click", panelClick);
+    for (const ev of ["keydown", "keyup", "wheel"]) el.addEventListener(ev, (x) => x.stopPropagation());
+    doc.body.appendChild(el); IT.panelKey = "";
+  }
+  const html = panelHtml(); if (html !== IT.panelKey) { el.innerHTML = html; IT.panelKey = html; }
 }
 
 // ── the page and the command ──
@@ -171,7 +232,7 @@ function itemCmd(arg) {
   if (a === "retry") { itemDo({ item: "retry" }); local("Items: " + itemsStatus()); return; }
   local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry]");
 }
-const itemsStatus = () => (IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") : "not available: " + (IT.why || "not started"));
+const itemsStatus = () => (IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") + "; its menu icon " + IT.hitsPrev + " time" + (IT.hitsPrev === 1 ? "" : "s") : "not available: " + (IT.why || "not started"));
 function itemsHtml() {
   const ok = IT.asset, w = worn(), p = pos(), nb = (t, dx, dy, label) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label}">${t}</button>`;
   return `<div class="pm-card"><h3>Cock milker</h3>
@@ -186,7 +247,10 @@ function itemsHtml() {
     <div class="pm-btns"><button class="pm-b" data-item="top">Draw over clothes: ${S.itemOnTop === false ? "off" : "on"}</button></div>
     <small class="pm-muted">If you can't see it, make sure this is on. Things in this slot are normally drawn under underwear and clothes.</small>
     <small class="pm-muted">If you tell me where it ended up (the numbers above), I can make that the default for everyone.</small></div>
-  <div class="pm-card"><h3>Details</h3><p class="pm-muted">${IT.steps.length ? IT.steps.map(esc).join("<br>") : "Nothing has run yet."}</p></div>`;
+  <div class="pm-card"><h3>Details</h3>
+    <div class="pm-btns"><span class="pm-muted">Menu icon</span>${IT.prev ? `<img src="${IT.prev}" width="50" height="50" alt="">` : '<span class="pm-warn">not drawn</span>'}<span class="pm-muted">Worn picture</span>${IT.png ? `<img src="${IT.png}" width="40" height="80" alt="" style="background:#2a1a22">` : '<span class="pm-warn">not drawn</span>'}</div>
+    <p class="pm-muted">${IT.steps.length ? IT.steps.map(esc).join("<br>") : "Nothing has run yet."}</p>
+    <p class="pm-muted">Pictures the game has asked for:<br>${IT.seen.length ? IT.seen.map((u) => esc(u) + (MATCH.test(u) ? "" : " (not matched!)")).join("<br>") : "none yet"}</p></div>`;
 }
 // called every few seconds: the item menu is rebuilt from the server on login, so make sure ours is in it
 const itemsSync = () => { if (IT.asset) ensureInventory(); };

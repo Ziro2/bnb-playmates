@@ -2,6 +2,19 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.18.1 — 2026-12-09
+
+The 0.16.2 items update (settings panel on the item screen, picture fixes), merged into 0.18.
+
+- **A settings panel on the game's own item screen.** Open the penis slot in the game's item screen and a small panel appears with the Cock Milker's settings: **Wear it / Take it off**, **Milk / Empty jar** (with the jar level), **Line it up** (arrows, smaller / bigger, Reset) and **Over clothes**. Same controls as the Items page. **Settings panel on the item screen** on the Items page switches it off.
+- **Pictures: tracking down why the menu icon and the worn picture didn't show.** The pictures are now drawn *before* the item is added, so they exist the first time the game asks for them. If the page won't load generated `data:` pictures, they're offered as `blob:` pictures instead (`/pm item`'s Details say which one worked, or that both failed). The Items page now **shows both pictures** (the menu icon and the worn picture, the same ones the game is given), lists the **addresses the game has asked for** (flagging any we don't recognise) and counts how often the game asked for the worn picture and for the menu icon. If the pictures still don't show in the game, send me that page (or `/pm item`).
+- `tests/items.mjs`: the panel, the picture previews and the addresses list.
+
+**NOTES 0.16.2**
+
+- `game/29-items.js`: `panelTick()` runs every 600 ms and shows `#pm-itembox` while `Player.FocusGroup.Name` is the item's slot (`IT.group`). `usable()` probes a picture by loading it and falls back from `data:` to `blob:`; blob URLs are revoked when the art is redrawn. `rewrite()` records every address containing `BnbMilker` (`IT.seen`) and counts served requests (`IT.hits` for the worn picture, `IT.hitsPrev` for the menu icon). `itemsInit()` is async: hook, then pictures, then `AssetAdd`.
+- Not verified against the real game: that `Player.FocusGroup` is what the game sets on the item screen.
+
 ## 0.18.0 — 2026-12-09
 
 The Key app now locks you in for real: a chastity item that goes on, and only comes off when the time is up or your keyholder gives you the key.

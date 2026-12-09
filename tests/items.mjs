@@ -28,6 +28,14 @@ try {
   const other = await pic("Assets/Female3DCG/ItemPenis/Other.png");
   check(/Other\.png$/.test(other.url), "other pictures are left alone", other.url);
 
+  await bob(() => { BnBPlaymates.openPage(); document.querySelector('#pm-nav button[data-tab="items"]').click(); });
+  check(await bob(() => /pictures drawn as data addresses/.test(document.querySelector("#pm-body").innerText)), "the Details say the pictures were drawn and how");
+  check(await bob(() => { const im = [...document.querySelectorAll("#pm-body .pm-card img")]; return im.length === 2 && im.every((i) => i.complete && i.naturalWidth > 0); }), "the Items page shows both pictures (the same ones the game gets)");
+  check(await bob(() => /Preview\/BnbMilker\.png/.test(document.querySelector("#pm-body").innerText) && !/not matched/.test(document.querySelector("#pm-body").innerText)), "and lists the addresses the game asked for");
+  await bob(() => new Promise((r) => { const i = new Image(); i.onerror = i.onload = r; i.src = "Assets/Female3DCG/ItemPenis/BnbMilker_Odd.jpg"; }));
+  await bob(() => { document.querySelector('#pm-nav button[data-tab="overview"]').click(); document.querySelector('#pm-nav button[data-tab="items"]').click(); });
+  check(await bob(() => /BnbMilker_Odd\.jpg \(not matched!\)/.test(document.querySelector("#pm-body").innerText)), "an address we don't recognise is flagged");
+
   // 3. wear it from the Items page
   await bob(() => { BnBPlaymates.openPage(); document.querySelector('#pm-nav button[data-tab="items"]').click(); });
   check(await bob(() => /ready/.test(document.querySelector("#pm-body").innerText) && !document.querySelector('[data-item="wear"]').disabled), "the Items page says it's ready");
@@ -80,6 +88,32 @@ try {
   check(await bob(() => AssetGet("Female3DCG", "ItemPenis", "BnbMilker").Priority === undefined && OUT.some((o) => /draws under clothes/.test(o))), "/pm item top off");
   await bob(() => CMD.Action("item top on"));
   await bob(() => CMD.Action("item reset"));
+
+  // 6b. the settings panel on the game's own item screen (it shows up when the penis slot is open)
+  await bob(() => { const c = document.querySelector('#pm-page [data-do="close"]'); if (c) c.click(); Player.FocusGroup = { Name: "ItemPenis" }; });
+  await B.pg.waitForTimeout(1000);
+  check(await bob(() => { const p = document.getElementById("pm-itembox"); return !!p && /Cock Milker/.test(p.innerText) && /worn/.test(p.innerText); }), "opening the penis slot shows the milker's settings panel");
+  await bob(() => document.querySelector('#pm-itembox [data-item="remove"]').click());
+  check(await bob(() => !InventoryGet(Player, "ItemPenis") && /not worn/.test(document.getElementById("pm-itembox").innerText)), "Take it off works from the panel");
+  await bob(() => document.querySelector('#pm-itembox [data-item="wear"]').click());
+  check(await bob(() => (InventoryGet(Player, "ItemPenis") || { Asset: {} }).Asset.Name === "BnbMilker"), "and Wear it");
+  await B.pg.waitForTimeout(3700);
+  await bob(() => document.querySelector('#pm-itembox [data-item="milk"]').click());
+  check(await bob(() => /\b[1-9]\d* mL \//.test(document.getElementById("pm-itembox").innerText)), "Milk fills the jar and the panel shows it");
+  await bob(() => document.querySelector('#pm-itembox [data-item="move"][data-dx="5"]').click());
+  check(await bob(() => /\(255, 470, 100%\)/.test(document.getElementById("pm-itembox").innerText)), "the arrows line it up from the panel");
+  await bob(() => document.querySelector('#pm-itembox [data-item="reset"]').click());
+  await bob(() => document.querySelector('#pm-itembox [data-item="empty"]').click());
+  check(await bob(() => /\b0 mL \//.test(document.getElementById("pm-itembox").innerText)), "Empty jar empties it");
+  await bob(() => { Player.FocusGroup = { Name: "ItemArms" }; });
+  await B.pg.waitForTimeout(900);
+  check(await bob(() => !document.getElementById("pm-itembox")), "other slots don't show it");
+  await bob(() => { Player.FocusGroup = { Name: "ItemPenis" }; });
+  await B.pg.waitForTimeout(900);
+  check(await bob(() => !!document.getElementById("pm-itembox")), "it comes back when the penis slot is open");
+  await bob(() => { Player.FocusGroup = null; });
+  await B.pg.waitForTimeout(900);
+  check(await bob(() => !document.getElementById("pm-itembox")), "and goes away when you leave the item screen");
 
   // 7. something locked in that spot blocks it
   await bob(() => { Player.Appearance = Player.Appearance.filter((i) => i.Asset.Group.Name !== "ItemPenis"); Player.Appearance.push({ Asset: { Name: "Egg", Description: "Egg", Group: { Name: "ItemPenis" }, Effect: [] }, Property: { Effect: ["Lock"] } }); window.InventoryItemHasEffect = (it, e) => !!(it.Property && (it.Property.Effect || []).includes(e)); });
