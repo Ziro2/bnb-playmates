@@ -48,6 +48,7 @@ const DEFAULTS = {
   phoneBtn: true, phoneBtnPos: null,
   // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
   itemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true, itemPanel: true,
+  tetStake: "off", tetGoal: 1000,    // 0.19 Tetris: play for a stake (off | mood | toy) and the score to beat
   keyDesire: true, keyBegEvery: 15, keyBadge: true, keyHolder: 0, keyHolderName: "", keyLastBeg: 0, keyHold: true,   // 0.17 Key app
   petAlerts: true, petBadge: true, petSocial: true,    // 0.14 pet: chat reminders, red dot, saying hi to other pets
   // 0.13 messages: the friends messenger on the phone

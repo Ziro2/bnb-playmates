@@ -17,6 +17,7 @@ import { achCheck, scene, sceneAdd, sceneTouch } from "../advanced/18-scene-achi
 import { desireTouch } from "../advanced/21-desire.js";
 import { RC_WHY, cleanRc, rcSummary, remoteCan, remoteMsg } from "../communication/22-remote.js";
 import { cleanPet, petMsg, petSummary } from "../advanced/25-pet.js";
+import { cleanTet, tetSummary } from "../advanced/26-tetris.js";
 import { msgReadIn } from "../communication/24-messages.js";
 import { klockMsg } from "./31-chastity.js";
 
@@ -302,7 +303,7 @@ function onMsg(m) {
   const p = peers.get(from) || {};
   p.at = now(); p.name = nameOf(from); peers.set(from, p);
   switch (m.t) {
-    case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg, pet: cleanPet(m.pet), rc: cleanRc(m.rc),
+    case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg, pet: cleanPet(m.pet), tet: cleanTet(m.tet), rc: cleanRc(m.rc),
         ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
         sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
         mood: MOODS.includes(m.mood) ? m.mood : p.mood, moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0 }); anaCache.delete(from); if (m.ask) helloSoon(true); refreshPage(); break;
@@ -339,7 +340,7 @@ function hello(ask) {
   lastHello = now();
   send("hello", { ver: VERSION, ask: !!ask, stage: ourBellyStage(), cups: ourCups(), preg: !!ST.preg && pregStage() >= 1,
     ana: { o: S.anatomy || "auto", b: S.breasts || "auto" }, sum: S.shareStats ? statSummary() : null, mood: S.mood, moodAt: Number(S.moodAt) || 0,
-    rc: rcSummary(), pet: petSummary(), toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) })) });
+    rc: rcSummary(), pet: petSummary(), tet: tetSummary(), toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) })) });
 }
 
 export function setLastOut(v) { lastOut = v; }

@@ -1,23 +1,43 @@
 import { DUPLICATE, MIN, MOD, VERSION, W, log, now, warn } from "./00-core.js";
 import { ST, loadStore } from "./01-settings.js";
-import { charOf, inRoom, me } from "../game/02-game-helpers.js";
+import { charOf, inRoom, me, nameOf } from "../game/02-game-helpers.js";
 import { oops } from "../interaction/03-talking.js";
 import { fillStage, ourBellyStage, ourCups, pregStage } from "../physical/05-body.js";
 import { setLastPregStage, setLastStage } from "../interaction/07-receiving.js";
 import { tick } from "../physical/08-stretch-and-clock.js";
-import { hello, lastHello, peers } from "../physical/09-room.js";
+import { hello, helloSoon, lastHello, peers } from "../physical/09-room.js";
 import { washBody } from "../physical/10-washing.js";
 import { bridgeInstall } from "../game/11-bridge.js";
 import { installHooks, sdk, setSdk } from "../game/12-hooks.js";
 import { commands, safeword, statusText } from "../ui/13-commands.js";
 import { box, openPage, refreshPage, registerPage, tab } from "../ui/14-page.js";
-import { moodWith, setMood } from "../advanced/16-moods-actions.js";
+import { MOODS, MOOD_NAME, moodWith, setMood } from "../advanced/16-moods-actions.js";
+import { myToys, toyAct, toyActs } from "../physical/06-toys.js";
+import { tetrisHooks } from "../advanced/26-tetris.js";
 import { finishClicks } from "../advanced/17-sore-balls-finish.js";
 import { recapText, scene } from "../advanced/18-scene-achievements.js";
 import { phoneSync } from "../communication/23-phone.js";
 import { updateStart } from "../management/27-update.js";
 import { msgSync } from "../communication/24-messages.js";
 import { itemsInit, itemsSync } from "../game/29-items.js";
+
+// Tetris stakes and the room leaderboard (26-tetris.js stays light, so the pieces it needs are handed over here)
+tetrisHooks({
+  board: () => [...peers.entries()].filter(([mn, p]) => p.tet && charOf(mn)).map(([mn, p]) => ({ name: nameOf(mn), best: p.tet.b })),
+  onBest: () => helloSoon(),
+  consequence(kind) {
+    if (kind === "mood") {
+      const opts = MOODS.filter((m) => m !== moodWith(0)), m = opts[Math.floor(Math.random() * opts.length)];
+      setMood(m, true); return "Your mood is now " + MOOD_NAME[m] + ".";
+    }
+    if (kind === "toy") {
+      const toys = myToys().filter((t) => toyActs(t).includes("buzz"));
+      if (!toys.length) return "You have no toy that can buzz, so nothing happened.";
+      const t = toys[Math.floor(Math.random() * toys.length)]; toyAct(t, "buzz", 0); return "Your " + t.label + " buzzes.";
+    }
+    return "";
+  },
+});
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  START

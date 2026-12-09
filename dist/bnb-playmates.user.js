@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.18.1
+// @version      0.19.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.18.1";
+  var VERSION = "0.19.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1627,20 +1627,43 @@
     g.next = nextKind();
     spawn(k);
   }
+  var hooks = { board: () => [], consequence: () => "", onBest: () => {
+  } };
+  var tetrisHooks = (o) => Object.assign(hooks, o);
+  var stakeOn = () => S.tetStake === "mood" || S.tetStake === "toy" ? S.tetStake : "off";
+  var goal = () => Math.max(100, Math.min(1e5, Math.floor(Number(S.tetGoal) || 1e3)));
+  var esc2 = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function newGame() {
     g = fresh();
     g.next = nextKind();
     g.state = "play";
+    g.stake = stakeOn() === "off" ? null : { kind: stakeOn(), goal: goal() };
+    g.result = "";
     saved().games++;
     pull();
     last = performance.now();
   }
   function over() {
+    if (g.state === "over") return;
     g.state = "over";
     const s = saved();
     s.lines += g.lines;
-    if (g.score > s.best) s.best = g.score;
+    const nb = g.score > s.best;
+    if (nb) s.best = g.score;
+    if (g.stake) {
+      try {
+        g.result = g.score < g.stake.goal ? String(hooks.consequence(g.stake.kind) || "") : "You beat " + g.stake.goal + ", no consequence.";
+      } catch (e) {
+        g.result = "";
+      }
+    }
     save();
+    if (nb) {
+      try {
+        hooks.onBest();
+      } catch (e) {
+      }
+    }
   }
   var grounded = () => !fits(g.cur.cells, g.cur.x, g.cur.y + 1);
   function touched() {
@@ -1754,6 +1777,15 @@
     }
   }
   function act(name) {
+    if (name === "stake") {
+      if (!g || g.state === "ready" || g.state === "over") {
+        const k = ["off", "mood", "toy"];
+        S.tetStake = k[(k.indexOf(stakeOn()) + 1) % 3];
+        save();
+        render();
+      }
+      return true;
+    }
     if (name === "start" || name === "new") newGame();
     else if (!g || g.state === "ready" || g.state === "over") {
       if (name === "pause") newGame();
@@ -1894,7 +1926,11 @@
     set('.tt-pad [data-tet="pause"]', g.state === "pause" ? "Resume" : "Pause");
     const ov = root.querySelector("#pm-tet-ov");
     if (!ov) return;
-    const html = g.state === "ready" ? `<b>Tetris</b><button data-tet="start">Play</button><small>Best ${saved().best}</small>` : g.state === "pause" ? `<b>Paused</b><button data-tet="pause">Resume</button>` : g.state === "over" ? `<b>Game over</b><span>${g.score} points, ${g.lines} lines</span>${g.score && g.score >= saved().best ? "<span>New best!</span>" : ""}<button data-tet="start">Play again</button>` : "";
+    const others = hooks.board().filter((r) => r && r.best > 0);
+    const rows = others.concat(saved().best > 0 ? [{ name: "You", best: saved().best }] : []).sort((a2, b) => b.best - a2.best).slice(0, 4);
+    const board = others.length ? `<small>${rows.map((r) => esc2(r.name) + " " + r.best).join(" · ")}</small>` : "";
+    const stakeBtn = `<button data-tet="stake" class="tt-stake" aria-label="Play for a stake">${stakeOn() === "off" ? "Stake: off" : "Stake: " + stakeOn() + ", beat " + goal()}</button>`;
+    const html = g.state === "ready" ? `<b>Tetris</b><button data-tet="start">Play</button>${stakeBtn}<small>Best ${saved().best}</small>${board}` : g.state === "pause" ? `<b>Paused</b><button data-tet="pause">Resume</button>` : g.state === "over" ? `<b>Game over</b><span>${g.score} points, ${g.lines} lines</span>${g.score && g.score >= saved().best ? "<span>New best!</span>" : ""}${g.result ? `<span class="tt-res">${esc2(g.result)}</span>` : ""}<button data-tet="start">Play again</button>${stakeBtn}${board}` : "";
     if (ov.dataset.k !== html) {
       ov.dataset.k = html;
       ov.innerHTML = html;
@@ -1994,6 +2030,11 @@
     root = null;
   }
   var tetrisTitle = () => "Tetris";
+  var tetSummary = () => saved().best > 0 ? { b: saved().best } : null;
+  function cleanTet(o) {
+    const b = o && typeof o === "object" ? Number(o.b) : 0;
+    return Number.isFinite(b) && b > 0 ? { b: Math.min(1e9, Math.floor(b)) } : null;
+  }
   function tetrisClean(o) {
     const n = (v) => Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(1e9, Math.floor(Number(v))) : 0;
     return o && typeof o === "object" ? { best: n(o.best), lines: n(o.lines), games: n(o.games) } : { best: 0, lines: 0, games: 0 };
@@ -4583,6 +4624,8 @@ ${liquid}
       ["keyBegEvery", "Beg limit (min)", "At least this long between two begging messages to your keyholder.", "num", [1, 720]],
       ["keyHold", "Hold other people's keys", "Let friends who run Playmates ask you to be their keyholder. Every request has to be accepted by you.", "bool"],
       ["keyBadge", "Key: red dot", "Show a red dot on the phone when your key timer has run out.", "bool"],
+      ["tetStake", "Tetris stake", "Play Tetris for a stake: if a game ends below the goal, the thing you pick happens. Off until you choose. You can also switch it on the Tetris start screen.", "sel", [["off", "Off"], ["mood", "Change my mood"], ["toy", "Buzz one of my toys"]]],
+      ["tetGoal", "Tetris goal (points)", "The score to beat when you play for a stake.", "num", [100, 1e5]],
       ["petBadge", "Pet: red dot", "Show a red dot on the phone when your pet needs you.", "bool"],
       ["petAlerts", "Pet: reminders in chat", "A short note in chat when your pet is hungry, tired, dirty or sick (at most every 2 hours each).", "bool"],
       ["petSocial", "Pet: say hi", "Pets of other Playmates players in the room can say hi to yours, and yours to theirs.", "bool"],
@@ -6187,6 +6230,7 @@ ${liquid}
           cups: clamp(m.cups | 0, 0, 8),
           preg: !!m.preg,
           pet: cleanPet(m.pet),
+          tet: cleanTet(m.tet),
           rc: cleanRc(m.rc),
           ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
           sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
@@ -6291,6 +6335,7 @@ ${liquid}
       moodAt: Number(S.moodAt) || 0,
       rc: rcSummary(),
       pet: petSummary(),
+      tet: tetSummary(),
       toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) }))
     });
   }
@@ -7156,6 +7201,9 @@ ${liquid}
     itemSize: 100,
     itemOnTop: true,
     itemPanel: true,
+    tetStake: "off",
+    tetGoal: 1e3,
+    // 0.19 Tetris: play for a stake (off | mood | toy) and the score to beat
     keyDesire: true,
     keyBegEvery: 15,
     keyBadge: true,
@@ -7376,6 +7424,25 @@ ${liquid}
   }
 
   // src/core/99-start.js
+  tetrisHooks({
+    board: () => [...peers.entries()].filter(([mn, p]) => p.tet && charOf(mn)).map(([mn, p]) => ({ name: nameOf(mn), best: p.tet.b })),
+    onBest: () => helloSoon(),
+    consequence(kind) {
+      if (kind === "mood") {
+        const opts = MOODS.filter((m2) => m2 !== moodWith(0)), m = opts[Math.floor(Math.random() * opts.length)];
+        setMood(m, true);
+        return "Your mood is now " + MOOD_NAME[m] + ".";
+      }
+      if (kind === "toy") {
+        const toys = myToys().filter((t2) => toyActs(t2).includes("buzz"));
+        if (!toys.length) return "You have no toy that can buzz, so nothing happened.";
+        const t = toys[Math.floor(Math.random() * toys.length)];
+        toyAct(t, "buzz", 0);
+        return "Your " + t.label + " buzzes.";
+      }
+      return "";
+    }
+  });
   var lastRoom = "";
   var t0 = 0;
   var boot = null;

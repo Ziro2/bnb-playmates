@@ -193,6 +193,8 @@ const ROWS = {
     ["keyBegEvery", "Beg limit (min)", "At least this long between two begging messages to your keyholder.", "num", [1, 720]],
     ["keyHold", "Hold other people's keys", "Let friends who run Playmates ask you to be their keyholder. Every request has to be accepted by you.", "bool"],
     ["keyBadge", "Key: red dot", "Show a red dot on the phone when your key timer has run out.", "bool"],
+    ["tetStake", "Tetris stake", "Play Tetris for a stake: if a game ends below the goal, the thing you pick happens. Off until you choose. You can also switch it on the Tetris start screen.", "sel", [["off", "Off"], ["mood", "Change my mood"], ["toy", "Buzz one of my toys"]]],
+    ["tetGoal", "Tetris goal (points)", "The score to beat when you play for a stake.", "num", [100, 100000]],
     ["petBadge", "Pet: red dot", "Show a red dot on the phone when your pet needs you.", "bool"],
     ["petAlerts", "Pet: reminders in chat", "A short note in chat when your pet is hungry, tired, dirty or sick (at most every 2 hours each).", "bool"],
     ["petSocial", "Pet: say hi", "Pets of other Playmates players in the room can say hi to yours, and yours to theirs.", "bool"],

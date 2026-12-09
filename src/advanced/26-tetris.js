@@ -1,5 +1,5 @@
 import { clamp } from "../core/00-core.js";
-import { ST, save } from "../core/01-settings.js";
+import { S, ST, save } from "../core/01-settings.js";
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  TETRIS (0.15): a game on the phone. Standard rules: 10 × 20 board, seven pieces from a shuffled bag, a next piece,
@@ -44,8 +44,21 @@ function spawn(kind) {
   if (!fits(g.cur.cells, g.cur.x, g.cur.y)) over();
 }
 function pull() { if (!g.next) g.next = nextKind(); const k = g.next; g.next = nextKind(); spawn(k); }
-function newGame() { g = fresh(); g.next = nextKind(); g.state = "play"; saved().games++; pull(); last = performance.now(); }
-function over() { g.state = "over"; const s = saved(); s.lines += g.lines; if (g.score > s.best) s.best = g.score; save(); }
+// glue from 99-start.js (this file stays light because 01-settings imports it): board() = other Playmates players in the room with their best,
+// consequence(kind) = does the thing you agreed to and says what happened, onBest() = tells the room your new best
+const hooks = { board: () => [], consequence: () => "", onBest: () => {} };
+const tetrisHooks = (o) => Object.assign(hooks, o);
+const stakeOn = () => (S.tetStake === "mood" || S.tetStake === "toy" ? S.tetStake : "off");
+const goal = () => Math.max(100, Math.min(100000, Math.floor(Number(S.tetGoal) || 1000)));
+const esc2 = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function newGame() { g = fresh(); g.next = nextKind(); g.state = "play"; g.stake = stakeOn() === "off" ? null : { kind: stakeOn(), goal: goal() }; g.result = ""; saved().games++; pull(); last = performance.now(); }
+function over() {
+  if (g.state === "over") return;
+  g.state = "over"; const s = saved(); s.lines += g.lines; const nb = g.score > s.best; if (nb) s.best = g.score;
+  // playing for a stake: finish below the goal and what you agreed to happens (only if you switched it on before the game started)
+  if (g.stake) { try { g.result = g.score < g.stake.goal ? String(hooks.consequence(g.stake.kind) || "") : "You beat " + g.stake.goal + ", no consequence."; } catch (e) { g.result = ""; } }
+  save(); if (nb) { try { hooks.onBest(); } catch (e) { /* fine */ } }
+}
 const grounded = () => !fits(g.cur.cells, g.cur.x, g.cur.y + 1);
 function touched() { if (g.resets < MAX_RESETS && grounded()) { g.lock = 0; g.resets++; } }
 function move(dx) { if (g.state !== "play") return false; if (fits(g.cur.cells, g.cur.x + dx, g.cur.y)) { g.cur.x += dx; touched(); return true; } return false; }
@@ -90,6 +103,7 @@ function pause(on) {
   else if (!on && g.state === "pause") { g.state = "play"; last = performance.now(); }
 }
 function act(name) {
+  if (name === "stake") { if (!g || g.state === "ready" || g.state === "over") { const k = ["off", "mood", "toy"]; S.tetStake = k[(k.indexOf(stakeOn()) + 1) % 3]; save(); render(); } return true; }
   if (name === "start" || name === "new") newGame();
   else if (!g || g.state === "ready" || g.state === "over") { if (name === "pause") newGame(); else return false; }
   else if (name === "pause") pause();
@@ -179,9 +193,13 @@ function render() {
   set("#pm-tet-score", String(g.score)); set("#pm-tet-lines", String(g.lines)); set("#pm-tet-level", String(g.level)); set("#pm-tet-best", String(Math.max(saved().best, g.score)));
   set('.tt-pad [data-tet="pause"]', g.state === "pause" ? "Resume" : "Pause");
   const ov = root.querySelector("#pm-tet-ov"); if (!ov) return;
-  const html = g.state === "ready" ? `<b>Tetris</b><button data-tet="start">Play</button><small>Best ${saved().best}</small>`
+  const others = hooks.board().filter((r) => r && r.best > 0);
+  const rows = others.concat(saved().best > 0 ? [{ name: "You", best: saved().best }] : []).sort((a, b) => b.best - a.best).slice(0, 4);
+  const board = others.length ? `<small>${rows.map((r) => esc2(r.name) + " " + r.best).join(" · ")}</small>` : "";
+  const stakeBtn = `<button data-tet="stake" class="tt-stake" aria-label="Play for a stake">${stakeOn() === "off" ? "Stake: off" : "Stake: " + stakeOn() + ", beat " + goal()}</button>`;
+  const html = g.state === "ready" ? `<b>Tetris</b><button data-tet="start">Play</button>${stakeBtn}<small>Best ${saved().best}</small>${board}`
     : g.state === "pause" ? `<b>Paused</b><button data-tet="pause">Resume</button>`
-    : g.state === "over" ? `<b>Game over</b><span>${g.score} points, ${g.lines} lines</span>${g.score && g.score >= saved().best ? "<span>New best!</span>" : ""}<button data-tet="start">Play again</button>` : "";
+    : g.state === "over" ? `<b>Game over</b><span>${g.score} points, ${g.lines} lines</span>${g.score && g.score >= saved().best ? "<span>New best!</span>" : ""}${g.result ? `<span class="tt-res">${esc2(g.result)}</span>` : ""}<button data-tet="start">Play again</button>${stakeBtn}${board}` : "";
   if (ov.dataset.k !== html) { ov.dataset.k = html; ov.innerHTML = html; }
   ov.hidden = !html;
 }
@@ -247,6 +265,9 @@ function tetrisStop() {
 }
 const tetrisBadge = () => 0;
 const tetrisTitle = () => "Tetris";
+// your best, for the hello message other Playmates players get (so they can list you), and the check on theirs
+const tetSummary = () => (saved().best > 0 ? { b: saved().best } : null);
+function cleanTet(o) { const b = o && typeof o === "object" ? Number(o.b) : 0; return Number.isFinite(b) && b > 0 ? { b: Math.min(1e9, Math.floor(b)) } : null; }
 function tetrisClean(o) { const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(1e9, Math.floor(Number(v))) : 0); return o && typeof o === "object" ? { best: n(o.best), lines: n(o.lines), games: n(o.games) } : { best: 0, lines: 0, games: 0 }; }
 
-export { tetrisBody, tetrisMount, tetrisStop, tetrisKey, tetrisClick, tetrisBadge, tetrisTitle, tetrisClean };
+export { tetrisHooks, tetSummary, cleanTet, tetrisBody, tetrisMount, tetrisStop, tetrisKey, tetrisClick, tetrisBadge, tetrisTitle, tetrisClean };
