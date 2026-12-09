@@ -278,6 +278,18 @@ function send() {
   addMsg(mn, "", true, x, { id, st: why ? "unsure" : "sent" }); inp.value = ""; saveMsgs(); MS.stick = true; drawPhone();
   const i = document.getElementById("pm-msg-in"); if (i && !i.disabled) i.focus();
 }
+// send one message without the chat box (used by the Key app's begging button). Returns { ok, why }
+function msgSendTo(mn, text) {
+  const x = clean(text); mn = Number(mn);
+  if (!x || !mn) return { ok: false, why: "Nothing to send." };
+  if (typeof W.ServerSend !== "function") return { ok: false, why: "Messages need the game's server connection." };
+  const t0 = Date.now(); if (t0 - MS.lastSend < 600) return { ok: false, why: "One moment." }; MS.lastSend = t0;
+  const tt = getThread(mn), id = (tt.seq = ((Number(tt.seq) || 0) % 65534) + 1), wire = S.msgReceipts === false ? x : x + encodeId(id);
+  let why = "";
+  try { W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: wire }); } catch (e) { warn("send:", e); why = String((e && e.message) || e).slice(0, 90); }
+  addMsg(mn, "", true, x, { id, st: why ? "unsure" : "sent" }); saveMsgs(); drawPhone();
+  return { ok: true, why };
+}
 function msgClick(ds) {
   const a = ds.msg;
   if (a === "open") { openThread(Number(ds.mn)); return; }
@@ -295,4 +307,4 @@ function msgClick(ds) {
 }
 const msgEnter = () => send();
 const msgOpened = () => { queryOnline(true); seeThread(); };   // the phone calls this when you open the app (a chat left open is seen again right away)
-export { TUNES, gotRead as msgReadIn, msgOpened, msgBadge, msgInThread, msgTitle, msgBack, msgStick, msgBody, msgFoot, msgClick, msgEnter, msgSync, playTune };
+export { msgSendTo, friendRows as msgFriends, nameOf as msgName, TUNES, gotRead as msgReadIn, msgOpened, msgBadge, msgInThread, msgTitle, msgBack, msgStick, msgBody, msgFoot, msgClick, msgEnter, msgSync, playTune };

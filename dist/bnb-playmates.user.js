@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.16.1
+// @version      0.17.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.16.1";
+  var VERSION = "0.17.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -420,13 +420,14 @@
     const hSince = ST.lastClimax ? Math.max(0, (t - ST.lastClimax) / HOUR) : 0;
     const hLocked = cg.any && D.chasteSince ? Math.max(0, (t - D.chasteSince) / HOUR) : 0;
     const recent = D.climaxes.filter((x) => t - x < HOUR).length;
-    const score = clamp(prog * 0.55 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) - recent * 8, 0, 100);
+    const K = ST.key, keyBoost = K && S.keyDesire !== false && K.end > K.start ? 25 * clamp((t - K.start) / (K.end - K.start), 0, 1) : 0;
+    const score = clamp(prog * 0.55 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
     const tier = score < 18 ? 0 : score < 38 ? 1 : score < 58 ? 2 : score < 78 ? 3 : 4;
     const pe = hasPenis(C2), va = hasVagina(C2);
     const ctx = cg.cage ? "cage" : cg.belt ? "belt" : pe && va ? pick(["cock", "pussy"]) : pe ? "cock" : "pussy";
     const lockLvl = !cg.any || hLocked < 1 ? 0 : hLocked < 4 ? 1 : hLocked < 12 ? 2 : hLocked < 48 ? 3 : 4;
     const waitLvl = cg.any || hSince < 3 ? 0 : hSince < 12 ? 1 : hSince < 36 ? 2 : 3;
-    return { score, tier, ctx, prog, hSince, hLocked, recent, lockLvl, waitLvl, name: DESIRE_NAME[tier] };
+    return { score, tier, ctx, prog, hSince, hLocked, recent, lockLvl, waitLvl, keyBoost, name: DESIRE_NAME[tier] };
   }
   var seen = null;
   var nextWant = now() + 4 * MIN;
@@ -2416,6 +2417,27 @@
     const i = document.getElementById("pm-msg-in");
     if (i && !i.disabled) i.focus();
   }
+  function msgSendTo(mn, text) {
+    const x = clean(text);
+    mn = Number(mn);
+    if (!x || !mn) return { ok: false, why: "Nothing to send." };
+    if (typeof W.ServerSend !== "function") return { ok: false, why: "Messages need the game's server connection." };
+    const t02 = Date.now();
+    if (t02 - MS.lastSend < 600) return { ok: false, why: "One moment." };
+    MS.lastSend = t02;
+    const tt = getThread(mn), id = tt.seq = (Number(tt.seq) || 0) % 65534 + 1, wire = S.msgReceipts === false ? x : x + encodeId(id);
+    let why = "";
+    try {
+      W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: wire });
+    } catch (e) {
+      warn("send:", e);
+      why = String(e && e.message || e).slice(0, 90);
+    }
+    addMsg(mn, "", true, x, { id, st: why ? "unsure" : "sent" });
+    saveMsgs();
+    drawPhone();
+    return { ok: true, why };
+  }
   function msgClick(ds) {
     const a2 = ds.msg;
     if (a2 === "open") {
@@ -2469,6 +2491,155 @@
     seeThread();
   };
 
+  // src/communication/30-key.js
+  var PRESETS = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY]];
+  var MAXLEN = 30 * DAY;
+  var BEG = [
+    ["Hi {h}, just checking in. Is there any chance of an early peek at the key?", "Hello {h}, thinking of you. Any news about my key?", "{h}, how is my key doing today?", "Hey {h}, I'm curious how long you plan to keep me locked up."],
+    ["{h}, I'm starting to get a little restless. Could we talk about my key?", "Hi {h}, I can't stop thinking about the key. Any chance?", "{h}, a little warm and a lot distracted here. Would you consider letting me out?", "Hey {h}, I've been good. Is the key still far away?"],
+    ["{h}, please, I'm getting really needy. Can I have the key?", "I can't sit still, {h}. Please think about letting me out.", "{h}, I'm squirming over here. What would it take to get the key?", "Please, {h}, I'm aching. I'll be good, I promise."],
+    ["{h}, please, I'm begging. I can barely think straight.", "I'm trembling, {h}. Please, please let me have the key.", "{h}, I'll do anything. I'm so desperate I can't focus on anything else.", "Please {h}, I can't take much more of this."],
+    ["{h}, PLEASE. I'm out of my mind. The key, I'm begging you.", "I'm shaking and I can't stop. Please, {h}, please let me out.", "{h}... please... I'll promise anything. Anything. Please.", "I'm completely wrecked, {h}. Please, please, please."]
+  ];
+  var TAIL_RUN = ["I still have {left} to go.", "There's {left} left on my timer.", "{left} left, and it feels like forever."];
+  var TAIL_DONE = ["My timer has run out.", "The time is up now.", "My time ran out a while ago."];
+  var dur = (ms) => {
+    const m = Math.max(1, Math.ceil(ms / MIN));
+    if (m >= 2880) return Math.floor(m / 1440) + " days " + Math.round(m % 1440 / 60) + " h";
+    if (m >= 60) return Math.floor(m / 60) + " h " + m % 60 + " min";
+    return m + " min";
+  };
+  var keyDone = () => !!ST.key && now() >= ST.key.end;
+  var keyLeft = () => ST.key ? Math.max(0, ST.key.end - now()) : 0;
+  var holderMn = () => Number(S.keyHolder) || lockHolder() || 0;
+  var holderName = () => {
+    const mn = holderMn();
+    return !mn ? "" : Number(S.keyHolder) === mn && S.keyHolderName || nameOf2(mn);
+  };
+  var keyBadge = () => S.keyBadge !== false && keyDone() ? 1 : 0;
+  var keyLine = () => !ST.key ? "No timer" : keyDone() ? "Time's up" : dur(keyLeft()) + " left";
+  var keyTitle = () => "Key";
+  var sigLast = "";
+  var confirmUntil = 0;
+  var info = "";
+  var styled = false;
+  function keyTick() {
+    const K = ST.key;
+    if (K && now() >= K.end && !K.notified) {
+      K.notified = true;
+      save();
+      try {
+        local("Your key timer is up. Open the Key app on your phone.");
+      } catch (e) {
+      }
+    }
+    const s = K ? Math.floor(keyLeft() / MIN) + "|" + keyDone() : "-";
+    const ch = s !== sigLast;
+    sigLast = s;
+    return ch;
+  }
+  function startTimer(ms) {
+    ms = clamp(Number(ms) || 0, MIN, MAXLEN);
+    if (!ms) return;
+    ST.key = { start: now(), end: now() + ms, begs: 0, lastBeg: 0, notified: false };
+    save();
+  }
+  function extend(ms) {
+    const K = ST.key;
+    if (!K) return;
+    if (now() >= K.end) {
+      K.end = now() + ms;
+      K.notified = false;
+    } else K.end = Math.min(K.end + ms, now() + MAXLEN);
+    save();
+  }
+  function beg() {
+    const mn = holderMn();
+    if (!mn) return "Pick a keyholder first.";
+    const gap = clamp(Number(S.keyBegEvery) || 15, 1, 720) * MIN, K = ST.key, last2 = K ? K.lastBeg : Number(S.keyLastBeg) || 0;
+    if (now() - last2 < gap) return "Give them a moment: you can beg again in " + dur(gap - (now() - last2)) + ".";
+    let tier = 0;
+    try {
+      tier = clamp(desire().tier, 0, 4);
+    } catch (e) {
+    }
+    let x = pick(BEG[tier]).replace(/\{h\}/g, holderName() || "you");
+    if (K) x += " " + (keyDone() ? pick(TAIL_DONE) : pick(TAIL_RUN).replace("{left}", dur(keyLeft())));
+    const r = msgSendTo(mn, x);
+    if (!r.ok) return r.why || "That didn't send.";
+    if (K) {
+      K.begs++;
+      K.lastBeg = now();
+    } else S.keyLastBeg = now();
+    save();
+    return "Sent to " + (holderName() || "your keyholder") + (r.why ? " (the game reported a problem, it may not have arrived)." : ".");
+  }
+  function keyClick(d) {
+    const a2 = d.kt;
+    if (a2 === "start") startTimer(Number(d.ms));
+    else if (a2 === "add") extend(Number(d.ms));
+    else if (a2 === "clear") {
+      ST.key = null;
+      save();
+    } else if (a2 === "end") {
+      if (now() < confirmUntil) {
+        ST.key = null;
+        confirmUntil = 0;
+        save();
+      } else {
+        confirmUntil = now() + 5e3;
+      }
+    } else if (a2 === "holder") {
+      S.keyHolder = Number(d.mn) || 0;
+      S.keyHolderName = S.keyHolder ? nameOf2(S.keyHolder) : "";
+      save();
+    } else if (a2 === "lockholder") {
+      S.keyHolder = 0;
+      S.keyHolderName = "";
+      save();
+    } else if (a2 === "beg") info = beg();
+    if (a2 !== "beg") info = "";
+    drawPhone();
+  }
+  var CSS3 = `#pm-phone .ky-big{font:700 30px/1.1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff}
+#pm-phone .ky-bar{height:8px;border-radius:5px;background:#ffffff14;overflow:hidden;margin:6px 0 4px}
+#pm-phone .ky-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--rose));border-radius:5px}
+#pm-phone .ky-note{color:var(--dim);font-size:12px}#pm-phone .ky-info{color:var(--gold);font-size:13px;margin-top:6px}`;
+  function keyBody() {
+    if (!styled) {
+      styled = true;
+      if (!document.getElementById("pm-key-style")) {
+        const s = document.createElement("style");
+        s.id = "pm-key-style";
+        s.textContent = CSS3;
+        document.head.appendChild(s);
+      }
+    }
+    const K = ST.key, presets = PRESETS.map(([l, ms]) => `<button data-kt="start" data-ms="${ms}">${l}</button>`).join("");
+    let timer3;
+    if (!K) timer3 = `<div class="rc-s"><h4>Timer</h4><div class="ky-note">No session running. Start one:</div>${presets}<small>A promise between you and your keyholder. It can't lock or unlock your items.</small></div>`;
+    else {
+      const done = keyDone(), frac = clamp((now() - K.start) / (K.end - K.start), 0, 1);
+      let boost = 0;
+      try {
+        boost = Math.round(desire().keyBoost || 0);
+      } catch (e) {
+      }
+      const adds = [["+1 h", HOUR], ["+6 h", 6 * HOUR], ["+1 day", DAY]].map(([l, ms]) => `<button data-kt="add" data-ms="${ms}">${l}</button>`).join("");
+      timer3 = `<div class="rc-s"><h4>Timer</h4><div class="ky-big">${done ? "Time's up" : esc(dur(keyLeft())) + " left"}</div>
+      <div class="ky-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i style="width:${Math.round(frac * 100)}%"></i></div>
+      <div class="ky-note">${done ? "Ended " + esc(new Date(K.end).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })) : "Ends " + esc(new Date(K.end).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))}${S.keyDesire === false ? "" : " · Desire +" + boost + " from the clock"}</div>
+      ${adds}${done ? `<button data-kt="clear">Clear timer</button>` : `<button class="red" data-kt="end">${now() < confirmUntil ? "Tap again to end" : "End early"}</button>`}
+      ${done ? `<div class="ky-note" style="margin-top:6px">Another round:</div>${presets}` : ""}</div>`;
+    }
+    const mn = holderMn(), lh = lockHolder();
+    const friends = (friendRows() || []).slice(0, 10).map((f) => `<button data-kt="holder" data-mn="${f.mn}" class="${f.mn === mn ? "" : "dim"}">${esc(f.name)}${f.on ? " ·" : ""}</button>`).join("") || `<div class="ky-note">No friends to pick from yet.</div>`;
+    const who = `<div class="rc-s"><h4>Keyholder</h4><div>${mn ? esc(holderName()) + (Number(S.keyHolder) ? "" : ' <span class="ky-note">(holds your remote lock)</span>') : '<span class="ky-note">Nobody picked</span>'}</div>${friends}${lh && Number(S.keyHolder) ? `<button data-kt="lockholder">Use my remote lock holder</button>` : ""}</div>`;
+    const begs = K && K.begs ? `<div class="ky-note">You have begged ${K.begs} time${K.begs === 1 ? "" : "s"} this session.</div>` : "";
+    const bg = `<div class="rc-s"><h4>Beg for the key</h4><div class="ky-note">Sends your keyholder a message, worded by how needy you are right now.</div><button data-kt="beg" ${mn ? "" : "disabled"}>Beg for the key</button>${begs}${info ? `<div class="ky-info" role="status">${esc(info)}</div>` : ""}</div>`;
+    return timer3 + who + bg;
+  }
+
   // src/communication/23-phone.js
   var SVG = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   var ICON = {
@@ -2476,6 +2647,7 @@
     pet: SVG('<path d="M12 3.5c3.6 0 6 3.6 6 7.6 0 3.8-2.6 6.4-6 6.4s-6-2.6-6-6.4c0-4 2.4-7.6 6-7.6z"/><path d="M9.5 10.5h.01M14.5 10.5h.01M10.5 13.5c.9.8 2.1.8 3 0M8 20.5h8"/>'),
     settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
     messages: SVG('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/>'),
+    key: SVG('<circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21M17 12v3.5M20 12v2.5"/>'),
     tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
     phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>')
   };
@@ -2483,10 +2655,11 @@
     { id: "messages", name: "Messages", badge: () => msgBadge() },
     { id: "remote", name: "Remote", badge: () => rcBadge() },
     { id: "pet", name: "Pet", badge: () => petBadge() },
+    { id: "key", name: "Key", badge: () => keyBadge() },
     { id: "tetris", name: "Tetris", badge: () => 0 },
     { id: "settings", name: "Settings", badge: () => 0 }
   ];
-  var CSS3 = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
+  var CSS4 = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
 #pm-phone *{box-sizing:border-box}
 #pm-phone{position:fixed;right:16px;bottom:16px;width:min(320px,calc(100vw - 24px));height:min(640px,calc(100vh - 32px));z-index:2147483001;background:#0d0408;border-radius:42px;padding:8px;box-shadow:0 0 0 2px #3a1d29,inset 0 0 0 1px #5a2f3b,0 18px 54px #000d}
 #pm-phone .ph-screen{position:relative;height:100%;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(165deg,#3b1627 0%,#1d0e15 52%,#12060a 100%)}
@@ -2509,6 +2682,7 @@
 #pm-phone .ph-app[data-app=messages] .ph-ico{background:linear-gradient(145deg,#e6a95e,#a8583a)}
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
+#pm-phone .ph-app[data-app=key] .ph-ico{background:linear-gradient(145deg,#e8c86a,#a8782e)}
 #pm-phone .ph-app[data-app=tetris] .ph-ico{background:linear-gradient(145deg,#7fa6ea,#3f5fa0)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
@@ -2550,12 +2724,13 @@
     }
     const apps = APPS.map((a2) => `<button class="ph-app" data-app="${a2.id}" aria-label="${esc(a2.name)}${a2.badge() ? ", " + a2.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a2.id]}${badgeHtml(a2.badge())}</span>${esc(a2.name)}</button>`).join("");
     return `<div class="ph-home"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
-    <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div></div>
+    <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div><div><span>Key</span><b>${esc(keyLine())}</b></div></div>
     <div class="ph-grid">${apps}</div></div>`;
   }
   function appBody() {
     if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
     if (app === "pet") return { title: petTitle(), html: petBody() };
+    if (app === "key") return { title: keyTitle(), html: keyBody() };
     if (app === "tetris") return { title: tetrisTitle(), html: tetrisBody() };
     if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
     return { title: "", html: "" };
@@ -2615,6 +2790,10 @@
       msgClick(el.dataset);
       return;
     }
+    if (el.dataset.kt) {
+      keyClick(el.dataset);
+      return;
+    }
     if (el.dataset.pet) {
       petClick(el.dataset);
       drawPhone();
@@ -2637,7 +2816,7 @@
     if (!document.getElementById("pm-phone-style")) {
       const s = document.createElement("style");
       s.id = "pm-phone-style";
-      s.textContent = CSS3;
+      s.textContent = CSS4;
       document.head.appendChild(s);
     }
     if (S.pageFonts !== false && !document.getElementById("pm-fonts")) {
@@ -2761,7 +2940,7 @@
   }
   function phoneSync() {
     if (!document.body) return;
-    const petChanged = petTick();
+    const petChanged = petTick(), keyChanged = keyTick();
     const want = S.phoneBtn !== false;
     if (want && !btn) makeButton();
     else if (!want && btn) {
@@ -2773,6 +2952,7 @@
       syncBadge();
     }
     if (pbox && app === "pet" && petChanged) drawPhone();
+    if (pbox && app === "key" && keyChanged) drawPhone();
     if (pbox) {
       for (const t of pbox.querySelectorAll(".ph-time")) t.textContent = clock();
       if (app === "home") {
@@ -2799,6 +2979,10 @@
   var lockOf = () => R().lock;
   var hardOn = (L) => !!L && L.mode === "hardcore" && now() >= L.activeAt;
   var remoteLocked = () => !!lockOf();
+  var lockHolder = () => {
+    const L = lockOf();
+    return L ? Number(L.by) || 0 : 0;
+  };
   var canTakeBack = () => {
     const L = lockOf();
     return !L || !hardOn(L) || now() < (L.resetOkUntil || 0);
@@ -3224,7 +3408,7 @@
   }
 
   // src/ui/15-stats-page.js
-  var dur = (ms) => {
+  var dur2 = (ms) => {
     const m = Math.round((Number(ms) || 0) / MIN);
     return m < 60 ? m + " min" : m < 1440 ? (m / 60).toFixed(1).replace(/\.0$/, "") + " h" : (m / 1440).toFixed(1).replace(/\.0$/, "") + " days";
   };
@@ -3251,20 +3435,20 @@
   function statsHtml(only, bare) {
     const C2 = P(), a2 = anatomy(C2), s = ST.stats, cg = chastity(C2), pr = pronouns(C2), f = bellyFrac(), mc = milkCap();
     const cards = [];
-    cards.push(statCard("Body", statRow("Body", anaWord(a2), "From " + a2.source + (a2.source === "setting" ? "" : ". Change it below if it's wrong.")) + statRow("Pronouns", pr.he + "/" + pr.him) + statRow("Chastity", cg.cage ? "caged" + (cg.belt ? " + belt" : "") : cg.belt ? "belted" : "free") + statRow("Plugs in", ["butt", "vulva"].filter((h) => plugItem(C2, h) && (h === "butt" || a2.pussy)).map((h) => holeWord(h) + " (" + plugLabel(C2, h) + ")").join(", ") || "none") + statRow("Arousal", arousal() ? Math.round(wetness() * 100) + "%" : "meter off") + statRow("Orgasms", s.orgasms + (s.ruined ? " · " + s.ruined + " ruined" : ""), ST.lastClimax ? "Last " + ago(ST.lastClimax) : "None yet") + statRow("Time caged / belted / plugged", dur(s.ms.cage) + " / " + dur(s.ms.belt) + " / " + dur(s.ms.plug)) + ROWS2.body.map(rowHtml2).join(""), "body"));
+    cards.push(statCard("Body", statRow("Body", anaWord(a2), "From " + a2.source + (a2.source === "setting" ? "" : ". Change it below if it's wrong.")) + statRow("Pronouns", pr.he + "/" + pr.him) + statRow("Chastity", cg.cage ? "caged" + (cg.belt ? " + belt" : "") : cg.belt ? "belted" : "free") + statRow("Plugs in", ["butt", "vulva"].filter((h) => plugItem(C2, h) && (h === "butt" || a2.pussy)).map((h) => holeWord(h) + " (" + plugLabel(C2, h) + ")").join(", ") || "none") + statRow("Arousal", arousal() ? Math.round(wetness() * 100) + "%" : "meter off") + statRow("Orgasms", s.orgasms + (s.ruined ? " · " + s.ruined + " ruined" : ""), ST.lastClimax ? "Last " + ago(ST.lastClimax) : "None yet") + statRow("Time caged / belted / plugged", dur2(s.ms.cage) + " / " + dur2(s.ms.belt) + " / " + dur2(s.ms.plug)) + ROWS2.body.map(rowHtml2).join(""), "body"));
     cards.push(statCard("Belly", meter(f, f > 1 ? "over" : "") + statRow("Fullness", Math.round(f * 100) + "% · stage " + ourBellyStage() + " of 4", amountSay(liquidTotal() + airTotal()) + " of " + amountSay(bellyCap())) + statRow("Inside", (a2.pussy ? "pussy " + amountSay(ST.belly.vulva.ml) + " · " : "") + "ass " + amountSay(ST.belly.butt.ml) + " · stomach " + amountSay(ST.belly.stomach.ml) + (airTotal() ? " · toys " + amountSay(airTotal()) : "")) + statRow("Stretched", "+" + amountSay(ST.stretch), "Extra room earned by overfilling.") + statRow("Loads taken", s.loadsIn + " · " + amountSay(s.mlTaken)) + statRow("Overfills", String(s.overfills)) + statRow("Sent to BnB", "belly stage " + bridgeStageOut()), "belly"));
     cards.push(statCard("Ass", holeStatsHtml("butt", "butt") + statRow("Ass size sent to BnB", ourAssStep() + " / 3", "BnB's drawn body doesn't show ass size yet."), "butt"));
     if (a2.pussy) cards.push(statCard("Pussy", holeStatsHtml("vulva", "vulva") + statRow("Wetness", Math.round(wetness() * 100) + "%") + statRow("Squirts", s.squirts + (s.squirtFaces ? " · " + s.squirtFaces + " in someone's face" : "")), "vulva"));
     cards.push(statCard("Throat", holeStatsHtml("stomach", "throat"), "throat"));
     if (a2.cock) cards.push(statCard("Cock", statRow("State", cg.cage ? "locked in a cage" : "free") + statRow("Loads given", s.loadsGiven + " · " + amountSay(s.mlGiven)) + statRow("People fucked / pegged / toyed", s.fucked + " / " + s.pegged + " / " + s.toyed, "Scenes you started.") + statRow("Load size", amountSay(Math.round((Number(S.loadMl) || 120) * pentUpX())), "Your setting × pent-up right now."), "cock"));
     else if (s.pegged || s.toyed) cards.push(statCard("Giving", statRow("People pegged / toyed", s.pegged + " / " + s.toyed), "cock"));
-    if (a2.cock) cards.push(statCard("Balls", meter(ballsLevel(), "milk") + statRow("Full", S.ballsOn ? Math.round(ballsLevel() * 100) + "%" : "always (setting off)", S.ballsOn ? (ballsEta() ? "Full again in " + dur(ballsEta()) + "." : "Ready.") + " Cumming empties them; empty balls give " + Math.round(loadFactor(0) * 100) + "% of a load." : "Giving tab → Balls that refill.") + statRow("Next load", amountSay(Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(ballsLevel()))), "Load size × pent-up ×" + pentUpX().toFixed(2) + " × balls.") + statRow("Pent-up", "×" + pentUpX().toFixed(2), "Grows with time since you last came.") + (s.milkedCumTimes ? statRow("Milked by a machine", amountSay(s.milkedCum) + " · " + s.milkedCumTimes + " times") : ""), ""));
+    if (a2.cock) cards.push(statCard("Balls", meter(ballsLevel(), "milk") + statRow("Full", S.ballsOn ? Math.round(ballsLevel() * 100) + "%" : "always (setting off)", S.ballsOn ? (ballsEta() ? "Full again in " + dur2(ballsEta()) + "." : "Ready.") + " Cumming empties them; empty balls give " + Math.round(loadFactor(0) * 100) + "% of a load." : "Giving tab → Balls that refill.") + statRow("Next load", amountSay(Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(ballsLevel()))), "Load size × pent-up ×" + pentUpX().toFixed(2) + " × balls.") + statRow("Pent-up", "×" + pentUpX().toFixed(2), "Grows with time since you last came.") + (s.milkedCumTimes ? statRow("Milked by a machine", amountSay(s.milkedCum) + " · " + s.milkedCumTimes + " times") : ""), ""));
     if (a2.breasts || ST.breast.milk > 0) cards.push(statCard("Breasts", meter(ST.breast.milk / mc, "milk") + statRow("Milk", amountSay(ST.breast.milk) + " / " + amountSay(mc) + (lactating() ? " · lactating" : "")) + statRow("Cups added", "+" + ourCups() + " (stretch +" + ST.breast.stretchCups.toFixed(1) + ")") + statRow("Milked", amountSay(s.milked) + " · " + s.milkedTimes + " times"), "breasts"));
     if (a2.pussy || s.bred || s.births) cards.push(statCard("Breeding", (ST.preg ? meter(pregProgress(), "preg") + statRow("Pregnant", "by " + ST.preg.sireName + " · " + Math.round(pregProgress() * 100) + "%", "Due " + new Date(ST.preg.due).toLocaleString() + (ST.preg.n > 1 ? " · " + ST.preg.n + " babies" : "")) : statRow("Pregnant", "no", S.allowBreed && S.fertile && !S.contraception ? "Fertile" : "Not breedable (Consent / Breeding tabs)")) + statRow("Times bred / births", s.bred + " / " + s.births), "breed"));
-    if (S.soreOn) cards.push(statCard("Soreness", SORE_SPOTS.filter((k) => k !== "vulva" || a2.pussy).map((k) => meter(soreOf(k) / 10, soreOf(k) >= 8 ? "over" : "") + statRow(SORE_NAME[k].charAt(0).toUpperCase() + SORE_NAME[k].slice(1), soreOf(k).toFixed(1) + " / 10 · " + soreWord(soreOf(k)))).join("") + statRow("Aftercare", now() < (ST.careUntil || 0) ? "healing 3× faster for " + dur(ST.careUntil - now()) : "-", "Got " + (s.aftercareGot || 0) + " · gave " + (s.aftercareGiven || 0) + ". Petting, hugs and kisses after a scene."), "sore"));
+    if (S.soreOn) cards.push(statCard("Soreness", SORE_SPOTS.filter((k) => k !== "vulva" || a2.pussy).map((k) => meter(soreOf(k) / 10, soreOf(k) >= 8 ? "over" : "") + statRow(SORE_NAME[k].charAt(0).toUpperCase() + SORE_NAME[k].slice(1), soreOf(k).toFixed(1) + " / 10 · " + soreWord(soreOf(k)))).join("") + statRow("Aftercare", now() < (ST.careUntil || 0) ? "healing 3× faster for " + dur2(ST.careUntil - now()) : "-", "Got " + (s.aftercareGot || 0) + " · gave " + (s.aftercareGiven || 0) + ". Petting, hugs and kisses after a scene."), "sore"));
     cards.push(statCard("Touching", statRow("Fisted / fingered", (s.fisted || 0) + " / " + (s.fingered || 0)) + statRow("Licked / sucked", String(s.licked || 0)) + statRow("Spanked", String(s.spanked || 0)) + statRow("Belly rubs & pokes", String(s.bellyRubs || 0), "When your belly was full or pregnant.") + statRow("Mood", MOOD_NAME[moodWith(0)] || "Dirty", "Narration tab or /pm mood.") + `<div style="display:flex;gap:6px;margin-top:6px">${MOODS.map((m) => `<button class="pm-b sm" data-mood="${m}" ${moodWith(0) === m ? 'style="background:#5a2f4d"' : ""}>${MOOD_NAME[m]}</button>`).join("")}</div>`, "touch"));
     const sealedNow = ["butt", "vulva"].filter(sealed);
-    cards.push(statCard("Scenes", statRow("Scenes", String(s.scenes || 0), "A scene ends after " + (Number(S.sceneIdle) || 8) + " min with nothing happening.") + statRow("Most taken in one scene", amountSay(s.bestSceneMl || 0)) + (scene ? statRow("Now", "with " + Object.values(scene.who).join(", ") + " · " + dur(now() - scene.start)) : "") + (sealedNow.length ? statRow("Plugged by a partner", sealedNow.map((h) => holeWord(h) + " (" + ST.seal[h].by + ", " + dur(ST.seal[h].until - now()) + " left)").join(", "), "/pm unplug takes it out.") : "") + (ST.lastRecap ? `<div class="pm-muted" style="margin-top:6px">Last: ${esc(ST.lastRecap.text)} <i>(${esc(ago(ST.lastRecap.at))})</i></div>` : `<div class="pm-muted">No scene recap yet.</div>`), "scenes"));
+    cards.push(statCard("Scenes", statRow("Scenes", String(s.scenes || 0), "A scene ends after " + (Number(S.sceneIdle) || 8) + " min with nothing happening.") + statRow("Most taken in one scene", amountSay(s.bestSceneMl || 0)) + (scene ? statRow("Now", "with " + Object.values(scene.who).join(", ") + " · " + dur2(now() - scene.start)) : "") + (sealedNow.length ? statRow("Plugged by a partner", sealedNow.map((h) => holeWord(h) + " (" + ST.seal[h].by + ", " + dur2(ST.seal[h].until - now()) + " left)").join(", "), "/pm unplug takes it out.") : "") + (ST.lastRecap ? `<div class="pm-muted" style="margin-top:6px">Last: ${esc(ST.lastRecap.text)} <i>(${esc(ago(ST.lastRecap.at))})</i></div>` : `<div class="pm-muted">No scene recap yet.</div>`), "scenes"));
     cards.push(statCard("Achievements · " + achCount() + " / " + ACH.length, `<div style="display:flex;flex-wrap:wrap;gap:4px">${ACH.map(([id, t, how]) => `<span class="pm-tag" title="${esc(how)}" style="${ST.ach[id] ? "" : "opacity:.35;background:#2a1f29"}">${ST.ach[id] ? "🏆 " : ""}${esc(t)}</span>`).join("")}</div><div class="pm-muted" style="margin-top:6px">Hover one to see how to get it. /pm ach lists them.</div>`, "ach"));
     const areas = Object.entries(s.byArea).sort((x, y) => y[1] - x[1]).map(([k, v]) => (AREA_NAME[k] || k) + " " + v).join(", ");
     cards.push(statCard("Mess & wash", statRow("Loads on you", s.loadsOn + " · " + amountSay(s.mlOn), areas || "No areas yet") + statRow("Drawn messes on you now", String(drawnMessCount())) + statRow("Washes", s.washes + (s.washedBy ? " · " + s.washedBy + " by someone else" : "")), "mess"));
@@ -3364,7 +3548,7 @@
       (a2.cock ? "Cock: " + s.loadsGiven + " loads given (" + amountSay(s.mlGiven) + ") · " : "") + "fucked/pegged/toyed " + s.fucked + "/" + s.pegged + "/" + s.toyed + " · orgasms " + s.orgasms + (s.ruined ? " (" + s.ruined + " ruined)" : ""),
       "Breasts: " + amountSay(ST.breast.milk) + " milk, milked " + amountSay(s.milked) + " · bred " + s.bred + ", births " + s.births + " · loads on you " + s.loadsOn + " · washes " + s.washes,
       "Sore: " + SORE_SPOTS.map((k) => SORE_NAME[k] + " " + soreOf(k).toFixed(0)).join(", ") + " · scenes " + (s.scenes || 0) + " · achievements " + achCount() + "/" + ACH.length + " · mood " + MOOD_NAME[moodWith(0)],
-      "Caged " + dur(s.ms.cage) + " · belted " + dur(s.ms.belt) + " · plugged " + dur(s.ms.plug) + " · the full list is under All stats in the settings window"
+      "Caged " + dur2(s.ms.cage) + " · belted " + dur2(s.ms.belt) + " · plugged " + dur2(s.ms.plug) + " · the full list is under All stats in the settings window"
     ].join("\n");
   }
 
@@ -3684,8 +3868,8 @@ ${liquid}
     stretched: (s, st) => [Math.max(st.gape.butt.trained, st.gape.vulva.trained) / 6, "trained " + Math.max(st.gape.butt.trained, st.gape.vulva.trained).toFixed(1)],
     gaping: (s, st) => [Math.max(st.gape.butt.trained, st.gape.vulva.trained) / 8.5, "trained " + Math.max(st.gape.butt.trained, st.gape.vulva.trained).toFixed(1)],
     dairy_queen: (s) => [s.milked / 5e3, amountSay(s.milked) + " so far"],
-    caged_day: (s) => [s.ms.cage / (24 * HOUR), dur(s.ms.cage) + " so far"],
-    plugged_day: (s) => [s.ms.plug / (24 * HOUR), dur(s.ms.plug) + " so far"],
+    caged_day: (s) => [s.ms.cage / (24 * HOUR), dur2(s.ms.cage) + " so far"],
+    plugged_day: (s) => [s.ms.plug / (24 * HOUR), dur2(s.ms.plug) + " so far"],
     ruined: (s) => [s.ruined / 5, s.ruined + " so far"],
     hundred: (s) => [s.orgasms / 100, s.orgasms + " so far"],
     spanked: (s) => [(s.spanked || 0) / 50, (s.spanked || 0) + " spanks so far"],
@@ -3733,7 +3917,7 @@ ${liquid}
     const m = soreMax();
     if (m < 0.05) return "";
     const r = (SORE_RECOVER[S.soreRecover] || 1.2) * (now() < (ST.careUntil || 0) ? 3 : 1);
-    return dur(m / r * HOUR);
+    return dur2(m / r * HOUR);
   }
   var litres = (ml) => ml >= 1e3 ? (ml / 1e3).toFixed(ml >= 1e4 ? 0 : 1) + " L" : Math.round(ml) + " mL";
   var TORSO = "M118 62C100 66 70 78 62 100C56 130 70 170 92 215C104 240 108 262 104 290C98 330 70 362 66 400C64 420 80 432 150 432C220 432 236 420 234 400C230 362 202 330 196 290C192 262 196 240 208 215C230 170 244 130 238 100C230 78 200 66 182 62C172 70 128 70 118 62Z";
@@ -3787,7 +3971,7 @@ ${liquid}
     const rows = [leader("Belly", litres(held) + " of " + litres(bellyCap()))];
     if (a2.cock) {
       const lvl = ballsLevel(), eta = ballsEta(), ml = Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl));
-      rows.push(leader("Next load", amountSay(ml) + (eta ? ", full in " + dur(eta) : ", ready")));
+      rows.push(leader("Next load", amountSay(ml) + (eta ? ", full in " + dur2(eta) : ", ready")));
     }
     if (S.soreOn) {
       const m = soreMax();
@@ -3873,7 +4057,7 @@ ${liquid}
   }
 
   // src/ui/14-page.js
-  var CSS4 = `
+  var CSS5 = `
 #pm-page{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;
  --pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;
  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1180px,96vw);height:min(760px,94vh);z-index:2147483000;
@@ -4040,6 +4224,9 @@ ${liquid}
     consent: [
       ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
       ["phoneBtn", "Phone button", "A small round phone button on the game screen. Tap it for the Remote app and Settings. Drag it wherever it suits you.", "bool"],
+      ["keyDesire", "Key timer raises desire", "While a Key app timer runs, your desire climbs (up to +25) the closer it gets to the end.", "bool"],
+      ["keyBegEvery", "Beg limit (min)", "At least this long between two begging messages to your keyholder.", "num", [1, 720]],
+      ["keyBadge", "Key: red dot", "Show a red dot on the phone when your key timer has run out.", "bool"],
       ["petBadge", "Pet: red dot", "Show a red dot on the phone when your pet needs you.", "bool"],
       ["petAlerts", "Pet: reminders in chat", "A short note in chat when your pet is hungry, tired, dirty or sick (at most every 2 hours each).", "bool"],
       ["petSocial", "Pet: say hi", "Pets of other Playmates players in the room can say hi to yours, and yours to theirs.", "bool"],
@@ -4490,7 +4677,7 @@ ${liquid}
     if (!document.getElementById("pm-style")) {
       const s = document.createElement("style");
       s.id = "pm-style";
-      s.textContent = CSS4;
+      s.textContent = CSS5;
       document.head.appendChild(s);
     }
     if (S.pageFonts !== false && !document.getElementById("pm-fonts")) {
@@ -5891,7 +6078,7 @@ ${liquid}
   var HATCH_MS = 3 * MIN;
   var INK = { k: "#2a1018", w: "#ffffff", g: "#8fd18f", t: "#7fc6f2", p: "#8a5a2b", h: "#e0527c" };
   var ui = { kind: 0, say: "", sayAt: 0, fx: "", fxUntil: 0, confirm: 0, hiAt: {} };
-  var sigLast = "";
+  var sigLast2 = "";
   var lastSaveAt = 0;
   var fresh3 = (name, kind) => ({ v: 1, name, kind, adopted: now(), hatchAt: now() + HATCH_MS, born: 0, stage: "egg", food: 70, joy: 70, energy: 80, clean: 90, health: 90, mess: 0, digestAt: 0, sleeping: false, sick: false, badMin: 0, care: 70, forms: {}, lastTick: now(), snacks: [], alerted: {}, petAt: 0, game: null });
   var P2 = () => ST.pet || null;
@@ -6306,7 +6493,7 @@ ${liquid}
     if (!document.getElementById("pm-pet-style")) {
       const s = document.createElement("style");
       s.id = "pm-pet-style";
-      s.textContent = CSS5;
+      s.textContent = CSS6;
       document.head.appendChild(s);
     }
     if (S.pageFonts !== false && !document.getElementById("pm-pixfont")) {
@@ -6317,7 +6504,7 @@ ${liquid}
       document.head.appendChild(l);
     }
   }
-  var CSS5 = `#pm-phone .pt{display:flex;flex-direction:column;gap:10px}
+  var CSS6 = `#pm-phone .pt{display:flex;flex-direction:column;gap:10px}
 #pm-phone .pt-shell{padding:16px 16px 14px;border-radius:30px 30px 38px 38px;background:linear-gradient(160deg,#f6d3dc,#d98fa6 55%,#a24c66);box-shadow:inset 0 2px 0 #ffffff80,inset 0 -6px 12px #5a1a2e66,0 8px 18px #0009}
 #pm-phone .pt-lcd{position:relative;border-radius:16px;background:#150910;border:3px solid #6b2a40;box-shadow:inset 0 0 18px #000c;overflow:hidden;aspect-ratio:28/17;display:grid;place-items:center}
 #pm-phone .pt-lcd:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#0000 0 2px,#00000030 2px 3px);pointer-events:none}
@@ -6379,8 +6566,8 @@ ${liquid}
       warn("pet:", e);
     }
     const s = petSig();
-    const ch = s !== sigLast;
-    sigLast = s;
+    const ch = s !== sigLast2;
+    sigLast2 = s;
     return ch;
   }
   var petTitle = () => P2() ? P2().name : "Pet";
@@ -6502,6 +6689,13 @@ ${liquid}
     itemY: 470,
     itemSize: 100,
     itemOnTop: true,
+    keyDesire: true,
+    keyBegEvery: 15,
+    keyBadge: true,
+    keyHolder: 0,
+    keyHolderName: "",
+    keyLastBeg: 0,
+    // 0.17 Key app
     petAlerts: true,
     petBadge: true,
     petSocial: true,
@@ -6572,6 +6766,8 @@ ${liquid}
     // last 25 events: [time, text]
     pet: null,
     // 0.14: the phone pet (see 25-pet.js)
+    key: null,
+    // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
     tetris: { best: 0, lines: 0, games: 0 },
     // 0.15: Tetris on the phone (see 26-tetris.js)
     remote: freshRemote(),
@@ -6592,6 +6788,12 @@ ${liquid}
     dryOnce: false
     // 0.8
   });
+  function keyClean(k) {
+    if (!k || typeof k !== "object") return null;
+    const start2 = Number(k.start), end = Number(k.end);
+    if (!Number.isFinite(start2) || !Number.isFinite(end) || end <= start2) return null;
+    return { start: start2, end: Math.min(end, start2 + 30 * 864e5), begs: clamp(Math.round(Number(k.begs) || 0), 0, 9999), lastBeg: Number(k.lastBeg) || 0, notified: !!k.notified };
+  }
   var S = Object.assign({}, DEFAULTS);
   var ST = freshState();
   function loadStore() {
@@ -6627,6 +6829,7 @@ ${liquid}
       if (!Array.isArray(ST.log)) ST.log = [];
       ST.pet = ST.pet && typeof ST.pet === "object" ? cleanSaved(ST.pet) : null;
       ST.tetris = tetrisClean(ST.tetris);
+      ST.key = keyClean(ST.key);
       ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
       for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
       ST.sore = Object.assign(f.sore, ST.sore && typeof ST.sore === "object" ? ST.sore : {});

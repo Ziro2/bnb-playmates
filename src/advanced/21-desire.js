@@ -105,13 +105,15 @@ function desire() {
   const hSince = ST.lastClimax ? Math.max(0, (t - ST.lastClimax) / HOUR) : 0;
   const hLocked = cg.any && D.chasteSince ? Math.max(0, (t - D.chasteSince) / HOUR) : 0;
   const recent = D.climaxes.filter((x) => t - x < HOUR).length;
-  const score = clamp(prog * 0.55 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) - recent * 8, 0, 100);
+  // a running key timer (Key app on the phone) adds up to 25 points the closer it gets to the end
+  const K = ST.key, keyBoost = K && S.keyDesire !== false && K.end > K.start ? 25 * clamp((t - K.start) / (K.end - K.start), 0, 1) : 0;
+  const score = clamp(prog * 0.55 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
   const tier = score < 18 ? 0 : score < 38 ? 1 : score < 58 ? 2 : score < 78 ? 3 : 4;
   const pe = hasPenis(C), va = hasVagina(C);
   const ctx = cg.cage ? "cage" : cg.belt ? "belt" : pe && va ? pick(["cock", "pussy"]) : pe ? "cock" : "pussy";
   const lockLvl = !cg.any || hLocked < 1 ? 0 : hLocked < 4 ? 1 : hLocked < 12 ? 2 : hLocked < 48 ? 3 : 4;
   const waitLvl = cg.any || hSince < 3 ? 0 : hSince < 12 ? 1 : hSince < 36 ? 2 : 3;
-  return { score, tier, ctx, prog, hSince, hLocked, recent, lockLvl, waitLvl, name: DESIRE_NAME[tier] };
+  return { score, tier, ctx, prog, hSince, hLocked, recent, lockLvl, waitLvl, keyBoost, name: DESIRE_NAME[tier] };
 }
 
 let seen = null, nextWant = now() + 4 * MIN;

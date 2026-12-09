@@ -1,4 +1,4 @@
-import { KEY, W, warn } from "./00-core.js";
+import { KEY, W, clamp, warn } from "./00-core.js";
 import { petCleanSaved } from "../advanced/25-pet.js";
 import { tetrisClean } from "../advanced/26-tetris.js";
 
@@ -48,6 +48,7 @@ const DEFAULTS = {
   phoneBtn: true, phoneBtnPos: null,
   // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
   itemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true,
+  keyDesire: true, keyBegEvery: 15, keyBadge: true, keyHolder: 0, keyHolderName: "", keyLastBeg: 0,   // 0.17 Key app
   petAlerts: true, petBadge: true, petSocial: true,    // 0.14 pet: chat reminders, red dot, saying hi to other pets
   // 0.13 messages: the friends messenger on the phone
   msgOn: true, msgDnd: false, msgSound: true, msgTune: "chime", msgVolume: 40, msgVibrate: true, msgToast: true, msgReceipts: true,
@@ -68,6 +69,7 @@ const freshState = () => ({
   partners: {},                // mn → { name, n, last, what }
   log: [],                     // last 25 events: [time, text]
   pet: null,                   // 0.14: the phone pet (see 25-pet.js)
+  key: null,                   // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
   tetris: { best: 0, lines: 0, games: 0 },   // 0.15: Tetris on the phone (see 26-tetris.js)
   remote: freshRemote(),       // 0.11: lock, grants, asks (see 22-remote.js)
   lastClimax: 0, lastTick: 0,
@@ -75,6 +77,13 @@ const freshState = () => ({
   balls: 1, seal: {},                                                  // 0.7: balls level 0-1; virtual plugs { hole: { until, by } }
   ach: {}, met: [], lastRecap: null, recaps: [], moodsUsed: [], dryOnce: false,   // 0.8
 });
+// the Key app's saved timer (see communication/30-key.js), checked on load. Lives here so loading settings never pulls in the phone.
+function keyClean(k) {
+  if (!k || typeof k !== "object") return null;
+  const start = Number(k.start), end = Number(k.end);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  return { start, end: Math.min(end, start + 30 * 86400000), begs: clamp(Math.round(Number(k.begs) || 0), 0, 9999), lastBeg: Number(k.lastBeg) || 0, notified: !!k.notified };
+}
 let S = Object.assign({}, DEFAULTS), ST = freshState();
 
 function loadStore() {
@@ -102,6 +111,7 @@ function loadStore() {
     if (!Array.isArray(ST.log)) ST.log = [];
     ST.pet = ST.pet && typeof ST.pet === "object" ? petCleanSaved(ST.pet) : null;
     ST.tetris = tetrisClean(ST.tetris);
+    ST.key = keyClean(ST.key);
     ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
     for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
     // 0.7 / 0.8

@@ -189,6 +189,9 @@ const ROWS = {
   consent: [
     ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
     ["phoneBtn", "Phone button", "A small round phone button on the game screen. Tap it for the Remote app and Settings. Drag it wherever it suits you.", "bool"],
+    ["keyDesire", "Key timer raises desire", "While a Key app timer runs, your desire climbs (up to +25) the closer it gets to the end.", "bool"],
+    ["keyBegEvery", "Beg limit (min)", "At least this long between two begging messages to your keyholder.", "num", [1, 720]],
+    ["keyBadge", "Key: red dot", "Show a red dot on the phone when your key timer has run out.", "bool"],
     ["petBadge", "Pet: red dot", "Show a red dot on the phone when your pet needs you.", "bool"],
     ["petAlerts", "Pet: reminders in chat", "A short note in chat when your pet is hungry, tired, dirty or sick (at most every 2 hours each).", "bool"],
     ["petSocial", "Pet: say hi", "Pets of other Playmates players in the room can say hi to yours, and yours to theirs.", "bool"],

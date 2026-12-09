@@ -30,4 +30,5 @@ import "./advanced/26-tetris.js";
 import "./management/27-update.js";
 import "./ui/28-milker-art.js";
 import "./game/29-items.js";
+import "./communication/30-key.js";
 import "./core/99-start.js";

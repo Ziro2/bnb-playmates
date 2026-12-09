@@ -4,12 +4,13 @@ import { esc, openPage } from "../ui/14-page.js";
 import { rcBadge, rcDo, remoteBody, remoteLine } from "./22-remote.js";
 import { petBadge, petBody, petClick, petTick, petTitle } from "../advanced/25-pet.js";
 import { tetrisBody, tetrisClick, tetrisKey, tetrisMount, tetrisStop, tetrisTitle } from "../advanced/26-tetris.js";
+import { keyBadge, keyBody, keyClick, keyLine, keyTick, keyTitle } from "./30-key.js";
 import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, msgOpened, msgStick, msgTitle } from "./24-messages.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  THE PHONE (0.12): a little phone on the game screen. A round button opens it (drag the button wherever you like).
 //  The bar at the bottom of the phone goes Home inside an app and closes the phone on the home screen.
-//  Apps: Messages (friends chat), Remote (remote control), Pet, Tetris, Settings (the whole Playmates window).
+//  Apps: Messages (friends chat), Remote (remote control), Pet, Key (timer + begging), Tetris, Settings (the whole Playmates window).
 //  Home screen: a clock, a "right now" card and the apps. Apps: Remote (the remote-control window) and Settings
 //  (opens the whole Playmates window). To add an app: put it in APPS and give appBody() something to show.
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -19,6 +20,7 @@ const ICON = {
   pet: SVG('<path d="M12 3.5c3.6 0 6 3.6 6 7.6 0 3.8-2.6 6.4-6 6.4s-6-2.6-6-6.4c0-4 2.4-7.6 6-7.6z"/><path d="M9.5 10.5h.01M14.5 10.5h.01M10.5 13.5c.9.8 2.1.8 3 0M8 20.5h8"/>'),
   settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
   messages: SVG('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/>'),
+  key: SVG('<circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21M17 12v3.5M20 12v2.5"/>'),
   tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
   phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
 };
@@ -26,6 +28,7 @@ const APPS = [
   { id: "messages", name: "Messages", badge: () => msgBadge() },
   { id: "remote", name: "Remote", badge: () => rcBadge() },
   { id: "pet", name: "Pet", badge: () => petBadge() },
+  { id: "key", name: "Key", badge: () => keyBadge() },
   { id: "tetris", name: "Tetris", badge: () => 0 },
   { id: "settings", name: "Settings", badge: () => 0 },
 ];
@@ -52,6 +55,7 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-app[data-app=messages] .ph-ico{background:linear-gradient(145deg,#e6a95e,#a8583a)}
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
+#pm-phone .ph-app[data-app=key] .ph-ico{background:linear-gradient(145deg,#e8c86a,#a8782e)}
 #pm-phone .ph-app[data-app=tetris] .ph-ico{background:linear-gradient(145deg,#7fa6ea,#3f5fa0)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
@@ -87,12 +91,13 @@ function homeHtml() {
   let want = "-"; try { want = desire().name; } catch (e) { /* not in game yet */ }
   const apps = APPS.map((a) => `<button class="ph-app" data-app="${a.id}" aria-label="${esc(a.name)}${a.badge() ? ", " + a.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a.id]}${badgeHtml(a.badge())}</span>${esc(a.name)}</button>`).join("");
   return `<div class="ph-home"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
-    <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div></div>
+    <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div><div><span>Key</span><b>${esc(keyLine())}</b></div></div>
     <div class="ph-grid">${apps}</div></div>`;
 }
 function appBody() {
   if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
   if (app === "pet") return { title: petTitle(), html: petBody() };
+  if (app === "key") return { title: keyTitle(), html: keyBody() };
   if (app === "tetris") return { title: tetrisTitle(), html: tetrisBody() };
   if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
   return { title: "", html: "" };
@@ -122,6 +127,7 @@ function onPhoneClick(e) {
   if (el.dataset.close) { closePhone(); return; }
   if (el.dataset.home) { app = "home"; drawPhone(); return; }
   if (el.dataset.msg) { msgClick(el.dataset); return; }
+  if (el.dataset.kt) { keyClick(el.dataset); return; }
   if (el.dataset.pet) { petClick(el.dataset); drawPhone(); return; }
   if (el.dataset.app === "settings") { closePhone(); openPage(); return; }
   if (el.dataset.app) { app = el.dataset.app; if (app === "messages") msgOpened(); drawPhone(); return; }
@@ -186,12 +192,13 @@ function makeButton() {
 // called every few seconds from the main clock: creates, hides or keeps the button; keeps the clock and card fresh
 function phoneSync() {
   if (!document.body) return;
-  const petChanged = petTick();
+  const petChanged = petTick(), keyChanged = keyTick();
   const want = S.phoneBtn !== false;
   if (want && !btn) makeButton();
   else if (!want && btn) { btn.remove(); btn = null; }
   if (btn) { placeButton(); syncBadge(); }
   if (pbox && app === "pet" && petChanged) drawPhone();
+  if (pbox && app === "key" && keyChanged) drawPhone();
   if (pbox) {
     for (const t of pbox.querySelectorAll(".ph-time")) t.textContent = clock();
     if (app === "home") { const html = phoneHtml().replace(/<(b|span) class="ph-time">[^<]*</g, "<"); if (html !== lastHome) drawPhone(); }

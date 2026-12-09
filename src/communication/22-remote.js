@@ -29,6 +29,7 @@ const days = (ms) => (ms >= DAY ? Math.ceil(ms / DAY) + " day" + (Math.ceil(ms /
 const lockOf = () => R().lock;
 const hardOn = (L) => !!L && L.mode === "hardcore" && now() >= L.activeAt;
 const remoteLocked = () => !!lockOf();
+const lockHolder = () => { const L = lockOf(); return L ? Number(L.by) || 0 : 0; };   // who holds my remote lock (0 = nobody)
 const canTakeBack = () => { const L = lockOf(); return !L || !hardOn(L) || now() < (L.resetOkUntil || 0); };
 function lockText() {
   const L = lockOf(); if (!L) return "Not locked. You decide all of this yourself.";
@@ -170,4 +171,4 @@ const closeRemote = () => closePhone();
 // the safeword calls this: remote control stops for an hour, whatever the lock says
 function remotePause() { const r = R(); r.pauseUntil = now() + HOUR; r.grants = {}; r.asks = {}; save(); helloSoon(); drawRemote(); }
 
-export { RC_ACTS, RC_NAME, RC_WHO, RC_WHY, RC_PRESETS, remoteLocked, canTakeBack, lockText, remoteCan, applyPatch, rcSummary, cleanRc, remoteMsg, rcDo, remoteStatusHtml, remoteActsHtml, remotePageExtras, rcBadge, remoteLine, remoteBody, openRemote, closeRemote, drawRemote, remotePause };
+export { lockHolder, RC_ACTS, RC_NAME, RC_WHO, RC_WHY, RC_PRESETS, remoteLocked, canTakeBack, lockText, remoteCan, applyPatch, rcSummary, cleanRc, remoteMsg, rcDo, remoteStatusHtml, remoteActsHtml, remotePageExtras, rcBadge, remoteLine, remoteBody, openRemote, closeRemote, drawRemote, remotePause };

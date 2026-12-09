@@ -2,6 +2,15 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.17.0 — 2026-12-09
+
+The Key app on the phone: a timer for chastity sessions, and a way to beg for the key.
+
+- **Key timer.** Pick a length (1 h to 7 days), watch the time left and a progress bar, add time (+1 h, +6 h, +1 day) or end early (tap twice). It's a promise between you and your keyholder: it can't lock or unlock the game's items. When it runs out you get a note and a red dot on the phone until you clear it.
+- **The clock raises your desire.** While the timer runs, your desire score climbs by up to 25 points the closer it gets to the end, and stays at the top once time is up. The app shows how much it's adding. Switch it off with Narration → Key timer raises desire.
+- **Beg for the key.** Pick a keyholder from your friends (or leave it as whoever holds your remote lock) and one button sends them a message through Messages, worded by your current desire tier (polite when calm, desperate when frantic) and mentioning the time left. It counts your pleas, and you can only send one every 15 minutes (Beg limit setting).
+- **Developer notes:** `src/communication/30-key.js` holds it; state is `ST.key` (cleaned on load by `keyClean`). `msgSendTo()` in 24-messages.js sends a message without the chat box, `lockHolder()` in 22-remote.js says who holds the remote lock, and `desire()` returns `keyBoost`. `tests/key.mjs` covers it.
+
 ## 0.16.1 — 2026-12-08
 
 - **The cock milker can't be hidden under clothes any more.** Things in the vulva slot are normally drawn *under* underwear and clothes, so a worn milker could be there and still invisible. It now draws **over clothes** by default. **Draw over clothes** on the Items page (or `/pm item top on|off`) switches it back to the game's usual order.
