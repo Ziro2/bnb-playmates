@@ -2,6 +2,24 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.16.0 — 2026-12-08
+
+The cock milker, as a real item.
+
+- **A real item in the game: the Cock Milker.** Playmates adds it to the game itself, so you can wear it like any other item. It's a clear cylinder with a soft sleeve, hung from a belt with a control pod. Only people running Playmates have it and can see it. To everyone else it isn't there. It goes in the same spot as vibrators and toys (ItemVulva).
+- **The Items page** (More, Items): Wear it, Take it off, and **Line it up** with the arrow buttons and Smaller / Bigger if it sits in the wrong spot on the body. `/pm item` does the same: `/pm item wear`, `/pm item remove`, `/pm item move <x> <y>`, `/pm item size <percent>`, `/pm item reset`, `/pm item retry`.
+- **Milking.** Wearing it gives you **Milk** and **Empty jar** on the Toys page (anyone you allow can work it from the Remote too). Milk draws cum out of your balls into the jar: a bit less each time they're empty, nothing once they're dry. The jar holds 1 L, and the Toys page shows the machine with its jar filling. Milked cum is counted on the Stats page ("Milked by a machine").
+- A crafted toy can still do the same: put `cock milker`, `penis milker`, `milking sleeve` or `stroker` in the name or description (`jar 500ml` sets the jar size). A plain "milking machine" worn down there by someone with a cock milks the cock; breast pumps stay breast pumps.
+- If this version of the game has no way to add items, or any step fails, nothing is added and `/pm item` says which step failed. **Custom items** on the Items page switches it all off (reload the game after changing it).
+- **The source is now in folders** (`core`, `game`, `interaction`, `physical`, `ui`, `advanced`, `communication`, `management`), the way `src/main.js` already listed them. Every file moved there with its imports fixed; the three half-moved files in `core/` and `game/` were replaced by the real ones. Nothing in the code changed. The old `src/parts/` folder is gone.
+- `tests/items.mjs` and `tests/milker.mjs`.
+
+**NOTES 0.16.0**
+
+- `game/29-items.js`: (1) an `HTMLImageElement.src` hook swaps `.../BnbMilker.png` and `.../Preview/BnbMilker.png` for our own PNGs (it covers the normal canvas and WebGL, since both set `img.src`); (2) `AssetAdd(AssetGroupGet("Female3DCG","ItemVulva"), { Name: "BnbMilker", Value: -1, ... })`, then `Description`; (3) the worn picture is a transparent 500 x 1000 PNG with the machine painted at `itemX, itemY, itemSize` (so it doesn't depend on the group's drawing origin), re-rendered when you nudge it, and the game's picture caches (`DrawCacheImage`, `GLDrawImageCache`) are cleared for it. Wearing is `InventoryWear` + `ChatRoomCharacterUpdate`; it refuses a blocked spot or a locked item. Not added to the account's inventory on purpose. The art is `ui/28-milker-art.js`.
+- `physical/06-toys.js`: `myToys()` also takes the worn `BnbMilker` asset (no craft needed) and turns it into a cock-milker toy; `jars()` keeps each milker's jar in `ST.jars` by slot.
+- Not verified against the real game yet: the exact `AssetAdd` behaviour of the current Bondage Club version and the body position (hence the Line it up buttons). The fake game in the tests has a small asset system (`player: { noAssets: true }` leaves out `AssetAdd`).
+
 ## 0.15.2 — 2026-12-08
 
 Tetris works on the real game page.

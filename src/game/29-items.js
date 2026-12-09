@@ -1,0 +1,169 @@
+import { W, clamp, warn } from "../core/00-core.js";
+import { S, save } from "../core/01-settings.js";
+import { P, inRoom } from "./02-game-helpers.js";
+import { local } from "../interaction/03-talking.js";
+import { esc } from "../ui/14-page.js";
+import { milkerSvg, wornMilkerSvg } from "../ui/28-milker-art.js";
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+//  PLAYMATES ITEMS (0.16): real items in the game, added by this script. Everyone running Playmates has them; to everyone
+//  else the item simply isn't there. The first one is the COCK MILKER (asset "BnbMilker", worn in ItemVulva). Wearing it
+//  gives you Milk and Empty jar on the Toys page (06-toys.js treats the worn asset as a cock-milker toy).
+//
+//  How it works, in the order it happens:
+//   1. An <img> src hook: when the game asks for ".../BnbMilker.png" (the worn picture) or ".../Preview/BnbMilker.png" (the
+//      menu icon) we hand it our own picture instead. Works for the normal canvas and for WebGL, both set img.src.
+//   2. AssetAdd() registers the item in the ItemVulva group. If this game version has no AssetAdd, or anything else is
+//      missing, nothing is registered and /pm item says exactly which step failed. Nothing here can break the game: every
+//      step is guarded, and "Custom items" can be switched off.
+//   3. The worn picture is a transparent 500 x 1000 image (the game's body-sized canvas) with the machine painted at
+//      (itemX, itemY) and itemSize %. Because the position is painted INTO the picture, it doesn't matter where the game
+//      puts the group's origin: if it sits wrong on the body you nudge it (Items page or /pm item move) and it redraws.
+//  Wearing: InventoryWear + ChatRoomCharacterUpdate, so others in the room (with Playmates) see it.
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+const NAME = "BnbMilker", FAM = "Female3DCG", GROUP = "ItemVulva", DESC = "Cock Milker";
+const IT = { hooked: false, asset: false, group: "", why: "", png: "", prev: "", busy: false, again: false, steps: [] };
+const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+const pos = () => ({ x: clamp(num(S.itemX, 250), 0, 500), y: clamp(num(S.itemY, 470), 0, 1000), z: clamp(num(S.itemSize, 100), 40, 250) });
+const step = (ok, txt) => { IT.steps.push((ok ? "ok: " : "FAILED: ") + txt); if (IT.steps.length > 14) IT.steps.shift(); return ok; };
+const fail = (why) => { IT.why = why; return step(false, why); };
+
+// ── 1. give the game our pictures ──
+const MATCH = /(?:^|\/)(Preview\/)?BnbMilker(?:_[^/]*)?\.png(?:\?.*)?$/;
+function rewrite(v) {
+  if (typeof v !== "string" || v.indexOf(NAME) < 0 || v.slice(0, 5) === "data:") return v;
+  const m = MATCH.exec(v); if (!m) return v;
+  return (m[1] ? IT.prev : IT.png) || v;
+}
+function installSrcHook() {
+  const proto = W.HTMLImageElement && W.HTMLImageElement.prototype, d = proto && Object.getOwnPropertyDescriptor(proto, "src");
+  if (!d || typeof d.set !== "function") return false;
+  if (d.set.__bnbPlaymates) return true;
+  const set = function (v) { d.set.call(this, rewrite(v)); }; set.__bnbPlaymates = true;
+  Object.defineProperty(proto, "src", { configurable: true, enumerable: d.enumerable, get: d.get, set });
+  return true;
+}
+function loadSvg(svg) {
+  return new Promise((resolve, reject) => {
+    const img = new W.Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("the picture didn't render"));
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+}
+async function renderWorn() {
+  const img = await loadSvg(wornMilkerSvg()), p = pos(), k = 0.7 * p.z / 100, w = 260 * k, h = 290 * k;
+  const c = W.document.createElement("canvas"); c.width = 500; c.height = 1000;
+  c.getContext("2d").drawImage(img, p.x - w / 2, p.y, w, h);
+  return c.toDataURL("image/png");
+}
+async function renderPreview() {
+  const img = await loadSvg(milkerSvg(0.5, false).replace("<svg ", '<svg width="320" height="240" ')), c = W.document.createElement("canvas");
+  c.width = 100; c.height = 100;
+  c.getContext("2d").drawImage(img, 0, 12.5, 100, 75);
+  return c.toDataURL("image/png");
+}
+// the game keeps every picture it has loaded; forget ours so the new one is fetched, then redraw whoever wears it
+function forgetPictures() {
+  for (const n of ["DrawCacheImage", "GLDrawImageCache"]) {
+    const m = W[n]; if (m && typeof m.keys === "function" && typeof m.delete === "function") for (const k of [...m.keys()]) if (String(k).indexOf(NAME) >= 0) m.delete(k);
+  }
+}
+function redrawWearers() {
+  const all = [P()].concat(Array.isArray(W.ChatRoomCharacter) ? W.ChatRoomCharacter : []).filter((c, i, a) => c && a.indexOf(c) === i);
+  for (const c of all) { try { if (c.Appearance && c.Appearance.some((i) => i.Asset && i.Asset.Name === NAME) && typeof W.CharacterRefresh === "function") W.CharacterRefresh(c, false, false); } catch (e) { /* fine */ } }
+}
+async function buildArt() {
+  if (IT.busy) { IT.again = true; return; }
+  IT.busy = true;
+  try { IT.png = await renderWorn(); IT.prev = await renderPreview(); forgetPictures(); redrawWearers(); step(true, "pictures drawn (" + pos().x + ", " + pos().y + ", " + pos().z + "%)"); }
+  catch (e) { fail("pictures: " + ((e && e.message) || e)); }
+  IT.busy = false;
+  if (IT.again) { IT.again = false; buildArt(); }
+}
+
+// ── 2. register the item ──
+function addAsset() {
+  if (typeof W.AssetGet !== "function" || typeof W.AssetGroupGet !== "function") return fail("the game's asset functions aren't there");
+  if (W.AssetGet(FAM, GROUP, NAME)) { IT.group = GROUP; IT.asset = true; return step(true, "item was already registered"); }
+  if (typeof W.AssetAdd !== "function") return fail("this game version has no AssetAdd (send me Scripts/Asset.js and I'll adapt it)");
+  const group = W.AssetGroupGet(FAM, GROUP); if (!group) return fail("there's no " + GROUP + " group");
+  W.AssetAdd(group, { Name: NAME, Value: -1, Random: false, Difficulty: 0, Time: 5, RemoveTime: 5 }, W.AssetFemale3DCGExtended || {});
+  const a = W.AssetGet(FAM, GROUP, NAME);
+  if (!a) return fail("AssetAdd ran, but the item isn't there afterwards");
+  a.Description = DESC; IT.group = GROUP; IT.asset = true;
+  return step(true, "registered " + NAME + " in " + GROUP);
+}
+function itemsInit() {
+  if (S.itemsOn === false) { step(false, "switched off (Items page)"); return; }
+  try {
+    if (!step(installSrcHook(), "image hook")) { fail("couldn't hook image loading"); return; }
+    IT.hooked = true;
+    if (!addAsset()) return;
+    buildArt();
+  } catch (e) { warn("items:", e); fail("error: " + ((e && e.message) || e)); }
+}
+
+// ── 3. wearing it ──
+const worn = () => { const C = P(), it = C && typeof W.InventoryGet === "function" ? W.InventoryGet(C, GROUP) : null; return !!(it && it.Asset && it.Asset.Name === NAME); };
+function wearMilker() {
+  if (!IT.asset) { local("The cock milker isn't available: " + (IT.why || "not set up") + "."); return false; }
+  const C = P(); if (!C || typeof W.InventoryWear !== "function") { local("The game can't put it on right now."); return false; }
+  try {
+    if (typeof W.InventoryGroupIsBlocked === "function" && W.InventoryGroupIsBlocked(C, GROUP)) { local("Something is blocking that spot (a chastity belt?)."); return false; }
+    const old = typeof W.InventoryGet === "function" ? W.InventoryGet(C, GROUP) : null;
+    if (old && typeof W.InventoryItemHasEffect === "function" && W.InventoryItemHasEffect(old, "Lock", true)) { local("What you're wearing there is locked."); return false; }
+    W.InventoryWear(C, NAME, IT.group);
+    if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C);
+  } catch (e) { warn("wear:", e); local("Couldn't put it on: " + ((e && e.message) || e)); return false; }
+  local("You put on the cock milker. Milk and Empty jar are on the Toys page.");
+  return true;
+}
+function removeMilker() {
+  const C = P(); if (!C || !worn()) { local("You aren't wearing the cock milker."); return false; }
+  try { W.InventoryRemove(C, IT.group); if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C); } catch (e) { warn("remove:", e); local("Couldn't take it off: " + ((e && e.message) || e)); return false; }
+  local("You take off the cock milker."); return true;
+}
+
+// ── the page and the command ──
+function nudge(dx, dy, dz) {
+  S.itemX = clamp(pos().x + num(dx, 0), 0, 500); S.itemY = clamp(pos().y + num(dy, 0), 0, 1000); S.itemSize = clamp(pos().z + num(dz, 0), 40, 250);
+  save(); if (IT.asset) buildArt();
+}
+function itemDo(ds) {
+  switch (ds.item) {
+    case "wear": wearMilker(); break;
+    case "remove": removeMilker(); break;
+    case "move": nudge(ds.dx, ds.dy, 0); break;
+    case "size": nudge(0, 0, ds.d); break;
+    case "reset": S.itemX = 250; S.itemY = 470; S.itemSize = 100; save(); if (IT.asset) buildArt(); break;
+    case "retry": IT.steps = []; IT.why = ""; itemsInit(); break;
+  }
+}
+function itemCmd(arg) {
+  const a = String(arg || "").trim().toLowerCase(), n = a.split(/\s+/).slice(1).map(Number);
+  if (!a || a === "status") { local("Items: " + itemsStatus() + (IT.steps.length ? " (" + IT.steps.join("; ") + ")" : "")); return; }
+  if (/^(wear|on)$/.test(a)) { wearMilker(); return; }
+  if (/^(remove|off|take off)$/.test(a)) { removeMilker(); return; }
+  if (/^move\b/.test(a) && n.length >= 2 && n.every(Number.isFinite)) { nudge(n[0], n[1], 0); local("Moved. Now at " + pos().x + ", " + pos().y + "."); return; }
+  if (/^size\b/.test(a) && Number.isFinite(n[0])) { S.itemSize = clamp(n[0], 40, 250); save(); if (IT.asset) buildArt(); local("Size " + pos().z + "%."); return; }
+  if (a === "reset") { itemDo({ item: "reset" }); local("Position and size reset."); return; }
+  if (a === "retry") { itemDo({ item: "retry" }); local("Items: " + itemsStatus()); return; }
+  local("/pm item [status | wear | remove | move <x> <y> | size <percent> | reset | retry]");
+}
+const itemsStatus = () => (IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it" : "") : "not available: " + (IT.why || "not started"));
+function itemsHtml() {
+  const ok = IT.asset, w = worn(), p = pos(), nb = (t, dx, dy, label) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label}">${t}</button>`;
+  return `<div class="pm-card"><h3>Cock milker</h3>
+    <div class="pm-art">${milkerSvg(0.4, false)}<div>A clear cylinder with a soft sleeve, a hose to a control pod and a collection jar. Wear it and you get <b>Milk</b> and <b>Empty jar</b> on the Toys page.<br><span class="pm-muted">Only people running Playmates can see this item. To everyone else it isn't there.</span></div></div>
+    <div class="pm-row"><div class="pm-l"><b>Status</b><small>${esc(itemsStatus())}</small></div>${ok ? "<span class='pm-ok'>ready</span>" : "<span class='pm-warn'>not available</span>"}</div>
+    <div class="pm-btns"><button class="pm-b" data-item="wear"${ok && !w ? "" : " disabled"}>Wear it</button><button class="pm-b" data-item="remove"${w ? "" : " disabled"}>Take it off</button>${ok ? "" : '<button class="pm-b" data-item="retry">Try again</button>'}</div></div>
+  <div class="pm-card"><h3>Line it up</h3>
+    <p class="pm-muted">If the item sits in the wrong place on the body, nudge it until it fits. Big steps are 25, small steps are 5. Now at ${p.x}, ${p.y}, size ${p.z}%.</p>
+    <div class="pm-btns">${nb("◀◀", -25, 0, "left a lot")}${nb("◀", -5, 0, "left a little")}${nb("▶", 5, 0, "right a little")}${nb("▶▶", 25, 0, "right a lot")}</div>
+    <div class="pm-btns">${nb("▲▲", 0, -25, "up a lot")}${nb("▲", 0, -5, "up a little")}${nb("▼", 0, 5, "down a little")}${nb("▼▼", 0, 25, "down a lot")}</div>
+    <div class="pm-btns"><button class="pm-b" data-item="size" data-d="-5">Smaller</button><button class="pm-b" data-item="size" data-d="5">Bigger</button><button class="pm-b" data-item="reset">Reset</button></div>
+    <small class="pm-muted">If you tell me where it ended up (the numbers above), I can make that the default for everyone.</small></div>
+  <div class="pm-card"><h3>Details</h3><p class="pm-muted">${IT.steps.length ? IT.steps.map(esc).join("<br>") : "Nothing has run yet."}</p></div>`;
+}
+export { NAME as MILKER_ASSET, itemsInit, itemsHtml, itemDo, itemCmd, itemsStatus, wearMilker, removeMilker, buildArt };

@@ -1,6 +1,6 @@
 // Builds dist/bnb-playmates.user.js from src/ with esbuild.
 //
-// src/main.js imports every part in src/parts/ (real ES modules with their own imports/exports). esbuild bundles them
+// src/main.js imports every part from the folders under src/ (real ES modules with their own imports/exports). esbuild bundles them
 // into one IIFE, the userscript header from src/header.txt goes on top, and __VERSION__ is filled in from package.json.
 //   node tools/build.mjs           build once
 //   node tools/build.mjs --watch   rebuild whenever something in src/ changes
