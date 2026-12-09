@@ -2,6 +2,21 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.20.0 — 2026-12-09
+
+Phone polish and a What's new app.
+
+- **Lock screen.** The phone opens on a lock screen: the time, the date, and whatever is waiting for you (new messages, a remote request, your pet, a finished key timer). Tap a note to go straight to that app, or Unlock for the home screen. Switch it off with Narration → Phone lock screen to open straight on the home screen.
+- **Mood wallpaper.** The home and lock screens take the colour of your mood: soft pink for Sweet, rose for Dirty, deep red for Rough. Narration → Mood wallpaper turns it off.
+- **Do not disturb follows your scene.** While a scene is going on, the phone stays quiet: no message pop-ups or sounds, no pet notes, no key-timer note. Red dots and the lock screen still show what's waiting, and the lock screen says Do not disturb. Choose Off, During scenes (the default) or Always in Narration → Do not disturb.
+- **What's new app.** Keeps the last five changelog entries the update checker has seen, so you can reread them any time, even offline. A red dot shows when there's a version you haven't looked at, and a button checks for updates right now. Developer notes never appear.
+- `tests/phonelock.mjs` and `tests/news.mjs` cover these. The test harness now starts each game with the lock screen off (pass `settings: { phoneLock: true }` to turn it on).
+
+**NOTES 0.20.0**
+
+- `dndOn()` lives in 18-scene-achievements.js and is used by 24-messages.js (`ring`), 25-pet.js (`note`) and 30-key.js. The lock screen is `app === "lock"` in 23-phone.js, shown when the phone is created (`openPhone`) unless `S.phoneLock === false`; the wallpaper is `data-mood` on `#pm-phone`.
+- `27-update.js` calls `keepNews()` on every successful check and saves `ST.news` (cleaned again on load in 01-settings.js). The app is `communication/32-news.js`.
+
 ## 0.19.0 — 2026-12-09
 
 Tetris: a room leaderboard, and playing for a stake.

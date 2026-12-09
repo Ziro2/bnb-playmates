@@ -115,4 +115,6 @@ const achCount = () => ACH.filter(([id]) => ST.ach && ST.ach[id]).length;
 
 export function setScene(v) { scene = v; }
 
-export { scene, sceneTouch, sceneAdd, ACT_NAME, actName, recapText, sceneTick, sceneEnd, H, ACH, achCheck, achCount };
+// do not disturb: the phone keeps quiet (no pop-ups, sounds or notes) while a scene is going on, or always, or never (Settings: Do not disturb)
+const dndOn = () => S.phoneDnd === "always" || (S.phoneDnd !== "off" && !!scene);
+export { dndOn, scene, sceneTouch, sceneAdd, ACT_NAME, actName, recapText, sceneTick, sceneEnd, H, ACH, achCheck, achCount };

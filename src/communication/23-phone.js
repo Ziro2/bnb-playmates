@@ -1,11 +1,13 @@
 import { S, save } from "../core/01-settings.js";
 import { desire } from "../advanced/21-desire.js";
+import { dndOn } from "../advanced/18-scene-achievements.js";
 import { esc, openPage } from "../ui/14-page.js";
 import { rcBadge, rcDo, remoteBody, remoteLine } from "./22-remote.js";
 import { petBadge, petBody, petClick, petTick, petTitle } from "../advanced/25-pet.js";
 import { tetrisBody, tetrisClick, tetrisKey, tetrisMount, tetrisStop, tetrisTitle } from "../advanced/26-tetris.js";
 import { keyBadge, keyBody, keyClick, keyLine, keyTick, keyTitle } from "./30-key.js";
 import { klockClick } from "../physical/31-chastity.js";
+import { newsBadge, newsBody, newsClick, newsTitle } from "./32-news.js";
 import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, msgOpened, msgStick, msgTitle } from "./24-messages.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -22,6 +24,7 @@ const ICON = {
   settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
   messages: SVG('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/>'),
   key: SVG('<circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21M17 12v3.5M20 12v2.5"/>'),
+  news: SVG('<path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 12h8M8 15h5"/>'),
   tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
   phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
 };
@@ -30,6 +33,7 @@ const APPS = [
   { id: "remote", name: "Remote", badge: () => rcBadge() },
   { id: "pet", name: "Pet", badge: () => petBadge() },
   { id: "key", name: "Key", badge: () => keyBadge() },
+  { id: "news", name: "What's new", badge: () => newsBadge() },
   { id: "tetris", name: "Tetris", badge: () => 0 },
   { id: "settings", name: "Settings", badge: () => 0 },
 ];
@@ -42,6 +46,17 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-view{flex:1;min-height:0;display:flex;flex-direction:column}
 #pm-phone .ph-home{flex:1;min-height:0;overflow:auto;padding:8px 20px 12px;display:flex;flex-direction:column;gap:16px}
 #pm-phone .ph-clock{padding-top:6px}
+#pm-phone[data-mood=sweet] .ph-home,#pm-phone[data-mood=sweet] .ph-lock{background:radial-gradient(130% 60% at 50% 0%,#f2b5c44d,transparent 72%)}
+#pm-phone[data-mood=dirty] .ph-home,#pm-phone[data-mood=dirty] .ph-lock{background:radial-gradient(130% 60% at 50% 0%,#c8566f55,transparent 72%)}
+#pm-phone[data-mood=rough] .ph-home,#pm-phone[data-mood=rough] .ph-lock{background:radial-gradient(130% 60% at 50% 0%,#a3203f77,transparent 72%)}
+#pm-phone .ph-lock{flex:1;min-height:0;overflow:auto;padding:8px 20px 12px;display:flex;flex-direction:column;gap:14px}
+#pm-phone .ph-dnd{color:#e8c86a;font-size:12px}
+#pm-phone .ph-notes{display:flex;flex-direction:column;gap:8px}
+#pm-phone .ph-note{all:unset;display:block;cursor:pointer;background:#ffffff12;border-radius:14px;padding:9px 12px}
+#pm-phone .ph-note:focus-visible,#pm-phone .ph-unlock:focus-visible{outline:2px solid #f2b5c4;outline-offset:2px}
+#pm-phone .ph-note b{display:block;color:#fff;font-size:12px}
+#pm-phone .ph-note span,#pm-phone .ph-none{color:var(--muted);font-size:13px}
+#pm-phone .ph-unlock{all:unset;cursor:pointer;margin-top:auto;text-align:center;padding:10px;border-radius:14px;border:1.5px solid var(--pink);color:#fff;font-weight:600}
 #pm-phone .ph-clock b{display:block;font:700 46px/1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff;letter-spacing:-.02em}
 #pm-phone .ph-clock span{color:var(--muted);font-size:13px}
 #pm-phone .ph-card{background:#ffffff0d;border:1px solid #ffffff14;border-radius:18px;padding:11px 14px;display:flex;flex-direction:column;gap:4px;font-size:13px}
@@ -57,6 +72,7 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
 #pm-phone .ph-app[data-app=key] .ph-ico{background:linear-gradient(145deg,#e8c86a,#a8782e)}
+#pm-phone .ph-app[data-app=news] .ph-ico{background:linear-gradient(145deg,#8fd3b6,#3f8f74)}
 #pm-phone .ph-app[data-app=tetris] .ph-ico{background:linear-gradient(145deg,#7fa6ea,#3f5fa0)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
@@ -95,10 +111,19 @@ function homeHtml() {
     <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div><div><span>Key</span><b>${esc(keyLine())}</b></div></div>
     <div class="ph-grid">${apps}</div></div>`;
 }
+// the lock screen: the time, and what's waiting (the apps with a red dot), each one tap from its app
+const NOTE_TXT = { messages: (n) => n + " new message" + (n === 1 ? "" : "s"), remote: () => "Someone is asking to use your remote", pet: () => "Your pet needs you", key: () => "Your key timer has run out", news: () => "A new version is listed in What's new" };
+function lockHtml() {
+  const rows = APPS.filter((a) => a.badge() > 0).map((a) => { const n = a.badge(), t = NOTE_TXT[a.id] ? NOTE_TXT[a.id](n) : a.name + ": " + n + " waiting"; return `<button class="ph-note" data-app="${a.id}"><b>${esc(a.name)}</b><span>${esc(t)}</span></button>`; }).join("");
+  return `<div class="ph-lock"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>${dndOn() ? `<div class="ph-dnd">Do not disturb</div>` : ""}
+    <div class="ph-notes">${rows || `<div class="ph-none">Nothing new</div>`}</div><button class="ph-unlock" data-unlock="1">Unlock</button></div>`;
+}
+const wall = () => (S.phoneWall === false ? "" : ["sweet", "dirty", "rough"].includes(S.mood) ? S.mood : "dirty");
 function appBody() {
   if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
   if (app === "pet") return { title: petTitle(), html: petBody() };
   if (app === "key") return { title: keyTitle(), html: keyBody() };
+  if (app === "news") return { title: newsTitle(), html: newsBody() };
   if (app === "tetris") return { title: tetrisTitle(), html: tetrisBody() };
   if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
   return { title: "", html: "" };
@@ -106,16 +131,17 @@ function appBody() {
 function phoneHtml() {
   let view;
   if (app === "home") view = homeHtml();
+  else if (app === "lock") view = lockHtml();
   else { const a = appBody(); view = `<div class="ph-bar"><button class="ph-back" ${a.back ? a.back.attr : 'data-home="1"'}>${esc(a.back ? a.back.label : "‹ Home")}</button><b>${esc(a.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a.html}</div>${a.foot || ""}`; }
   return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><span></span></div>
-    <div class="ph-view">${view}</div><button class="ph-pill" ${app === "home" ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
+    <div class="ph-view">${view}</div><button class="ph-pill" ${app === "home" || app === "lock" ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
 }
 function drawPhone() {
   if (pbox) {
     const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, atBottom = keep ? keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40 : true;
     const inp = pbox.querySelector("#pm-msg-in"), draft = inp ? { v: inp.value, th: inp.dataset.th, focus: document.activeElement === inp, s: inp.selectionStart, e: inp.selectionEnd } : null;   // don't lose a half-typed message
-    const html = phoneHtml();
-    pbox.innerHTML = html; if (app === "tetris") tetrisMount(pbox); else tetrisStop(); lastHome = app === "home" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
+    const html = phoneHtml(); pbox.dataset.mood = wall();
+    pbox.innerHTML = html; if (app === "tetris") tetrisMount(pbox); else tetrisStop(); lastHome = app === "home" || app === "lock" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
     const b = pbox.querySelector(".ph-body"); if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
     const ni = pbox.querySelector("#pm-msg-in");
     if (ni && draft && ni.dataset.th === draft.th) { ni.value = draft.v; if (draft.focus && !ni.disabled) { ni.focus(); try { ni.setSelectionRange(draft.s, draft.e); } catch (x) { /* fine */ } } }
@@ -126,9 +152,10 @@ function onPhoneClick(e) {
   const el = e.target.closest("button"); if (!el) return;
   if (el.dataset.tet) { tetrisClick(e, el.dataset); return; }
   if (el.dataset.close) { closePhone(); return; }
-  if (el.dataset.home) { app = "home"; drawPhone(); return; }
+  if (el.dataset.home || el.dataset.unlock) { app = "home"; drawPhone(); return; }
   if (el.dataset.msg) { msgClick(el.dataset); return; }
   if (el.dataset.kt) { keyClick(el.dataset); return; }
+  if (el.dataset.nw) { newsClick(el.dataset); return; }
   if (el.dataset.kl) { klockClick(el.dataset); return; }
   if (el.dataset.pet) { petClick(el.dataset); drawPhone(); return; }
   if (el.dataset.app === "settings") { closePhone(); openPage(); return; }
@@ -144,7 +171,7 @@ function ensureStyle() {
   }
 }
 function openPhone(which) {
-  app = APPS.some((a) => a.id === which) ? which : "home";
+  app = APPS.some((a) => a.id === which) ? which : !pbox && S.phoneLock !== false ? "lock" : "home";
   if (app === "messages") msgOpened();
   if (pbox) { drawPhone(); return; }
   ensureStyle();
@@ -203,7 +230,8 @@ function phoneSync() {
   if (pbox && app === "key" && keyChanged) drawPhone();
   if (pbox) {
     for (const t of pbox.querySelectorAll(".ph-time")) t.textContent = clock();
-    if (app === "home") { const html = phoneHtml().replace(/<(b|span) class="ph-time">[^<]*</g, "<"); if (html !== lastHome) drawPhone(); }
+    if (pbox.dataset.mood !== wall()) pbox.dataset.mood = wall();
+    if (app === "home" || app === "lock") { const html = phoneHtml().replace(/<(b|span) class="ph-time">[^<]*</g, "<"); if (html !== lastHome) drawPhone(); }
   }
 }
 const phoneState = () => ({ open: !!pbox, app });

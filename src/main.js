@@ -32,4 +32,5 @@ import "./ui/28-milker-art.js";
 import "./game/29-items.js";
 import "./physical/31-chastity.js";
 import "./communication/30-key.js";
+import "./communication/32-news.js";
 import "./core/99-start.js";

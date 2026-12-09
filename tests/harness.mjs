@@ -21,6 +21,8 @@ export async function load(browser, opts, wire) {
   if (wire) await pg.exposeFunction("__wire", wire);
   await pg.addScriptTag({ content: fakeGame(opts) });
   if (wire) await pg.evaluate(() => { const s = window.ServerSend; window.ServerSend = (t, d) => { s(t, d); if (t === "ChatRoomChat") window.__wire(JSON.parse(JSON.stringify(d))); }; });
+  // tests that aren't about the lock screen start with it off, so they land straight on the phone's home screen (opts.settings overrides)
+  await pg.evaluate((o) => { try { localStorage.setItem("BnBPlaymates:" + ((o && o.player && o.player.mn) || 1), JSON.stringify({ s: Object.assign({ phoneLock: false }, (o && o.settings) || {}) })); } catch (e) { /* fine */ } }, opts || {});
   await pg.addScriptTag({ content: SCRIPT });
   await pg.waitForFunction(() => window.CMD, null, { timeout: 20000 });
   await pg.evaluate(() => {

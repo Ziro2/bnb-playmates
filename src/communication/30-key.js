@@ -1,4 +1,5 @@
 import { DAY, HOUR, MIN, clamp, now, pick } from "../core/00-core.js";
+import { dndOn } from "../advanced/18-scene-achievements.js";
 import { S, ST, save } from "../core/01-settings.js";
 import { local } from "../interaction/03-talking.js";
 import { desire } from "../advanced/21-desire.js";
@@ -50,7 +51,7 @@ let sigLast = "", confirmUntil = 0, info = "", styled = false;
 // called every few seconds from the phone's clock: says "time's up" once, and tells the phone whether the screen changed
 function keyTick() {
   const lk = klockTick(), K = ST.key;
-  if (K && !K.open && now() >= K.end && !K.notified) { K.notified = true; save(); try { local("Your key timer is up. Open the Key app on your phone."); } catch (e) { /* fine */ } }
+  if (K && !K.open && now() >= K.end && !K.notified) { K.notified = true; save(); try { if (!dndOn()) local("Your key timer is up. Open the Key app on your phone."); } catch (e) { /* fine */ } }
   const s = K ? Math.floor(keyLeft() / MIN) + "|" + keyDone() : "-";
   const ch = s !== sigLast || lk; sigLast = s; return ch;
 }

@@ -46,6 +46,8 @@ const DEFAULTS = {
   desireLines: true, desireEvery: 6, desireTouch: true,
   // 0.12 phone: the round button on the game screen (position saved as fractions of the window)
   phoneBtn: true, phoneBtnPos: null,
+  newsSeen: "",   // 0.20: the newest version you have looked at in the What's new app
+  phoneLock: true, phoneWall: true, phoneDnd: "scene",   // 0.20 phone: lock screen, mood wallpaper, do not disturb (off | scene | always)
   // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
   itemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true, itemPanel: true,
   tetStake: "off", tetGoal: 1000,    // 0.19 Tetris: play for a stake (off | mood | toy) and the score to beat
@@ -71,6 +73,7 @@ const freshState = () => ({
   log: [],                     // last 25 events: [time, text]
   pet: null,                   // 0.14: the phone pet (see 25-pet.js)
   klock: null, kholds: {}, kreqs: {},   // 0.18: the key lock (see 31-chastity.js)
+  news: [],                    // 0.20: the last few changelog entries the update checker saw [{ v, head, items }] (see 32-news.js)
   key: null,                   // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
   tetris: { best: 0, lines: 0, games: 0 },   // 0.15: Tetris on the phone (see 26-tetris.js)
   remote: freshRemote(),       // 0.11: lock, grants, asks (see 22-remote.js)
@@ -130,7 +133,8 @@ function loadStore() {
     if (!Array.isArray(ST.log)) ST.log = [];
     ST.pet = ST.pet && typeof ST.pet === "object" ? petCleanSaved(ST.pet) : null;
     ST.tetris = tetrisClean(ST.tetris);
-    ST.key = keyClean(ST.key); ST.klock = klockClean(ST.klock); ST.kholds = kholdsClean(ST.kholds); ST.kreqs = kreqsClean(ST.kreqs);
+    ST.key = keyClean(ST.key);
+    ST.news = (Array.isArray(ST.news) ? ST.news : []).filter((n) => n && typeof n.v === "string").slice(0, 5).map((n) => ({ v: n.v.slice(0, 12), head: String(n.head || "").slice(0, 220), items: (Array.isArray(n.items) ? n.items : []).slice(0, 8).map((x) => String(x).slice(0, 180)) })); ST.klock = klockClean(ST.klock); ST.kholds = kholdsClean(ST.kholds); ST.kreqs = kreqsClean(ST.kreqs);
     ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
     for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
     // 0.7 / 0.8

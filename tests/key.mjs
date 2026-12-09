@@ -32,7 +32,7 @@ try {
   await A.pg.click('#pm-phone [data-kt="beg"]');
   const sent = await zoe(() => SENT.filter(([t]) => t === "AccountBeep").map(([, d]) => d));
   const text = sent[0] ? sent[0].Message.replace(/\u2063[\u200B\u200C]{16}\u2063$/, "") : "";
-  check(sent.length === 1 && sent[0].MemberNumber === 2 && text.length > 15 && !/\{/.test(text) && /left/.test(text), "begging sends one message to the keyholder that mentions the time left", { sent, text });
+  check(sent.length === 1 && sent[0].MemberNumber === 2 && text.length > 15 && !/\{/.test(text) && /(to go|left)/.test(text), "begging sends one message to the keyholder that mentions the time left", { sent, text });
   check(/Sent to Bob/.test(await body()) && /begged 1 time/.test(await body()), "the app confirms it and counts the begging");
   await A.pg.waitForTimeout(700);
   await A.pg.click('#pm-phone [data-kt="beg"]');

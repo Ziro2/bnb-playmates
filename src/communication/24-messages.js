@@ -1,4 +1,5 @@
 import { W, warn } from "../core/00-core.js";
+import { dndOn } from "../advanced/18-scene-achievements.js";
 import { S, save } from "../core/01-settings.js";
 import { P, charOf } from "../game/02-game-helpers.js";
 import { send as pmSend } from "../interaction/03-talking.js";
@@ -134,7 +135,7 @@ function toast(mn, name, x) {
   clearTimeout(MS.toastT); MS.toastT = setTimeout(() => { const t = document.getElementById("pm-toast"); if (t) t.remove(); }, 6500);
 }
 function ring(mn, name, x) {
-  if (S.msgDnd) return;
+  if (S.msgDnd || dndOn()) return;
   if (bn("msgSound")) playTune(S.msgTune, S.msgVolume);
   if (bn("msgVibrate")) buzz();
   if (bn("msgToast")) toast(mn, name, x);

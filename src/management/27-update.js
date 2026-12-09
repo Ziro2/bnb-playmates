@@ -1,5 +1,5 @@
 import { VERSION, W, warn } from "../core/00-core.js";
-import { S, save } from "../core/01-settings.js";
+import { S, ST, save } from "../core/01-settings.js";
 import { me } from "../game/02-game-helpers.js";
 import { local } from "../interaction/03-talking.js";
 
@@ -71,6 +71,11 @@ async function get(file) {
   return r.text();
 }
 // asks GitHub what's new. Safe to call any time; it does its own rate limiting and never throws.
+// the What's new app (32-news.js) rereads these: the newest few entries, cleaned, saved with your settings
+function keepNews(secs, remote) {
+  const mine = secs.filter((s) => cmp(s.v, remote) <= 0).slice(0, 5).map((s) => ({ v: clean(s.v, 12), head: clean(s.head, 220), items: (s.items || []).slice(0, 8).map((x) => clean(x, 180)) }));
+  if (mine.length && JSON.stringify(mine) !== JSON.stringify(ST.news)) { ST.news = mine; save(); }
+}
 async function updateCheck(force) {
   if (U.checking || (!force && S.updCheck === false)) return U;
   if (!force && Date.now() - U.at < EVERY - 60000) return U;
@@ -80,6 +85,7 @@ async function updateCheck(force) {
     if (!parse(remote)) throw new Error("no version");
     U.remote = remote;
     const secs = sections(await get("CHANGELOG.md"));
+    keepNews(secs, remote);
     if (cmp(remote, VERSION) > 0) {
       U.news = between(secs, VERSION, remote);
       if (force || S.updTold !== remote) {

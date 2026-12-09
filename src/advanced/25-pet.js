@@ -1,4 +1,5 @@
 import { DAY, HOUR, MIN, clamp, now, warn } from "../core/00-core.js";
+import { dndOn } from "./18-scene-achievements.js";
 import { S, ST, save } from "../core/01-settings.js";
 import { charOf, nameOf } from "../game/02-game-helpers.js";
 import { local, send } from "../interaction/03-talking.js";
@@ -69,7 +70,7 @@ function petSync() {
   if (changed || t - lastSaveAt > 5 * MIN) { lastSaveAt = t; save(); }
 }
 const a = (x) => (x === "adult" ? "an adult" : "a " + x);
-const note = (t, quiet) => { if (!quiet || S.petAlerts !== false) local("🐣 " + t); };
+const note = (t, quiet) => { if (dndOn()) return; if (!quiet || S.petAlerts !== false) local("🐣 " + t); };
 const say = (t) => { ui.say = t; ui.sayAt = now(); };
 const fx = (k, ms) => { ui.fx = k; ui.fxUntil = now() + (ms || 1200); setTimeout(() => { try { if (now() >= ui.fxUntil - 50) { ui.fx = ""; drawPhone(); } } catch (e) { /* closing */ } }, (ms || 1200) + 60); };
 
