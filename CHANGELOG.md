@@ -2,6 +2,18 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.19.0 — 2026-12-09
+
+Tetris: a room leaderboard, and playing for a stake.
+
+- **Room leaderboard.** Your best score now travels in the hidden hello message other Playmates players in your room already get (the same way Pet works). The Tetris start and game-over screens list the best scores in the room, you included. Nothing else about your game is shared.
+- **Play for a stake.** Off until you switch it on. On the Tetris start screen the **Stake** button cycles Off, Mood, Toy; the goal to beat is a setting (default 1000). If a game that started with a stake ends below the goal, the thing you picked happens to *you*: **Mood** changes your mood to a different one, **Toy** buzzes one of your own toys that can buzz (nothing happens, and it says so, if you have none). Beat the goal and nothing happens. A stake can't be changed during a game. Settings (Narration page): Tetris stake, Tetris goal.
+- `tests/tetscore.mjs` covers the leaderboard between two players, the stake buttons, a lost and a won stake, and the no-toy case.
+
+**NOTES 0.19.0**
+
+- `26-tetris.js` stays light (01-settings imports it), so what it needs from the rest of the script is handed over by `tetrisHooks({board, consequence, onBest})` in `core/99-start.js`. `tetSummary()` / `cleanTet()` build and check the `tet: {b}` field of `hello` (09-room.js). The game object gets `g.stake = {kind, goal}` when a game starts and `g.result` when it ends.
+
 ## 0.18.1 — 2026-12-09
 
 The 0.16.2 items update (settings panel on the item screen, picture fixes), merged into 0.18.
