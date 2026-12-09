@@ -2,6 +2,23 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.21.0 — 2026-12-09
+
+The live Remote app and real toys (Lovense, XToys) from the other 0.19.0 build, merged into 0.20.
+
+- **The Remote app updates by itself.** People arriving or leaving, their toys, and what they allow now show up within a second or two, with no need to close and reopen it. Opening the app also asks everyone in the room to say hello again, and leaving the room clears the list straight away (it used to linger for up to 15 minutes).
+- **Lovense app and XToys app** on the phone, linked from a new "Real toys" section in the Remote app. Switch on **Real toys**, switch on the app you use, type your connection (Lovense: nothing on a computer, or the Local IP the phone app shows; XToys: the webhook id) and use **Try it** (10 / 25 / 50 / 100 %) and **Stop**.
+- **In-game toys move your real toy.** When one of your in-game toys buzzes, thrusts, pumps or climaxes on you, your real toy runs for a few seconds. **Other players' remote acts move it too only if you separately switch that on** (off by default). A **strongest level** cap (default 50 %) and a **longest run** cap (default 10 s) always apply. The **safeword** and the Stop button stop it at once, and nothing is sent while remote control is paused.
+- **My buttons here also work my in-game toy** (optional): pressing Try it also buzzes your in-game toy.
+- The lock screen, mood wallpaper, Do not disturb and What's new from that build were already in 0.20, so 0.20's versions are kept.
+- Tests: `tests/irl.mjs`.
+
+**NOTES 0.21.0**
+
+- `communication/33-irl.js`: drivers `lovense()` (POST `https://<ip-dashed>.lovense.club:30010/command`, `Function` with `Vibrate:<0-20>`, `timeSec` at least 2, `apiVer` 1) and `xtoys()` (GET `https://webhook.xtoys.app/<id>?action=bnbplaymates&level=<0-100>&seconds=<n>`). `irlFromToy()` is called at the end of `toyAct()`; `irlStop(true)` runs on the safeword.
+- `22-remote.js` exports `remoteSig()` (a fingerprint of what the app shows) and `rcPaused()`; `23-phone.js` redraws the Remote app from `phoneSync()` when the fingerprint changes and calls `hello(true)` (at most every 20 s) when it opens. `99-start.js` clears `peers` when you leave a room.
+- **Not checked against real hardware.** The userscript runs with `@grant none`, so these are ordinary page requests: the browser may block them (CORS / mixed content). The XToys request shape is a guess. If either fails, `@grant GM_xmlhttpRequest` plus `@connect` lines is the next step.
+
 ## 0.20.0 — 2026-12-09
 
 Phone polish and a What's new app.

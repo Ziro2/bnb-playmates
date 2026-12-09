@@ -83,7 +83,7 @@ function start() {
       itemsSync();
       const rn = inRoom() && W.ChatRoomData ? String(W.ChatRoomData.Name || "") : "";
       if (rn && rn !== lastRoom) { lastRoom = rn; peers.clear(); setTimeout(() => hello(true), 2000); }
-      if (!rn) lastRoom = "";
+      if (!rn) { lastRoom = ""; peers.clear(); }
       if (rn && now() - lastHello > 5 * MIN) hello(false);
       for (const [mn, p] of peers) if (now() - p.at > 15 * MIN || !charOf(mn)) peers.delete(mn);
       if (box && tab !== "consent" && tab !== "giving") refreshPage();

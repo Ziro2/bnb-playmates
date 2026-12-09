@@ -9,6 +9,7 @@ import { ballsLevel, loadFactor } from "../advanced/17-sore-balls-finish.js";
 import { helloSoon } from "./09-room.js";
 import { bridgeNudge } from "../game/11-bridge.js";
 import { MILKER_ASSET } from "../game/29-items.js";
+import { irlFromToy } from "../communication/33-irl.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  CRAFTED TOYS (worn on you). Keywords in the crafted item's name/description give it abilities.
@@ -138,6 +139,7 @@ function toyAct(t, act, by) {
     default: return false;
   }
   save(); bridgeNudge(); helloSoon();
+  try { irlFromToy(act, t, by, me()); } catch (e) { /* real toys never break the game */ }
   return true;
 }
 

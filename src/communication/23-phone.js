@@ -2,12 +2,14 @@ import { S, save } from "../core/01-settings.js";
 import { desire } from "../advanced/21-desire.js";
 import { dndOn } from "../advanced/18-scene-achievements.js";
 import { esc, openPage } from "../ui/14-page.js";
-import { rcBadge, rcDo, remoteBody, remoteLine } from "./22-remote.js";
+import { rcBadge, rcDo, remoteBody, remoteLine, remoteSig } from "./22-remote.js";
 import { petBadge, petBody, petClick, petTick, petTitle } from "../advanced/25-pet.js";
 import { tetrisBody, tetrisClick, tetrisKey, tetrisMount, tetrisStop, tetrisTitle } from "../advanced/26-tetris.js";
 import { keyBadge, keyBody, keyClick, keyLine, keyTick, keyTitle } from "./30-key.js";
 import { klockClick } from "../physical/31-chastity.js";
 import { newsBadge, newsBody, newsClick, newsTitle } from "./32-news.js";
+import { hello } from "../physical/09-room.js";
+import { irlBody, irlClick } from "./33-irl.js";
 import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, msgOpened, msgStick, msgTitle } from "./24-messages.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -24,6 +26,8 @@ const ICON = {
   settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
   messages: SVG('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/>'),
   key: SVG('<circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21M17 12v3.5M20 12v2.5"/>'),
+  lovense: SVG('<path d="M12 20.5s-7-4.4-7-10a4 4 0 0 1 7-2.6 4 4 0 0 1 7 2.6c0 5.6-7 10-7 10z"/>'),
+  xtoys: SVG('<path d="M7 17a5 5 0 0 1 10 0M12 12V4M9 7l3-3 3 3"/>'),
   news: SVG('<path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 12h8M8 15h5"/>'),
   tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
   phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
@@ -34,6 +38,8 @@ const APPS = [
   { id: "pet", name: "Pet", badge: () => petBadge() },
   { id: "key", name: "Key", badge: () => keyBadge() },
   { id: "news", name: "What's new", badge: () => newsBadge() },
+  { id: "lovense", name: "Lovense", badge: () => 0 },
+  { id: "xtoys", name: "XToys", badge: () => 0 },
   { id: "tetris", name: "Tetris", badge: () => 0 },
   { id: "settings", name: "Settings", badge: () => 0 },
 ];
@@ -73,6 +79,9 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
 #pm-phone .ph-app[data-app=key] .ph-ico{background:linear-gradient(145deg,#e8c86a,#a8782e)}
 #pm-phone .ph-app[data-app=news] .ph-ico{background:linear-gradient(145deg,#8fd3b6,#3f8f74)}
+#pm-phone .ph-app[data-app=lovense] .ph-ico{background:linear-gradient(145deg,#f08aa8,#b02a5a)}
+#pm-phone .ph-app[data-app=xtoys] .ph-ico{background:linear-gradient(145deg,#8fd0e0,#2f7f9a)}
+#pm-phone .ph-body input{font:13px 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);background:#150910;border:1px solid var(--line);border-radius:999px;padding:5px 11px;width:58%;margin:3px 4px 0 0}
 #pm-phone .ph-app[data-app=tetris] .ph-ico{background:linear-gradient(145deg,#7fa6ea,#3f5fa0)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
@@ -99,7 +108,9 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone-btn svg{width:24px;height:24px}
 @media (prefers-reduced-motion:reduce){#pm-phone *,#pm-phone-btn{transition:none!important}}`;
 
-let pbox = null, btn = null, app = "home", lastHome = "", drag = null;
+let pbox = null, btn = null, app = "home", lastHome = "", drag = null, lastRemote = "", lastAsk = 0;
+// opening the Remote app asks everyone here to say hello again (at most every 20 s), so the list is fresh
+function askAround() { if (Date.now() - lastAsk > 20000) { lastAsk = Date.now(); try { hello(true); } catch (e) { /* not in a room */ } } }
 const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const dateLine = () => new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
 const badgeHtml = (n) => (n > 0 ? `<i class="ph-bd">${n > 9 ? "9+" : n}</i>` : "");
@@ -124,6 +135,8 @@ function appBody() {
   if (app === "pet") return { title: petTitle(), html: petBody() };
   if (app === "key") return { title: keyTitle(), html: keyBody() };
   if (app === "news") return { title: newsTitle(), html: newsBody() };
+  if (app === "lovense") return { title: "Lovense", html: irlBody("lov") };
+  if (app === "xtoys") return { title: "XToys", html: irlBody("xt") };
   if (app === "tetris") return { title: tetrisTitle(), html: tetrisBody() };
   if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
   return { title: "", html: "" };
@@ -156,10 +169,11 @@ function onPhoneClick(e) {
   if (el.dataset.msg) { msgClick(el.dataset); return; }
   if (el.dataset.kt) { keyClick(el.dataset); return; }
   if (el.dataset.nw) { newsClick(el.dataset); return; }
+  if (el.dataset.irl) { irlClick(el.dataset, app); return; }
   if (el.dataset.kl) { klockClick(el.dataset); return; }
   if (el.dataset.pet) { petClick(el.dataset); drawPhone(); return; }
   if (el.dataset.app === "settings") { closePhone(); openPage(); return; }
-  if (el.dataset.app) { app = el.dataset.app; if (app === "messages") msgOpened(); drawPhone(); return; }
+  if (el.dataset.app) { app = el.dataset.app; if (app === "messages") msgOpened(); if (app === "remote") askAround(); drawPhone(); return; }
   if (el.dataset.do) rcDo(el.dataset);
 }
 function ensureStyle() {
@@ -173,11 +187,12 @@ function ensureStyle() {
 function openPhone(which) {
   app = APPS.some((a) => a.id === which) ? which : !pbox && S.phoneLock !== false ? "lock" : "home";
   if (app === "messages") msgOpened();
+  if (app === "remote") askAround();
   if (pbox) { drawPhone(); return; }
   ensureStyle();
   pbox = document.createElement("div"); pbox.id = "pm-phone"; pbox.setAttribute("role", "dialog"); pbox.setAttribute("aria-label", "Playmates phone");
   pbox.addEventListener("click", onPhoneClick);
-  pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) { e.preventDefault(); msgEnter(); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
+  pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) { e.preventDefault(); msgEnter(); } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) { e.preventDefault(); irlClick({ irl: "save", k: e.target.dataset.irlIn }, app); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
   for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());   // typing and scrolling here mustn't reach the game
   document.body.appendChild(pbox); drawPhone(); placeButton();
 }
@@ -228,6 +243,7 @@ function phoneSync() {
   if (btn) { placeButton(); syncBadge(); }
   if (pbox && app === "pet" && petChanged) drawPhone();
   if (pbox && app === "key" && keyChanged) drawPhone();
+  if (pbox && app === "remote") { const sg = remoteSig(); if (sg !== lastRemote) { lastRemote = sg; drawPhone(); } }
   if (pbox) {
     for (const t of pbox.querySelectorAll(".ph-time")) t.textContent = clock();
     if (pbox.dataset.mood !== wall()) pbox.dataset.mood = wall();

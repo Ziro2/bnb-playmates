@@ -19,6 +19,7 @@ import { MOOD_NAME, moodWith, setMood } from "../advanced/16-moods-actions.js";
 import { SORE_NAME, SORE_SPOTS, finishPick, sealed, soreOf, soreWord, unseal } from "../advanced/17-sore-balls-finish.js";
 import { ACH, achCount, recapText, scene, setScene } from "../advanced/18-scene-achievements.js";
 import { klockSafeword } from "../physical/31-chastity.js";
+import { irlStop } from "../communication/33-irl.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  COMMANDS: /pm
@@ -125,7 +126,7 @@ function commands() {
 function safeword() {
   for (const h of HOLES) scaleHole(h, 0);
   ST.belly.air = {}; ST.breast.milk = 0; ST.preg = null; ST.breast.lactUntil = 0; gapeClose(false);
-  setNextFinish(null); setLastOut(null); lastIn.clear(); unseal(); setScene(null); remotePause(); klockSafeword();
+  setNextFinish(null); setLastOut(null); lastIn.clear(); unseal(); setScene(null); remotePause(); klockSafeword(); irlStop(true);
   save(); bridgeNudge(); helloSoon();
   local("Safeword: belly emptied, toys deflated, milk and pregnancy cleared. (Stretch and stats are kept; reset them on the page.)");
   refreshPage();
