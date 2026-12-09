@@ -5,6 +5,7 @@ import { rcBadge, rcDo, remoteBody, remoteLine } from "./22-remote.js";
 import { petBadge, petBody, petClick, petTick, petTitle } from "../advanced/25-pet.js";
 import { tetrisBody, tetrisClick, tetrisKey, tetrisMount, tetrisStop, tetrisTitle } from "../advanced/26-tetris.js";
 import { keyBadge, keyBody, keyClick, keyLine, keyTick, keyTitle } from "./30-key.js";
+import { klockClick } from "../physical/31-chastity.js";
 import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, msgOpened, msgStick, msgTitle } from "./24-messages.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -128,6 +129,7 @@ function onPhoneClick(e) {
   if (el.dataset.home) { app = "home"; drawPhone(); return; }
   if (el.dataset.msg) { msgClick(el.dataset); return; }
   if (el.dataset.kt) { keyClick(el.dataset); return; }
+  if (el.dataset.kl) { klockClick(el.dataset); return; }
   if (el.dataset.pet) { petClick(el.dataset); drawPhone(); return; }
   if (el.dataset.app === "settings") { closePhone(); openPage(); return; }
   if (el.dataset.app) { app = el.dataset.app; if (app === "messages") msgOpened(); drawPhone(); return; }

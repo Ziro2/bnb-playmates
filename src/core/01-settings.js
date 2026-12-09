@@ -48,7 +48,7 @@ const DEFAULTS = {
   phoneBtn: true, phoneBtnPos: null,
   // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
   itemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true,
-  keyDesire: true, keyBegEvery: 15, keyBadge: true, keyHolder: 0, keyHolderName: "", keyLastBeg: 0,   // 0.17 Key app
+  keyDesire: true, keyBegEvery: 15, keyBadge: true, keyHolder: 0, keyHolderName: "", keyLastBeg: 0, keyHold: true,   // 0.17 Key app
   petAlerts: true, petBadge: true, petSocial: true,    // 0.14 pet: chat reminders, red dot, saying hi to other pets
   // 0.13 messages: the friends messenger on the phone
   msgOn: true, msgDnd: false, msgSound: true, msgTune: "chime", msgVolume: 40, msgVibrate: true, msgToast: true, msgReceipts: true,
@@ -69,6 +69,7 @@ const freshState = () => ({
   partners: {},                // mn → { name, n, last, what }
   log: [],                     // last 25 events: [time, text]
   pet: null,                   // 0.14: the phone pet (see 25-pet.js)
+  klock: null, kholds: {}, kreqs: {},   // 0.18: the key lock (see 31-chastity.js)
   key: null,                   // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
   tetris: { best: 0, lines: 0, games: 0 },   // 0.15: Tetris on the phone (see 26-tetris.js)
   remote: freshRemote(),       // 0.11: lock, grants, asks (see 22-remote.js)
@@ -82,7 +83,24 @@ function keyClean(k) {
   if (!k || typeof k !== "object") return null;
   const start = Number(k.start), end = Number(k.end);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
-  return { start, end: Math.min(end, start + 30 * 86400000), begs: clamp(Math.round(Number(k.begs) || 0), 0, 9999), lastBeg: Number(k.lastBeg) || 0, notified: !!k.notified };
+  return { start, end: Math.min(end, start + 30 * 86400000), begs: clamp(Math.round(Number(k.begs) || 0), 0, 9999), lastBeg: Number(k.lastBeg) || 0, notified: !!k.notified, lock: !!k.lock, open: !!k.open };
+}
+// 0.18 key lock: mine (klock), the people whose key I hold (kholds) and requests waiting for me (kreqs)
+function klockClean(k) {
+  if (!k || typeof k !== "object") return null;
+  const holder = Number(k.holder), start = Number(k.start), end = Number(k.end) || 0;
+  if (!Number.isInteger(holder) || holder <= 0 || !Number.isFinite(start) || !["belt", "cage"].includes(k.gear)) return null;
+  return { id: Number(k.id) || 0, gear: k.gear, group: String(k.group || "").slice(0, 40), asset: String(k.asset || "").slice(0, 60), holder, holderName: String(k.holderName || "").slice(0, 40), start, end: end > 0 ? Math.min(end, Date.now() + 40 * 86400000) : 0 };
+}
+function kholdsClean(h) {
+  const out = {}; if (!h || typeof h !== "object" || Array.isArray(h)) return out;
+  for (const [mn, v] of Object.entries(h).slice(0, 30)) { if (!v || typeof v !== "object" || !Number(mn)) continue; out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", start: Number(v.start) || Date.now(), end: Number(v.end) || 0, seen: Number(v.seen) || 0, pend: v.pend && ["kOpen", "kAdd"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0 } : null, pendAt: Number(v.pendAt) || 0, ok: v.ok !== false }; }
+  return out;
+}
+function kreqsClean(r) {
+  const out = {}; if (!r || typeof r !== "object" || Array.isArray(r)) return out;
+  for (const [mn, v] of Object.entries(r).slice(0, 5)) { if (v && typeof v === "object" && Number(mn) && Date.now() - Number(v.at) < 15 * 60000) out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", ms: Number(v.ms) || 0, at: Number(v.at) }; }
+  return out;
 }
 let S = Object.assign({}, DEFAULTS), ST = freshState();
 
@@ -111,7 +129,7 @@ function loadStore() {
     if (!Array.isArray(ST.log)) ST.log = [];
     ST.pet = ST.pet && typeof ST.pet === "object" ? petCleanSaved(ST.pet) : null;
     ST.tetris = tetrisClean(ST.tetris);
-    ST.key = keyClean(ST.key);
+    ST.key = keyClean(ST.key); ST.klock = klockClean(ST.klock); ST.kholds = kholdsClean(ST.kholds); ST.kreqs = kreqsClean(ST.kreqs);
     ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
     for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
     // 0.7 / 0.8

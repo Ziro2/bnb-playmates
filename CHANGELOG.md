@@ -2,6 +2,25 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.18.0 — 2026-12-09
+
+The Key app now locks you in for real: a chastity item that goes on, and only comes off when the time is up or your keyholder gives you the key.
+
+- **Lock yourself in.** In the Key app pick what to wear (a **chastity belt** if you have a pussy, a **chastity cage** if you have a cock; both if you have both), how long (1 h to 7 days) or **No time** (only your keyholder can open it), and your keyholder. **Lock me in…** asks you to confirm first, and says exactly what it means.
+- **The keyholder has to run Playmates.** They have to be in the room with you when you ask, and they have to **accept** in their own Key app before anything is locked. Nobody can be made a keyholder without agreeing.
+- **A real item.** The game's own chastity belt or cage goes on, marked as a crafted item ("Chastity belt (Playmates lock)") and padlocked so only the keyholder's key opens it, if this game version lets the script do that. The rest of Playmates already treats chastity items as chastity (leaks, cum and so on).
+- **It stays on.** If it comes off any other way, it goes back on within seconds. It comes off when the **time is up**, when the **keyholder gives you the key**, or with the **safeword** (a button in the Key app, `/pm safeword`, and the Safeword button in the main window). Nothing can stop the safeword.
+- **The keyholder's side.** "Keys you hold" in the Key app lists the people whose key you have, with the time left: **Give the key** (tap twice), **+1 h / +6 h / +1 day** (on a no-time lock, +1 h sets a 1 hour timer). A red dot shows when someone asks you to hold their key. Commands work in the room or from another room (as a hidden message or a friend beep the game is asked to hide), and are retried until they arrive. Only the person who accepted can send them.
+- The Key timer follows the lock, so the desire score keeps climbing while you're locked (for a no-time lock it builds over 7 days). Begging for the key still works and goes to your keyholder. A new setting **Hold other people's keys** (Narration page) lets you refuse all requests.
+- `/pm key` opens the Key app. `tests/klock.mjs` covers the confirm, cancel, the accept, the item and its marking, putting it back, wrong commands, adding time, the time running out, giving the key, a no, the safeword in all its forms, and the beep route.
+- **Not checked in the real game.** The test uses a fake game. The script finds the belt and cage by searching the game's item list (it looks for a belt in the pelvis slot and a cage in the penis slot), so if your game version names them differently the lock says "I can't find a chastity belt" and nothing is worn. Send me what it says.
+
+**NOTES 0.18.0**
+
+- `src/physical/31-chastity.js`. State: `ST.klock = {id, gear, group, asset, holder, holderName, start, end (0 = no time)}`; `ST.kholds[mn] = {id, name, gear, start, end, seen, pend, pendAt, ok}`; `ST.kreqs[mn] = {id, name, gear, ms, at}` (all cleaned on load: `klockClean`, `kholdsClean`, `kreqsClean` in 01-settings.js). `ST.key` gets `lock` and `open` flags.
+- Messages (room: `kReq kAck kOpen kAdd kState`; beep: `BeepType "BnBPMKey"`, `Message "BnBPMKey:{json}"`). A request carries a random id; every later command must carry it and come from the keyholder who accepted. The wearer sends `kState` after every change; the keyholder retries `kOpen`/`kAdd` every 30 s until a `kState` comes back, and drops a hold that never confirmed after 5 minutes.
+- Gear lookup (`findGear`) searches `Asset` for preferred names, then by effect `Chaste` and name. Wearing: `InventoryWear(..., craft)`, then `Craft` is set again and `InventoryLock(C, item, "MetalPadlock", holderMemberNumber)` is tried (guarded). `klockTick()` runs from the Key app's clock (`keyTick`).
+
 ## 0.17.0 — 2026-12-09
 
 The Key app on the phone: a timer for chastity sessions, and a way to beg for the key.

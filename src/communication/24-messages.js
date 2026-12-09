@@ -6,6 +6,7 @@ import { esc } from "../ui/14-page.js";
 import { peers } from "../physical/09-room.js";
 import { hook } from "../game/12-hooks.js";
 import { drawPhone, openPhone, phoneState } from "./23-phone.js";
+import { KEY_BEEP, klockBeep } from "../physical/31-chastity.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  MESSAGES (0.13): an instant messenger on the phone. It talks through the game's own friend beeps, so it follows the
@@ -142,6 +143,7 @@ function ring(mn, name, x) {
 // ── talking to the game ──
 function onBeep(d) {
   try {
+    if (d && d.BeepType === KEY_BEEP) { klockBeep(Number(d.MemberNumber), String(d.Message || "")); return; }
     if (!bn("msgOn") || !d) return;
     const mn = Number(d.MemberNumber);
     if (d.BeepType === RC) { const r = /^BnBPMRead:(\d{1,5})$/.exec(String(d.Message || "")); if (r && mn && mn !== myMn() && !blocked(mn)) gotRead(mn, Number(r[1])); return; }
@@ -199,7 +201,7 @@ function msgSync() {
   ensureStyle();
   const s = W.ServerSocket;
   if (!MS.sock && s && typeof s.on === "function") { s.on("AccountBeep", onBeep); s.on("AccountQueryResult", onQueryResult); MS.sock = true; }
-  if (!MS.hooked) { MS.hooked = true; try { hook("ServerAccountBeep", 0, (args, next) => { const d = args && args[0]; if (d && d.BeepType === RC) return undefined; return next(args); }); } catch (e) { warn("receipt hook:", e); } }
+  if (!MS.hooked) { MS.hooked = true; try { hook("ServerAccountBeep", 0, (args, next) => { const d = args && args[0]; if (d && (d.BeepType === RC || d.BeepType === KEY_BEEP)) return undefined; return next(args); }); } catch (e) { warn("receipt hook:", e); } }
   const ph = phoneState(); if (ph.open && ph.app === "messages") { queryOnline(false); seeThread(); }
   if (MS.wipe && Date.now() > MS.wipe) { MS.wipe = 0; if (ph.open && ph.app === "messages") drawPhone(); }
 }

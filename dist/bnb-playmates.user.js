@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.17.0
+// @version      0.18.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.17.0";
+  var VERSION = "0.18.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1121,8 +1121,8 @@
       }
     }
     if (ST.belly.stomach.ml > 0) scaleHole("stomach", ST.belly.stomach.ml * Math.pow(0.5, dtMs / (Math.max(1, Number(S.digestHalfLife) || 180) * MIN)));
-    const worn2 = new Set(myToys().map((x) => x.key));
-    for (const k of Object.keys(ST.belly.air)) if (!worn2.has(k)) delete ST.belly.air[k];
+    const worn3 = new Set(myToys().map((x) => x.key));
+    for (const k of Object.keys(ST.belly.air)) if (!worn3.has(k)) delete ST.belly.air[k];
     const base = Math.max(100, Number(S.bellyCap) || 2e3), frac = bellyFrac();
     if (S.stretchOn && frac > 1) {
       const was = ST.stretch;
@@ -1176,7 +1176,7 @@
       const acts = toyActs(ty).filter((a2) => (a2 !== "deflate" || Math.random() < 0.3) && a2 !== "climax" && a2 !== "leak" && a2 !== "empty");
       if (acts.length) toyAct(ty, pick(acts), 0);
     }
-    for (const k of Object.keys(toyNext)) if (!worn2.has(k)) delete toyNext[k];
+    for (const k of Object.keys(toyNext)) if (!worn3.has(k)) delete toyNext[k];
     if (!greeted && local("BnB Playmates v" + VERSION + " is running. /pm for commands, /pm toys for your crafted toys, /pm debug if something doesn't work.")) greeted = true;
     const sigs = new Set(myToys().map((x) => x.key + ":" + x.label));
     for (const x of myToys()) {
@@ -1865,8 +1865,8 @@
     const ox = (52 - w) / 2 - Math.min(...xs) * s, oy = (40 - h) / 2 - Math.min(...ys) * s;
     for (const [cx, cy] of P3.c) cell(ctx, ox + cx * s, oy + cy * s, s, P3.col);
   }
-  var set = (sel, text) => {
-    const el = root && root.querySelector(sel);
+  var set = (sel2, text) => {
+    const el = root && root.querySelector(sel2);
     if (el && el.textContent !== text) el.textContent = text;
   };
   function fit() {
@@ -1997,6 +1997,346 @@
   function tetrisClean(o) {
     const n = (v) => Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(1e9, Math.floor(Number(v))) : 0;
     return o && typeof o === "object" ? { best: n(o.best), lines: n(o.lines), games: n(o.games) } : { best: 0, lines: 0, games: 0 };
+  }
+
+  // src/physical/31-chastity.js
+  var KB = "BnBPMKey";
+  var MARK = "Playmates lock";
+  var GEAR = {
+    belt: { label: "chastity belt", groups: ["ItemPelvis"], prefer: ["MetalChastityBelt", "LeatherChastityBelt", "PolishedChastityBelt", "SleekLeatherChastityBelt"], re: /belt/i },
+    cage: { label: "chastity cage", groups: ["ItemPenis", "ItemVulva"], prefer: ["ChastityCage", "CockCage", "PenisCage", "MetalChastityCage"], re: /cage/i }
+  };
+  var PRESETS = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY], ["No time", 0]];
+  var KL = { sel: null, confirm: false, asking: null, sw: 0, hconf: {}, info: "", sig: "" };
+  var dur = (ms) => {
+    const m = Math.max(1, Math.ceil(ms / MIN));
+    return m >= 2880 ? Math.floor(m / 1440) + " days " + Math.round(m % 1440 / 60) + " h" : m >= 60 ? Math.floor(m / 60) + " h " + m % 60 + " min" : m + " min";
+  };
+  var gname = (g2) => (GEAR[g2] || GEAR.belt).label;
+  function findGear(kind) {
+    const g2 = GEAR[kind];
+    if (!g2) return null;
+    const all = Array.isArray(W.Asset) ? W.Asset : [], inG = all.filter((a3) => a3 && a3.Group && g2.groups.includes(a3.Group.Name));
+    const chaste = (a3) => [].concat(a3.Effect || []).includes("Chaste");
+    const a2 = g2.prefer.map((n) => inG.find((x) => x.Name === n)).find(Boolean) || inG.find((x) => chaste(x) && g2.re.test(x.Name)) || inG.find((x) => g2.re.test(x.Name) && /chastity|cage/i.test(x.Name)) || (kind === "belt" ? inG.find(chaste) : null);
+    return a2 ? { group: a2.Group.Name, asset: a2.Name } : null;
+  }
+  var craftFor = (L, asset) => ({ Name: gname(L.gear)[0].toUpperCase() + gname(L.gear).slice(1) + " (" + MARK + ")", Description: "Locked with the Playmates Key app. Only " + (L.holderName || "the keyholder") + " (or the timer, or the safeword) opens it.", MemberNumber: me(), Property: "Normal", Item: asset, Lock: "", Private: false });
+  function equip(L) {
+    const C2 = P();
+    if (!C2 || typeof W.InventoryWear !== "function") return "The game can't put it on right now.";
+    const g2 = findGear(L.gear);
+    if (!g2) return "I can't find a " + gname(L.gear) + " in this game's item list.";
+    L.group = g2.group;
+    L.asset = g2.asset;
+    try {
+      if (typeof W.InventoryGroupIsBlocked === "function" && W.InventoryGroupIsBlocked(C2, g2.group)) return "Something is blocking that spot.";
+      const old = typeof W.InventoryGet === "function" ? W.InventoryGet(C2, g2.group) : null;
+      if (old && !(old.Craft && String(old.Craft.Name || "").indexOf(MARK) >= 0) && typeof W.InventoryItemHasEffect === "function" && W.InventoryItemHasEffect(old, "Lock", true)) return "What you're wearing there is locked by someone else.";
+      const craft = craftFor(L, g2.asset);
+      W.InventoryWear(C2, g2.asset, g2.group, void 0, void 0, me(), craft);
+      const it = W.InventoryGet(C2, g2.group);
+      if (it) {
+        it.Craft = craft;
+        try {
+          if (typeof W.InventoryLock === "function") W.InventoryLock(C2, it, "MetalPadlock", L.holder, false);
+        } catch (e) {
+          warn("lock:", e);
+        }
+      }
+      try {
+        if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C2, true, false);
+      } catch (e) {
+      }
+      if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
+    } catch (e) {
+      warn("equip:", e);
+      return "Couldn't put it on: " + String(e && e.message || e).slice(0, 80);
+    }
+    return "";
+  }
+  function unequip(L) {
+    const C2 = P();
+    if (!C2 || !L || !L.group) return;
+    try {
+      const it = typeof W.InventoryGet === "function" ? W.InventoryGet(C2, L.group) : null;
+      if (it && typeof W.InventoryUnlock === "function") {
+        try {
+          W.InventoryUnlock(C2, it);
+        } catch (e) {
+        }
+      }
+      if (it && it.Asset && it.Asset.Name === L.asset) W.InventoryRemove(C2, L.group);
+      try {
+        if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C2, true, false);
+      } catch (e) {
+      }
+      if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
+    } catch (e) {
+      warn("unequip:", e);
+    }
+  }
+  var worn = (L) => {
+    const C2 = P(), it = C2 && L && L.group && typeof W.InventoryGet === "function" ? W.InventoryGet(C2, L.group) : null;
+    return !!(it && it.Asset && it.Asset.Name === L.asset);
+  };
+  function kSend(mn, t, data2) {
+    mn = Number(mn);
+    if (!mn) return false;
+    try {
+      if (peers.has(mn) && charOf(mn)) {
+        send(t, data2 || {}, mn);
+        return true;
+      }
+      if (typeof W.ServerSend === "function") {
+        W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: KB, Message: KB + ":" + JSON.stringify(Object.assign({ t }, data2 || {})) });
+        return true;
+      }
+    } catch (e) {
+      warn("key send:", e);
+    }
+    return false;
+  }
+  function klockBeep(from, text) {
+    try {
+      const m = /^BnBPMKey:(\{.*\})$/.exec(String(text || ""));
+      if (m) {
+        const o = JSON.parse(m[1]);
+        if (o && typeof o.t === "string" && /^k[A-Z][a-z]+$/.test(o.t)) klockMsg(o, from);
+      }
+    } catch (e) {
+      warn("key beep:", e);
+    }
+  }
+  var gearFor = () => {
+    const a2 = anatomy(P());
+    return a2.cock && !a2.pussy ? "cage" : "belt";
+  };
+  var sel = () => KL.sel || (KL.sel = { gear: gearFor(), ms: 4 * HOUR, holder: 0 });
+  function askLock() {
+    const s = sel(), mn = Number(s.holder) || 0;
+    if (ST.klock) return "You're already locked in.";
+    if (!mn) return "Pick a keyholder first.";
+    if (!(peers.has(mn) && charOf(mn))) return nameOf(mn) + " has to be here in the room and running Playmates.";
+    const id = 1e5 + Math.floor(Math.random() * 899999);
+    KL.asking = { mn, id, gear: s.gear, ms: s.ms, at: now() };
+    if (!kSend(mn, "kReq", { id, gear: s.gear, ms: s.ms })) {
+      KL.asking = null;
+      return "That didn't send.";
+    }
+    return "";
+  }
+  function startLock(A) {
+    const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0 };
+    const why = equip(L);
+    if (why) {
+      local("Couldn't lock you in: " + why);
+      kSend(A.mn, "kState", { id: A.id, state: "off", why: "it couldn't be put on" });
+      return false;
+    }
+    ST.klock = L;
+    ST.key = { start: L.start, end: L.end || L.start + 7 * DAY, begs: 0, lastBeg: 0, notified: false, lock: true, open: !L.end };
+    S.keyHolder = A.mn;
+    S.keyHolderName = L.holderName;
+    save();
+    kSend(A.mn, "kState", { id: L.id, state: "on", end: L.end, gear: L.gear });
+    local("🔒 You're locked in a " + gname(L.gear) + ". " + (L.end ? "It opens in " + dur(L.end - now()) + " or when " + L.holderName + " gives you the key." : "Only " + L.holderName + " can open it.") + " The safeword always opens it.");
+    return true;
+  }
+  function release(why, who) {
+    const L = ST.klock;
+    if (!L) return;
+    unequip(L);
+    ST.klock = null;
+    if (ST.key && ST.key.lock) ST.key = null;
+    save();
+    kSend(L.holder, "kState", { id: L.id, state: "off", why });
+    local(why === "timer" ? "🔓 Your time is up. The lock opens." : why === "key" ? "🔓 " + (who || "Your keyholder") + " gave you the key. You're free." : why === "safeword" ? "🔓 Safeword: the lock is open." : "🔓 The lock is open.");
+    try {
+      drawPhone();
+    } catch (e) {
+    }
+  }
+  var klockSafeword = () => {
+    KL.asking = null;
+    KL.confirm = false;
+    release("safeword");
+  };
+  function klockMsg(m, from) {
+    from = Number(from);
+    if (!from || from === me() || (S.blacklist || []).includes(from)) return;
+    const id = Number(m.id) || 0, L = ST.klock;
+    switch (m.t) {
+      case "kReq": {
+        if (S.keyHold === false) {
+          kSend(from, "kAck", { id, ok: false });
+          return;
+        }
+        if (!rateOk(from, "kReq", 2e4) || Object.keys(ST.kreqs).length >= 5 && !ST.kreqs[from]) return;
+        ST.kreqs[from] = { id, name: nameOf(from), gear: m.gear === "cage" ? "cage" : "belt", ms: clamp(Number(m.ms) || 0, 0, 30 * DAY), at: now() };
+        save();
+        local("🔑 " + nameOf(from) + " asks you to hold their key. Answer in the Key app on your phone.");
+        break;
+      }
+      case "kAck": {
+        const A = KL.asking;
+        if (!A || A.mn !== from || A.id !== id) return;
+        KL.asking = null;
+        if (m.ok) startLock(A);
+        else local(nameOf(from) + " said no, so nothing was locked.");
+        break;
+      }
+      case "kOpen":
+        if (L && L.holder === from && L.id === id) release("key", nameOf(from));
+        break;
+      case "kAdd": {
+        if (!L || L.holder !== from || L.id !== id) return;
+        const ms = clamp(Number(m.ms) || 0, 0, 7 * DAY);
+        if (!ms) return;
+        L.end = L.end ? Math.min(L.end + ms, now() + 30 * DAY) : now() + ms;
+        if (ST.key && ST.key.lock) {
+          ST.key.end = L.end;
+          ST.key.open = false;
+          ST.key.notified = false;
+        }
+        save();
+        kSend(from, "kState", { id, state: "on", end: L.end, gear: L.gear });
+        local("🔒 " + nameOf(from) + " set your time: " + dur(L.end - now()) + " left.");
+        break;
+      }
+      case "kState": {
+        const h = ST.kholds[from];
+        if (!h || h.id !== id) return;
+        if (m.state === "on") {
+          const first = !h.ok;
+          h.ok = true;
+          h.end = Number(m.end) || 0;
+          h.seen = now();
+          h.pend = null;
+          save();
+          if (first) local("🔑 " + nameOf(from) + " is locked in. You hold the key.");
+        } else {
+          delete ST.kholds[from];
+          save();
+          local("🔓 " + nameOf(from) + "'s lock ended (" + String(m.why || "opened").slice(0, 40) + ").");
+        }
+        break;
+      }
+    }
+    try {
+      drawPhone();
+    } catch (e) {
+    }
+  }
+  function holdAnswer(mn, ok) {
+    const r = ST.kreqs[mn];
+    if (!r) return;
+    delete ST.kreqs[mn];
+    if (ok) ST.kholds[mn] = { id: r.id, name: r.name, gear: r.gear, start: now(), end: r.ms ? now() + r.ms : 0, seen: now(), pend: null, ok: false };
+    kSend(mn, "kAck", { id: r.id, ok: !!ok });
+    save();
+  }
+  function holdCmd(mn, t, ms) {
+    const h = ST.kholds[mn];
+    if (!h) return;
+    h.pend = { t, ms: ms || 0 };
+    h.pendAt = now();
+    save();
+    kSend(mn, t, { id: h.id, ms: ms || 0 });
+    KL.info = t === "kOpen" ? "Sent the key to " + h.name + "." : "Sent +" + dur(ms) + " to " + h.name + ".";
+  }
+  function klockTick() {
+    const t = now(), L = ST.klock;
+    for (const [mn, r] of Object.entries(ST.kreqs)) if (t - r.at > 15 * MIN) delete ST.kreqs[mn];
+    if (KL.asking && t - KL.asking.at > 3 * MIN) {
+      KL.asking = null;
+      local("No answer from your keyholder, so nothing was locked.");
+    }
+    if (L) {
+      if (L.end && t >= L.end) release("timer");
+      else if (!worn(L) && t - (L.fix || 0) > 8e3) {
+        L.fix = t;
+        const why = equip(L);
+        if (t - (L.noteAt || 0) > MIN) {
+          L.noteAt = t;
+          local(why ? "🔒 Couldn't put the " + gname(L.gear) + " back on: " + why : "🔒 The lock held: your " + gname(L.gear) + " is back on.");
+        }
+      }
+    }
+    for (const [mn, h] of Object.entries(ST.kholds)) if (!h.ok && t - h.start > 5 * MIN) delete ST.kholds[mn];
+    for (const [mn, h] of Object.entries(ST.kholds)) if (h.pend && t - (h.pendAt || 0) > 3e4) {
+      h.pendAt = t;
+      kSend(Number(mn), h.pend.t, { id: h.id, ms: h.pend.ms || 0 });
+    }
+    const sig = (L ? Math.floor(((L.end || 0) - t) / MIN) + "|" + worn(L) : "-") + "|" + Object.keys(ST.kreqs).length + "|" + Object.values(ST.kholds).map((h) => Math.floor(((h.end || 0) - t) / MIN) + String(!!h.pend)).join(",") + "|" + !!KL.asking;
+    const ch = sig !== KL.sig;
+    KL.sig = sig;
+    return ch;
+  }
+  var klockBadge = () => Object.keys(ST.kreqs).length;
+  var klockLine = () => {
+    const L = ST.klock;
+    return !L ? "" : L.end ? "Locked, " + dur(Math.max(0, L.end - now())) + " left" : "Locked, no time";
+  };
+  function klockClick(d) {
+    const a2 = d.kl, s = sel();
+    if (a2 === "gear") s.gear = d.g === "cage" ? "cage" : "belt";
+    else if (a2 === "time") s.ms = Number(d.ms) || 0;
+    else if (a2 === "holder") s.holder = Number(d.mn) || 0;
+    else if (a2 === "ask") {
+      KL.info = "";
+      if (!s.holder) KL.info = "Pick a keyholder first.";
+      else KL.confirm = true;
+    } else if (a2 === "cancel") {
+      KL.confirm = false;
+      KL.asking = null;
+    } else if (a2 === "yes") {
+      KL.confirm = false;
+      KL.info = askLock();
+    } else if (a2 === "accept") holdAnswer(Number(d.mn), true);
+    else if (a2 === "decline") holdAnswer(Number(d.mn), false);
+    else if (a2 === "give") {
+      const k = d.mn;
+      if (KL.hconf[k] && now() < KL.hconf[k]) {
+        KL.hconf[k] = 0;
+        holdCmd(Number(k), "kOpen", 0);
+      } else KL.hconf[k] = now() + 5e3;
+    } else if (a2 === "add") holdCmd(Number(d.mn), "kAdd", Number(d.ms) || HOUR);
+    else if (a2 === "forget") {
+      delete ST.kholds[Number(d.mn)];
+      save();
+    } else if (a2 === "safeword") {
+      if (now() < KL.sw) {
+        KL.sw = 0;
+        klockSafeword();
+      } else KL.sw = now() + 5e3;
+    }
+    drawPhone();
+  }
+  function klockBody() {
+    const L = ST.klock, t = now(), out = [];
+    for (const [mn, r] of Object.entries(ST.kreqs)) out.push(`<div class="rc-s"><h4>${esc(r.name)} asks you to hold their key</h4><div class="ky-note">A ${esc(gname(r.gear))}, ${r.ms ? esc(dur(r.ms)) : "no time set, so only you can open it"}. You can open it any time from this app.</div><button data-kl="accept" data-mn="${mn}">Accept</button><button class="red" data-kl="decline" data-mn="${mn}">Decline</button></div>`);
+    const holds = Object.entries(ST.kholds);
+    if (holds.length) out.push(`<div class="rc-s"><h4>Keys you hold</h4>${holds.map(([mn, h]) => `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${h.end ? esc(dur(Math.max(0, h.end - t))) + " left" : "no time set"}${h.pend ? ", waiting for it to arrive" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div></div>`).join("")}</div>`);
+    if (L) {
+      const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn(L);
+      out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(gname(L.gear))}</div>${L.end ? `<div class="ky-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i style="width:${Math.round(frac * 100)}%"></i></div><div class="ky-note">${esc(dur(Math.max(0, L.end - t)))} left, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-note">No time set. Only ${esc(L.holderName)} can open it.</div>`}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(L.holderName)} holds the key.</div><button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
+      return { html: out.join(""), locked: true };
+    }
+    const s = sel(), a2 = anatomy(P()), gears = [a2.pussy || !a2.cock ? "belt" : null, a2.cock ? "cage" : null].filter(Boolean);
+    const room2 = [...peers.keys()].filter((mn) => charOf(mn)), who = s.holder && !room2.includes(s.holder) ? 0 : s.holder;
+    let form;
+    if (KL.asking) form = `<div class="rc-s"><h4>Waiting for ${esc(nameOf(KL.asking.mn))}</h4><div class="ky-note">They have to accept before anything is locked.</div><button data-kl="cancel">Cancel</button></div>`;
+    else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}. ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
+    else form = `<div class="rc-s"><h4>Lock yourself in</h4><div class="ky-note">A real ${esc(gears.map(gname).join(" or "))} in the game that only comes off when the time is up or your keyholder gives you the key.</div>
+    ${gears.length > 1 ? `<div class="ky-note" style="margin-top:6px">Wear</div>${gears.map((g2) => `<button data-kl="gear" data-g="${g2}" class="${s.gear === g2 ? "" : "dim"}">${esc(gname(g2))}</button>`).join("")}` : ""}
+    <div class="ky-note" style="margin-top:6px">For how long</div>${PRESETS.map(([l, ms]) => `<button data-kl="time" data-ms="${ms}" class="${s.ms === ms ? "" : "dim"}">${l}</button>`).join("")}
+    <div class="ky-note" style="margin-top:6px">Keyholder (here in the room, running Playmates)</div>${room2.length ? room2.map((mn) => `<button data-kl="holder" data-mn="${mn}" class="${who === mn ? "" : "dim"}">${esc(nameOf(mn))}</button>`).join("") : `<div class="ky-note">Nobody here is running Playmates.</div>`}
+    <div style="margin-top:8px"><button data-kl="ask" ${who ? "" : "disabled"}>Lock me in…</button></div></div>`;
+    if (!KL.confirm && who !== s.holder) s.holder = who;
+    if (KL.confirm && !who) KL.confirm = false;
+    out.unshift(form + (KL.info ? `<div class="ky-info">${esc(KL.info)}</div>` : ""));
+    return { html: out.join(""), locked: false };
   }
 
   // src/communication/24-messages.js
@@ -2190,6 +2530,10 @@
   }
   function onBeep(d) {
     try {
+      if (d && d.BeepType === KB) {
+        klockBeep(Number(d.MemberNumber), String(d.Message || ""));
+        return;
+      }
       if (!bn("msgOn") || !d) return;
       const mn = Number(d.MemberNumber);
       if (d.BeepType === RC) {
@@ -2298,7 +2642,7 @@
       try {
         hook("ServerAccountBeep", 0, (args, next) => {
           const d = args && args[0];
-          if (d && d.BeepType === RC) return void 0;
+          if (d && (d.BeepType === RC || d.BeepType === KB)) return void 0;
           return next(args);
         });
       } catch (e) {
@@ -2492,7 +2836,7 @@
   };
 
   // src/communication/30-key.js
-  var PRESETS = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY]];
+  var PRESETS2 = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY]];
   var MAXLEN = 30 * DAY;
   var BEG = [
     ["Hi {h}, just checking in. Is there any chance of an early peek at the key?", "Hello {h}, thinking of you. Any news about my key?", "{h}, how is my key doing today?", "Hey {h}, I'm curious how long you plan to keep me locked up."],
@@ -2503,29 +2847,29 @@
   ];
   var TAIL_RUN = ["I still have {left} to go.", "There's {left} left on my timer.", "{left} left, and it feels like forever."];
   var TAIL_DONE = ["My timer has run out.", "The time is up now.", "My time ran out a while ago."];
-  var dur = (ms) => {
+  var dur2 = (ms) => {
     const m = Math.max(1, Math.ceil(ms / MIN));
     if (m >= 2880) return Math.floor(m / 1440) + " days " + Math.round(m % 1440 / 60) + " h";
     if (m >= 60) return Math.floor(m / 60) + " h " + m % 60 + " min";
     return m + " min";
   };
-  var keyDone = () => !!ST.key && now() >= ST.key.end;
+  var keyDone = () => !!ST.key && !ST.key.open && now() >= ST.key.end;
   var keyLeft = () => ST.key ? Math.max(0, ST.key.end - now()) : 0;
   var holderMn = () => Number(S.keyHolder) || lockHolder() || 0;
   var holderName = () => {
     const mn = holderMn();
     return !mn ? "" : Number(S.keyHolder) === mn && S.keyHolderName || nameOf2(mn);
   };
-  var keyBadge = () => S.keyBadge !== false && keyDone() ? 1 : 0;
-  var keyLine = () => !ST.key ? "No timer" : keyDone() ? "Time's up" : dur(keyLeft()) + " left";
+  var keyBadge = () => (S.keyBadge !== false && keyDone() ? 1 : 0) + klockBadge();
+  var keyLine = () => klockLine() || (!ST.key ? "No timer" : keyDone() ? "Time's up" : dur2(keyLeft()) + " left");
   var keyTitle = () => "Key";
   var sigLast = "";
   var confirmUntil = 0;
   var info = "";
   var styled = false;
   function keyTick() {
-    const K = ST.key;
-    if (K && now() >= K.end && !K.notified) {
+    const lk = klockTick(), K = ST.key;
+    if (K && !K.open && now() >= K.end && !K.notified) {
       K.notified = true;
       save();
       try {
@@ -2534,7 +2878,7 @@
       }
     }
     const s = K ? Math.floor(keyLeft() / MIN) + "|" + keyDone() : "-";
-    const ch = s !== sigLast;
+    const ch = s !== sigLast || lk;
     sigLast = s;
     return ch;
   }
@@ -2557,14 +2901,14 @@
     const mn = holderMn();
     if (!mn) return "Pick a keyholder first.";
     const gap = clamp(Number(S.keyBegEvery) || 15, 1, 720) * MIN, K = ST.key, last2 = K ? K.lastBeg : Number(S.keyLastBeg) || 0;
-    if (now() - last2 < gap) return "Give them a moment: you can beg again in " + dur(gap - (now() - last2)) + ".";
+    if (now() - last2 < gap) return "Give them a moment: you can beg again in " + dur2(gap - (now() - last2)) + ".";
     let tier = 0;
     try {
       tier = clamp(desire().tier, 0, 4);
     } catch (e) {
     }
     let x = pick(BEG[tier]).replace(/\{h\}/g, holderName() || "you");
-    if (K) x += " " + (keyDone() ? pick(TAIL_DONE) : pick(TAIL_RUN).replace("{left}", dur(keyLeft())));
+    if (K) x += " " + (keyDone() ? pick(TAIL_DONE) : pick(TAIL_RUN).replace("{left}", dur2(keyLeft())));
     const r = msgSendTo(mn, x);
     if (!r.ok) return r.why || "That didn't send.";
     if (K) {
@@ -2576,6 +2920,7 @@
   }
   function keyClick(d) {
     const a2 = d.kt;
+    if (ST.klock && a2 !== "beg" && a2 !== "holder" && a2 !== "lockholder") return;
     if (a2 === "start") startTimer(Number(d.ms));
     else if (a2 === "add") extend(Number(d.ms));
     else if (a2 === "clear") {
@@ -2615,7 +2960,7 @@
         document.head.appendChild(s);
       }
     }
-    const K = ST.key, presets = PRESETS.map(([l, ms]) => `<button data-kt="start" data-ms="${ms}">${l}</button>`).join("");
+    const K = ST.key, presets = PRESETS2.map(([l, ms]) => `<button data-kt="start" data-ms="${ms}">${l}</button>`).join("");
     let timer3;
     if (!K) timer3 = `<div class="rc-s"><h4>Timer</h4><div class="ky-note">No session running. Start one:</div>${presets}<small>A promise between you and your keyholder. It can't lock or unlock your items.</small></div>`;
     else {
@@ -2626,7 +2971,7 @@
       } catch (e) {
       }
       const adds = [["+1 h", HOUR], ["+6 h", 6 * HOUR], ["+1 day", DAY]].map(([l, ms]) => `<button data-kt="add" data-ms="${ms}">${l}</button>`).join("");
-      timer3 = `<div class="rc-s"><h4>Timer</h4><div class="ky-big">${done ? "Time's up" : esc(dur(keyLeft())) + " left"}</div>
+      timer3 = `<div class="rc-s"><h4>Timer</h4><div class="ky-big">${done ? "Time's up" : esc(dur2(keyLeft())) + " left"}</div>
       <div class="ky-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i style="width:${Math.round(frac * 100)}%"></i></div>
       <div class="ky-note">${done ? "Ended " + esc(new Date(K.end).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })) : "Ends " + esc(new Date(K.end).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }))}${S.keyDesire === false ? "" : " · Desire +" + boost + " from the clock"}</div>
       ${adds}${done ? `<button data-kt="clear">Clear timer</button>` : `<button class="red" data-kt="end">${now() < confirmUntil ? "Tap again to end" : "End early"}</button>`}
@@ -2637,7 +2982,8 @@
     const who = `<div class="rc-s"><h4>Keyholder</h4><div>${mn ? esc(holderName()) + (Number(S.keyHolder) ? "" : ' <span class="ky-note">(holds your remote lock)</span>') : '<span class="ky-note">Nobody picked</span>'}</div>${friends}${lh && Number(S.keyHolder) ? `<button data-kt="lockholder">Use my remote lock holder</button>` : ""}</div>`;
     const begs = K && K.begs ? `<div class="ky-note">You have begged ${K.begs} time${K.begs === 1 ? "" : "s"} this session.</div>` : "";
     const bg = `<div class="rc-s"><h4>Beg for the key</h4><div class="ky-note">Sends your keyholder a message, worded by how needy you are right now.</div><button data-kt="beg" ${mn ? "" : "disabled"}>Beg for the key</button>${begs}${info ? `<div class="ky-info" role="status">${esc(info)}</div>` : ""}</div>`;
-    return timer3 + who + bg;
+    const kl = klockBody();
+    return kl.locked ? kl.html + bg : kl.html + timer3 + who + bg;
   }
 
   // src/communication/23-phone.js
@@ -2792,6 +3138,10 @@
     }
     if (el.dataset.kt) {
       keyClick(el.dataset);
+      return;
+    }
+    if (el.dataset.kl) {
+      klockClick(el.dataset);
       return;
     }
     if (el.dataset.pet) {
@@ -3408,7 +3758,7 @@
   }
 
   // src/ui/15-stats-page.js
-  var dur2 = (ms) => {
+  var dur3 = (ms) => {
     const m = Math.round((Number(ms) || 0) / MIN);
     return m < 60 ? m + " min" : m < 1440 ? (m / 60).toFixed(1).replace(/\.0$/, "") + " h" : (m / 1440).toFixed(1).replace(/\.0$/, "") + " days";
   };
@@ -3435,20 +3785,20 @@
   function statsHtml(only, bare) {
     const C2 = P(), a2 = anatomy(C2), s = ST.stats, cg = chastity(C2), pr = pronouns(C2), f = bellyFrac(), mc = milkCap();
     const cards = [];
-    cards.push(statCard("Body", statRow("Body", anaWord(a2), "From " + a2.source + (a2.source === "setting" ? "" : ". Change it below if it's wrong.")) + statRow("Pronouns", pr.he + "/" + pr.him) + statRow("Chastity", cg.cage ? "caged" + (cg.belt ? " + belt" : "") : cg.belt ? "belted" : "free") + statRow("Plugs in", ["butt", "vulva"].filter((h) => plugItem(C2, h) && (h === "butt" || a2.pussy)).map((h) => holeWord(h) + " (" + plugLabel(C2, h) + ")").join(", ") || "none") + statRow("Arousal", arousal() ? Math.round(wetness() * 100) + "%" : "meter off") + statRow("Orgasms", s.orgasms + (s.ruined ? " · " + s.ruined + " ruined" : ""), ST.lastClimax ? "Last " + ago(ST.lastClimax) : "None yet") + statRow("Time caged / belted / plugged", dur2(s.ms.cage) + " / " + dur2(s.ms.belt) + " / " + dur2(s.ms.plug)) + ROWS2.body.map(rowHtml2).join(""), "body"));
+    cards.push(statCard("Body", statRow("Body", anaWord(a2), "From " + a2.source + (a2.source === "setting" ? "" : ". Change it below if it's wrong.")) + statRow("Pronouns", pr.he + "/" + pr.him) + statRow("Chastity", cg.cage ? "caged" + (cg.belt ? " + belt" : "") : cg.belt ? "belted" : "free") + statRow("Plugs in", ["butt", "vulva"].filter((h) => plugItem(C2, h) && (h === "butt" || a2.pussy)).map((h) => holeWord(h) + " (" + plugLabel(C2, h) + ")").join(", ") || "none") + statRow("Arousal", arousal() ? Math.round(wetness() * 100) + "%" : "meter off") + statRow("Orgasms", s.orgasms + (s.ruined ? " · " + s.ruined + " ruined" : ""), ST.lastClimax ? "Last " + ago(ST.lastClimax) : "None yet") + statRow("Time caged / belted / plugged", dur3(s.ms.cage) + " / " + dur3(s.ms.belt) + " / " + dur3(s.ms.plug)) + ROWS2.body.map(rowHtml2).join(""), "body"));
     cards.push(statCard("Belly", meter(f, f > 1 ? "over" : "") + statRow("Fullness", Math.round(f * 100) + "% · stage " + ourBellyStage() + " of 4", amountSay(liquidTotal() + airTotal()) + " of " + amountSay(bellyCap())) + statRow("Inside", (a2.pussy ? "pussy " + amountSay(ST.belly.vulva.ml) + " · " : "") + "ass " + amountSay(ST.belly.butt.ml) + " · stomach " + amountSay(ST.belly.stomach.ml) + (airTotal() ? " · toys " + amountSay(airTotal()) : "")) + statRow("Stretched", "+" + amountSay(ST.stretch), "Extra room earned by overfilling.") + statRow("Loads taken", s.loadsIn + " · " + amountSay(s.mlTaken)) + statRow("Overfills", String(s.overfills)) + statRow("Sent to BnB", "belly stage " + bridgeStageOut()), "belly"));
     cards.push(statCard("Ass", holeStatsHtml("butt", "butt") + statRow("Ass size sent to BnB", ourAssStep() + " / 3", "BnB's drawn body doesn't show ass size yet."), "butt"));
     if (a2.pussy) cards.push(statCard("Pussy", holeStatsHtml("vulva", "vulva") + statRow("Wetness", Math.round(wetness() * 100) + "%") + statRow("Squirts", s.squirts + (s.squirtFaces ? " · " + s.squirtFaces + " in someone's face" : "")), "vulva"));
     cards.push(statCard("Throat", holeStatsHtml("stomach", "throat"), "throat"));
     if (a2.cock) cards.push(statCard("Cock", statRow("State", cg.cage ? "locked in a cage" : "free") + statRow("Loads given", s.loadsGiven + " · " + amountSay(s.mlGiven)) + statRow("People fucked / pegged / toyed", s.fucked + " / " + s.pegged + " / " + s.toyed, "Scenes you started.") + statRow("Load size", amountSay(Math.round((Number(S.loadMl) || 120) * pentUpX())), "Your setting × pent-up right now."), "cock"));
     else if (s.pegged || s.toyed) cards.push(statCard("Giving", statRow("People pegged / toyed", s.pegged + " / " + s.toyed), "cock"));
-    if (a2.cock) cards.push(statCard("Balls", meter(ballsLevel(), "milk") + statRow("Full", S.ballsOn ? Math.round(ballsLevel() * 100) + "%" : "always (setting off)", S.ballsOn ? (ballsEta() ? "Full again in " + dur2(ballsEta()) + "." : "Ready.") + " Cumming empties them; empty balls give " + Math.round(loadFactor(0) * 100) + "% of a load." : "Giving tab → Balls that refill.") + statRow("Next load", amountSay(Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(ballsLevel()))), "Load size × pent-up ×" + pentUpX().toFixed(2) + " × balls.") + statRow("Pent-up", "×" + pentUpX().toFixed(2), "Grows with time since you last came.") + (s.milkedCumTimes ? statRow("Milked by a machine", amountSay(s.milkedCum) + " · " + s.milkedCumTimes + " times") : ""), ""));
+    if (a2.cock) cards.push(statCard("Balls", meter(ballsLevel(), "milk") + statRow("Full", S.ballsOn ? Math.round(ballsLevel() * 100) + "%" : "always (setting off)", S.ballsOn ? (ballsEta() ? "Full again in " + dur3(ballsEta()) + "." : "Ready.") + " Cumming empties them; empty balls give " + Math.round(loadFactor(0) * 100) + "% of a load." : "Giving tab → Balls that refill.") + statRow("Next load", amountSay(Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(ballsLevel()))), "Load size × pent-up ×" + pentUpX().toFixed(2) + " × balls.") + statRow("Pent-up", "×" + pentUpX().toFixed(2), "Grows with time since you last came.") + (s.milkedCumTimes ? statRow("Milked by a machine", amountSay(s.milkedCum) + " · " + s.milkedCumTimes + " times") : ""), ""));
     if (a2.breasts || ST.breast.milk > 0) cards.push(statCard("Breasts", meter(ST.breast.milk / mc, "milk") + statRow("Milk", amountSay(ST.breast.milk) + " / " + amountSay(mc) + (lactating() ? " · lactating" : "")) + statRow("Cups added", "+" + ourCups() + " (stretch +" + ST.breast.stretchCups.toFixed(1) + ")") + statRow("Milked", amountSay(s.milked) + " · " + s.milkedTimes + " times"), "breasts"));
     if (a2.pussy || s.bred || s.births) cards.push(statCard("Breeding", (ST.preg ? meter(pregProgress(), "preg") + statRow("Pregnant", "by " + ST.preg.sireName + " · " + Math.round(pregProgress() * 100) + "%", "Due " + new Date(ST.preg.due).toLocaleString() + (ST.preg.n > 1 ? " · " + ST.preg.n + " babies" : "")) : statRow("Pregnant", "no", S.allowBreed && S.fertile && !S.contraception ? "Fertile" : "Not breedable (Consent / Breeding tabs)")) + statRow("Times bred / births", s.bred + " / " + s.births), "breed"));
-    if (S.soreOn) cards.push(statCard("Soreness", SORE_SPOTS.filter((k) => k !== "vulva" || a2.pussy).map((k) => meter(soreOf(k) / 10, soreOf(k) >= 8 ? "over" : "") + statRow(SORE_NAME[k].charAt(0).toUpperCase() + SORE_NAME[k].slice(1), soreOf(k).toFixed(1) + " / 10 · " + soreWord(soreOf(k)))).join("") + statRow("Aftercare", now() < (ST.careUntil || 0) ? "healing 3× faster for " + dur2(ST.careUntil - now()) : "-", "Got " + (s.aftercareGot || 0) + " · gave " + (s.aftercareGiven || 0) + ". Petting, hugs and kisses after a scene."), "sore"));
+    if (S.soreOn) cards.push(statCard("Soreness", SORE_SPOTS.filter((k) => k !== "vulva" || a2.pussy).map((k) => meter(soreOf(k) / 10, soreOf(k) >= 8 ? "over" : "") + statRow(SORE_NAME[k].charAt(0).toUpperCase() + SORE_NAME[k].slice(1), soreOf(k).toFixed(1) + " / 10 · " + soreWord(soreOf(k)))).join("") + statRow("Aftercare", now() < (ST.careUntil || 0) ? "healing 3× faster for " + dur3(ST.careUntil - now()) : "-", "Got " + (s.aftercareGot || 0) + " · gave " + (s.aftercareGiven || 0) + ". Petting, hugs and kisses after a scene."), "sore"));
     cards.push(statCard("Touching", statRow("Fisted / fingered", (s.fisted || 0) + " / " + (s.fingered || 0)) + statRow("Licked / sucked", String(s.licked || 0)) + statRow("Spanked", String(s.spanked || 0)) + statRow("Belly rubs & pokes", String(s.bellyRubs || 0), "When your belly was full or pregnant.") + statRow("Mood", MOOD_NAME[moodWith(0)] || "Dirty", "Narration tab or /pm mood.") + `<div style="display:flex;gap:6px;margin-top:6px">${MOODS.map((m) => `<button class="pm-b sm" data-mood="${m}" ${moodWith(0) === m ? 'style="background:#5a2f4d"' : ""}>${MOOD_NAME[m]}</button>`).join("")}</div>`, "touch"));
     const sealedNow = ["butt", "vulva"].filter(sealed);
-    cards.push(statCard("Scenes", statRow("Scenes", String(s.scenes || 0), "A scene ends after " + (Number(S.sceneIdle) || 8) + " min with nothing happening.") + statRow("Most taken in one scene", amountSay(s.bestSceneMl || 0)) + (scene ? statRow("Now", "with " + Object.values(scene.who).join(", ") + " · " + dur2(now() - scene.start)) : "") + (sealedNow.length ? statRow("Plugged by a partner", sealedNow.map((h) => holeWord(h) + " (" + ST.seal[h].by + ", " + dur2(ST.seal[h].until - now()) + " left)").join(", "), "/pm unplug takes it out.") : "") + (ST.lastRecap ? `<div class="pm-muted" style="margin-top:6px">Last: ${esc(ST.lastRecap.text)} <i>(${esc(ago(ST.lastRecap.at))})</i></div>` : `<div class="pm-muted">No scene recap yet.</div>`), "scenes"));
+    cards.push(statCard("Scenes", statRow("Scenes", String(s.scenes || 0), "A scene ends after " + (Number(S.sceneIdle) || 8) + " min with nothing happening.") + statRow("Most taken in one scene", amountSay(s.bestSceneMl || 0)) + (scene ? statRow("Now", "with " + Object.values(scene.who).join(", ") + " · " + dur3(now() - scene.start)) : "") + (sealedNow.length ? statRow("Plugged by a partner", sealedNow.map((h) => holeWord(h) + " (" + ST.seal[h].by + ", " + dur3(ST.seal[h].until - now()) + " left)").join(", "), "/pm unplug takes it out.") : "") + (ST.lastRecap ? `<div class="pm-muted" style="margin-top:6px">Last: ${esc(ST.lastRecap.text)} <i>(${esc(ago(ST.lastRecap.at))})</i></div>` : `<div class="pm-muted">No scene recap yet.</div>`), "scenes"));
     cards.push(statCard("Achievements · " + achCount() + " / " + ACH.length, `<div style="display:flex;flex-wrap:wrap;gap:4px">${ACH.map(([id, t, how]) => `<span class="pm-tag" title="${esc(how)}" style="${ST.ach[id] ? "" : "opacity:.35;background:#2a1f29"}">${ST.ach[id] ? "🏆 " : ""}${esc(t)}</span>`).join("")}</div><div class="pm-muted" style="margin-top:6px">Hover one to see how to get it. /pm ach lists them.</div>`, "ach"));
     const areas = Object.entries(s.byArea).sort((x, y) => y[1] - x[1]).map(([k, v]) => (AREA_NAME[k] || k) + " " + v).join(", ");
     cards.push(statCard("Mess & wash", statRow("Loads on you", s.loadsOn + " · " + amountSay(s.mlOn), areas || "No areas yet") + statRow("Drawn messes on you now", String(drawnMessCount())) + statRow("Washes", s.washes + (s.washedBy ? " · " + s.washedBy + " by someone else" : "")), "mess"));
@@ -3548,7 +3898,7 @@
       (a2.cock ? "Cock: " + s.loadsGiven + " loads given (" + amountSay(s.mlGiven) + ") · " : "") + "fucked/pegged/toyed " + s.fucked + "/" + s.pegged + "/" + s.toyed + " · orgasms " + s.orgasms + (s.ruined ? " (" + s.ruined + " ruined)" : ""),
       "Breasts: " + amountSay(ST.breast.milk) + " milk, milked " + amountSay(s.milked) + " · bred " + s.bred + ", births " + s.births + " · loads on you " + s.loadsOn + " · washes " + s.washes,
       "Sore: " + SORE_SPOTS.map((k) => SORE_NAME[k] + " " + soreOf(k).toFixed(0)).join(", ") + " · scenes " + (s.scenes || 0) + " · achievements " + achCount() + "/" + ACH.length + " · mood " + MOOD_NAME[moodWith(0)],
-      "Caged " + dur2(s.ms.cage) + " · belted " + dur2(s.ms.belt) + " · plugged " + dur2(s.ms.plug) + " · the full list is under All stats in the settings window"
+      "Caged " + dur3(s.ms.cage) + " · belted " + dur3(s.ms.belt) + " · plugged " + dur3(s.ms.plug) + " · the full list is under All stats in the settings window"
     ].join("\n");
   }
 
@@ -3599,7 +3949,7 @@
     if (typeof W.CommandCombine !== "function") return;
     W.CommandCombine([{
       Tag: "pm",
-      Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | pet | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+      Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | pet | key | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
       Action: (args) => {
         const a2 = String(args || "").trim(), lw = a2.toLowerCase();
         let m;
@@ -3621,6 +3971,10 @@
         }
         if (lw === "pet") {
           openPhone("pet");
+          return;
+        }
+        if (lw === "key") {
+          openPhone("key");
           return;
         }
         if (lw === "tetris") {
@@ -3789,6 +4143,7 @@
     unseal();
     setScene(null);
     remotePause();
+    klockSafeword();
     save();
     bridgeNudge();
     helloSoon();
@@ -3868,8 +4223,8 @@ ${liquid}
     stretched: (s, st) => [Math.max(st.gape.butt.trained, st.gape.vulva.trained) / 6, "trained " + Math.max(st.gape.butt.trained, st.gape.vulva.trained).toFixed(1)],
     gaping: (s, st) => [Math.max(st.gape.butt.trained, st.gape.vulva.trained) / 8.5, "trained " + Math.max(st.gape.butt.trained, st.gape.vulva.trained).toFixed(1)],
     dairy_queen: (s) => [s.milked / 5e3, amountSay(s.milked) + " so far"],
-    caged_day: (s) => [s.ms.cage / (24 * HOUR), dur2(s.ms.cage) + " so far"],
-    plugged_day: (s) => [s.ms.plug / (24 * HOUR), dur2(s.ms.plug) + " so far"],
+    caged_day: (s) => [s.ms.cage / (24 * HOUR), dur3(s.ms.cage) + " so far"],
+    plugged_day: (s) => [s.ms.plug / (24 * HOUR), dur3(s.ms.plug) + " so far"],
     ruined: (s) => [s.ruined / 5, s.ruined + " so far"],
     hundred: (s) => [s.orgasms / 100, s.orgasms + " so far"],
     spanked: (s) => [(s.spanked || 0) / 50, (s.spanked || 0) + " spanks so far"],
@@ -3917,7 +4272,7 @@ ${liquid}
     const m = soreMax();
     if (m < 0.05) return "";
     const r = (SORE_RECOVER[S.soreRecover] || 1.2) * (now() < (ST.careUntil || 0) ? 3 : 1);
-    return dur2(m / r * HOUR);
+    return dur3(m / r * HOUR);
   }
   var litres = (ml) => ml >= 1e3 ? (ml / 1e3).toFixed(ml >= 1e4 ? 0 : 1) + " L" : Math.round(ml) + " mL";
   var TORSO = "M118 62C100 66 70 78 62 100C56 130 70 170 92 215C104 240 108 262 104 290C98 330 70 362 66 400C64 420 80 432 150 432C220 432 236 420 234 400C230 362 202 330 196 290C192 262 196 240 208 215C230 170 244 130 238 100C230 78 200 66 182 62C172 70 128 70 118 62Z";
@@ -3971,7 +4326,7 @@ ${liquid}
     const rows = [leader("Belly", litres(held) + " of " + litres(bellyCap()))];
     if (a2.cock) {
       const lvl = ballsLevel(), eta = ballsEta(), ml = Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl));
-      rows.push(leader("Next load", amountSay(ml) + (eta ? ", full in " + dur2(eta) : ", ready")));
+      rows.push(leader("Next load", amountSay(ml) + (eta ? ", full in " + dur3(eta) : ", ready")));
     }
     if (S.soreOn) {
       const m = soreMax();
@@ -4226,6 +4581,7 @@ ${liquid}
       ["phoneBtn", "Phone button", "A small round phone button on the game screen. Tap it for the Remote app and Settings. Drag it wherever it suits you.", "bool"],
       ["keyDesire", "Key timer raises desire", "While a Key app timer runs, your desire climbs (up to +25) the closer it gets to the end.", "bool"],
       ["keyBegEvery", "Beg limit (min)", "At least this long between two begging messages to your keyholder.", "num", [1, 720]],
+      ["keyHold", "Hold other people's keys", "Let friends who run Playmates ask you to be their keyholder. Every request has to be accepted by you.", "bool"],
       ["keyBadge", "Key: red dot", "Show a red dot on the phone when your key timer has run out.", "bool"],
       ["petBadge", "Pet: red dot", "Show a red dot on the phone when your pet needs you.", "bool"],
       ["petAlerts", "Pet: reminders in chat", "A short note in chat when your pet is hungry, tired, dirty or sick (at most every 2 hours each).", "bool"],
@@ -4926,7 +5282,7 @@ ${liquid}
       fail("error: " + (e && e.message || e));
     }
   }
-  var worn = () => {
+  var worn2 = () => {
     const C2 = P(), it = C2 && IT.group && typeof W.InventoryGet === "function" ? W.InventoryGet(C2, IT.group) : null;
     return !!(it && it.Asset && it.Asset.Name === NAME);
   };
@@ -4962,7 +5318,7 @@ ${liquid}
   }
   function removeMilker() {
     const C2 = P();
-    if (!C2 || !worn()) {
+    if (!C2 || !worn2()) {
       local("You aren't wearing the cock milker.");
       return false;
     }
@@ -5062,9 +5418,9 @@ ${liquid}
     }
     local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry]");
   }
-  var itemsStatus = () => IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") : "not available: " + (IT.why || "not started");
+  var itemsStatus = () => IT.asset ? "the cock milker is ready" + (worn2() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") : "not available: " + (IT.why || "not started");
   function itemsHtml() {
-    const ok = IT.asset, w = worn(), p = pos(), nb = (t, dx, dy, label) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label}">${t}</button>`;
+    const ok = IT.asset, w = worn2(), p = pos(), nb = (t, dx, dy, label) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label}">${t}</button>`;
     return `<div class="pm-card"><h3>Cock milker</h3>
     <div class="pm-art">${milkerSvg(0.4, false)}<div>A clear cylinder with a soft sleeve, a hose to a control pod and a collection jar. Wear it and you get <b>Milk</b> and <b>Empty jar</b> on the Toys page.<br><span class="pm-muted">Only people running Playmates can see this item. To everyone else it isn't there.</span></div></div>
     <div class="pm-row"><div class="pm-l"><b>Status</b><small>${esc(itemsStatus())}</small></div>${ok ? "<span class='pm-ok'>ready</span>" : "<span class='pm-warn'>not available</span>"}</div>
@@ -5785,6 +6141,13 @@ ${liquid}
       }
       case "petHi":
         petMsg(m, from);
+        break;
+      case "kReq":
+      case "kAck":
+      case "kOpen":
+      case "kAdd":
+      case "kState":
+        klockMsg(m, from);
         break;
       case "msgRead":
         if (rateOk(from, "msgRead", 300)) gotRead(from, Number(m.id) || 0);
@@ -6695,6 +7058,7 @@ ${liquid}
     keyHolder: 0,
     keyHolderName: "",
     keyLastBeg: 0,
+    keyHold: true,
     // 0.17 Key app
     petAlerts: true,
     petBadge: true,
@@ -6766,6 +7130,10 @@ ${liquid}
     // last 25 events: [time, text]
     pet: null,
     // 0.14: the phone pet (see 25-pet.js)
+    klock: null,
+    kholds: {},
+    kreqs: {},
+    // 0.18: the key lock (see 31-chastity.js)
     key: null,
     // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
     tetris: { best: 0, lines: 0, games: 0 },
@@ -6792,7 +7160,30 @@ ${liquid}
     if (!k || typeof k !== "object") return null;
     const start2 = Number(k.start), end = Number(k.end);
     if (!Number.isFinite(start2) || !Number.isFinite(end) || end <= start2) return null;
-    return { start: start2, end: Math.min(end, start2 + 30 * 864e5), begs: clamp(Math.round(Number(k.begs) || 0), 0, 9999), lastBeg: Number(k.lastBeg) || 0, notified: !!k.notified };
+    return { start: start2, end: Math.min(end, start2 + 30 * 864e5), begs: clamp(Math.round(Number(k.begs) || 0), 0, 9999), lastBeg: Number(k.lastBeg) || 0, notified: !!k.notified, lock: !!k.lock, open: !!k.open };
+  }
+  function klockClean(k) {
+    if (!k || typeof k !== "object") return null;
+    const holder = Number(k.holder), start2 = Number(k.start), end = Number(k.end) || 0;
+    if (!Number.isInteger(holder) || holder <= 0 || !Number.isFinite(start2) || !["belt", "cage"].includes(k.gear)) return null;
+    return { id: Number(k.id) || 0, gear: k.gear, group: String(k.group || "").slice(0, 40), asset: String(k.asset || "").slice(0, 60), holder, holderName: String(k.holderName || "").slice(0, 40), start: start2, end: end > 0 ? Math.min(end, Date.now() + 40 * 864e5) : 0 };
+  }
+  function kholdsClean(h) {
+    const out = {};
+    if (!h || typeof h !== "object" || Array.isArray(h)) return out;
+    for (const [mn, v] of Object.entries(h).slice(0, 30)) {
+      if (!v || typeof v !== "object" || !Number(mn)) continue;
+      out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", start: Number(v.start) || Date.now(), end: Number(v.end) || 0, seen: Number(v.seen) || 0, pend: v.pend && ["kOpen", "kAdd"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0 } : null, pendAt: Number(v.pendAt) || 0, ok: v.ok !== false };
+    }
+    return out;
+  }
+  function kreqsClean(r) {
+    const out = {};
+    if (!r || typeof r !== "object" || Array.isArray(r)) return out;
+    for (const [mn, v] of Object.entries(r).slice(0, 5)) {
+      if (v && typeof v === "object" && Number(mn) && Date.now() - Number(v.at) < 15 * 6e4) out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", ms: Number(v.ms) || 0, at: Number(v.at) };
+    }
+    return out;
   }
   var S = Object.assign({}, DEFAULTS);
   var ST = freshState();
@@ -6830,6 +7221,9 @@ ${liquid}
       ST.pet = ST.pet && typeof ST.pet === "object" ? cleanSaved(ST.pet) : null;
       ST.tetris = tetrisClean(ST.tetris);
       ST.key = keyClean(ST.key);
+      ST.klock = klockClean(ST.klock);
+      ST.kholds = kholdsClean(ST.kholds);
+      ST.kreqs = kreqsClean(ST.kreqs);
       ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
       for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
       ST.sore = Object.assign(f.sore, ST.sore && typeof ST.sore === "object" ? ST.sore : {});

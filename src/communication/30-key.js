@@ -6,6 +6,7 @@ import { esc } from "../ui/14-page.js";
 import { lockHolder } from "./22-remote.js";
 import { msgFriends, msgName, msgSendTo } from "./24-messages.js";
 import { drawPhone } from "./23-phone.js";
+import { klockBadge, klockBody, klockLine, klockTick } from "../physical/31-chastity.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  THE KEY APP (0.17): a countdown for chastity sessions, and a way to beg your keyholder for the key.
@@ -37,21 +38,21 @@ const dur = (ms) => {
   return m + " min";
 };
 const keyOn = () => !!ST.key;
-const keyDone = () => !!ST.key && now() >= ST.key.end;
+const keyDone = () => !!ST.key && !ST.key.open && now() >= ST.key.end;
 const keyLeft = () => (ST.key ? Math.max(0, ST.key.end - now()) : 0);
 const holderMn = () => Number(S.keyHolder) || lockHolder() || 0;
 const holderName = () => { const mn = holderMn(); return !mn ? "" : (Number(S.keyHolder) === mn && S.keyHolderName) || msgName(mn); };
-const keyBadge = () => (S.keyBadge !== false && keyDone() ? 1 : 0);
-const keyLine = () => (!ST.key ? "No timer" : keyDone() ? "Time's up" : dur(keyLeft()) + " left");
+const keyBadge = () => (S.keyBadge !== false && keyDone() ? 1 : 0) + klockBadge();
+const keyLine = () => klockLine() || (!ST.key ? "No timer" : keyDone() ? "Time's up" : dur(keyLeft()) + " left");
 const keyTitle = () => "Key";
 
 let sigLast = "", confirmUntil = 0, info = "", styled = false;
 // called every few seconds from the phone's clock: says "time's up" once, and tells the phone whether the screen changed
 function keyTick() {
-  const K = ST.key;
-  if (K && now() >= K.end && !K.notified) { K.notified = true; save(); try { local("Your key timer is up. Open the Key app on your phone."); } catch (e) { /* fine */ } }
+  const lk = klockTick(), K = ST.key;
+  if (K && !K.open && now() >= K.end && !K.notified) { K.notified = true; save(); try { local("Your key timer is up. Open the Key app on your phone."); } catch (e) { /* fine */ } }
   const s = K ? Math.floor(keyLeft() / MIN) + "|" + keyDone() : "-";
-  const ch = s !== sigLast; sigLast = s; return ch;
+  const ch = s !== sigLast || lk; sigLast = s; return ch;
 }
 function startTimer(ms) {
   ms = clamp(Number(ms) || 0, MIN, MAXLEN); if (!ms) return;
@@ -77,6 +78,7 @@ function beg() {
 }
 function keyClick(d) {
   const a = d.kt;
+  if (ST.klock && a !== "beg" && a !== "holder" && a !== "lockholder") return;   // the lock runs the timer while you are locked in
   if (a === "start") startTimer(Number(d.ms));
   else if (a === "add") extend(Number(d.ms));
   else if (a === "clear") { ST.key = null; save(); }
@@ -113,6 +115,7 @@ function keyBody() {
   const who = `<div class="rc-s"><h4>Keyholder</h4><div>${mn ? esc(holderName()) + (Number(S.keyHolder) ? "" : " <span class=\"ky-note\">(holds your remote lock)</span>") : "<span class=\"ky-note\">Nobody picked</span>"}</div>${friends}${lh && Number(S.keyHolder) ? `<button data-kt="lockholder">Use my remote lock holder</button>` : ""}</div>`;
   const begs = K && K.begs ? `<div class="ky-note">You have begged ${K.begs} time${K.begs === 1 ? "" : "s"} this session.</div>` : "";
   const bg = `<div class="rc-s"><h4>Beg for the key</h4><div class="ky-note">Sends your keyholder a message, worded by how needy you are right now.</div><button data-kt="beg" ${mn ? "" : "disabled"}>Beg for the key</button>${begs}${info ? `<div class="ky-info" role="status">${esc(info)}</div>` : ""}</div>`;
-  return timer + who + bg;
+  const kl = klockBody();
+  return kl.locked ? kl.html + bg : kl.html + timer + who + bg;
 }
 export { keyBadge, keyLine, keyTitle, keyBody, keyClick, keyTick, keyOn, keyDone, keyLeft, startTimer, extend, beg, BEG };

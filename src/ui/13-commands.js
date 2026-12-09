@@ -18,6 +18,7 @@ import { ago, statsText } from "./15-stats-page.js";
 import { MOOD_NAME, moodWith, setMood } from "../advanced/16-moods-actions.js";
 import { SORE_NAME, SORE_SPOTS, finishPick, sealed, soreOf, soreWord, unseal } from "../advanced/17-sore-balls-finish.js";
 import { ACH, achCount, recapText, scene, setScene } from "../advanced/18-scene-achievements.js";
+import { klockSafeword } from "../physical/31-chastity.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  COMMANDS: /pm
@@ -68,7 +69,7 @@ function commands() {
   if (typeof W.CommandCombine !== "function") return;
   W.CommandCombine([{
     Tag: "pm",
-    Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | pet | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+    Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | pet | key | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
     Action: (args) => {
       const a = String(args || "").trim(), lw = a.toLowerCase();
       let m;
@@ -77,6 +78,7 @@ function commands() {
       if (lw === "remote") { openRemote(); return; }
       if (lw === "phone") { openPhone("home"); return; }
       if (lw === "pet") { openPhone("pet"); return; }
+      if (lw === "key") { openPhone("key"); return; }
       if (lw === "tetris") { openPhone("tetris"); return; }
       if (lw === "update" || lw === "updates") { local("Checking GitHub for a newer version…"); updateCheck(true).then(() => local(updateStatus())); return; }
       if (/^items?(?:\s|$)/.test(lw)) { itemCmd(a.replace(/^items?\s*/i, "")); return; }
@@ -123,7 +125,7 @@ function commands() {
 function safeword() {
   for (const h of HOLES) scaleHole(h, 0);
   ST.belly.air = {}; ST.breast.milk = 0; ST.preg = null; ST.breast.lactUntil = 0; gapeClose(false);
-  setNextFinish(null); setLastOut(null); lastIn.clear(); unseal(); setScene(null); remotePause();
+  setNextFinish(null); setLastOut(null); lastIn.clear(); unseal(); setScene(null); remotePause(); klockSafeword();
   save(); bridgeNudge(); helloSoon();
   local("Safeword: belly emptied, toys deflated, milk and pregnancy cleared. (Stretch and stats are kept; reset them on the page.)");
   refreshPage();
