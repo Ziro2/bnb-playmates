@@ -237,6 +237,14 @@ and `13-commands.js`).
 - Partner cards read `ST.partners`; `partnerHit(mn, what, { hole, act, mlIn, mlOut })` fills them. The consent line uses
   `allowed()`; `relationOf()` names the relationship.
 
+## 14b. The Key lock (0.18, locks 0.23)
+
+`physical/31-chastity.js` + the Key app (`communication/30-key.js`). The wearer's lock is `ST.klock` (`holder`, `deps` for added keyholders,
+`end`, `pen`/`penAdded`, `hideOk`/`hide`, `pin {salt,h}`, `log`); a keyholder's list is `ST.kholds[wearerMn]` (`role` holder or dep, the plain
+`pin`, `log`); requests waiting are `ST.kreqs`. Hidden messages `kReq kAck kOpen kAdd kSub kHide kDeputy kPin kEvt kState` (also as friend
+beeps `BnBPMKey`). The wearer's side decides who may do what with `lvl()`. The safeword (`klockSafeword`) is never gated by any option.
+To lock another kind of item, add an entry to `GEAR`; the rest works on the item in `L.group`.
+
 ## 15. Known gaps and next steps
 
 - Activity names for touching in R134 (especially `ItemPenis`/`ItemGlans` and some held-item ones) still need checking

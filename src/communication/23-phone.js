@@ -194,7 +194,7 @@ function openPhone(which) {
   ensureStyle();
   pbox = document.createElement("div"); pbox.id = "pm-phone"; pbox.setAttribute("role", "dialog"); pbox.setAttribute("aria-label", "Playmates phone");
   pbox.addEventListener("click", onPhoneClick);
-  pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) { e.preventDefault(); msgEnter(); } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) { e.preventDefault(); irlClick({ irl: "save", k: e.target.dataset.irlIn }, app); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
+  pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) { e.preventDefault(); msgEnter(); } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) { e.preventDefault(); irlClick({ irl: "save", k: e.target.dataset.irlIn }, app); } else if (e.key === "Enter" && e.target && e.target.id === "pm-kl-pin" && !e.isComposing) { e.preventDefault(); klockClick({ kl: "code" }); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
   for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());   // typing and scrolling here mustn't reach the game
   document.body.appendChild(pbox); drawPhone(); placeButton();
 }
