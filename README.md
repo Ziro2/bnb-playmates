@@ -36,9 +36,12 @@ Dispensary**) for the drawn belly, breasts and messes, without loading any of th
 1. Install [Violentmonkey](https://violentmonkey.github.io/) (or Tampermonkey).
 2. Install BnB Farms' **Farmhand Companion** the way its repo describes (optional but recommended; it draws the body
    and the messes). The **Dispensary** is optional too.
-3. Click **[install BnB Playmates](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js)**.
-   Your userscript manager picks up new versions from here by itself (Violentmonkey checks about once a day; to update
-   right now, click the refresh icon on BnB Playmates in its dashboard and reload the game). The game also beeps you when a
+3. Click **[install BnB Playmates (auto-updating)](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.loader.user.js)**.
+   This small script loads the newest Playmates from GitHub every time you open the game, so a new version is there on
+   your next reload with nothing to reinstall. If GitHub can't be reached it runs the last copy it saw.
+   Prefer a fixed copy? **[Install the regular script](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js)**
+   instead (Violentmonkey checks it about once a day; the refresh icon in its dashboard updates it now). Install one or
+   the other, not both: with both, the regular copy starts first and the auto-updating one stands aside. The game also beeps you when a
    newer version is out, with a short list of what's new; turn that off with **Update notices** on the BnB link page.
 4. Log in to Bondage Club. You'll see *"BnB Playmates vX is running"* in chat.
 

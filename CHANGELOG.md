@@ -2,6 +2,20 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.22.1 — 2026-12-10
+
+An auto-updating install, so new versions arrive on the next reload.
+
+- **New: BnB Playmates (auto-updating).** Install `dist/bnb-playmates.loader.user.js` instead of the regular script. Every time the game opens it loads the newest Playmates from GitHub, so there's nothing to reinstall. If GitHub can't be reached it runs the last copy it saw. Remove the regular script when you switch, otherwise that one keeps starting first.
+- `/pm debug` says which kind you're running: "auto-updating, from GitHub abc1234" or "installed copy".
+- The "new version is out" notice says "Reload the game to get it" when you use the auto-updating one.
+
+**NOTES 0.22.1**
+
+- `src/loader.user.js`, copied to `dist/` by the build. It asks `api.github.com/repos/Ziro2/bnb-playmates/commits/main` (Accept `application/vnd.github.sha`) for the newest commit and runs `dist/bnb-playmates.user.js` from `raw.githubusercontent.com/<sha>/`, which sidesteps the 5-minute cache on `/main/`. It keeps `{ sha, code }` in localStorage key `BnBPlaymatesLoader`, reused while the sha is unchanged and used as the offline fallback. If the API is unreachable (or over its 60/hour limit) it falls back to `/main/` with a cache-buster. It runs the code from an inline `<script>` and, if that's blocked, an indirect `eval`. `window.BnBPlaymatesLoader.from` says where the copy came from.
+- The loader has its own version (1.0.0) and update URL. It only needs reinstalling if the loader itself changes, which should be rare.
+- Tests: `tests/loader.mjs`.
+
 ## 0.22.0 — 2026-12-10
 
 Game toys in the Remote app.
