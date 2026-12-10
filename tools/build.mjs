@@ -37,6 +37,11 @@ async function build() {
   try { execFileSync(process.execPath, ["--check", OUT], { stdio: "pipe" }); }
   catch (e) { console.error("✗ the built file has a syntax error:\n" + String(e.stderr || e.message)); process.exitCode = 1; return false; }
   console.log("✓ built dist/bnb-playmates.user.js v" + version + " (" + Math.round(out.length / 1024) + " KB)");
+  // the auto-updating loader is copied as it is: it loads whatever dist/bnb-playmates.user.js is newest on GitHub
+  const LOADER = join(dirname(OUT), "bnb-playmates.loader.user.js");
+  writeFileSync(LOADER, readFileSync(join(ROOT, "src", "loader.user.js"), "utf8"));
+  try { execFileSync(process.execPath, ["--check", LOADER], { stdio: "pipe" }); }
+  catch (e) { console.error("✗ the loader has a syntax error:\n" + String(e.stderr || e.message)); process.exitCode = 1; return false; }
   return true;
 }
 

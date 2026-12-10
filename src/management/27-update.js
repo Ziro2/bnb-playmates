@@ -90,7 +90,7 @@ async function updateCheck(force) {
       U.news = between(secs, VERSION, remote);
       if (force || S.updTold !== remote) {
         S.updTold = remote; save();
-        announce("BnB Playmates " + remote + " is out (you have " + VERSION + ")", U.news.length ? U.news : [{ v: remote, head: "", items: [] }], "Violentmonkey updates it by itself within a day. To get it now: Violentmonkey dashboard, the refresh icon on BnB Playmates, then reload the game.");
+        announce("BnB Playmates " + remote + " is out (you have " + VERSION + ")", U.news.length ? U.news : [{ v: remote, head: "", items: [] }], (W.BnBPlaymatesLoader ? "Reload the game to get it." : "Violentmonkey updates it by itself within a day. To get it now: Violentmonkey dashboard, the refresh icon on BnB Playmates, then reload the game. Or install the auto-updating version: github.com/Ziro2/bnb-playmates"));
       }
     } else {
       U.news = secs.filter((s) => s.v === VERSION);
