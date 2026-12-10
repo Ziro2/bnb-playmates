@@ -2,6 +2,19 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.22.0 — 2026-12-10
+
+Game toys in the Remote app.
+
+- **Drive the game's own vibrators from the phone.** The Remote app has a new **Game toys** section. Pick yourself or anyone in the room who is wearing a vibrator (an egg, bullet, vibrating panties and so on), pick the item, then set its intensity (Off, Low, Medium, High, Maximum). Simple vibrators also get Random, Tease, Escalate, Edge and Deny. The game announces each change in chat the usual way. The other person doesn't need Playmates.
+- **It can't do more than the game would let you.** It checks the game's own item permissions (`ServerChatRoomGetAllowItem` and `InventoryBlockedOrLimited`) before touching anything and tells you why when something is blocked. A Playmates user who has paused remote control (their safeword) is left alone. It's vibration only for now: no shocks, orgasm settings or chastity shields.
+- Switch the section off with Narration → Game toys in the Remote app.
+- `tests/gametoys.mjs` covers it against the fake game. **It hasn't been run against the live game**: the item properties and the chat action names were modelled on how the game's own vibrator remote and the Liko TRC plugin write them, so please try it on a real egg first.
+
+**NOTES 0.22.0**
+
+- `physical/34-gametoys.js`. `toysOf(C)` lists vibrating items (`AllowEffect` has Vibrating or Egged); `setVibe(C, group, asset, {level|mode})` writes `Property.Mode / Intensity / Effect / TypeRecord` (`TypeRecord.vibrating` uses the game's order Off, Low, Medium, High, Maximum, Random, Tease, Escalate, Deny, Edge; items with `TypeRecord.i` use intensity + 1) and sends `ChatRoomCharacterItemUpdate`, then a `VibeModeAction…` chat action. The buttons use `data-gt` (not `data-key`, which the Remote app already uses for toys).
+
 ## 0.21.0 — 2026-12-09
 
 The live Remote app and real toys (Lovense, XToys) from the other 0.19.0 build, merged into 0.20.

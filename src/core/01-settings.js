@@ -47,6 +47,7 @@ const DEFAULTS = {
   // 0.12 phone: the round button on the game screen (position saved as fractions of the window)
   phoneBtn: true, phoneBtnPos: null,
   newsSeen: "",   // 0.20: the newest version you have looked at in the What's new app
+  gameToys: true,   // 0.22: the Game toys section of the Remote app (the game's own vibrators)
   phoneLock: true, phoneWall: true, phoneDnd: "scene",   // 0.20 phone: lock screen, mood wallpaper, do not disturb (off | scene | always)
   // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
   itemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true, itemPanel: true,

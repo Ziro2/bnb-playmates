@@ -7,6 +7,7 @@ import { petBadge, petBody, petClick, petTick, petTitle } from "../advanced/25-p
 import { tetrisBody, tetrisClick, tetrisKey, tetrisMount, tetrisStop, tetrisTitle } from "../advanced/26-tetris.js";
 import { keyBadge, keyBody, keyClick, keyLine, keyTick, keyTitle } from "./30-key.js";
 import { klockClick } from "../physical/31-chastity.js";
+import { gtClick } from "../physical/34-gametoys.js";
 import { newsBadge, newsBody, newsClick, newsTitle } from "./32-news.js";
 import { hello } from "../physical/09-room.js";
 import { irlBody, irlClick } from "./33-irl.js";
@@ -167,6 +168,7 @@ function onPhoneClick(e) {
   if (el.dataset.close) { closePhone(); return; }
   if (el.dataset.home || el.dataset.unlock) { app = "home"; drawPhone(); return; }
   if (el.dataset.msg) { msgClick(el.dataset); return; }
+  if (el.dataset.gt) { gtClick(el.dataset); return; }
   if (el.dataset.kt) { keyClick(el.dataset); return; }
   if (el.dataset.nw) { newsClick(el.dataset); return; }
   if (el.dataset.irl) { irlClick(el.dataset, app); return; }

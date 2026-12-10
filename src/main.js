@@ -33,5 +33,6 @@ import "./game/29-items.js";
 import "./physical/31-chastity.js";
 import "./communication/30-key.js";
 import "./communication/32-news.js";
+import "./physical/34-gametoys.js";
 import "./communication/33-irl.js";
 import "./core/99-start.js";
