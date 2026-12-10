@@ -2,6 +2,27 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.23.0 — 2026-12-10
+
+Custom locks in the Key app: more than one keyholder, a keyholder who controls the time, penalties, and a code.
+
+- **Choose the terms when you lock in.** The lock-up form now has **time added each time it comes off or a wrong code is tried** (off, 10 min, 30 min, 1 h), **keyholder may hide the time**, and **opens with a code too**. The confirm spells them out, and your keyholder sees them before accepting.
+- **The keyholder controls the time.** Besides +1 h / +6 h / +1 day they can now take time off (**-1 h / -6 h**), and **hide the time** from you if you allowed it. While hidden, your card and the phone's Key line just say "time hidden". There is no way to hide it unless you switched that on.
+- **Penalty time.** If the item is taken off any other way it goes straight back on, as before, and now also adds the time you chose (never more than 24 h in total). Your keyholders are told, and the log shows it. Taking it off in the first 30 seconds after locking doesn't count.
+- **A code.** If you switch it on, your keyholder gets a six-digit code and you get a box to type it into. The right code opens the lock. A wrong code adds the penalty, and three wrong ones in a row lock the box for 5 minutes. The keyholder can show the code and make a new one, and can pass it to whoever they like.
+- **More keyholders.** Your keyholder can add up to three more people (they have to be in the room, run Playmates and accept). Added keyholders can open it and add or remove time; only the main keyholder can hide the time, change the code or add and remove people.
+- **Log and alerts.** Every lock shows its last events (locked, time changed, it came off, wrong codes, people added), on your side and on each keyholder's side (tap **More** next to a wearer). Keyholders get a message when it comes off or a wrong code is tried.
+- **The safeword is not touched.** It still opens the lock at once, costs nothing and can't be turned off by any option. There is no strict mode.
+- Tests: `tests/klock2.mjs`.
+
+**NOTES 0.23.0**
+
+- All in `physical/31-chastity.js` (rewritten from `// ── terms, codes, log` down) and the cleaners in `core/01-settings.js` (`klockClean`, `kholdsClean`, `kreqsClean`). Old saves load unchanged: every new field has a default.
+- New hidden messages (all `k[A-Z][a-z]+`, so they also work as friend beeps): `kSub` (take time off), `kHide {on}`, `kDeputy {mn, on}`, `kPin {salt, h}` and `kEvt {e, add}`. `kReq` carries the terms (`pen`, `hideOk`, `pin`, `role: "dep"` for an added keyholder), `kAck` carries `salt` and `ph` (the code's hash), `kState` carries `hide`, `hideOk`, `pin`, `pen` and `deps`. Who may send what is checked on the wearer's side by `lvl(L, from)`: 2 = main keyholder, 1 = added keyholder, 0 = nobody.
+- The code is `cyrb53(salt + ":" + code)`. It keeps the code out of the saved data, but it runs in the player's own browser, so this is a speed bump, not a safe. The plain code is kept only in the keyholder's saved data.
+- Locks are still chastity (belt or cage). The `GEAR` table is the place to add collars, cuffs and so on: everything else works on "the item in `L.group`".
+- Divine Padlock (https://github.com/Stro0dle/divine-padlock, GPL-3.0-or-later) was the model for the feature list. No code was copied (this project is MIT); its strict mode, which makes the safeword free nothing, was deliberately left out.
+
 ## 0.22.1 — 2026-12-10
 
 An auto-updating install, so new versions arrive on the next reload.
