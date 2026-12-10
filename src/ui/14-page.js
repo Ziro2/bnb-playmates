@@ -188,6 +188,7 @@ const TABS = NAV.flatMap(([, items]) => items);
 const ROWS = {
   consent: [
     ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
+    ["gameToys", "Game toys in the Remote app", "Lets the Remote app change the game's own vibrators on you and on people in the room (intensity and modes), using the game's item permissions. Off hides the section.", "bool"],
     ["phoneLock", "Phone lock screen", "The phone opens on a lock screen with the time and anything waiting for you. Off: it opens straight on the home screen.", "bool"],
     ["phoneWall", "Mood wallpaper", "The phone's home and lock screens take the colour of your mood (Sweet, Dirty, Rough).", "bool"],
     ["phoneDnd", "Do not disturb", "Silences phone pop-ups and sounds (messages, pet, key timer). Red dots stay. Scene: only while a scene is going on.", "sel", [["off", "Off"], ["scene", "During scenes"], ["always", "Always"]]],

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.21.0
+// @version      0.22.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.21.0";
+  var VERSION = "0.22.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1636,7 +1636,7 @@
   }
   function tetrisBody() {
     ensureStyle();
-    const b = (a2, label, cls, aria) => `<button data-tet="${a2}" class="${cls || ""}" tabindex="-1" aria-label="${aria || label}">${label}</button>`;
+    const b = (a2, label2, cls, aria) => `<button data-tet="${a2}" class="${cls || ""}" tabindex="-1" aria-label="${aria || label2}">${label2}</button>`;
     return `<div class="tt"><div class="tt-main">
     <div class="tt-board" tabindex="0" role="application" aria-label="Tetris board. Arrow keys move, up or X turns, Z turns back, space drops, C holds, P pauses."><canvas id="pm-tet-board" width="${COLS * C}" height="${ROWS * C}"></canvas><div class="tt-ov" id="pm-tet-ov" aria-live="polite"></div></div>
     <div class="tt-side"><div><h5>Hold</h5><canvas id="pm-tet-hold" width="52" height="40"></canvas></div><div><h5>Next</h5><canvas id="pm-tet-next" width="52" height="40"></canvas></div>
@@ -1826,9 +1826,9 @@
   }
   function startLock(A) {
     const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0 };
-    const why = equip(L);
-    if (why) {
-      local("Couldn't lock you in: " + why);
+    const why2 = equip(L);
+    if (why2) {
+      local("Couldn't lock you in: " + why2);
       kSend(A.mn, "kState", { id: A.id, state: "off", why: "it couldn't be put on" });
       return false;
     }
@@ -1841,15 +1841,15 @@
     local("🔒 You're locked in a " + gname(L.gear) + ". " + (L.end ? "It opens in " + dur(L.end - now()) + " or when " + L.holderName + " gives you the key." : "Only " + L.holderName + " can open it.") + " The safeword always opens it.");
     return true;
   }
-  function release(why, who) {
+  function release(why2, who) {
     const L = ST.klock;
     if (!L) return;
     unequip(L);
     ST.klock = null;
     if (ST.key && ST.key.lock) ST.key = null;
     save();
-    kSend(L.holder, "kState", { id: L.id, state: "off", why });
-    local(why === "timer" ? "🔓 Your time is up. The lock opens." : why === "key" ? "🔓 " + (who || "Your keyholder") + " gave you the key. You're free." : why === "safeword" ? "🔓 Safeword: the lock is open." : "🔓 The lock is open.");
+    kSend(L.holder, "kState", { id: L.id, state: "off", why: why2 });
+    local(why2 === "timer" ? "🔓 Your time is up. The lock opens." : why2 === "key" ? "🔓 " + (who || "Your keyholder") + " gave you the key. You're free." : why2 === "safeword" ? "🔓 Safeword: the lock is open." : "🔓 The lock is open.");
     try {
       drawPhone();
     } catch (e) {
@@ -1954,10 +1954,10 @@
       if (L.end && t >= L.end) release("timer");
       else if (!worn(L) && t - (L.fix || 0) > 8e3) {
         L.fix = t;
-        const why = equip(L);
+        const why2 = equip(L);
         if (t - (L.noteAt || 0) > MIN) {
           L.noteAt = t;
-          local(why ? "🔒 Couldn't put the " + gname(L.gear) + " back on: " + why : "🔒 The lock held: your " + gname(L.gear) + " is back on.");
+          local(why2 ? "🔒 Couldn't put the " + gname(L.gear) + " back on: " + why2 : "🔒 The lock held: your " + gname(L.gear) + " is back on.");
         }
       }
     }
@@ -2443,15 +2443,15 @@
       return;
     }
     const tt = getThread(mn), id = tt.seq = (Number(tt.seq) || 0) % 65534 + 1, wire = S.msgReceipts === false ? x : x + encodeId(id);
-    let why = "";
+    let why2 = "";
     try {
       W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: wire });
     } catch (e) {
       warn("send:", e);
-      why = String(e && e.message || e).slice(0, 90);
+      why2 = String(e && e.message || e).slice(0, 90);
     }
-    MS.err = why ? "The game reported an error while sending (" + why + "). It may still have gone through." : "";
-    addMsg(mn, "", true, x, { id, st: why ? "unsure" : "sent" });
+    MS.err = why2 ? "The game reported an error while sending (" + why2 + "). It may still have gone through." : "";
+    addMsg(mn, "", true, x, { id, st: why2 ? "unsure" : "sent" });
     inp.value = "";
     saveMsgs();
     MS.stick = true;
@@ -2468,17 +2468,17 @@
     if (t02 - MS.lastSend < 600) return { ok: false, why: "One moment." };
     MS.lastSend = t02;
     const tt = getThread(mn), id = tt.seq = (Number(tt.seq) || 0) % 65534 + 1, wire = S.msgReceipts === false ? x : x + encodeId(id);
-    let why = "";
+    let why2 = "";
     try {
       W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: wire });
     } catch (e) {
       warn("send:", e);
-      why = String(e && e.message || e).slice(0, 90);
+      why2 = String(e && e.message || e).slice(0, 90);
     }
-    addMsg(mn, "", true, x, { id, st: why ? "unsure" : "sent" });
+    addMsg(mn, "", true, x, { id, st: why2 ? "unsure" : "sent" });
     saveMsgs();
     drawPhone();
-    return { ok: true, why };
+    return { ok: true, why: why2 };
   }
   function msgClick(ds) {
     const a2 = ds.msg;
@@ -2682,6 +2682,122 @@
     const bg = `<div class="rc-s"><h4>Beg for the key</h4><div class="ky-note">Sends your keyholder a message, worded by how needy you are right now.</div><button data-kt="beg" ${mn ? "" : "disabled"}>Beg for the key</button>${begs}${info ? `<div class="ky-info" role="status">${esc(info)}</div>` : ""}</div>`;
     const kl = klockBody();
     return kl.locked ? kl.html + bg : kl.html + timer3 + who + bg;
+  }
+
+  // src/physical/34-gametoys.js
+  var LEVELS = ["Off", "Low", "Medium", "High", "Maximum"];
+  var VIBE_MODES = ["Off", "Low", "Medium", "High", "Maximum", "Random", "Tease", "Escalate", "Deny", "Edge"];
+  var ADV = ["Random", "Tease", "Escalate", "Edge", "Deny"];
+  var ADV_NAME = { Random: "Random", Tease: "Tease", Escalate: "Escalate", Edge: "Edge", Deny: "Deny" };
+  var eff = (it) => it && it.Asset && Array.isArray(it.Asset.AllowEffect) ? it.Asset.AllowEffect : [];
+  var isVibe = (it) => it && it.Asset && it.Asset.Group && (eff(it).includes("Vibrating") || eff(it).includes("Egged"));
+  var safe = (fn, dflt) => {
+    try {
+      return fn();
+    } catch (e) {
+      return dflt;
+    }
+  };
+  var people = () => {
+    const seen2 = /* @__PURE__ */ new Set();
+    return (typeof ChatRoomCharacter !== "undefined" && Array.isArray(ChatRoomCharacter) ? ChatRoomCharacter : []).filter((c) => c && c.MemberNumber && !seen2.has(c.MemberNumber) && seen2.add(c.MemberNumber));
+  };
+  var charBy = (mn) => people().find((c) => c.MemberNumber === mn) || null;
+  var label = (C2) => C2.MemberNumber === me() ? "You" : nameOf(C2.MemberNumber);
+  function why(C2, it) {
+    if (C2.MemberNumber !== me() && typeof ServerChatRoomGetAllowItem === "function" && !safe(() => ServerChatRoomGetAllowItem(Player, C2), true)) return "their item permissions don't allow you";
+    if (typeof InventoryBlockedOrLimited === "function" && safe(() => InventoryBlockedOrLimited(C2, it), false)) return "that item is blocked or limited for you";
+    const pr = peers.get(C2.MemberNumber);
+    if (pr && pr.rc && pr.rc.paused) return "they have paused remote control";
+    return "";
+  }
+  function toysOf(C2) {
+    return (Array.isArray(C2.Appearance) ? C2.Appearance : []).filter(isVibe).map((it) => {
+      const P3 = it.Property || {}, tr = P3.TypeRecord || {}, g2 = it.Asset.Group.Name;
+      return {
+        group: g2,
+        asset: it.Asset.Name,
+        key: g2 + "|" + it.Asset.Name,
+        name: it.Craft && it.Craft.Name || it.Asset.Description || it.Asset.Name,
+        mode: String(P3.Mode || "Off"),
+        level: clamp((Number.isInteger(P3.Intensity) ? P3.Intensity : -1) + 1, 0, 4),
+        simple: "vibrating" in tr,
+        why: why(C2, it)
+      };
+    });
+  }
+  function setVibe(C2, group, asset, want) {
+    const it = InventoryGet(C2, group);
+    if (!it || it.Asset.Name !== asset) return "That item isn't on them any more.";
+    const bad = why(C2, it);
+    if (bad) return "Can't: " + bad + ".";
+    const P3 = it.Property || {}, tr = P3.TypeRecord || {}, allow = eff(it), old = Number.isInteger(P3.Intensity) ? P3.Intensity : -1;
+    let mode, bcInt;
+    if (want.mode) {
+      if (!ADV.includes(want.mode) || !("vibrating" in tr)) return "This item only has the basic levels.";
+      mode = want.mode;
+      bcInt = mode === "Edge" || mode === "Deny" ? 0 : Math.max(0, old);
+    } else {
+      const lv = clamp(Math.round(Number(want.level) || 0), 0, 4);
+      mode = LEVELS[lv];
+      bcInt = lv - 1;
+    }
+    const off = mode === "Off";
+    let Effect = Array.isArray(P3.Effect) ? P3.Effect.slice() : [];
+    if (allow.includes("Vibrating")) Effect = off || mode === "Deny" ? Effect.filter((e) => e !== "Vibrating") : Effect.includes("Vibrating") ? Effect : Effect.concat(["Vibrating"]);
+    if (allow.includes("Edged")) Effect = mode === "Edge" ? Effect.includes("Edged") ? Effect : Effect.concat(["Edged"]) : Effect.filter((e) => e !== "Edged");
+    let TypeRecord = tr;
+    if ("vibrating" in tr) TypeRecord = Object.assign({}, tr, { vibrating: Math.max(0, VIBE_MODES.indexOf(mode)) });
+    else if ("i" in tr) TypeRecord = Object.assign({}, tr, { i: off ? 0 : bcInt + 1 });
+    const Property = Object.assign({}, P3, { Mode: mode, Intensity: off ? -1 : bcInt, Effect, TypeRecord });
+    const pkt = { Target: C2.MemberNumber, Group: group, Name: it.Asset.Name, Color: it.Color != null ? it.Color : "Default", Difficulty: (it.Difficulty || 0) - (it.Asset.Difficulty || 0), Property };
+    if (it.Craft != null) pkt.Craft = it.Craft;
+    ServerSend("ChatRoomCharacterItemUpdate", pkt);
+    const content = want.mode ? "VibeModeAction" + mode : "VibeModeAction" + (Property.Intensity >= old ? "Increase" : "Decrease") + "To" + Property.Intensity;
+    ServerSend("ChatRoomChat", { Content: content, Type: "Action", Dictionary: [{ SourceCharacter: me() }, { Tag: "DestinationCharacter", MemberNumber: C2.MemberNumber, Text: label(C2) === "You" ? nameOf(me()) : nameOf(C2.MemberNumber) }, { Tag: "AssetName", AssetName: it.Asset.Name, GroupName: group }] });
+    it.Property = Property;
+    safe(() => CharacterRefresh(C2, false));
+    return "";
+  }
+  var gt = { mn: 0, key: "", info: "" };
+  function gameToysHtml() {
+    if (S.gameToys === false) return "";
+    const btn2 = (txt, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(txt)}</button>`;
+    let C2 = gt.mn ? charBy(gt.mn) : null;
+    if (!C2) {
+      gt.mn = 0;
+      gt.key = "";
+      C2 = null;
+    }
+    let body;
+    if (!C2) {
+      const rows = people().map((c) => [c, toysOf(c)]).filter(([, t]) => t.length);
+      body = rows.length ? `<div>${rows.map(([c, t]) => btn2(label(c) + " (" + t.length + ")", `data-gt="who" data-mn="${c.MemberNumber}"`)).join("")}</div>` : `<small>Nobody here is wearing a vibrator.</small>`;
+    } else {
+      const toys = toysOf(C2), t = toys.find((x) => x.key === gt.key);
+      if (gt.key && !t) gt.key = "";
+      if (!t) body = `<div>${btn2("‹ Back", 'data-gt="back"')}</div><b>${esc(label(C2))}</b>` + (toys.length ? toys.map((x) => `<div>${x.why ? `<small>${esc(x.name)}: can't (${esc(x.why)})</small>` : btn2(x.name + " · " + x.mode, `data-gt="item" data-ik="${esc(x.key)}"`)}</div>`).join("") : "<small>No vibrators on them any more.</small>");
+      else body = `<div>${btn2("‹ Back", 'data-gt="back"')}</div><b>${esc(t.name)}</b> <small>on ${esc(label(C2))} · now ${esc(t.mode)}</small>
+      <div>${LEVELS.map((l, i) => btn2(l, `data-gt="set" data-lvl="${i}" aria-pressed="${t.mode === l}"`, t.mode === l ? "on" : "")).join("")}</div>
+      ${t.simple ? `<div>${ADV.map((m) => btn2(ADV_NAME[m], `data-gt="mode" data-mode="${m}" aria-pressed="${t.mode === m}"`, t.mode === m ? "on" : "")).join("")}</div>` : "<small>This item only has the basic levels.</small>"}`;
+    }
+    return `<div class="rc-s"><h4>Game toys</h4><small>The game's own vibrators, on you and the people here. Uses the game's item permissions.</small>${body}${gt.info ? `<div role="status"><small>${esc(gt.info)}</small></div>` : ""}</div>`;
+  }
+  function gtClick(d) {
+    const a2 = d.gt;
+    gt.info = "";
+    if (a2 === "who") {
+      gt.mn = Number(d.mn) || 0;
+      gt.key = "";
+    } else if (a2 === "item") gt.key = String(d.ik || "");
+    else if (a2 === "back") {
+      if (gt.key) gt.key = "";
+      else gt.mn = 0;
+    } else if (a2 === "set" || a2 === "mode") {
+      const C2 = charBy(gt.mn), t = C2 ? toysOf(C2).find((x) => x.key === gt.key) : null;
+      gt.info = !t ? "That item isn't on them any more." : setVibe(C2, t.group, t.asset, a2 === "set" ? { level: Number(d.lvl) } : { mode: String(d.mode) });
+    }
+    drawPhone();
   }
 
   // src/management/27-update.js
@@ -3042,6 +3158,10 @@
       msgClick(el.dataset);
       return;
     }
+    if (el.dataset.gt) {
+      gtClick(el.dataset);
+      return;
+    }
     if (el.dataset.kt) {
       keyClick(el.dataset);
       return;
@@ -3317,7 +3437,7 @@
   }
   var kind = { lov: { name: "Lovense", on: "irlLov" }, xt: { name: "XToys", on: "irlXt" } };
   function irlBody(k) {
-    const d = kind[k], st = ST_[k], b = (label, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label)}</button>`, tg = (label, key, on) => b(label + ": " + (on ? "on" : "off"), `data-irl="tog" data-k="${key}"`, on ? "" : "dim");
+    const d = kind[k], st = ST_[k], b = (label2, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label2)}</button>`, tg = (label2, key, on) => b(label2 + ": " + (on ? "on" : "off"), `data-irl="tog" data-k="${key}"`, on ? "" : "dim");
     const conn = k === "lov" ? `<small>Lovense Remote → Discover → Game Mode → Enable LAN. On a computer leave this empty. On a phone type the Local IP it shows (like 192.168.1.20).</small><div><input id="pm-irl-in" data-irl-in="lov" value="${esc(S.irlLovIp || "")}" placeholder="Local IP (empty = this computer)" maxlength="15" autocomplete="off" aria-label="Lovense local IP">${b("Save", 'data-irl="save" data-k="lov"')}</div>` : `<small>In XToys add an External Webhook trigger and paste its id here.</small><div><input id="pm-irl-in" data-irl-in="xt" value="${esc(S.irlXtId || "")}" placeholder="Webhook id" maxlength="64" autocomplete="off" aria-label="XToys webhook id">${b("Save", 'data-irl="save" data-k="xt"')}</div>`;
     const tryIt = [10, 25, 50, 100].map((n) => b(n + "%", `data-irl="go" data-n="${n}"`)).join("");
     return `<div class="rc-s"><h4>${d.name}</h4><small>${st.s === "ok" ? "✓ " : st.s === "error" ? "✗ " : ""}${esc(st.msg || (S[d.on] ? "Not tested yet." : "Not switched on."))}</small>
@@ -3667,7 +3787,7 @@
   }
   function remoteStatusHtml() {
     const r = R(), L = lockOf(), paused = now() < r.pauseUntil;
-    const b = (label, attrs, cls) => `<button class="pm-b ${cls || ""}" ${attrs}>${esc(label)}</button>`;
+    const b = (label2, attrs, cls) => `<button class="pm-b ${cls || ""}" ${attrs}>${esc(label2)}</button>`;
     return `<div class="pm-card"><h3>Lock</h3><div class="pm-sub" style="margin:0 0 10px">${esc(lockText())}</div><div class="pm-btns">${L ? b("Take control back", 'data-do="rcTakeBack"', canTakeBack() ? "" : "dim") : ""}${b("Open the remote", 'data-do="rcOpen"')}${paused ? b("Resume remote control", 'data-do="rcResume"') : b("Pause remote control for an hour", 'data-do="rcPause"')}</div></div>`;
   }
   function remoteActsHtml() {
@@ -3691,7 +3811,7 @@
     return JSON.stringify([[...peers.entries()].filter(([mn]) => charOf(mn)).map(([mn, p]) => [mn, nameOf(mn), p.toys || [], p.rc || null, !!r.holds[mn]]), Object.keys(r.asks), r.pending ? r.pending.by : 0, Object.keys(r.grants).filter((k) => r.grants[k] === 1 || r.grants[k] > now()), now() < r.pauseUntil, !!lockOf(), irlLine()]);
   }
   function remoteBody() {
-    const r = R(), L = lockOf(), out = [], btn2 = (label, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label)}</button>`;
+    const r = R(), L = lockOf(), out = [], btn2 = (label2, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label2)}</button>`;
     for (const [mn, a2] of Object.entries(r.asks)) out.push(`<div class="rc-s"><b>${esc(a2.name)}</b> asks to work your toys.<div>${btn2("30 min", `data-do="rcAllow" data-mn="${mn}" data-min="30"`)}${btn2("2 hours", `data-do="rcAllow" data-mn="${mn}" data-min="120"`)}${btn2("Until I take it back", `data-do="rcAllow" data-mn="${mn}" data-min="0"`)}${btn2("No", `data-do="rcDeny" data-mn="${mn}"`, "red")}</div></div>`);
     if (r.pending) out.push(`<div class="rc-s"><b>${esc(r.pending.name)}</b> asks to lock your remote settings (${r.pending.mode}).<small>${r.pending.mode === "hardcore" ? "Hardcore starts after 7 days. After that you can't take control back unless they let you. The safeword always pauses everything." : "You can take control back any time."}</small><div>${btn2("Accept", 'data-do="rcAccept"')}${btn2("Decline", 'data-do="rcDecline"', "red")}</div></div>`);
     if (L) out.push(`<div class="rc-s"><h4>Your settings are locked</h4><small>${esc(lockText())}</small><div>${btn2("Take control back", 'data-do="rcTakeBack"', canTakeBack() ? "" : "dim")}</div></div>`);
@@ -3699,6 +3819,7 @@
     out.push(`<div class="rc-s"><h4>Your toys</h4><small>${paused ? "Remote control is paused." : "Who: " + esc((RC_WHO.find(([v]) => v === S.remoteWho) || [0, "?"])[1]) + ". Change it on the Remote control page."}</small><div>${paused ? btn2("Resume", 'data-do="rcResume"') : btn2("Pause for an hour", 'data-do="rcPause"', "red")}</div></div>`);
     for (const [mn, g2] of Object.entries(r.grants)) if (g2 === 1 || g2 > now()) out.push(`<div class="rc-s"><b>${esc(nameOf(Number(mn)))}</b> can work your toys${g2 === 1 ? "" : " for " + days(g2 - now())}. ${btn2("Take it back", `data-do="rcRevoke" data-mn="${mn}"`)}</div>`);
     out.push(`<div class="rc-s"><h4>Real toys</h4><small>Lovense / XToys: ${esc(irlLine())}</small><div>${btn2("Lovense", 'data-app="lovense"')}${btn2("XToys", 'data-app="xtoys"')}</div></div>`);
+    out.push(gameToysHtml());
     const list = [...peers.entries()].filter(([mn]) => charOf(mn));
     out.push(`<div class="rc-s"><h4>People here</h4>${list.length ? "" : "<small>Nobody here runs Playmates.</small>"}</div>`);
     for (const [mn, p] of list) {
@@ -3938,8 +4059,8 @@
     return A ? clamp((Number(A.Progress) || 0) / 100, 0, 1) : 0;
   };
   var AREA_NAME = { face: "face", forehead: "forehead", chest: "chest", tummy: "belly", hair: "hair", thighs: "thighs", back: "back" };
-  function statRow(label, value, sub) {
-    return `<div class="pm-srow"><div class="pm-sl"><b>${esc(label)}</b><u></u><span>${esc(value)}</span></div>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
+  function statRow(label2, value, sub) {
+    return `<div class="pm-srow"><div class="pm-sl"><b>${esc(label2)}</b><u></u><span>${esc(value)}</span></div>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
   }
   function statCard(title, inner, reset) {
     const id = reset || String(title).toLowerCase().split(/[^a-z]/)[0];
@@ -4486,8 +4607,8 @@ ${liquid}
   function consentOpts() {
     return `<div class="pm-opts">${CONSENT_OPTS.map(([v, t, d]) => `<label class="pm-opt ${S.consentMode === v ? "sel" : ""}"><input type="radio" name="pm-consentMode" data-k="consentMode" value="${v}" ${S.consentMode === v ? "checked" : ""}><i></i><div><b>${t}</b> ${esc(d)}</div></label>`).join("")}</div>`;
   }
-  function leader(label, value) {
-    return `<div class="pm-lead"><span>${esc(label)}</span><u></u><b>${esc(value)}</b></div>`;
+  function leader(label2, value) {
+    return `<div class="pm-lead"><span>${esc(label2)}</span><u></u><b>${esc(value)}</b></div>`;
   }
   function overviewHtml() {
     const C2 = P(), a2 = anatomy(C2), cg = chastity(C2), held = liquidTotal() + airTotal();
@@ -4746,6 +4867,7 @@ ${liquid}
   var ROWS2 = {
     consent: [
       ["on", "Playmates on", "Master switch for everything this script does.", "bool"],
+      ["gameToys", "Game toys in the Remote app", "Lets the Remote app change the game's own vibrators on you and on people in the room (intensity and modes), using the game's item permissions. Off hides the section.", "bool"],
       ["phoneLock", "Phone lock screen", "The phone opens on a lock screen with the time and anything waiting for you. Off: it opens straight on the home screen.", "bool"],
       ["phoneWall", "Mood wallpaper", "The phone's home and lock screens take the colour of your mood (Sweet, Dirty, Rough).", "bool"],
       ["phoneDnd", "Do not disturb", "Silences phone pop-ups and sounds (messages, pet, key timer). Red dots stay. Scene: only while a scene is going on.", "sel", [["off", "Off"], ["scene", "During scenes"], ["always", "Always"]]],
@@ -4875,14 +4997,14 @@ ${liquid}
     ["autoEvery", "Auto toys every (min)", "How often a toy with auto / random / possessed / timer acts on its own (power makes it faster).", "num", [0.5, 120]]
   ];
   var esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  function rowHtml2([k, label, help, type, opt]) {
-    if (k === "consentMode") return `<div class="pm-row" data-row="${k}" style="display:block"><div class="pm-l"><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${consentOpts()}</div>`;
+  function rowHtml2([k, label2, help, type, opt]) {
+    if (k === "consentMode") return `<div class="pm-row" data-row="${k}" style="display:block"><div class="pm-l"><b>${esc(label2)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${consentOpts()}</div>`;
     let ctl = "";
-    if (type === "bool") ctl = `<label class="pm-sw"><input type="checkbox" data-k="${k}" aria-label="${esc(label)}" ${S[k] ? "checked" : ""}><span></span></label>`;
-    else if (type === "sel") ctl = `<div class="pm-seg" role="radiogroup" aria-label="${esc(label)}">${opt.map(([v, l]) => `<label><input type="radio" name="pm-${k}" data-k="${k}" value="${v}" ${S[k] === v ? "checked" : ""}><span>${esc(l)}</span></label>`).join("")}</div>`;
-    else if (type === "num") ctl = `<input type="number" data-k="${k}" data-num="1" min="${opt[0]}" max="${opt[1]}" step="any" value="${esc(S[k])}" aria-label="${esc(label)}">`;
-    else if (type === "list") ctl = `<input type="text" data-k="${k}" data-list="1" placeholder="12345, 67890" value="${esc((S[k] || []).join(", "))}" aria-label="${esc(label)}">`;
-    return `<div class="pm-row" data-row="${k}"><div class="pm-l"><b>${esc(label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${ctl}</div>`;
+    if (type === "bool") ctl = `<label class="pm-sw"><input type="checkbox" data-k="${k}" aria-label="${esc(label2)}" ${S[k] ? "checked" : ""}><span></span></label>`;
+    else if (type === "sel") ctl = `<div class="pm-seg" role="radiogroup" aria-label="${esc(label2)}">${opt.map(([v, l]) => `<label><input type="radio" name="pm-${k}" data-k="${k}" value="${v}" ${S[k] === v ? "checked" : ""}><span>${esc(l)}</span></label>`).join("")}</div>`;
+    else if (type === "num") ctl = `<input type="number" data-k="${k}" data-num="1" min="${opt[0]}" max="${opt[1]}" step="any" value="${esc(S[k])}" aria-label="${esc(label2)}">`;
+    else if (type === "list") ctl = `<input type="text" data-k="${k}" data-list="1" placeholder="12345, 67890" value="${esc((S[k] || []).join(", "))}" aria-label="${esc(label2)}">`;
+    return `<div class="pm-row" data-row="${k}"><div class="pm-l"><b>${esc(label2)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>${ctl}</div>`;
   }
   var rowsCard = (title, rows) => rows && rows.length ? `<div class="pm-card">${title ? `<h3>${esc(title)}</h3>` : ""}${rows.map(rowHtml2).join("")}</div>` : "";
   var pageHead = (title, sub) => `<div class="pm-pagehead"><div class="pm-hl">${esc(title)}</div>${sub ? `<div class="pm-sub" style="margin-top:6px">${sub}</div>` : ""}</div>`;
@@ -5308,9 +5430,9 @@ ${liquid}
     if (IT.steps.length > 14) IT.steps.shift();
     return ok;
   };
-  var fail = (why) => {
-    IT.why = why;
-    return step2(false, why);
+  var fail = (why2) => {
+    IT.why = why2;
+    return step2(false, why2);
   };
   var MATCH = /(?:^|\/)(Preview\/)?BnbMilker(?:_[^/]*)?\.png(?:\?.*)?$/;
   function rewrite(v) {
@@ -5556,7 +5678,7 @@ ${liquid}
 #pm-itembox .ib-j{color:#d9bcc3;font-size:12px;margin-left:4px}`;
   function panelHtml() {
     const w = worn2(), t = myToys().find((x) => x.a && x.a.cockmilk), j = t ? jarState(t) : null, p = pos();
-    const b = (act3, label, attrs, off) => `<button data-item="${act3}"${attrs || ""}${off ? " disabled" : ""}>${label}</button>`;
+    const b = (act3, label2, attrs, off) => `<button data-item="${act3}"${attrs || ""}${off ? " disabled" : ""}>${label2}</button>`;
     const mv = (t2, dx, dy, l) => b("move", t2, ` data-dx="${dx}" data-dy="${dy}" aria-label="${l}"`);
     return `<div class="ib-h"><b>Cock Milker</b><span>${w ? "worn" : "not worn"}</span></div>
     <div class="ib-r">${b("wear", "Wear it", "", w)}${b("remove", "Take it off", "", !w)}</div>
@@ -5693,7 +5815,7 @@ ${liquid}
   }
   var itemsStatus = () => IT.asset ? "the cock milker is ready" + (worn2() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") + "; its menu icon " + IT.hitsPrev + " time" + (IT.hitsPrev === 1 ? "" : "s") : "not available: " + (IT.why || "not started");
   function itemsHtml() {
-    const ok = IT.asset, w = worn2(), p = pos(), nb = (t, dx, dy, label) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label}">${t}</button>`;
+    const ok = IT.asset, w = worn2(), p = pos(), nb = (t, dx, dy, label2) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label2}">${t}</button>`;
     return `<div class="pm-card"><h3>Cock milker</h3>
     <div class="pm-art">${milkerSvg(0.4, false)}<div>A clear cylinder with a soft sleeve, a hose to a control pod and a collection jar. Wear it and you get <b>Milk</b> and <b>Empty jar</b> on the Toys page.<br><span class="pm-muted">Only people running Playmates can see this item. To everyone else it isn't there.</span></div></div>
     <div class="pm-row"><div class="pm-l"><b>Status</b><small>${esc(itemsStatus())}</small></div>${ok ? "<span class='pm-ok'>ready</span>" : "<span class='pm-warn'>not available</span>"}</div>
@@ -6064,9 +6186,9 @@ ${liquid}
     const rough = /Fast|Rough|Hard/i.test(f.name);
     if (!a2 || a2 === "Penis") return { hole, tool: "cock", cum: true, strap: false, kind: "cum", ml: 0, potent: true, rough, size: Number(S.cockSize) || 4, label: "cock" };
     const tool = /tentacle/i.test(a2 + " " + t) ? "tentacle" : /strap/i.test(a2 + " " + t) || f.assetGroup === "ItemPelvis" ? "strap" : "toy";
-    const label = String(it && it.Craft && it.Craft.Name || f.craftName || (tool === "strap" ? "strap-on" : tool === "tentacle" ? "tentacle" : it && it.Asset && it.Asset.Description ? String(it.Asset.Description).toLowerCase() : /dildo/i.test(a2) ? "dildo" : "toy")).slice(0, 40);
+    const label2 = String(it && it.Craft && it.Craft.Name || f.craftName || (tool === "strap" ? "strap-on" : tool === "tentacle" ? "tentacle" : it && it.Asset && it.Asset.Description ? String(it.Asset.Description).toLowerCase() : /dildo/i.test(a2) ? "dildo" : "toy")).slice(0, 40);
     const size = it ? toySize(it).size : PEN_ASSETS[a2] || 3;
-    const base = { hole, tool, strap: tool !== "tentacle", rough, size, label };
+    const base = { hole, tool, strap: tool !== "tentacle", rough, size, label: label2 };
     if (!CUM_TOY.test(t)) return Object.assign(base, { cum: false });
     return Object.assign(base, { cum: true, kind: kindOf(t), ml: parseAmount(t, 250), potent: TOY_WORDS.breed.test(t) });
   }
@@ -6410,10 +6532,10 @@ ${liquid}
           break;
         }
         {
-          const why = remoteCan(from, ty, String(m.act));
-          if (why) {
-            send("toyNo", { why }, from);
-            local(nameOf(from) + " tried to use your " + ty.label + " (" + (RC_WHY[why] || "not allowed") + ").");
+          const why2 = remoteCan(from, ty, String(m.act));
+          if (why2) {
+            send("toyNo", { why: why2 }, from);
+            local(nameOf(from) + " tried to use your " + ty.label + " (" + (RC_WHY[why2] || "not allowed") + ").");
             break;
           }
         }
@@ -7273,9 +7395,9 @@ ${liquid}
     const dx = ui.fx === "look-l" && now() < ui.fxUntil ? -2 : ui.fx === "look-r" && now() < ui.fxUntil ? 2 : 0;
     return `<svg class="pt-svg" viewBox="0 0 28 15" shape-rendering="crispEdges" role="img" aria-label="${esc(p.name)} the ${p.stage}, ${moodOf(p)}"><g class="pt-spr${p.sleeping ? " zz" : ""}" style="transform:translateX(${dx}px)">${g2}</g>${mess}</svg>`;
   }
-  var pips = (v, label) => {
+  var pips = (v, label2) => {
     const n = Math.ceil(clamp(v, 0, 100) / 20);
-    return `<div class="pt-m" role="img" aria-label="${label} ${Math.round(v)} percent"><span>${label}</span><i class="${v < 25 ? "lo" : ""}">${[0, 1, 2, 3, 4].map((i) => `<u class="${i < n ? "on" : ""}"></u>`).join("")}</i></div>`;
+    return `<div class="pt-m" role="img" aria-label="${label2} ${Math.round(v)} percent"><span>${label2}</span><i class="${v < 25 ? "lo" : ""}">${[0, 1, 2, 3, 4].map((i) => `<u class="${i < n ? "on" : ""}"></u>`).join("")}</i></div>`;
   };
   function ensureStyle4() {
     if (!document.getElementById("pm-pet-style")) {
@@ -7329,7 +7451,7 @@ ${liquid}
     const g2 = p.game, egg = p.stage === "egg", age = ageMs(p), d = Math.floor(age / DAY) + 1;
     const near = [...peers.entries()].filter(([mn, q]) => q && q.pet && charOf(mn));
     const say22 = ui.say && now() - ui.sayAt < 6e5 ? ui.say : egg ? "A wobbling egg. It will hatch soon." : p.sleeping ? "Zzz…" : needs(p).length ? p.name + " " + needs(p)[0][1] + "." : "All is well.";
-    const btn2 = (k, label, extra) => `<button data-pet="${k}" ${extra || ""}>${label}</button>`;
+    const btn2 = (k, label2, extra) => `<button data-pet="${k}" ${extra || ""}>${label2}</button>`;
     const controls = egg ? "" : g2 ? `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${btn2("guess", "◀ Left", 'data-dir="l"')}${btn2("guess", "Right ▶", 'data-dir="r"')}</div><small style="text-align:center">Round ${g2.r + 1} of 5, ${g2.w} right so far.${g2.show ? " Last: " + (g2.show.ok ? "right" : "wrong") + "." : ""}</small>` : `<div class="pt-btns">${btn2("feed", "Meal")}${btn2("snack", "Treat")}${btn2("play", "Play")}${btn2("clean", "Clean")}${btn2("lights", p.sleeping ? "Lights on" : "Lights off", p.sleeping ? 'class="pt-on"' : "")}${p.sick ? btn2("med", "Medicine", 'class="pt-on"') : btn2("pet", "Cuddle")}</div>`;
     return `<div class="pt"><div class="pt-top"><span>${esc(p.name)}</span><small>${egg ? "Egg" : esc(p.stage[0].toUpperCase() + p.stage.slice(1)) + ", day " + d + ", " + looks(p)}</small></div>
     <div class="pt-shell"><div class="pt-lcd">${spriteSvg(p)}${p.sleeping ? '<span class="pt-z">z z</span>' : ""}</div></div>
@@ -7473,6 +7595,8 @@ ${liquid}
     phoneBtnPos: null,
     newsSeen: "",
     // 0.20: the newest version you have looked at in the What's new app
+    gameToys: true,
+    // 0.22: the Game toys section of the Remote app (the game's own vibrators)
     phoneLock: true,
     phoneWall: true,
     phoneDnd: "scene",
