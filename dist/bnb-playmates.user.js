@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.23.0
+// @version      0.24.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.23.0";
+  var VERSION = "0.24.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -2297,8 +2297,24 @@
 @keyframes pm-toast{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @keyframes pm-ring{0%,100%{transform:translate(0,0) rotate(0)}15%{transform:translate(-3px,1px) rotate(-1.5deg)}30%{transform:translate(3px,-1px) rotate(1.5deg)}45%{transform:translate(-3px,0) rotate(-1deg)}60%{transform:translate(3px,1px) rotate(1deg)}75%{transform:translate(-2px,0)}}
 #pm-phone.ring,#pm-phone-btn.ring{animation:pm-ring .5s ease-in-out 2}
+#pm-phone .mg-b{position:relative}
+#pm-phone .ph-body button.mg-rp{all:unset;cursor:pointer;position:absolute;top:1px;right:7px;padding:0 4px;font-size:12px;line-height:16px;color:#fff;opacity:.4}
+#pm-phone .mg-b.me .ph-body button.mg-rp,#pm-phone .mg-b.me button.mg-rp{left:7px;right:auto}
+#pm-phone .mg-b:hover button.mg-rp,#pm-phone .ph-body button.mg-rp:focus-visible{opacity:1}
+#pm-phone .mg-q{display:block;margin:0 0 4px;padding:3px 8px;border-left:3px solid #f2b5c4;background:#00000030;border-radius:6px;font-size:12px;color:#f2d3da;overflow-wrap:anywhere}
+#pm-phone .mg-quote{flex:none;display:flex;align-items:center;gap:6px;margin:4px 12px 0;padding:4px 8px;border-left:3px solid var(--pink);background:#ffffff10;border-radius:8px;font-size:12px;color:var(--muted)}
+#pm-phone .mg-quote span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pm-phone .mg-quote button{all:unset;cursor:pointer;padding:0 4px;color:var(--pink)}
+#pm-phone .mg-nick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0 6px}
+#pm-phone .mg-nick input{flex:1;min-width:130px;font:13px 'Hanken Grotesk',system-ui,sans-serif;color:#fff;background:#ffffff12;border:1px solid var(--line);border-radius:999px;padding:6px 12px;outline:none}
+#pm-phone .mg-nick input:focus{border-color:var(--pink)}
+#pm-phone .mg-row2{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#pm-toast .pm-tq{display:flex;gap:8px;align-items:center;margin-top:4px}
+#pm-toast .pm-tq button{all:unset;cursor:pointer;color:#f2b5c4;font-size:12px;font-weight:600}
+#pm-toast .pm-tq input{flex:1;min-width:0;font:13px 'Hanken Grotesk',system-ui,sans-serif;color:#fff;background:#ffffff14;border:1px solid #4a2430;border-radius:999px;padding:4px 10px;outline:none}
+#pm-toast .pm-tm{display:flex;flex-direction:column;gap:2px}
 @media (prefers-reduced-motion:reduce){#pm-phone.ring,#pm-phone-btn.ring,#pm-toast{animation:none}}`;
-  var MS = { data: null, dataKey: "", saveT: 0, thread: null, online: /* @__PURE__ */ new Map(), onlineAt: 0, askedAt: 0, stick: false, lastSend: 0, sock: false, ctx: null, toastT: 0, wipe: 0, err: "" };
+  var MS = { quote: null, nickEdit: null, data: null, dataKey: "", saveT: 0, thread: null, online: /* @__PURE__ */ new Map(), onlineAt: 0, askedAt: 0, stick: false, lastSend: 0, sock: false, ctx: null, toastT: 0, wipe: 0, err: "" };
   var bn = (x) => S[x] === false ? false : true;
   function ensureStyle2() {
     if (!document.getElementById("pm-msg-style")) {
@@ -2342,7 +2358,7 @@
     const C2 = P() || {};
     return [C2.BlackList, C2.GhostList].some((l) => Array.isArray(l) && l.includes(mn));
   };
-  function nameOf2(mn) {
+  function realName(mn) {
     const t = threads()[mn];
     if (t && t.name) return t.name;
     const o = MS.online.get(mn);
@@ -2350,6 +2366,18 @@
     const fn = P() && P().FriendNames, n = fn instanceof Map ? fn.get(mn) : fn && fn[mn];
     return n ? String(n) : "#" + mn;
   }
+  var nick = (mn) => {
+    const n = (data().nick || {})[mn];
+    return n ? String(n) : "";
+  };
+  function setNick(mn, text) {
+    const d = data(), x = clean(text).slice(0, 24);
+    d.nick = d.nick || {};
+    if (x) d.nick[mn] = x;
+    else delete d.nick[mn];
+    saveMsgs();
+  }
+  var nameOf2 = (mn) => nick(mn) || realName(mn);
   var fresh2 = () => MS.onlineAt > 0 && Date.now() - MS.onlineAt < 18e4;
   var hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   function getThread(mn) {
@@ -2415,28 +2443,86 @@
       setTimeout(() => el.classList.remove("ring"), 1300);
     }
   }
-  function toast(mn, name, x) {
+  var stopKeys = (e) => e.stopPropagation();
+  function toast(mn, name, x, opts) {
     ensureStyle2();
     let el = document.getElementById("pm-toast");
     if (!el) {
-      el = document.createElement("button");
+      el = document.createElement("div");
       el.id = "pm-toast";
-      el.type = "button";
-      el.addEventListener("click", () => {
+      el.setAttribute("role", "button");
+      el.tabIndex = 0;
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest ? e.target.closest("button") : null;
+        if (e.target.closest && e.target.closest(".pm-tq")) {
+          if (b && b.dataset.act === "r") quickReply(el);
+          else if (b && b.dataset.act === "s") quickSend(el);
+          return;
+        }
         const m = Number(el.dataset.mn);
         el.remove();
         openPhone("messages");
         openThread(m);
       });
+      el.addEventListener("keydown", (e) => {
+        stopKeys(e);
+        if (e.target && e.target.tagName === "INPUT" && e.key === "Enter") {
+          e.preventDefault();
+          quickSend(el);
+        }
+      });
+      el.addEventListener("keyup", stopKeys);
+      el.addEventListener("wheel", stopKeys);
       document.body.appendChild(el);
     }
+    const on = !!(opts && opts.online);
     el.dataset.mn = String(mn);
-    el.innerHTML = `<b>${esc(name)}</b><span>${esc(x.length > 90 ? x.slice(0, 89) + "…" : x)}</span>`;
+    el.dataset.online = on ? "1" : "";
+    el.innerHTML = `<div class="pm-tm"><b>${esc(name)}</b><span>${esc(x.length > 90 ? x.slice(0, 89) + "…" : x)}</span></div>` + (on ? "" : '<div class="pm-tq"><button data-act="r">Reply</button></div>');
     clearTimeout(MS.toastT);
     MS.toastT = setTimeout(() => {
       const t = document.getElementById("pm-toast");
       if (t) t.remove();
     }, 6500);
+  }
+  function quickReply(el) {
+    const q = el.querySelector(".pm-tq");
+    if (!q) return;
+    q.innerHTML = '<input class="pm-ti" maxlength="300" autocomplete="off" placeholder="Reply to ' + esc(nameOf2(Number(el.dataset.mn))) + '"><button data-act="s">Send</button>';
+    clearTimeout(MS.toastT);
+    MS.toastT = setTimeout(() => {
+      const t = document.getElementById("pm-toast");
+      if (t) t.remove();
+    }, 45e3);
+    const i = q.querySelector("input");
+    if (i) i.focus();
+  }
+  function quickSend(el) {
+    const mn = Number(el.dataset.mn), i = el.querySelector(".pm-ti");
+    if (!i || !mn) return;
+    const x = clean(i.value);
+    if (!x) return;
+    const r = msgSendTo(mn, x);
+    if (!r.ok) {
+      i.placeholder = r.why || "That didn't send.";
+      return;
+    }
+    const t = threads()[mn];
+    if (t) {
+      t.unread = 0;
+      receiptFor(mn, t);
+    }
+    saveMsgs();
+    clearTimeout(MS.toastT);
+    el.remove();
+    drawPhone();
+  }
+  function cameOnline(list) {
+    if (S.msgDnd || dndOn() || !list.length) return;
+    const cur = document.getElementById("pm-toast");
+    if (cur && !cur.dataset.online) return;
+    const first = list[0];
+    toast(first, nameOf2(first), list.length === 1 ? "is online" : "and " + (list.length - 1) + " other" + (list.length > 2 ? "s" : "") + " are online", { online: true });
   }
   function ring(mn, name, x) {
     if (S.msgDnd || dndOn()) return;
@@ -2465,7 +2551,7 @@
       t.lastIn = mk.id ? { id: mk.id, sent: false } : null;
       if (!viewing) {
         t.unread = (t.unread || 0) + 1;
-        ring(mn, t.name || nameOf2(mn), x);
+        ring(mn, nameOf2(mn), x);
       } else MS.stick = true;
       saveMsgs();
       drawPhone();
@@ -2530,14 +2616,19 @@
   }
   function onQueryResult(d) {
     if (!d || d.Query !== "OnlineFriends" || !Array.isArray(d.Result)) return;
+    const prev = MS.online, first = MS.onlineAt === 0;
     MS.online = new Map(d.Result.filter((r) => r && Number(r.MemberNumber)).map((r) => [Number(r.MemberNumber), { name: String(r.MemberName || ""), room: r.Private ? "" : String(r.ChatRoomName || "") }]));
     MS.onlineAt = Date.now();
+    if (!first && bn("msgOn") && bn("msgOnline")) {
+      const came = [...MS.online.keys()].filter((m) => !prev.has(m) && m !== myMn() && !blocked(m));
+      if (came.length) cameOnline(came);
+    }
     const ph = phoneState();
     if (ph.open && ph.app === "messages") drawPhone();
   }
-  function queryOnline(force) {
+  function queryOnline(force, gap) {
     const t = Date.now();
-    if (t - MS.askedAt < (force ? 4e3 : 3e4)) return;
+    if (t - MS.askedAt < (force ? 4e3 : gap || 3e4)) return;
     MS.askedAt = t;
     try {
       if (typeof W.ServerSend === "function") W.ServerSend("AccountQuery", { Query: "OnlineFriends" });
@@ -2565,11 +2656,9 @@
         warn("receipt hook:", e);
       }
     }
-    const ph = phoneState();
-    if (ph.open && ph.app === "messages") {
-      queryOnline(false);
-      seeThread();
-    }
+    const ph = phoneState(), inMsg = ph.open && ph.app === "messages";
+    if (bn("msgOn")) queryOnline(false, inMsg ? 2e4 : ph.open ? 45e3 : 6e4);
+    if (inMsg) seeThread();
     if (MS.wipe && Date.now() > MS.wipe) {
       MS.wipe = 0;
       if (ph.open && ph.app === "messages") drawPhone();
@@ -2596,7 +2685,7 @@
   function rowHtml(f) {
     const last2 = f.t && f.t.list.length ? f.t.list[f.t.list.length - 1] : null, un = f.t ? f.t.unread || 0 : 0;
     const sub = last2 ? (last2.me ? "You: " : "") + last2.x : f.on ? f.room ? "in " + f.room : "online" : "offline";
-    return `<button class="mg-row" data-msg="open" data-mn="${f.mn}" aria-label="${esc(f.name)}${f.on ? ", online" : ""}${un ? ", " + un + " unread" : ""}"><span class="mg-av">${esc(f.name.replace(/^#/, "").charAt(0).toUpperCase() || "?")}${f.on ? '<i class="mg-dot"></i>' : ""}</span><span class="mg-main"><span class="mg-name">${esc(f.name)}</span><span class="mg-sub">${esc(sub)}</span></span>${un ? `<span class="mg-n">${un > 99 ? "99+" : un}</span>` : ""}</button>`;
+    return `<button class="mg-row" data-msg="open" data-mn="${f.mn}"${nick(f.mn) ? ` title="${esc(realName(f.mn))}"` : ""} aria-label="${esc(f.name)}${f.on ? ", online" : ""}${un ? ", " + un + " unread" : ""}"><span class="mg-av">${esc(f.name.replace(/^#/, "").charAt(0).toUpperCase() || "?")}${f.on ? '<i class="mg-dot"></i>' : ""}</span><span class="mg-main"><span class="mg-name">${esc(f.name)}</span><span class="mg-sub">${esc(sub)}</span></span>${un ? `<span class="mg-n">${un > 99 ? "99+" : un}</span>` : ""}</button>`;
   }
   function controlsHtml() {
     const tune = (TUNES[S.msgTune] || TUNES.chime)[0], vol = Number(S.msgVolume === void 0 ? 40 : S.msgVolume);
@@ -2615,14 +2704,20 @@
     return h + `</div>` + controlsHtml();
   }
   var stateHtml = (m) => `<div class="mg-st${m.read ? " rd" : ""}" role="status">${m.read ? "Read " + esc(hhmm(m.read)) : m.st === "unsure" ? "Sent (the game reported an error)" : "Sent"}</div>`;
+  var QUOTE = /^\u21AA \u201C([^\u201D]{0,100})\u201D ([\s\S]*)$/;
+  var bubble = (m, i) => {
+    const q = QUOTE.exec(m.x);
+    return `<div class="mg-b ${m.me ? "me" : "they"}">${q ? `<span class="mg-q">${esc(q[1])}</span>${esc(q[2])}` : esc(m.x)}<i>${esc(hhmm(m.t))}</i><button class="mg-rp" data-msg="quote" data-i="${i}" aria-label="Reply to this message" title="Reply to this message">↩</button></div>`;
+  };
   function threadHtml() {
-    const t = threads()[MS.thread], list = t ? t.list : [], off = fresh2() && !MS.online.has(MS.thread);
+    const mn = MS.thread, t = threads()[mn], list = t ? t.list : [], off = fresh2() && !MS.online.has(mn);
     let h = `<div class="mg-thread">`;
-    if (!list.length) h += `<p class="mg-note">Say hi to ${esc(nameOf2(MS.thread))}.</p>`;
-    h += list.map((m, i) => `<div class="mg-b ${m.me ? "me" : "they"}">${esc(m.x)}<i>${esc(hhmm(m.t))}</i></div>` + (i === list.length - 1 && m.me ? stateHtml(m) : "")).join("");
-    if (off) h += `<p class="mg-note">${esc(nameOf2(MS.thread))} is offline. Messages only reach friends who are online.</p>`;
+    if (MS.nickEdit === mn) h += `<div class="mg-nick"><input id="pm-nick-in" data-th="${mn}" maxlength="24" autocomplete="off" placeholder="Nickname for ${esc(realName(mn))}" value="${esc(nick(mn))}"><button data-msg="nicksave">Save</button>${nick(mn) ? '<button data-msg="nickclear">Remove</button>' : ""}<button data-msg="nickcancel">Cancel</button></div>`;
+    if (!list.length) h += `<p class="mg-note">Say hi to ${esc(nameOf2(mn))}.</p>`;
+    h += list.map((m, i) => bubble(m, i) + (i === list.length - 1 && m.me ? stateHtml(m) : "")).join("");
+    if (off) h += `<p class="mg-note">${esc(nameOf2(mn))} is offline. Messages only reach friends who are online.</p>`;
     if (MS.err) h += `<p class="mg-note">${esc(MS.err)}</p>`;
-    if (list.length) h += `<button data-msg="clear" class="dim">Clear this chat</button>`;
+    h += `<div class="mg-row2"><button data-msg="nick" class="dim">${nick(mn) ? "Change nickname" : "Nickname"}</button>${list.length ? '<button data-msg="clear" class="dim">Clear this chat</button>' : ""}</div>`;
     return h + `</div>`;
   }
   function msgBody() {
@@ -2632,9 +2727,14 @@
   function msgFoot() {
     if (!MS.thread) return "";
     const off = fresh2() && !MS.online.has(MS.thread);
-    return `<div class="mg-compose"><input id="pm-msg-in" class="mg-in" data-th="${MS.thread}" maxlength="300" autocomplete="off" placeholder="${off ? "Offline right now" : "Message " + esc(nameOf2(MS.thread))}"${off ? " disabled" : ""}><button class="mg-send" data-msg="send" aria-label="Send">Send</button></div>`;
+    const q = MS.quote && MS.quote.mn === MS.thread ? `<div class="mg-quote"><span>Replying to “${esc(MS.quote.x)}”</span><button data-msg="unquote" aria-label="Cancel reply">×</button></div>` : "";
+    return q + `<div class="mg-compose"><input id="pm-msg-in" class="mg-in" data-th="${MS.thread}" maxlength="300" autocomplete="off" placeholder="${off ? "Offline right now" : "Message " + esc(nameOf2(MS.thread))}"${off ? " disabled" : ""}><button class="mg-send" data-msg="send" aria-label="Send">Send</button></div>`;
   }
   function openThread(mn) {
+    if (MS.thread !== mn) {
+      MS.quote = null;
+      MS.nickEdit = null;
+    }
     MS.thread = mn;
     MS.err = "";
     const t = threads()[mn];
@@ -2650,8 +2750,9 @@
   function send2() {
     const inp = document.getElementById("pm-msg-in"), mn = MS.thread;
     if (!inp || !mn) return;
-    const x = clean(inp.value);
+    let x = clean(inp.value);
     if (!x) return;
+    if (MS.quote && MS.quote.mn === mn) x = clean("↪ “" + MS.quote.x.replace(/[\u201C\u201D]/g, '"') + "” " + x);
     const t02 = Date.now();
     if (t02 - MS.lastSend < 600) return;
     MS.lastSend = t02;
@@ -2671,6 +2772,7 @@
     MS.err = why2 ? "The game reported an error while sending (" + why2 + "). It may still have gone through." : "";
     addMsg(mn, "", true, x, { id, st: why2 ? "unsure" : "sent" });
     inp.value = "";
+    MS.quote = null;
     saveMsgs();
     MS.stick = true;
     drawPhone();
@@ -2707,6 +2809,49 @@
     if (a2 === "back") {
       MS.thread = null;
       MS.err = "";
+      MS.quote = null;
+      MS.nickEdit = null;
+      drawPhone();
+      return;
+    }
+    if (a2 === "quote") {
+      const t = threads()[MS.thread], m = t && t.list[Number(ds.i)];
+      if (m) {
+        const q = QUOTE.exec(m.x);
+        MS.quote = { mn: MS.thread, x: (q ? q[2] : m.x).slice(0, 70) };
+        drawPhone();
+        const i = document.getElementById("pm-msg-in");
+        if (i && !i.disabled) i.focus();
+      }
+      return;
+    }
+    if (a2 === "unquote") {
+      MS.quote = null;
+      drawPhone();
+      return;
+    }
+    if (a2 === "nick") {
+      MS.nickEdit = MS.thread;
+      drawPhone();
+      const i = document.getElementById("pm-nick-in");
+      if (i) {
+        i.focus();
+        i.select();
+      }
+      return;
+    }
+    if (a2 === "nicksave") {
+      saveNick();
+      return;
+    }
+    if (a2 === "nickclear") {
+      setNick(MS.thread, "");
+      MS.nickEdit = null;
+      drawPhone();
+      return;
+    }
+    if (a2 === "nickcancel") {
+      MS.nickEdit = null;
       drawPhone();
       return;
     }
@@ -2745,7 +2890,13 @@
     save();
     drawPhone();
   }
-  var msgEnter = () => send2();
+  function saveNick() {
+    const i = document.getElementById("pm-nick-in");
+    if (i && MS.thread) setNick(MS.thread, i.value);
+    MS.nickEdit = null;
+    drawPhone();
+  }
+  var msgEnter = (id) => id === "pm-nick-in" ? saveNick() : send2();
   var msgOpened = () => {
     queryOnline(true);
     seeThread();
@@ -3333,7 +3484,10 @@
   function drawPhone() {
     if (pbox) {
       const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, atBottom = keep ? keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40 : true;
-      const inp = pbox.querySelector("#pm-msg-in"), draft = inp ? { v: inp.value, th: inp.dataset.th, focus: document.activeElement === inp, s: inp.selectionStart, e: inp.selectionEnd } : null;
+      const drafts = ["pm-msg-in", "pm-nick-in"].map((id) => {
+        const el = pbox.querySelector("#" + id);
+        return el ? { id, v: el.value, th: el.dataset.th, focus: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd } : null;
+      }).filter(Boolean);
       const html = phoneHtml();
       pbox.dataset.mood = wall();
       pbox.innerHTML = html;
@@ -3342,14 +3496,16 @@
       lastHome = app === "home" || app === "lock" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
       const b = pbox.querySelector(".ph-body");
       if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
-      const ni = pbox.querySelector("#pm-msg-in");
-      if (ni && draft && ni.dataset.th === draft.th) {
-        ni.value = draft.v;
-        if (draft.focus && !ni.disabled) {
-          ni.focus();
-          try {
-            ni.setSelectionRange(draft.s, draft.e);
-          } catch (x) {
+      for (const dr of drafts) {
+        const ni = pbox.querySelector("#" + dr.id);
+        if (ni && ni.dataset.th === dr.th) {
+          ni.value = dr.v;
+          if (dr.focus && !ni.disabled) {
+            ni.focus();
+            try {
+              ni.setSelectionRange(dr.s, dr.e);
+            } catch (x) {
+            }
           }
         }
       }
@@ -3449,9 +3605,9 @@
         e.preventDefault();
         return;
       }
-      if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) {
+      if (e.key === "Enter" && e.target && (e.target.id === "pm-msg-in" || e.target.id === "pm-nick-in") && !e.isComposing) {
         e.preventDefault();
-        msgEnter();
+        msgEnter(e.target.id);
       } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) {
         e.preventDefault();
         irlClick({ irl: "save", k: e.target.dataset.irlIn }, app);
@@ -5109,7 +5265,8 @@ ${liquid}
       ["msgVolume", "Tune volume", "0 to 100.", "num", [0, 100]],
       ["msgVibrate", "Vibrate", "The phone and its button shake, and a real phone buzzes if your browser allows it.", "bool"],
       ["msgReceipts", "Read receipts", "Show when your message was read, and let people with Playmates see when you have read theirs. Needs Playmates on both sides. Off: your messages go out as plain text.", "bool"],
-      ["msgToast", "Pop-up preview", "A small pop-up shows who messaged and what they said. Tap it to open the chat.", "bool"],
+      ["msgToast", "Pop-up preview", "A small pop-up shows who messaged and what they said. Tap it to open the chat, or press Reply to answer right there.", "bool"],
+      ["msgOnline", "Friend online pop-up", "A small pop-up when a friend comes online while you're playing. The Messages app also keeps its online list up to date by itself.", "bool"],
       ["consentMode", "Who can use me", "Who may cum in/on you, breed you, milk you and work your toys.", "sel", [["everyone", "Everyone (not blacklisted)"], ["friends", "Friends, whitelist, owner, lovers"], ["whitelist", "Whitelist, owner, lovers"], ["owner", "Owner and lovers only"]]],
       ["allowInside", "Cum inside me", "Off: loads land on you instead.", "bool"],
       ["allowOn", "Cum on me", "Off (with inside off): nothing changes on your body.", "bool"],
@@ -7868,7 +8025,8 @@ ${liquid}
     msgVolume: 40,
     msgVibrate: true,
     msgToast: true,
-    msgReceipts: true
+    msgReceipts: true,
+    msgOnline: true
   };
   var freshStats = () => ({
     loadsIn: 0,

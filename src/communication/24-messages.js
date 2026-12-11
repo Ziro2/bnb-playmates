@@ -61,9 +61,25 @@ const CSS = `#pm-phone .mg-list{display:flex;flex-direction:column;gap:2px}
 @keyframes pm-toast{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @keyframes pm-ring{0%,100%{transform:translate(0,0) rotate(0)}15%{transform:translate(-3px,1px) rotate(-1.5deg)}30%{transform:translate(3px,-1px) rotate(1.5deg)}45%{transform:translate(-3px,0) rotate(-1deg)}60%{transform:translate(3px,1px) rotate(1deg)}75%{transform:translate(-2px,0)}}
 #pm-phone.ring,#pm-phone-btn.ring{animation:pm-ring .5s ease-in-out 2}
+#pm-phone .mg-b{position:relative}
+#pm-phone .ph-body button.mg-rp{all:unset;cursor:pointer;position:absolute;top:1px;right:7px;padding:0 4px;font-size:12px;line-height:16px;color:#fff;opacity:.4}
+#pm-phone .mg-b.me .ph-body button.mg-rp,#pm-phone .mg-b.me button.mg-rp{left:7px;right:auto}
+#pm-phone .mg-b:hover button.mg-rp,#pm-phone .ph-body button.mg-rp:focus-visible{opacity:1}
+#pm-phone .mg-q{display:block;margin:0 0 4px;padding:3px 8px;border-left:3px solid #f2b5c4;background:#00000030;border-radius:6px;font-size:12px;color:#f2d3da;overflow-wrap:anywhere}
+#pm-phone .mg-quote{flex:none;display:flex;align-items:center;gap:6px;margin:4px 12px 0;padding:4px 8px;border-left:3px solid var(--pink);background:#ffffff10;border-radius:8px;font-size:12px;color:var(--muted)}
+#pm-phone .mg-quote span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pm-phone .mg-quote button{all:unset;cursor:pointer;padding:0 4px;color:var(--pink)}
+#pm-phone .mg-nick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0 6px}
+#pm-phone .mg-nick input{flex:1;min-width:130px;font:13px 'Hanken Grotesk',system-ui,sans-serif;color:#fff;background:#ffffff12;border:1px solid var(--line);border-radius:999px;padding:6px 12px;outline:none}
+#pm-phone .mg-nick input:focus{border-color:var(--pink)}
+#pm-phone .mg-row2{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#pm-toast .pm-tq{display:flex;gap:8px;align-items:center;margin-top:4px}
+#pm-toast .pm-tq button{all:unset;cursor:pointer;color:#f2b5c4;font-size:12px;font-weight:600}
+#pm-toast .pm-tq input{flex:1;min-width:0;font:13px 'Hanken Grotesk',system-ui,sans-serif;color:#fff;background:#ffffff14;border:1px solid #4a2430;border-radius:999px;padding:4px 10px;outline:none}
+#pm-toast .pm-tm{display:flex;flex-direction:column;gap:2px}
 @media (prefers-reduced-motion:reduce){#pm-phone.ring,#pm-phone-btn.ring,#pm-toast{animation:none}}`;
 
-const MS = { data: null, dataKey: "", saveT: 0, thread: null, online: new Map(), onlineAt: 0, askedAt: 0, stick: false, lastSend: 0, sock: false, ctx: null, toastT: 0, wipe: 0, err: "" };
+const MS = { quote: null, nickEdit: null, data: null, dataKey: "", saveT: 0, thread: null, online: new Map(), onlineAt: 0, askedAt: 0, stick: false, lastSend: 0, sock: false, ctx: null, toastT: 0, wipe: 0, err: "" };
 const bn = (x) => (S[x] === false ? false : true);
 function ensureStyle() { if (!document.getElementById("pm-msg-style")) { const s = document.createElement("style"); s.id = "pm-msg-style"; s.textContent = CSS; document.head.appendChild(s); } }
 const myMn = () => Number(P() && P().MemberNumber) || 0;
@@ -79,12 +95,17 @@ const threads = () => data().threads;
 function saveMsgs() { clearTimeout(MS.saveT); MS.saveT = setTimeout(() => { if (MS.data) { try { localStorage.setItem(MS.dataKey, JSON.stringify(MS.data)); } catch (e) { /* storage full or blocked */ } } }, 800); }
 const clean = (m) => String(m == null ? "" : m).replace(/[\u0000-\u001f\u007f\uE000-\uF8FF]/g, " ").replace(/\s+/g, " ").trim().slice(0, 600);
 const blocked = (mn) => { const C = P() || {}; return [C.BlackList, C.GhostList].some((l) => Array.isArray(l) && l.includes(mn)); };
-function nameOf(mn) {
+// the name the game gives them
+function realName(mn) {
   const t = threads()[mn]; if (t && t.name) return t.name;
   const o = MS.online.get(mn); if (o && o.name) return o.name;
   const fn = P() && P().FriendNames, n = fn instanceof Map ? fn.get(mn) : fn && fn[mn];
   return n ? String(n) : "#" + mn;
 }
+// your own name for them (kept in this browser with the chats)
+const nick = (mn) => { const n = (data().nick || {})[mn]; return n ? String(n) : ""; };
+function setNick(mn, text) { const d = data(), x = clean(text).slice(0, 24); d.nick = d.nick || {}; if (x) d.nick[mn] = x; else delete d.nick[mn]; saveMsgs(); }
+const nameOf = (mn) => nick(mn) || realName(mn);
 const fresh = () => MS.onlineAt > 0 && Date.now() - MS.onlineAt < 180000;
 const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 function getThread(mn) { const th = threads(); return th[mn] || (th[mn] = { name: "", list: [], unread: 0, last: 0 }); }
@@ -123,16 +144,47 @@ function buzz() {
   try { if (navigator.vibrate) navigator.vibrate([120, 70, 120]); } catch (e) { /* not a phone */ }
   for (const el of [document.getElementById("pm-phone"), document.getElementById("pm-phone-btn")]) if (el) { el.classList.remove("ring"); void el.offsetWidth; el.classList.add("ring"); setTimeout(() => el.classList.remove("ring"), 1300); }
 }
-function toast(mn, name, x) {
+const stopKeys = (e) => e.stopPropagation();   // typing in the pop-up mustn't reach the game
+function toast(mn, name, x, opts) {
   ensureStyle();
   let el = document.getElementById("pm-toast");
   if (!el) {
-    el = document.createElement("button"); el.id = "pm-toast"; el.type = "button";
-    el.addEventListener("click", () => { const m = Number(el.dataset.mn); el.remove(); openPhone("messages"); openThread(m); });
+    el = document.createElement("div"); el.id = "pm-toast"; el.setAttribute("role", "button"); el.tabIndex = 0;
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest("button") : null;
+      if (e.target.closest && e.target.closest(".pm-tq")) { if (b && b.dataset.act === "r") quickReply(el); else if (b && b.dataset.act === "s") quickSend(el); return; }
+      const m = Number(el.dataset.mn); el.remove(); openPhone("messages"); openThread(m);
+    });
+    el.addEventListener("keydown", (e) => { stopKeys(e); if (e.target && e.target.tagName === "INPUT" && e.key === "Enter") { e.preventDefault(); quickSend(el); } });
+    el.addEventListener("keyup", stopKeys); el.addEventListener("wheel", stopKeys);
     document.body.appendChild(el);
   }
-  el.dataset.mn = String(mn); el.innerHTML = `<b>${esc(name)}</b><span>${esc(x.length > 90 ? x.slice(0, 89) + "…" : x)}</span>`;
+  const on = !!(opts && opts.online);
+  el.dataset.mn = String(mn); el.dataset.online = on ? "1" : "";
+  el.innerHTML = `<div class="pm-tm"><b>${esc(name)}</b><span>${esc(x.length > 90 ? x.slice(0, 89) + "\u2026" : x)}</span></div>` + (on ? "" : '<div class="pm-tq"><button data-act="r">Reply</button></div>');
   clearTimeout(MS.toastT); MS.toastT = setTimeout(() => { const t = document.getElementById("pm-toast"); if (t) t.remove(); }, 6500);
+}
+// answer straight from the pop-up, without opening the phone
+function quickReply(el) {
+  const q = el.querySelector(".pm-tq"); if (!q) return;
+  q.innerHTML = '<input class="pm-ti" maxlength="300" autocomplete="off" placeholder="Reply to ' + esc(nameOf(Number(el.dataset.mn))) + '"><button data-act="s">Send</button>';
+  clearTimeout(MS.toastT); MS.toastT = setTimeout(() => { const t = document.getElementById("pm-toast"); if (t) t.remove(); }, 45000);   // stays while you type
+  const i = q.querySelector("input"); if (i) i.focus();
+}
+function quickSend(el) {
+  const mn = Number(el.dataset.mn), i = el.querySelector(".pm-ti"); if (!i || !mn) return;
+  const x = clean(i.value); if (!x) return;
+  const r = msgSendTo(mn, x);
+  if (!r.ok) { i.placeholder = r.why || "That didn't send."; return; }
+  const t = threads()[mn]; if (t) { t.unread = 0; receiptFor(mn, t); }   // answering means I've read it
+  saveMsgs(); clearTimeout(MS.toastT); el.remove(); drawPhone();
+}
+// a friend came online while you're playing
+function cameOnline(list) {
+  if (S.msgDnd || dndOn() || !list.length) return;
+  const cur = document.getElementById("pm-toast"); if (cur && !cur.dataset.online) return;   // a message pop-up goes first
+  const first = list[0];
+  toast(first, nameOf(first), list.length === 1 ? "is online" : "and " + (list.length - 1) + " other" + (list.length > 2 ? "s" : "") + " are online", { online: true });
 }
 function ring(mn, name, x) {
   if (S.msgDnd || dndOn()) return;
@@ -154,7 +206,7 @@ function onBeep(d) {
     const ph = phoneState(), viewing = ph.open && ph.app === "messages" && MS.thread === mn;
     const t = addMsg(mn, String(d.MemberName || "").slice(0, 40), false, x);
     t.lastIn = mk.id ? { id: mk.id, sent: false } : null;
-    if (!viewing) { t.unread = (t.unread || 0) + 1; ring(mn, t.name || nameOf(mn), x); } else MS.stick = true;
+    if (!viewing) { t.unread = (t.unread || 0) + 1; ring(mn, nameOf(mn), x); } else MS.stick = true;
     saveMsgs(); drawPhone();
     if (viewing) seeThread();
   } catch (e) { warn("message:", e); }
@@ -189,12 +241,14 @@ function seeThread() {
 }
 function onQueryResult(d) {
   if (!d || d.Query !== "OnlineFriends" || !Array.isArray(d.Result)) return;
+  const prev = MS.online, first = MS.onlineAt === 0;
   MS.online = new Map(d.Result.filter((r) => r && Number(r.MemberNumber)).map((r) => [Number(r.MemberNumber), { name: String(r.MemberName || ""), room: r.Private ? "" : String(r.ChatRoomName || "") }]));
   MS.onlineAt = Date.now();
+  if (!first && bn("msgOn") && bn("msgOnline")) { const came = [...MS.online.keys()].filter((m) => !prev.has(m) && m !== myMn() && !blocked(m)); if (came.length) cameOnline(came); }
   const ph = phoneState(); if (ph.open && ph.app === "messages") drawPhone();
 }
-function queryOnline(force) {
-  const t = Date.now(); if (t - MS.askedAt < (force ? 4000 : 30000)) return;
+function queryOnline(force, gap) {
+  const t = Date.now(); if (t - MS.askedAt < (force ? 4000 : gap || 30000)) return;
   MS.askedAt = t; try { if (typeof W.ServerSend === "function") W.ServerSend("AccountQuery", { Query: "OnlineFriends" }); } catch (e) { warn("online query:", e); }
 }
 // called every few seconds from the main clock
@@ -203,7 +257,9 @@ function msgSync() {
   const s = W.ServerSocket;
   if (!MS.sock && s && typeof s.on === "function") { s.on("AccountBeep", onBeep); s.on("AccountQueryResult", onQueryResult); MS.sock = true; }
   if (!MS.hooked) { MS.hooked = true; try { hook("ServerAccountBeep", 0, (args, next) => { const d = args && args[0]; if (d && (d.BeepType === RC || d.BeepType === KEY_BEEP)) return undefined; return next(args); }); } catch (e) { warn("receipt hook:", e); } }
-  const ph = phoneState(); if (ph.open && ph.app === "messages") { queryOnline(false); seeThread(); }
+  const ph = phoneState(), inMsg = ph.open && ph.app === "messages";
+  if (bn("msgOn")) queryOnline(false, inMsg ? 20000 : ph.open ? 45000 : 60000);   // who's online keeps itself up to date, even with the phone shut
+  if (inMsg) seeThread();
   if (MS.wipe && Date.now() > MS.wipe) { MS.wipe = 0; if (ph.open && ph.app === "messages") drawPhone(); }
 }
 
@@ -222,10 +278,10 @@ function friendRows() {
   return [...set].filter((m) => !blocked(m)).map((m) => ({ mn: m, name: nameOf(m), on: MS.online.has(m), room: (MS.online.get(m) || {}).room || "", t: th[m] || null }))
     .sort((a, b) => (b.t ? b.t.unread || 0 : 0) - (a.t ? a.t.unread || 0 : 0) || (a.on === b.on ? 0 : a.on ? -1 : 1) || (b.t ? b.t.last : 0) - (a.t ? a.t.last : 0) || a.name.localeCompare(b.name));
 }
-function rowHtml(f) {
+function rowHtml(f) {   // (a nickname shows; the game's name is the tooltip)
   const last = f.t && f.t.list.length ? f.t.list[f.t.list.length - 1] : null, un = f.t ? f.t.unread || 0 : 0;
   const sub = last ? (last.me ? "You: " : "") + last.x : f.on ? (f.room ? "in " + f.room : "online") : "offline";
-  return `<button class="mg-row" data-msg="open" data-mn="${f.mn}" aria-label="${esc(f.name)}${f.on ? ", online" : ""}${un ? ", " + un + " unread" : ""}"><span class="mg-av">${esc(f.name.replace(/^#/, "").charAt(0).toUpperCase() || "?")}${f.on ? '<i class="mg-dot"></i>' : ""}</span><span class="mg-main"><span class="mg-name">${esc(f.name)}</span><span class="mg-sub">${esc(sub)}</span></span>${un ? `<span class="mg-n">${un > 99 ? "99+" : un}</span>` : ""}</button>`;
+  return `<button class="mg-row" data-msg="open" data-mn="${f.mn}"${nick(f.mn) ? ` title="${esc(realName(f.mn))}"` : ""} aria-label="${esc(f.name)}${f.on ? ", online" : ""}${un ? ", " + un + " unread" : ""}"><span class="mg-av">${esc(f.name.replace(/^#/, "").charAt(0).toUpperCase() || "?")}${f.on ? '<i class="mg-dot"></i>' : ""}</span><span class="mg-main"><span class="mg-name">${esc(f.name)}</span><span class="mg-sub">${esc(sub)}</span></span>${un ? `<span class="mg-n">${un > 99 ? "99+" : un}</span>` : ""}</button>`;
 }
 function controlsHtml() {
   const tune = (TUNES[S.msgTune] || TUNES.chime)[0], vol = Number(S.msgVolume === undefined ? 40 : S.msgVolume);
@@ -244,32 +300,38 @@ function listHtml() {
   return h + `</div>` + controlsHtml();
 }
 const stateHtml = (m) => `<div class="mg-st${m.read ? " rd" : ""}" role="status">${m.read ? "Read " + esc(hhmm(m.read)) : m.st === "unsure" ? "Sent (the game reported an error)" : "Sent"}</div>`;
+const QUOTE = /^\u21AA \u201C([^\u201D]{0,100})\u201D ([\s\S]*)$/;   // "↪ “the message” my answer": a reply that quotes
+const bubble = (m, i) => { const q = QUOTE.exec(m.x); return `<div class="mg-b ${m.me ? "me" : "they"}">${q ? `<span class="mg-q">${esc(q[1])}</span>${esc(q[2])}` : esc(m.x)}<i>${esc(hhmm(m.t))}</i><button class="mg-rp" data-msg="quote" data-i="${i}" aria-label="Reply to this message" title="Reply to this message">\u21A9</button></div>`; };
 function threadHtml() {
-  const t = threads()[MS.thread], list = t ? t.list : [], off = fresh() && !MS.online.has(MS.thread);
+  const mn = MS.thread, t = threads()[mn], list = t ? t.list : [], off = fresh() && !MS.online.has(mn);
   let h = `<div class="mg-thread">`;
-  if (!list.length) h += `<p class="mg-note">Say hi to ${esc(nameOf(MS.thread))}.</p>`;
-  h += list.map((m, i) => `<div class="mg-b ${m.me ? "me" : "they"}">${esc(m.x)}<i>${esc(hhmm(m.t))}</i></div>` + (i === list.length - 1 && m.me ? stateHtml(m) : "")).join("");
-  if (off) h += `<p class="mg-note">${esc(nameOf(MS.thread))} is offline. Messages only reach friends who are online.</p>`;
+  if (MS.nickEdit === mn) h += `<div class="mg-nick"><input id="pm-nick-in" data-th="${mn}" maxlength="24" autocomplete="off" placeholder="Nickname for ${esc(realName(mn))}" value="${esc(nick(mn))}"><button data-msg="nicksave">Save</button>${nick(mn) ? '<button data-msg="nickclear">Remove</button>' : ""}<button data-msg="nickcancel">Cancel</button></div>`;
+  if (!list.length) h += `<p class="mg-note">Say hi to ${esc(nameOf(mn))}.</p>`;
+  h += list.map((m, i) => bubble(m, i) + (i === list.length - 1 && m.me ? stateHtml(m) : "")).join("");
+  if (off) h += `<p class="mg-note">${esc(nameOf(mn))} is offline. Messages only reach friends who are online.</p>`;
   if (MS.err) h += `<p class="mg-note">${esc(MS.err)}</p>`;
-  if (list.length) h += `<button data-msg="clear" class="dim">Clear this chat</button>`;
+  h += `<div class="mg-row2"><button data-msg="nick" class="dim">${nick(mn) ? "Change nickname" : "Nickname"}</button>${list.length ? '<button data-msg="clear" class="dim">Clear this chat</button>' : ""}</div>`;
   return h + `</div>`;
 }
 function msgBody() { ensureStyle(); return MS.thread ? threadHtml() : listHtml(); }
 function msgFoot() {
   if (!MS.thread) return "";
   const off = fresh() && !MS.online.has(MS.thread);
-  return `<div class="mg-compose"><input id="pm-msg-in" class="mg-in" data-th="${MS.thread}" maxlength="300" autocomplete="off" placeholder="${off ? "Offline right now" : "Message " + esc(nameOf(MS.thread))}"${off ? " disabled" : ""}><button class="mg-send" data-msg="send" aria-label="Send">Send</button></div>`;
+  const q = MS.quote && MS.quote.mn === MS.thread ? `<div class="mg-quote"><span>Replying to \u201C${esc(MS.quote.x)}\u201D</span><button data-msg="unquote" aria-label="Cancel reply">\u00D7</button></div>` : "";
+  return q + `<div class="mg-compose"><input id="pm-msg-in" class="mg-in" data-th="${MS.thread}" maxlength="300" autocomplete="off" placeholder="${off ? "Offline right now" : "Message " + esc(nameOf(MS.thread))}"${off ? " disabled" : ""}><button class="mg-send" data-msg="send" aria-label="Send">Send</button></div>`;
 }
 
 // ── actions ──
 function openThread(mn) {
+  if (MS.thread !== mn) { MS.quote = null; MS.nickEdit = null; }
   MS.thread = mn; MS.err = ""; const t = threads()[mn]; if (t) t.unread = 0;
   MS.stick = true; queryOnline(true); saveMsgs(); drawPhone(); seeThread();
   const i = document.getElementById("pm-msg-in"); if (i && !i.disabled) i.focus();
 }
 function send() {
   const inp = document.getElementById("pm-msg-in"), mn = MS.thread; if (!inp || !mn) return;
-  const x = clean(inp.value); if (!x) return;
+  let x = clean(inp.value); if (!x) return;
+  if (MS.quote && MS.quote.mn === mn) x = clean("\u21AA \u201C" + MS.quote.x.replace(/[\u201C\u201D]/g, "\"") + "\u201D " + x);   // a reply to one message carries it along, so they see what it answers
   const t0 = Date.now(); if (t0 - MS.lastSend < 600) return; MS.lastSend = t0;
   if (typeof W.ServerSend !== "function") { MS.err = "Messages need the game's server connection."; drawPhone(); return; }
   // The beep is handed to the game first. If the game (or another add-on watching it) complains afterwards, the beep has very
@@ -278,7 +340,7 @@ function send() {
   let why = "";
   try { W.ServerSend("AccountBeep", { MemberNumber: mn, BeepType: "", Message: wire }); } catch (e) { warn("send:", e); why = String((e && e.message) || e).slice(0, 90); }
   MS.err = why ? "The game reported an error while sending (" + why + "). It may still have gone through." : "";
-  addMsg(mn, "", true, x, { id, st: why ? "unsure" : "sent" }); inp.value = ""; saveMsgs(); MS.stick = true; drawPhone();
+  addMsg(mn, "", true, x, { id, st: why ? "unsure" : "sent" }); inp.value = ""; MS.quote = null; saveMsgs(); MS.stick = true; drawPhone();
   const i = document.getElementById("pm-msg-in"); if (i && !i.disabled) i.focus();
 }
 // send one message without the chat box (used by the Key app's begging button). Returns { ok, why }
@@ -296,7 +358,13 @@ function msgSendTo(mn, text) {
 function msgClick(ds) {
   const a = ds.msg;
   if (a === "open") { openThread(Number(ds.mn)); return; }
-  if (a === "back") { MS.thread = null; MS.err = ""; drawPhone(); return; }
+  if (a === "back") { MS.thread = null; MS.err = ""; MS.quote = null; MS.nickEdit = null; drawPhone(); return; }
+  if (a === "quote") { const t = threads()[MS.thread], m = t && t.list[Number(ds.i)]; if (m) { const q = QUOTE.exec(m.x); MS.quote = { mn: MS.thread, x: (q ? q[2] : m.x).slice(0, 70) }; drawPhone(); const i = document.getElementById("pm-msg-in"); if (i && !i.disabled) i.focus(); } return; }
+  if (a === "unquote") { MS.quote = null; drawPhone(); return; }
+  if (a === "nick") { MS.nickEdit = MS.thread; drawPhone(); const i = document.getElementById("pm-nick-in"); if (i) { i.focus(); i.select(); } return; }
+  if (a === "nicksave") { saveNick(); return; }
+  if (a === "nickclear") { setNick(MS.thread, ""); MS.nickEdit = null; drawPhone(); return; }
+  if (a === "nickcancel") { MS.nickEdit = null; drawPhone(); return; }
   if (a === "send") { send(); return; }
   if (a === "clear") { const th = threads(); if (MS.thread && th[MS.thread]) th[MS.thread].list = []; saveMsgs(); drawPhone(); return; }
   if (a === "dnd") S.msgDnd = !S.msgDnd;
@@ -308,6 +376,7 @@ function msgClick(ds) {
   else if (a === "wipe") { if (MS.wipe && Date.now() < MS.wipe) { data().threads = {}; saveMsgs(); MS.wipe = 0; MS.thread = null; } else MS.wipe = Date.now() + 5000; }
   save(); drawPhone();
 }
-const msgEnter = () => send();
+function saveNick() { const i = document.getElementById("pm-nick-in"); if (i && MS.thread) setNick(MS.thread, i.value); MS.nickEdit = null; drawPhone(); }
+const msgEnter = (id) => (id === "pm-nick-in" ? saveNick() : send());
 const msgOpened = () => { queryOnline(true); seeThread(); };   // the phone calls this when you open the app (a chat left open is seen again right away)
 export { msgSendTo, friendRows as msgFriends, nameOf as msgName, TUNES, gotRead as msgReadIn, msgOpened, msgBadge, msgInThread, msgTitle, msgBack, msgStick, msgBody, msgFoot, msgClick, msgEnter, msgSync, playTune };

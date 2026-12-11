@@ -2,6 +2,22 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.24.0 — 2026-12-09
+
+Messages, upgraded.
+
+- **Who's online keeps itself up to date.** The Messages app now asks the game who's online by itself: every 20 seconds while the Messages app is open, every 45 seconds with the phone open on something else, and every minute with the phone shut. A friend who logs in after you still shows up as online, and the online list no longer goes stale while you play.
+- **"Friend online" pop-up.** A small pop-up tells you when a friend comes online while you're playing ("Amy is online", or "Amy and 2 others are online"). It never covers a message pop-up and respects Do not disturb. **Friend online pop-up** on the Consent page switches it off.
+- **Reply from the pop-up.** A message pop-up now has a **Reply** button: type your answer in the pop-up and press Enter, without opening the phone. Answering counts as reading the message.
+- **Reply to one message.** Every message has a small **↩** button. It puts "Replying to ..." above the message box, and your answer is sent with the quote (`↪ “the message” your answer`), so they see what it's about even if they don't run Playmates. Quotes show as a quoted line above the words.
+- **Nicknames.** In a chat, **Nickname** lets you give a friend your own name: it shows in the chat title, the friends list (the game's name is the tooltip), the pop-ups and the Key app. Remove it to get the game's name back. Nicknames are kept in this browser with the chats.
+- `tests/messages-plus.mjs`.
+
+**NOTES 0.24.0**
+
+- `communication/24-messages.js`: `msgSync()` calls `queryOnline(false, gap)` every tick (the throttle is the gap). `onQueryResult()` compares with the last answer (the first answer is only the starting point) and calls `cameOnline()`. The pop-up is now a `div#pm-toast` with `.pm-tm` (open the chat) and `.pm-tq` (Reply; `quickReply()` / `quickSend()` use `msgSendTo`). Nicknames live in `data().nick` (the same browser storage as the chats, never in synced settings): `nick()`, `realName()`, `setNick()`; `nameOf()` returns the nickname first. Quote replies use a plain-text prefix, parsed by `QUOTE`.
+- `communication/23-phone.js`: `drawPhone()` keeps a half-typed message or nickname (`#pm-msg-in`, `#pm-nick-in`) across redraws; Enter in the nickname box saves it.
+
 ## 0.23.0 — 2026-12-10
 
 Custom locks in the Key app: more than one keyholder, a keyholder who controls the time, penalties, and a code.

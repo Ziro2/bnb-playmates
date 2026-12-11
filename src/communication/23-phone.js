@@ -153,12 +153,11 @@ function phoneHtml() {
 function drawPhone() {
   if (pbox) {
     const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, atBottom = keep ? keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40 : true;
-    const inp = pbox.querySelector("#pm-msg-in"), draft = inp ? { v: inp.value, th: inp.dataset.th, focus: document.activeElement === inp, s: inp.selectionStart, e: inp.selectionEnd } : null;   // don't lose a half-typed message
+    const drafts = ["pm-msg-in", "pm-nick-in"].map((id) => { const el = pbox.querySelector("#" + id); return el ? { id, v: el.value, th: el.dataset.th, focus: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd } : null; }).filter(Boolean);   // don't lose a half-typed message or nickname
     const html = phoneHtml(); pbox.dataset.mood = wall();
     pbox.innerHTML = html; if (app === "tetris") tetrisMount(pbox); else tetrisStop(); lastHome = app === "home" || app === "lock" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
     const b = pbox.querySelector(".ph-body"); if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
-    const ni = pbox.querySelector("#pm-msg-in");
-    if (ni && draft && ni.dataset.th === draft.th) { ni.value = draft.v; if (draft.focus && !ni.disabled) { ni.focus(); try { ni.setSelectionRange(draft.s, draft.e); } catch (x) { /* fine */ } } }
+    for (const dr of drafts) { const ni = pbox.querySelector("#" + dr.id); if (ni && ni.dataset.th === dr.th) { ni.value = dr.v; if (dr.focus && !ni.disabled) { ni.focus(); try { ni.setSelectionRange(dr.s, dr.e); } catch (x) { /* fine */ } } } }
   }
   syncBadge();
 }
@@ -194,7 +193,7 @@ function openPhone(which) {
   ensureStyle();
   pbox = document.createElement("div"); pbox.id = "pm-phone"; pbox.setAttribute("role", "dialog"); pbox.setAttribute("aria-label", "Playmates phone");
   pbox.addEventListener("click", onPhoneClick);
-  pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) { e.preventDefault(); msgEnter(); } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) { e.preventDefault(); irlClick({ irl: "save", k: e.target.dataset.irlIn }, app); } else if (e.key === "Enter" && e.target && e.target.id === "pm-kl-pin" && !e.isComposing) { e.preventDefault(); klockClick({ kl: "code" }); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
+  pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (e.key === "Enter" && e.target && (e.target.id === "pm-msg-in" || e.target.id === "pm-nick-in") && !e.isComposing) { e.preventDefault(); msgEnter(e.target.id); } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) { e.preventDefault(); irlClick({ irl: "save", k: e.target.dataset.irlIn }, app); } else if (e.key === "Enter" && e.target && e.target.id === "pm-kl-pin" && !e.isComposing) { e.preventDefault(); klockClick({ kl: "code" }); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
   for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());   // typing and scrolling here mustn't reach the game
   document.body.appendChild(pbox); drawPhone(); placeButton();
 }
