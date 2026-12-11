@@ -1,5 +1,5 @@
 import { VERSION, W, clamp } from "../core/00-core.js";
-import { DEFAULTS, S, save } from "../core/01-settings.js";
+import { DEFAULTS, S, keySettingLocked, save } from "../core/01-settings.js";
 import { local } from "../interaction/03-talking.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -23,7 +23,7 @@ function backupApply(text) {
   let skipped = 0;
   for (const [k, v] of Object.entries(f.s)) {
     const d = DEFAULTS[k];
-    if (!okKey(k, full) || /^(irlLovIp|irlXtId)$/.test(k)) { skipped++; continue; }
+    if (!okKey(k, full) || /^(irlLovIp|irlXtId)$/.test(k) || keySettingLocked(k)) { skipped++; continue; }
     if (Array.isArray(d)) { if (!Array.isArray(v)) { skipped++; continue; } take[k] = v.slice(0, 200).map((x) => (typeof x === "number" ? (Number.isFinite(x) ? x : 0) : String(x).slice(0, 60))); }
     else if (typeof d === "number") { if (!Number.isFinite(Number(v))) { skipped++; continue; } take[k] = clamp(Number(v), -1e9, 1e9); }
     else if (typeof d === "boolean") { if (typeof v !== "boolean") { skipped++; continue; } take[k] = v; }

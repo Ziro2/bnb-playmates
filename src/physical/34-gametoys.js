@@ -1,5 +1,5 @@
 import { clamp } from "../core/00-core.js";
-import { S } from "../core/01-settings.js";
+import { S, keyBlocks } from "../core/01-settings.js";
 import { me, nameOf } from "../game/02-game-helpers.js";
 import { esc } from "../ui/14-page.js";
 import { drawPhone } from "../communication/23-phone.js";
@@ -98,7 +98,7 @@ function gtClick(d) {
   else if (a === "back") { if (gt.key) gt.key = ""; else gt.mn = 0; }
   else if (a === "set" || a === "mode") {
     const C = charBy(gt.mn), t = C ? toysOf(C).find((x) => x.key === gt.key) : null;
-    gt.info = !t ? "That item isn't on them any more." : setVibe(C, t.group, t.asset, a === "set" ? { level: Number(d.lvl) } : { mode: String(d.mode) });
+    gt.info = !t ? "That item isn't on them any more." : C.MemberNumber === me() && keyBlocks("toys") ? "Your keyholder doesn't let you play with your own toys while you're locked in." : setVibe(C, t.group, t.asset, a === "set" ? { level: Number(d.lvl) } : { mode: String(d.mode) });
   }
   drawPhone();
 }

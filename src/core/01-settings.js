@@ -93,6 +93,15 @@ function keyClean(k) {
   return { start, end: Math.min(end, start + 30 * 86400000), begs: clamp(Math.round(Number(k.begs) || 0), 0, 9999), lastBeg: Number(k.lastBeg) || 0, notified: !!k.notified, lock: !!k.lock, open: !!k.open };
 }
 const kClip = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+// 0.26: what the keyholder decides while you're locked: may you play with your own toys (toys), may you change the key, remote and
+// real-toy settings (set). Locks from before 0.26 keep toys allowed (that wasn't part of what was agreed); settings are locked either way.
+const kRules = (r) => (r && typeof r === "object" ? { toys: !!r.toys, set: !!r.set } : { toys: true, set: false });
+const kChoice = (c) => (c && typeof c === "object" && /^Item[A-Za-z]{1,30}$/.test(String(c.group)) && /^[A-Za-z0-9_]{1,60}$/.test(String(c.asset)) ? { group: String(c.group), asset: String(c.asset) } : null);
+const kAnat = (a) => (a && typeof a === "object" ? { c: !!a.c, p: !!a.p } : null);
+// the keyholder's rules, read by the places that would break them (settings, own toys)
+const keyBlocks = (what) => { const L = ST.klock; return !!(L && L.rules && !L.rules[what]); };
+const KEY_SETTINGS = /^(key|remote|irl|gameToys)/;
+const keySettingLocked = (k) => KEY_SETTINGS.test(String(k)) && keyBlocks("set");
 const kPen = (v) => ([10, 30, 60].includes(Number(v)) ? Number(v) : 0);
 const kLog = (l, n) => (Array.isArray(l) ? l : []).filter((e) => e && Number.isFinite(Number(e.t))).slice(-n).map((e) => ({ t: Number(e.t), s: kClip(e.s, 80) }));
 const kDeps = (d) => (Array.isArray(d) ? d : []).slice(0, 3).filter((x) => x && Number.isInteger(Number(x.mn)) && Number(x.mn) > 0).map((x) => ({ mn: Number(x.mn), name: kClip(x.name, 40) }));
@@ -103,12 +112,13 @@ function klockClean(k) {
   const holder = Number(k.holder), start = Number(k.start), end = Number(k.end) || 0;
   if (!Number.isInteger(holder) || holder <= 0 || !Number.isFinite(start) || !["belt", "cage"].includes(k.gear)) return null;
   return { id: Number(k.id) || 0, gear: k.gear, group: String(k.group || "").slice(0, 40), asset: String(k.asset || "").slice(0, 60), holder, holderName: String(k.holderName || "").slice(0, 40), start, end: end > 0 ? Math.min(end, Date.now() + 40 * 86400000) : 0,
+    rules: kRules(k.rules), choice: kChoice(k.choice),
     deps: kDeps(k.deps), pen: kPen(k.pen), penAdded: Math.min(Math.max(0, Number(k.penAdded) || 0), 86400000), hideOk: !!k.hideOk, hide: !!k.hide && !!k.hideOk, pin: kCode(k.pin), pinBad: Math.min(3, Math.max(0, Number(k.pinBad) || 0)), pinLock: Number(k.pinLock) || 0, log: kLog(k.log, 30), out: !!k.out, tamper: Math.max(0, Number(k.tamper) || 0) };
 }
 function kholdsClean(h) {
   const out = {}; if (!h || typeof h !== "object" || Array.isArray(h)) return out;
   for (const [mn, v] of Object.entries(h).slice(0, 30)) { if (!v || typeof v !== "object" || !Number(mn)) continue; out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", start: Number(v.start) || Date.now(), end: Number(v.end) || 0, seen: Number(v.seen) || 0, pend: v.pend && ["kOpen", "kAdd", "kSub"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0 } : null, pendAt: Number(v.pendAt) || 0, ok: v.ok !== false,
-    role: v.role === "dep" ? "dep" : "holder", pen: kPen(v.pen), hideOk: !!v.hideOk, hide: !!v.hide, pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "", pinOn: !!v.pinOn, log: kLog(v.log, 20), deps: kDeps(v.deps) }; }
+    role: v.role === "dep" ? "dep" : "holder", pen: kPen(v.pen), hideOk: !!v.hideOk, hide: !!v.hide, pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "", pinOn: !!v.pinOn, log: kLog(v.log, 20), deps: kDeps(v.deps), anat: kAnat(v.anat), asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "", rules: v.rules ? kRules(v.rules) : null }; }
   return out;
 }
 function kreqsClean(r) {
@@ -179,4 +189,4 @@ function save() {
   }, 1500);
 }
 
-export { DEFAULTS, freshStats, freshRemote, freshState, S, ST, loadStore, saveT, save };
+export { keyBlocks, keySettingLocked, DEFAULTS, freshStats, freshRemote, freshState, S, ST, loadStore, saveT, save };

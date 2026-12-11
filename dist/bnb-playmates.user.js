@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.25.0
+// @version      0.26.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.25.0";
+  var VERSION = "0.26.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1719,11 +1719,41 @@
     const a2 = g2.prefer.map((n) => inG.find((x) => x.Name === n)).find(Boolean) || inG.find((x) => chaste(x) && g2.re.test(x.Name)) || inG.find((x) => g2.re.test(x.Name) && /chastity|cage/i.test(x.Name)) || (kind2 === "belt" ? inG.find(chaste) : null);
     return a2 ? { group: a2.Group.Name, asset: a2.Name } : null;
   }
+  var chasteOf = (a2) => {
+    try {
+      return [].concat(a2.Effect || []).includes("Chaste");
+    } catch (e) {
+      return false;
+    }
+  };
+  var kindsFor = (a2) => [a2.pussy || !a2.cock ? "belt" : null, a2.cock ? "cage" : null].filter(Boolean);
+  var labelOf = (a2) => String(a2 && (a2.Description || a2.Name) || "").replace(/([a-z])([A-Z])/g, "$1 $2").slice(0, 40);
+  function gearList(kind2) {
+    const g2 = GEAR[kind2];
+    if (!g2) return [];
+    const all = Array.isArray(W.Asset) ? W.Asset : [];
+    const ok = all.filter((a2) => a2 && a2.Group && g2.groups.includes(a2.Group.Name) && /^[A-Za-z0-9_]{1,60}$/.test(String(a2.Name)) && (kind2 === "belt" ? chasteOf(a2) || g2.re.test(a2.Name) && /chastity/i.test(a2.Name) : g2.re.test(a2.Name) && (chasteOf(a2) || /chastity|cage/i.test(a2.Name))));
+    const rank = (a2) => {
+      const i = g2.prefer.indexOf(a2.Name);
+      return i < 0 ? 99 : i;
+    };
+    return ok.sort((x, y) => rank(x) - rank(y)).slice(0, 12).map((a2) => ({ kind: kind2, group: a2.Group.Name, asset: a2.Name, label: labelOf(a2) }));
+  }
+  var gearOptions = (an) => (an ? kindsFor({ cock: !!an.c, pussy: !!an.p }) : []).flatMap(gearList);
+  var assetLabel = (group, name) => {
+    const a2 = (Array.isArray(W.Asset) ? W.Asset : []).find((x) => x && x.Group && (!group || x.Group.Name === group) && x.Name === name);
+    return a2 ? labelOf(a2) : labelOf({ Name: name });
+  };
+  var myAnat = () => {
+    const a2 = anatomy(P());
+    return { c: !!a2.cock, p: !!a2.pussy };
+  };
   var craftFor = (L, asset) => ({ Name: gname(L.gear)[0].toUpperCase() + gname(L.gear).slice(1) + " (" + MARK + ")", Description: "Locked with the Playmates Key app. Only " + (L.holderName || "the keyholder") + " (or the timer, or the safeword) opens it.", MemberNumber: me(), Property: "Normal", Item: asset, Lock: "", Private: false });
   function equip(L) {
     const C2 = P();
     if (!C2 || typeof W.InventoryWear !== "function") return "The game can't put it on right now.";
-    const g2 = findGear(L.gear);
+    const pick2 = L.choice && gearList(L.gear).find((o) => o.group === L.choice.group && o.asset === L.choice.asset);
+    const g2 = pick2 || findGear(L.gear);
     if (!g2) return "I can't find a " + gname(L.gear) + " in this game's item list.";
     L.group = g2.group;
     L.asset = g2.asset;
@@ -1809,7 +1839,7 @@
   var PENS = [["Off", 0], ["10 min", 10], ["30 min", 30], ["1 h", 60]];
   var PEN_CAP = 24 * HOUR;
   var DEPS_MAX = 3;
-  var EVT = { tamper: "took it off, and it went back on", pin: "tried a wrong code", pause: "paused everything for an hour", missed: "didn't answer a safety check-in, so everything was paused" };
+  var EVT = { gearfail: "couldn't wear the chastity you picked, so the old one stays on", tamper: "took it off, and it went back on", pin: "tried a wrong code", pause: "paused everything for an hour", missed: "didn't answer a safety check-in, so everything was paused" };
   var clip = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
   var cyrb = (str) => {
     let h1 = 3735928559, h2 = 1103547991;
@@ -1835,7 +1865,7 @@
   var tell = (L, t, data2) => {
     for (const mn of targets(L)) kSend(mn, t, Object.assign({ id: L.id }, data2 || {}));
   };
-  var stateMsg = (L) => ({ state: "on", end: L.end, gear: L.gear, hide: !!L.hide, hideOk: !!L.hideOk, pin: !!L.pin, pen: L.pen || 0, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
+  var stateMsg = (L) => ({ state: "on", end: L.end, gear: L.gear, asset: L.asset, anat: myAnat(), rules: L.rules, hide: !!L.hide, hideOk: !!L.hideOk, pin: !!L.pin, pen: L.pen || 0, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
   var tellState = (L) => tell(L, "kState", stateMsg(L));
   var syncKey = (L) => {
     if (ST.key && ST.key.lock) {
@@ -1903,7 +1933,7 @@
   function startLock(A, m) {
     m = m || {};
     const pin = A.pin && typeof m.salt === "string" && typeof m.ph === "string" && /^[a-z0-9]{1,16}$/.test(m.salt) && /^[a-z0-9]{1,16}$/.test(m.ph) ? { salt: m.salt, h: m.ph } : null;
-    const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0, deps: [], pen: A.pen || 0, penAdded: 0, hideOk: !!A.hideOk, hide: false, pin, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 0 };
+    const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0, deps: [], pen: A.pen || 0, penAdded: 0, hideOk: !!A.hideOk, hide: false, pin, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 0, rules: { toys: false, set: false }, choice: null };
     const why2 = equip(L);
     if (why2) {
       local("Couldn't lock you in: " + why2);
@@ -1917,7 +1947,7 @@
     S.keyHolderName = L.holderName;
     save();
     tellState(L);
-    const terms = (L.pen ? " Each time it comes off" + (pin ? " or a wrong code is tried" : "") + " adds " + L.pen + " min." : "") + (pin ? " It also opens with a six-digit code only " + L.holderName + " has." : "");
+    const terms = " While locked, " + L.holderName + " picks your chastity and decides whether you may play with your own toys; your key, remote and real-toy settings are locked." + (L.pen ? " Each time it comes off" + (pin ? " or a wrong code is tried" : "") + " adds " + L.pen + " min." : "") + (pin ? " It also opens with a six-digit code only " + L.holderName + " has." : "");
     local("🔒 You're locked in a " + gname(L.gear) + ". " + (L.end ? "It opens in " + dur(L.end - now()) + " or when " + L.holderName + " gives you the key." : "Only " + L.holderName + " can open it.") + terms + " The safeword always opens it.");
     return true;
   }
@@ -2023,6 +2053,44 @@
         }
         break;
       }
+      case "kGear": {
+        if (who !== 2) return;
+        const opt = gearOptions(myAnat()).find((o) => o.group === String(m.group) && o.asset === String(m.asset));
+        if (!opt || opt.group === L.group && opt.asset === L.asset) {
+          tellState(L);
+          return;
+        }
+        const was = { gear: L.gear, choice: L.choice, group: L.group, asset: L.asset };
+        unequip(L);
+        L.gear = opt.kind;
+        L.choice = { group: opt.group, asset: opt.asset };
+        const why2 = equip(L);
+        L.fix = now();
+        if (why2) {
+          Object.assign(L, was);
+          equip(L);
+          logE(L, "Couldn't wear " + opt.label + ": " + why2);
+          tell(L, "kEvt", { e: "gearfail" });
+          local("🔒 " + nameOf(from) + " picked a " + opt.label + ", but it couldn't go on (" + why2 + "). The old one stays.");
+        } else {
+          logE(L, nameOf(from) + " put you in: " + opt.label);
+          local("🔒 " + nameOf(from) + " put you in a " + opt.label + ".");
+        }
+        save();
+        tellState(L);
+        break;
+      }
+      case "kRule": {
+        if (who !== 2) return;
+        const r = { toys: !!m.toys, set: !!m.set }, was = L.rules || {};
+        if (r.toys === !!was.toys && r.set === !!was.set) return;
+        L.rules = r;
+        logE(L, nameOf(from) + ": own toys " + (r.toys ? "allowed" : "not allowed") + ", settings " + (r.set ? "open" : "locked"));
+        save();
+        tellState(L);
+        local("🔒 " + nameOf(from) + (r.toys !== !!was.toys ? r.toys ? " lets you play with your own toys again." : " took your own toys away from you." : r.set ? " lets you change your key and remote settings." : " locked your key and remote settings."));
+        break;
+      }
       case "kPin": {
         if (who !== 2 || !L.pin || !/^[a-z0-9]{1,16}$/.test(String(m.salt)) || !/^[a-z0-9]{1,16}$/.test(String(m.h))) return;
         L.pin = { salt: String(m.salt), h: String(m.h) };
@@ -2055,6 +2123,10 @@
           h.hideOk = !!m.hideOk;
           h.pinOn = !!m.pin;
           h.pen = PENS.some(([, v]) => v === Number(m.pen)) ? Number(m.pen) : 0;
+          h.anat = m.anat && typeof m.anat === "object" ? { c: !!m.anat.c, p: !!m.anat.p } : null;
+          h.asset = /^[A-Za-z0-9_]{1,60}$/.test(String(m.asset)) ? String(m.asset) : "";
+          h.rules = m.rules && typeof m.rules === "object" ? { toys: !!m.rules.toys, set: !!m.rules.set } : null;
+          if (m.gear === "belt" || m.gear === "cage") h.gear = m.gear;
           h.deps = (Array.isArray(m.deps) ? m.deps : []).slice(0, DEPS_MAX).filter((d) => d && Number(d.mn)).map((d) => ({ mn: Number(d.mn), name: clip(d.name, 40) }));
           save();
           if (first) local("🔑 " + nameOf(from) + " is locked in. You " + (h.role === "dep" ? "can open it too" : "hold the key") + ".");
@@ -2197,7 +2269,20 @@
         KL.showPin = d.mn;
       }
     } else if (a2 === "showpin") KL.showPin = KL.showPin === d.mn ? null : d.mn;
-    else if (a2 === "forget") {
+    else if (a2 === "gearpick") {
+      const h = ST.kholds[Number(d.mn)];
+      if (h && h.role !== "dep") {
+        KL.info = "Sent to " + h.name + ".";
+        holdDo(Number(d.mn), "kGear", { group: String(d.g), asset: String(d.a) });
+      }
+    } else if (a2 === "rule") {
+      const h = ST.kholds[Number(d.mn)];
+      if (h && h.role !== "dep" && h.rules && (d.r === "toys" || d.r === "set")) {
+        h.rules = Object.assign({}, h.rules, { [d.r]: !h.rules[d.r] });
+        save();
+        holdDo(Number(d.mn), "kRule", h.rules);
+      }
+    } else if (a2 === "forget") {
       delete ST.kholds[Number(d.mn)];
       save();
     } else if (a2 === "code") {
@@ -2213,6 +2298,15 @@
   }
   var when = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   var logHtml = (log2, n) => log2 && log2.length ? `<div class="ky-note" style="margin-top:6px">${log2.slice(-n).reverse().map((e) => esc(when(e.t) + "  " + e.s)).join("<br>")}</div>` : "";
+  function holdExtras(mn, h) {
+    if (!h.anat || !h.rules) return `<div>Chastity and rules: ${esc(h.name)} needs Playmates 0.26 or newer.</div>`;
+    const opts = gearOptions(h.anat), cur = h.asset ? opts.find((o) => o.asset === h.asset) : null;
+    const body = h.anat.c && h.anat.p ? "cock and pussy" : h.anat.c ? "cock" : "pussy";
+    const pick2 = opts.length ? opts.map((o) => `<button data-kl="gearpick" data-mn="${mn}" data-g="${esc(o.group)}" data-a="${esc(o.asset)}" class="${o.asset === h.asset ? "" : "dim"}" aria-pressed="${o.asset === h.asset}">${esc(o.label)}</button>`).join("") : "<span>No chastity items found in this game.</span>";
+    const rule = (r, on, off) => `<button data-kl="rule" data-mn="${mn}" data-r="${r}" class="${h.rules[r] ? "dim" : ""}" aria-pressed="${!h.rules[r]}">${h.rules[r] ? on : off}</button>`;
+    return `<div style="margin-top:4px">Chastity (${esc(body)}): <b>${esc(cur ? cur.label : h.asset ? assetLabel("", h.asset) : gname(h.gear))}</b></div><div>${pick2}</div>
+    <div style="margin-top:4px">While locked</div><div>${rule("toys", "Own toys: allowed", "Own toys: not allowed")}${rule("set", "Settings: open", "Settings: locked")}</div>`;
+  }
   function klockBody() {
     const L = ST.klock, t = now(), out = [], room2 = [...peers.keys()].filter((mn) => charOf(mn));
     for (const [mn, r] of Object.entries(ST.kreqs)) {
@@ -2227,21 +2321,21 @@
       const adds = (h.deps || []).map((x) => `<span class="ky-note">${esc(x.name)}${main ? ` <button class="dim" data-kl="dep" data-mn="${mn}" data-who="${x.mn}" data-on="0">Remove</button>` : ""}</span>`).join(" ");
       const cand = room2.filter((c) => c !== Number(mn) && !(h.deps || []).some((x) => x.mn === c));
       const detail = more2 ? `<div class="ky-note" style="margin-top:6px">${main && h.hideOk ? `<button data-kl="hide" data-mn="${mn}">${h.hide ? "Show their time" : "Hide their time"}</button>` : ""}${main && h.pinOn ? `<button data-kl="showpin" data-mn="${mn}">${KL.showPin === mn ? "Hide code" : "Show code"}</button><button data-kl="newcode" data-mn="${mn}">New code</button>${KL.showPin === mn ? `<b> ${esc(h.pin || "")}</b>` : ""}` : ""}
-      ${h.pen ? `<div>Penalty: ${h.pen} min per removal or wrong code.</div>` : ""}${main ? `<div>Others who can open it: ${adds || "none"}</div>${(h.deps || []).length < DEPS_MAX && cand.length ? cand.map((c) => `<button class="dim" data-kl="dep" data-mn="${mn}" data-who="${c}" data-on="1">+ ${esc(nameOf(c))}</button>`).join("") : ""}` : ""}${logHtml(h.log, 6)}</div>` : "";
+      ${h.pen ? `<div>Penalty: ${h.pen} min per removal or wrong code.</div>` : ""}${main ? holdExtras(mn, h) : ""}${main ? `<div>Others who can open it: ${adds || "none"}</div>${(h.deps || []).length < DEPS_MAX && cand.length ? cand.map((c) => `<button class="dim" data-kl="dep" data-mn="${mn}" data-who="${c}" data-on="1">+ ${esc(nameOf(c))}</button>`).join("") : ""}` : ""}${logHtml(h.log, 6)}</div>` : "";
       return `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${tm}${main ? "" : ", you can open it too"}${h.pend ? ", waiting for it to arrive" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${subs}<button class="dim" data-kl="more" data-mn="${mn}">${more2 ? "Less" : "More"}</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div>${detail}</div>`;
     }).join("")}</div>`);
     if (L) {
       const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn(L), names = [L.holderName].concat((L.deps || []).map((d) => d.name));
       const timeLine = L.end ? L.hide ? `<div class="ky-note">The time is hidden by ${esc(L.holderName)}. It opens when the time is up, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i style="width:${Math.round(frac * 100)}%"></i></div><div class="ky-note">${esc(left(L))} left, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-note">No time set. Only ${esc(L.holderName)} can open it.</div>`;
       const pinBox = L.pin ? `<div class="ky-note" style="margin-top:6px">${t < (L.pinLock || 0) ? "Locked out of the code for " + esc(dur(L.pinLock - t)) + "." : "It also opens with the six-digit code " + esc(L.holderName) + " holds."}</div><div><input id="pm-kl-pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Code" aria-label="Six-digit code"><button data-kl="code">Open</button></div>` : "";
-      out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(gname(L.gear))}</div>${timeLine}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(names.length > 1 ? names.join(", ") + " hold the key" : L.holderName + " holds the key")}.${L.pen ? " A removal or wrong code adds " + L.pen + " min" + (L.penAdded || 0 ? " (+" + Math.round(L.penAdded / MIN) + " so far)" : "") + "." : ""}</div>${pinBox}${KL.info ? `<div class="ky-info" role="status">${esc(KL.info)}</div>` : ""}${logHtml(L.log, 5)}<button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
+      out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(L.asset ? assetLabel(L.group, L.asset) : gname(L.gear))}</div>${timeLine}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(names.length > 1 ? names.join(", ") + " hold the key" : L.holderName + " holds the key")}.${L.pen ? " A removal or wrong code adds " + L.pen + " min" + (L.penAdded || 0 ? " (+" + Math.round(L.penAdded / MIN) + " so far)" : "") + "." : ""}</div><div class="ky-note" style="margin-top:4px">${esc(L.holderName)} picks your chastity. Your own toys: ${L.rules && L.rules.toys ? "allowed" : "not allowed"}. Key, remote and real-toy settings: ${L.rules && L.rules.set ? "open" : "locked"}.</div>${pinBox}${KL.info ? `<div class="ky-info" role="status">${esc(KL.info)}</div>` : ""}${logHtml(L.log, 5)}<button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
       return { html: out.join(""), locked: true };
     }
     const s = sel(), a2 = anatomy(P()), gears = [a2.pussy || !a2.cock ? "belt" : null, a2.cock ? "cage" : null].filter(Boolean), who = s.holder && !room2.includes(s.holder) ? 0 : s.holder;
     const termsTxt = (s.pen ? " Each removal or wrong code adds " + s.pen + " min." : "") + (s.hideOk ? " " + nameOf(who) + " may hide the time." : "") + (s.pin ? " It also opens with a code only " + nameOf(who) + " has." : "");
     let form;
     if (KL.asking) form = `<div class="rc-s"><h4>Waiting for ${esc(nameOf(KL.asking.mn))}</h4><div class="ky-note">They have to accept before anything is locked.</div><button data-kl="cancel">Cancel</button></div>`;
-    else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}.${esc(termsTxt)} ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
+    else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}.${esc(termsTxt)} ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. While locked, ${esc(nameOf(who))} can change which chastity you wear and decides whether you may play with your own toys, and your key, remote and real-toy settings are locked. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
     else form = `<div class="rc-s"><h4>Lock yourself in</h4><div class="ky-note">A real ${esc(gears.map(gname).join(" or "))} in the game that only comes off when the time is up or your keyholder gives you the key.</div>
     ${gears.length > 1 ? `<div class="ky-note" style="margin-top:6px">Wear</div>${gears.map((g2) => `<button data-kl="gear" data-g="${g2}" class="${s.gear === g2 ? "" : "dim"}">${esc(gname(g2))}</button>`).join("")}` : ""}
     <div class="ky-note" style="margin-top:6px">For how long</div>${PRESETS.map(([l, ms]) => `<button data-kl="time" data-ms="${ms}" class="${s.ms === ms ? "" : "dim"}">${l}</button>`).join("")}
@@ -3172,7 +3266,7 @@
       else gt.mn = 0;
     } else if (a2 === "set" || a2 === "mode") {
       const C2 = charBy(gt.mn), t = C2 ? toysOf(C2).find((x) => x.key === gt.key) : null;
-      gt.info = !t ? "That item isn't on them any more." : setVibe(C2, t.group, t.asset, a2 === "set" ? { level: Number(d.lvl) } : { mode: String(d.mode) });
+      gt.info = !t ? "That item isn't on them any more." : C2.MemberNumber === me() && keyBlocks("toys") ? "Your keyholder doesn't let you play with your own toys while you're locked in." : setVibe(C2, t.group, t.asset, a2 === "set" ? { level: Number(d.lvl) } : { mode: String(d.mode) });
     }
     drawPhone();
   }
@@ -3905,6 +3999,16 @@
   }
   function irlClick(d, app2) {
     const k = app2 === "xtoys" ? "xt" : "lov";
+    if (["tog", "save", "cap", "sec"].includes(d.irl) && keyBlocks("set")) {
+      ST_[k] = { s: "error", msg: "Your keyholder has locked these settings while you're locked in." };
+      drawPhone();
+      return;
+    }
+    if (d.irl === "go" && keyBlocks("toys")) {
+      ST_[k] = { s: "error", msg: "Your keyholder doesn't let you play with your own toys while you're locked in." };
+      drawPhone();
+      return;
+    }
     if (d.irl === "tog") {
       if (["irlOn", "irlLov", "irlXt", "irlSync", "irlRemote", "irlMirror"].includes(d.k)) {
         S[d.k] = d.k === "irlSync" ? S.irlSync === false : !S[d.k];
@@ -4658,7 +4762,7 @@
     let skipped = 0;
     for (const [k, v] of Object.entries(f.s)) {
       const d = DEFAULTS[k];
-      if (!okKey(k, full) || /^(irlLovIp|irlXtId)$/.test(k)) {
+      if (!okKey(k, full) || /^(irlLovIp|irlXtId)$/.test(k) || keySettingLocked(k)) {
         skipped++;
         continue;
       }
@@ -4980,6 +5084,10 @@
             return;
           }
           if (C2.MemberNumber === me()) {
+            if (keyBlocks("toys")) {
+              local("Your keyholder doesn't let you play with your own toys while you're locked in.");
+              return;
+            }
             const ty = myToys().find((x) => toyActs(x).includes(m[2].toLowerCase()));
             if (!ty || !toyAct(ty, m[2].toLowerCase(), me())) local("None of your toys can do that.");
             return;
@@ -5705,7 +5813,7 @@ ${liquid}
       case "breasts":
         return pageHead(a2.breasts ? "Breasts and breeding" : "Breeding") + `<div class="pm-sgrid">${statsHtml(["breasts", "breed"], true)}</div>` + rowsCard("Breasts", ROWS2.breasts) + rowsCard("Breeding", ROWS2.breeding);
       case "remote":
-        return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() ? "disabled" : ""}>${rowsCard("Access", ROWS2.remote)}</fieldset>`;
+        return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() || keyBlocks("set") ? "disabled" : ""}>${keyBlocks("set") ? `<p class="pm-help">Your keyholder has locked these while you're locked in.</p>` : ""}${rowsCard("Access", ROWS2.remote)}</fieldset>`;
       case "safety":
         return pageHead("Safety and backup", "A one-tap pause, an optional check-in, and your settings in a file.") + `<div class="pm-card"><h3>Pause</h3><p class="pm-help">${esc(safetyLine())} Pausing stops remote control for an hour, stops real toys and tells your keyholders. It doesn't open a lock: the safeword does that.</p><div class="pm-btns">${safetyDue() ? `<button class="pm-b on" data-do="skOk">I'm OK</button>` : ""}<button class="pm-b red" data-do="skPause">Pause everything for 1 h</button></div></div>` + rowsCard("Check-in", ROWS2.safety) + `<div class="pm-card"><h3>Backup</h3><p class="pm-help"><b>Setup</b> is safe to share: your taste settings only. Who may touch you (consent, remote control, real toys, key, check-in) never goes in or out of a shared file. <b>Backup</b> is all your settings, for you; only your own member number takes it back in whole. Stats, locks and your pet stay with your account.</p><div class="pm-btns"><button class="pm-b" data-do="bkSetup">Download setup</button><button class="pm-b" data-do="bkBackup">Download backup</button><button class="pm-b" data-do="bkLoad">Load a file…</button></div></div>`;
       case "consent":
@@ -5792,6 +5900,11 @@ ${liquid}
     }
     if (el.dataset.finish) {
       finishPick(el.dataset.finish);
+      return;
+    }
+    if (el.dataset.toy && keyBlocks("toys")) {
+      local("Your keyholder doesn't let you play with your own toys while you're locked in.");
+      draw();
       return;
     }
     if (el.dataset.toy) {
@@ -5926,6 +6039,11 @@ ${liquid}
   function onBoxChange(e) {
     const el = e.target, k = el.dataset && el.dataset.k;
     if (!k) return;
+    if (keySettingLocked(k)) {
+      local("Your keyholder has locked your key, remote and real-toy settings while you're locked in.");
+      draw();
+      return;
+    }
     if (/^remote/.test(k) && remoteLocked()) {
       local("These settings are locked. Take control back first (Rules, Remote control).");
       draw();
@@ -6321,7 +6439,8 @@ ${liquid}
     const el = e.target.closest ? e.target.closest("button") : null;
     if (!el || el.disabled) return;
     const a2 = el.dataset.item;
-    if (a2 === "milk" || a2 === "empty") {
+    if ((a2 === "milk" || a2 === "empty") && keyBlocks("toys")) local("Your keyholder doesn't let you play with your own toys while you're locked in.");
+    else if (a2 === "milk" || a2 === "empty") {
       const t = myToys().find((x) => x.a && x.a.cockmilk);
       if (t) toyAct(t, a2, me());
     } else itemDo(el.dataset);
@@ -7180,6 +7299,8 @@ ${liquid}
       case "kAdd":
       case "kSub":
       case "kHide":
+      case "kGear":
+      case "kRule":
       case "kDeputy":
       case "kPin":
       case "kEvt":
@@ -8374,6 +8495,15 @@ ${liquid}
     return { start: start2, end: Math.min(end, start2 + 30 * 864e5), begs: clamp(Math.round(Number(k.begs) || 0), 0, 9999), lastBeg: Number(k.lastBeg) || 0, notified: !!k.notified, lock: !!k.lock, open: !!k.open };
   }
   var kClip = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+  var kRules = (r) => r && typeof r === "object" ? { toys: !!r.toys, set: !!r.set } : { toys: true, set: false };
+  var kChoice = (c) => c && typeof c === "object" && /^Item[A-Za-z]{1,30}$/.test(String(c.group)) && /^[A-Za-z0-9_]{1,60}$/.test(String(c.asset)) ? { group: String(c.group), asset: String(c.asset) } : null;
+  var kAnat = (a2) => a2 && typeof a2 === "object" ? { c: !!a2.c, p: !!a2.p } : null;
+  var keyBlocks = (what) => {
+    const L = ST.klock;
+    return !!(L && L.rules && !L.rules[what]);
+  };
+  var KEY_SETTINGS = /^(key|remote|irl|gameToys)/;
+  var keySettingLocked = (k) => KEY_SETTINGS.test(String(k)) && keyBlocks("set");
   var kPen = (v) => [10, 30, 60].includes(Number(v)) ? Number(v) : 0;
   var kLog = (l, n) => (Array.isArray(l) ? l : []).filter((e) => e && Number.isFinite(Number(e.t))).slice(-n).map((e) => ({ t: Number(e.t), s: kClip(e.s, 80) }));
   var kDeps = (d) => (Array.isArray(d) ? d : []).slice(0, 3).filter((x) => x && Number.isInteger(Number(x.mn)) && Number(x.mn) > 0).map((x) => ({ mn: Number(x.mn), name: kClip(x.name, 40) }));
@@ -8391,6 +8521,8 @@ ${liquid}
       holderName: String(k.holderName || "").slice(0, 40),
       start: start2,
       end: end > 0 ? Math.min(end, Date.now() + 40 * 864e5) : 0,
+      rules: kRules(k.rules),
+      choice: kChoice(k.choice),
       deps: kDeps(k.deps),
       pen: kPen(k.pen),
       penAdded: Math.min(Math.max(0, Number(k.penAdded) || 0), 864e5),
@@ -8426,7 +8558,10 @@ ${liquid}
         pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "",
         pinOn: !!v.pinOn,
         log: kLog(v.log, 20),
-        deps: kDeps(v.deps)
+        deps: kDeps(v.deps),
+        anat: kAnat(v.anat),
+        asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "",
+        rules: v.rules ? kRules(v.rules) : null
       };
     }
     return out;

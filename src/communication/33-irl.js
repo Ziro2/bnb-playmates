@@ -1,5 +1,5 @@
 import { clamp } from "../core/00-core.js";
-import { S, save } from "../core/01-settings.js";
+import { S, keyBlocks, save } from "../core/01-settings.js";
 import { me } from "../game/02-game-helpers.js";
 import { myToys, toyAct } from "../physical/06-toys.js";
 import { local } from "../interaction/03-talking.js";
@@ -86,6 +86,9 @@ function irlBody(k) {
 function mirror() { const t = myToys().find((x) => x.a && x.a.vibe); if (t) toyAct(t, "buzz", me()); }   // my button also buzzes my in-game toy (that does not send anything to the real toy again if it is the same press: toyAct would, so it is guarded below)
 function irlClick(d, app) {
   const k = app === "xtoys" ? "xt" : "lov";
+  // 0.26: a keyholder can lock these settings and your own toys while you're locked in (Stop always works)
+  if (["tog", "save", "cap", "sec"].includes(d.irl) && keyBlocks("set")) { ST_[k] = { s: "error", msg: "Your keyholder has locked these settings while you're locked in." }; drawPhone(); return; }
+  if (d.irl === "go" && keyBlocks("toys")) { ST_[k] = { s: "error", msg: "Your keyholder doesn't let you play with your own toys while you're locked in." }; drawPhone(); return; }
   if (d.irl === "tog") { if (["irlOn", "irlLov", "irlXt", "irlSync", "irlRemote", "irlMirror"].includes(d.k)) { S[d.k] = d.k === "irlSync" ? S.irlSync === false : !S[d.k]; if (!S.irlOn) irlStop(true); save(); } }
   else if (d.irl === "save") {
     const el = document.getElementById("pm-irl-in"), v = el ? String(el.value).trim() : "";

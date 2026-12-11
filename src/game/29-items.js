@@ -1,5 +1,5 @@
 import { W, clamp, warn } from "../core/00-core.js";
-import { S, save } from "../core/01-settings.js";
+import { S, keyBlocks, save } from "../core/01-settings.js";
 import { P, amountSay, inRoom, me } from "./02-game-helpers.js";
 import { jarState, myToys, toyAct } from "../physical/06-toys.js";
 import { local } from "../interaction/03-talking.js";
@@ -186,7 +186,8 @@ function panelHtml() {
 function panelClick(e) {
   const el = e.target.closest ? e.target.closest("button") : null; if (!el || el.disabled) return;
   const a = el.dataset.item;
-  if (a === "milk" || a === "empty") { const t = myToys().find((x) => x.a && x.a.cockmilk); if (t) toyAct(t, a, me()); }
+  if ((a === "milk" || a === "empty") && keyBlocks("toys")) local("Your keyholder doesn't let you play with your own toys while you're locked in.");
+  else if (a === "milk" || a === "empty") { const t = myToys().find((x) => x.a && x.a.cockmilk); if (t) toyAct(t, a, me()); }
   else itemDo(el.dataset);
   IT.panelKey = ""; panelTick();
 }

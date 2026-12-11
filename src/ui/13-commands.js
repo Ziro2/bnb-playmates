@@ -1,5 +1,5 @@
 import { VERSION, W, now } from "../core/00-core.js";
-import { S, ST, save } from "../core/01-settings.js";
+import { S, ST, keyBlocks, save } from "../core/01-settings.js";
 import { P, amountSay, anaCache, anaWord, anatomy, charOf, chastity, craftText, gameFlat, gamePenis, gameVagina, hasVagina, inRoom, me, nameOfC, plugged, room } from "../game/02-game-helpers.js";
 import { ERRS, TRACE, hookState, local, send, setTraceLive, traceFmt, traceLive } from "../interaction/03-talking.js";
 import { HOLES, airTotal, bellyCap, bellyFrac, lactating, liquidTotal, milkCap, ourBellyStage, ourCups, pregProgress, scaleHole } from "../physical/05-body.js";
@@ -114,7 +114,7 @@ function commands() {
       if (lw === "toys") { const t = myToys(); local(t.length ? t.map((x) => x.label + " [" + x.group + "]: " + toyActs(x).join(", ") + (x.a.auto ? ", auto" : "") + (x.a.lactate ? ", lactation" : "")).join("\n") : "No crafted toys with Playmates keywords on you."); return; }
       if ((m = /^toy\s+(\S+)\s+(inflate|deflate|squirt|buzz|thrust|pump|milk|empty|leak|climax)$/i.exec(a))) {
         const C = findChar(m[1]); if (!C) { local("Who? A name or member number in this room."); return; }
-        if (C.MemberNumber === me()) { const ty = myToys().find((x) => toyActs(x).includes(m[2].toLowerCase())); if (!ty || !toyAct(ty, m[2].toLowerCase(), me())) local("None of your toys can do that."); return; }
+        if (C.MemberNumber === me()) { if (keyBlocks("toys")) { local("Your keyholder doesn't let you play with your own toys while you're locked in."); return; } const ty = myToys().find((x) => toyActs(x).includes(m[2].toLowerCase())); if (!ty || !toyAct(ty, m[2].toLowerCase(), me())) local("None of your toys can do that."); return; }
         if (!peers.has(C.MemberNumber)) { local(nameOfC(C) + " isn't running BnB Playmates."); return; }
         send("toy", { act: m[2].toLowerCase() }, C.MemberNumber); return;
       }

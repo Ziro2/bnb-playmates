@@ -1,6 +1,8 @@
 // Safety (0.25): pause, check-in, selftest, settings backup. Built on the Key lock scaffolding (0.18): a real chastity item that goes on when you lock yourself in, stays on until the time runs out or your
 // keyholder gives you the key, with a confirm, an accept from the keyholder, "no time set", and the safeword always working.
 // Zoe (#1) wears the lock and Bob (#2) holds the key. The fake game has no chastity items, so the test adds a belt and a cage to its Asset list.
+import os from "node:os";
+import path from "node:path";
 import { chromium, load, check, failures } from "./harness.mjs";
 
 const browser = await chromium.launch();
@@ -114,7 +116,7 @@ try {
 
   // 5. loading a file: someone else's setup changes taste only
   const evil = { app: "bnb-playmates", kind: "setup", mn: 9, s: { ambient: false, ambientEvery: 33, allowToys: false, irlOn: true, remoteWho: "everyone", ckOn: false, blacklist: [5], consentMode: "everyone", narrate: 5, nope: 1 } };
-  const evilFile = "/tmp/claude-0/evil-setup.json"; fs.writeFileSync(evilFile, JSON.stringify(evil));
+  const evilFile = path.join(os.tmpdir(), "evil-setup.json"); fs.writeFileSync(evilFile, JSON.stringify(evil));
   await zoe(() => { BnBPlaymates.openPage(); document.querySelector('#pm-nav button[data-tab="safety"]').click(); });
   const [ch] = await Promise.all([A.pg.waitForEvent("filechooser"), zoe(() => document.querySelector('#pm-body [data-do="bkLoad"]').click())]);
   await ch.setFiles(evilFile); await wait(A.pg, 1200);
@@ -125,7 +127,7 @@ try {
   check(saved.ambient === false && saved.ambientEvery === 33, "the taste settings changed");
   check(saved.allowToys === true && saved.irlOn === false && saved.remoteWho !== "everyone" && saved.consentMode !== "everyone" && !(saved.blacklist || []).includes(5) && saved.narrate === "room", "but consent, real toys, remote control, the block list and wrong-typed values did not");
   await ch.page().evaluate(() => 0);
-  const junk = "/tmp/claude-0/junk.json"; fs.writeFileSync(junk, "not json");
+  const junk = path.join(os.tmpdir(), "junk.json"); fs.writeFileSync(junk, "not json");
   const [ch2] = await Promise.all([A.pg.waitForEvent("filechooser"), zoe(() => document.querySelector('#pm-body [data-do="bkLoad"]').click())]);
   await ch2.setFiles(junk); await wait(A.pg, 600);
   check(/isn't a Playmates file/.test(await text()), "a file that isn't a Playmates file is refused");

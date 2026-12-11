@@ -1,5 +1,5 @@
 import { MOD, VERSION, W, clamp, warn } from "../core/00-core.js";
-import { S, ST, freshStats, save } from "../core/01-settings.js";
+import { S, ST, freshStats, keyBlocks, keySettingLocked, save } from "../core/01-settings.js";
 import { P, amountSay, anaCache, anaWord, anatomy, charOf, hasVagina, me, nameOf, plugItem, plugged } from "../game/02-game-helpers.js";
 import { local, send } from "../interaction/03-talking.js";
 import { bellyCap, milkCap } from "../physical/05-body.js";
@@ -422,7 +422,7 @@ function pageHtml(t) {
     case "belly": return pageHead("Body and belly") + `<div class="pm-sgrid">${statsHtml(["body", "belly"], true)}</div>` + rowsCard("Belly settings", ROWS.belly) + statsHtml(["mess"]) + washHtml() + rowsCard("Washing", ROWS.wash);
     case "gape": return pageHead("Stretch and soreness") + gapeHtml() + `<div class="pm-sgrid">${statsHtml(["butt", "vulva", "throat", "sore"], true)}</div>` + rowsCard("Stretch settings", ROWS.gape);
     case "breasts": return pageHead(a.breasts ? "Breasts and breeding" : "Breeding") + `<div class="pm-sgrid">${statsHtml(["breasts", "breed"], true)}</div>` + rowsCard("Breasts", ROWS.breasts) + rowsCard("Breeding", ROWS.breeding);
-    case "remote": return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() ? "disabled" : ""}>${rowsCard("Access", ROWS.remote)}</fieldset>`;
+    case "remote": return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() || keyBlocks("set") ? "disabled" : ""}>${keyBlocks("set") ? '<p class="pm-help">Your keyholder has locked these while you\'re locked in.</p>' : ""}${rowsCard("Access", ROWS.remote)}</fieldset>`;
     case "safety": return pageHead("Safety and backup", "A one-tap pause, an optional check-in, and your settings in a file.") + `<div class="pm-card"><h3>Pause</h3><p class="pm-help">${esc(safetyLine())} Pausing stops remote control for an hour, stops real toys and tells your keyholders. It doesn't open a lock: the safeword does that.</p><div class="pm-btns">${safetyDue() ? '<button class="pm-b on" data-do="skOk">I\'m OK</button>' : ""}<button class="pm-b red" data-do="skPause">Pause everything for 1 h</button></div></div>` + rowsCard("Check-in", ROWS.safety) +
       `<div class="pm-card"><h3>Backup</h3><p class="pm-help"><b>Setup</b> is safe to share: your taste settings only. Who may touch you (consent, remote control, real toys, key, check-in) never goes in or out of a shared file. <b>Backup</b> is all your settings, for you; only your own member number takes it back in whole. Stats, locks and your pet stay with your account.</p><div class="pm-btns"><button class="pm-b" data-do="bkSetup">Download setup</button><button class="pm-b" data-do="bkBackup">Download backup</button><button class="pm-b" data-do="bkLoad">Load a file…</button></div></div>`;
     case "consent": return pageHead("Consent", "Anything that changes your body checks this first. People it doesn't allow are still narrated, but nothing happens to you.") + rowsCard("", ROWS.consent);
@@ -480,6 +480,7 @@ function onBoxClick(e) {
   const el = e.target.closest("button"); if (!el) return;
   if (el.dataset.tab) { tab = el.dataset.tab; query = ""; draw(); box.querySelector("#pm-body").scrollTop = 0; return; }
   if (el.dataset.finish) { finishPick(el.dataset.finish); return; }
+  if (el.dataset.toy && keyBlocks("toys")) { local("Your keyholder doesn't let you play with your own toys while you're locked in."); draw(); return; }
   if (el.dataset.toy) { const t = myToys().find((x) => x.key === el.dataset.toy); if (t) toyAct(t, el.dataset.act, me()); draw(); return; }
   if (el.dataset.item) { itemDo(el.dataset); draw(); return; }
   if (el.dataset.do === "rcOpen") { openRemote(); return; }
@@ -509,6 +510,7 @@ function onBoxClick(e) {
 }
 function onBoxChange(e) {
   const el = e.target, k = el.dataset && el.dataset.k; if (!k) return;
+  if (keySettingLocked(k)) { local("Your keyholder has locked your key, remote and real-toy settings while you're locked in."); draw(); return; }
   if (/^remote/.test(k) && remoteLocked()) { local("These settings are locked. Take control back first (Rules, Remote control)."); draw(); return; }
   if (k === "mood") { setMood(el.value); draw(); return; }
   if (el.type === "radio" && !el.checked) return;
