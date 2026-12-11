@@ -1,13 +1,13 @@
 {
   "name": "bnb-playmates",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "private": true,
   "description": "BnB Playmates: player-to-player RP add-on for Bondage Club that rides on BnB Farms' Farmhand Companion and Dispensary.",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
     "watch": "node tools/build.mjs --watch",
-    "test": "node tools/build.mjs && node tests/smoke.mjs && node tests/features.mjs && node tests/two-players.mjs && node tests/desire.mjs && node tests/consent.mjs && node tests/remote.mjs && node tests/phone.mjs && node tests/messages.mjs && node tests/pet.mjs && node tests/receipts.mjs && node tests/tetris.mjs && node tests/tetscore.mjs && node tests/phonelock.mjs && node tests/news.mjs && node tests/gametoys.mjs && node tests/key.mjs && node tests/update.mjs && node tests/milker.mjs && node tests/items.mjs && node tests/klock.mjs && node tests/klock2.mjs && node tests/safety.mjs && node tests/irl.mjs && node tests/loader.mjs && node tests/messages-plus.mjs",
+    "test": "node tools/build.mjs && node tests/smoke.mjs && node tests/features.mjs && node tests/two-players.mjs && node tests/desire.mjs && node tests/consent.mjs && node tests/remote.mjs && node tests/phone.mjs && node tests/messages.mjs && node tests/pet.mjs && node tests/receipts.mjs && node tests/tetris.mjs && node tests/tetscore.mjs && node tests/phonelock.mjs && node tests/news.mjs && node tests/gametoys.mjs && node tests/key.mjs && node tests/update.mjs && node tests/milker.mjs && node tests/items.mjs && node tests/klock.mjs && node tests/klock2.mjs && node tests/safety.mjs && node tests/irl.mjs && node tests/loader.mjs && node tests/keyrules.mjs && node tests/keyrules2.mjs && node tests/messages-plus.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:features": "node tests/features.mjs",
     "test:two": "node tests/two-players.mjs",

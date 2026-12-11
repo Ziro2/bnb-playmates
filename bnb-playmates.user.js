@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.22.1
+// @version      0.26.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.22.1";
+  var VERSION = "0.26.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -363,18 +363,18 @@
   }
   var soreWord = (v) => v < 1 ? "fine" : v < 4 ? "a little tender" : v < 6 ? "sore" : v < 8 ? "very sore" : "aching";
   var ballsLevel = () => S.ballsOn ? clamp(Number(ST.balls), 0, 1) : 1;
-  var loadFactor = (lvl) => 0.15 + 0.85 * clamp(lvl, 0, 1);
+  var loadFactor = (lvl2) => 0.15 + 0.85 * clamp(lvl2, 0, 1);
   function ballsTick(dtH) {
     if (ST.balls < 1) ST.balls = Math.min(1, (Number(ST.balls) || 0) + dtH / clamp(Number(S.ballsRefill) || 6, 0.25, 72));
   }
   function ballsDrain(ruined) {
-    const lvl = ballsLevel();
-    if (S.ballsOn) ST.balls = clamp(lvl * (ruined ? 0.6 : 0.15), 0, 1);
-    return lvl;
+    const lvl2 = ballsLevel();
+    if (S.ballsOn) ST.balls = clamp(lvl2 * (ruined ? 0.6 : 0.15), 0, 1);
+    return lvl2;
   }
   var ballsEta = () => {
-    const left = 1 - ballsLevel();
-    return left <= 0.01 ? 0 : left * clamp(Number(S.ballsRefill) || 6, 0.25, 72) * HOUR;
+    const left2 = 1 - ballsLevel();
+    return left2 <= 0.01 ? 0 : left2 * clamp(Number(S.ballsRefill) || 6, 0.25, 72) * HOUR;
   };
   var asked = {};
   function finishPrompt(target, pen) {
@@ -1200,7 +1200,7 @@
     return true;
   }
   function installHooks() {
-    hookState.room = !!hook("ChatRoomMessage", 5, (args, next) => {
+    hookState.room = !!hook("ChatRoomMessage", 5, (args, next2) => {
       try {
         const data2 = args[0];
         if (data2 && data2.Type === "Activity") {
@@ -1213,15 +1213,15 @@
       } catch (e) {
         oops("room", e);
       }
-      return next(args);
+      return next2(args);
     });
-    hookState.orgasm = !!hook("ActivityOrgasmStart", 3, (args, next) => {
+    hookState.orgasm = !!hook("ActivityOrgasmStart", 3, (args, next2) => {
       try {
         const C2 = args[0];
         if (C2 && typeof C2.IsPlayer === "function" && C2.IsPlayer()) setTimeout(onMyClimax, 350);
       } catch (e) {
       }
-      return next(args);
+      return next2(args);
     });
   }
   function setSdk(v) {
@@ -1566,8 +1566,8 @@
     tt.style.setProperty("--btn", btn2 + "px");
     const keys = root.querySelector(".tt-keys");
     if (keys) keys.style.display = tall ? "" : "none";
-    const left = h - (2 * btn2 + 6) - 10 - 10 - (tall ? 36 : 0) - 8;
-    C = clamp(Math.floor(Math.min(left / ROWS, (w - side - 10 - 6) / COLS)), 8, 16);
+    const left2 = h - (2 * btn2 + 6) - 10 - 10 - (tall ? 36 : 0) - 8;
+    C = clamp(Math.floor(Math.min(left2 / ROWS, (w - side - 10 - 6) / COLS)), 8, 16);
     const sd = root.querySelector(".tt-side");
     if (sd) sd.style.width = side + "px";
   }
@@ -1705,7 +1705,7 @@
     cage: { label: "chastity cage", groups: ["ItemPenis", "ItemVulva"], prefer: ["ChastityCage", "CockCage", "PenisCage", "MetalChastityCage"], re: /cage/i }
   };
   var PRESETS = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY], ["No time", 0]];
-  var KL = { sel: null, confirm: false, asking: null, sw: 0, hconf: {}, info: "", sig: "" };
+  var KL = { sel: null, confirm: false, asking: null, dep: null, more: null, showPin: null, sw: 0, hconf: {}, info: "", sig: "" };
   var dur = (ms) => {
     const m = Math.max(1, Math.ceil(ms / MIN));
     return m >= 2880 ? Math.floor(m / 1440) + " days " + Math.round(m % 1440 / 60) + " h" : m >= 60 ? Math.floor(m / 60) + " h " + m % 60 + " min" : m + " min";
@@ -1719,11 +1719,41 @@
     const a2 = g2.prefer.map((n) => inG.find((x) => x.Name === n)).find(Boolean) || inG.find((x) => chaste(x) && g2.re.test(x.Name)) || inG.find((x) => g2.re.test(x.Name) && /chastity|cage/i.test(x.Name)) || (kind2 === "belt" ? inG.find(chaste) : null);
     return a2 ? { group: a2.Group.Name, asset: a2.Name } : null;
   }
+  var chasteOf = (a2) => {
+    try {
+      return [].concat(a2.Effect || []).includes("Chaste");
+    } catch (e) {
+      return false;
+    }
+  };
+  var kindsFor = (a2) => [a2.pussy || !a2.cock ? "belt" : null, a2.cock ? "cage" : null].filter(Boolean);
+  var labelOf = (a2) => String(a2 && (a2.Description || a2.Name) || "").replace(/([a-z])([A-Z])/g, "$1 $2").slice(0, 40);
+  function gearList(kind2) {
+    const g2 = GEAR[kind2];
+    if (!g2) return [];
+    const all = Array.isArray(W.Asset) ? W.Asset : [];
+    const ok = all.filter((a2) => a2 && a2.Group && g2.groups.includes(a2.Group.Name) && /^[A-Za-z0-9_]{1,60}$/.test(String(a2.Name)) && (kind2 === "belt" ? chasteOf(a2) || g2.re.test(a2.Name) && /chastity/i.test(a2.Name) : g2.re.test(a2.Name) && (chasteOf(a2) || /chastity|cage/i.test(a2.Name))));
+    const rank = (a2) => {
+      const i = g2.prefer.indexOf(a2.Name);
+      return i < 0 ? 99 : i;
+    };
+    return ok.sort((x, y) => rank(x) - rank(y)).slice(0, 12).map((a2) => ({ kind: kind2, group: a2.Group.Name, asset: a2.Name, label: labelOf(a2) }));
+  }
+  var gearOptions = (an) => (an ? kindsFor({ cock: !!an.c, pussy: !!an.p }) : []).flatMap(gearList);
+  var assetLabel = (group, name) => {
+    const a2 = (Array.isArray(W.Asset) ? W.Asset : []).find((x) => x && x.Group && (!group || x.Group.Name === group) && x.Name === name);
+    return a2 ? labelOf(a2) : labelOf({ Name: name });
+  };
+  var myAnat = () => {
+    const a2 = anatomy(P());
+    return { c: !!a2.cock, p: !!a2.pussy };
+  };
   var craftFor = (L, asset) => ({ Name: gname(L.gear)[0].toUpperCase() + gname(L.gear).slice(1) + " (" + MARK + ")", Description: "Locked with the Playmates Key app. Only " + (L.holderName || "the keyholder") + " (or the timer, or the safeword) opens it.", MemberNumber: me(), Property: "Normal", Item: asset, Lock: "", Private: false });
   function equip(L) {
     const C2 = P();
     if (!C2 || typeof W.InventoryWear !== "function") return "The game can't put it on right now.";
-    const g2 = findGear(L.gear);
+    const pick2 = L.choice && gearList(L.gear).find((o) => o.group === L.choice.group && o.asset === L.choice.asset);
+    const g2 = pick2 || findGear(L.gear);
     if (!g2) return "I can't find a " + gname(L.gear) + " in this game's item list.";
     L.group = g2.group;
     L.asset = g2.asset;
@@ -1806,39 +1836,119 @@
       warn("key beep:", e);
     }
   }
+  var PENS = [["Off", 0], ["10 min", 10], ["30 min", 30], ["1 h", 60]];
+  var PEN_CAP = 24 * HOUR;
+  var DEPS_MAX = 3;
+  var EVT = { gearfail: "couldn't wear the chastity you picked, so the old one stays on", tamper: "took it off, and it went back on", pin: "tried a wrong code", pause: "paused everything for an hour", missed: "didn't answer a safety check-in, so everything was paused" };
+  var clip = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+  var cyrb = (str) => {
+    let h1 = 3735928559, h2 = 1103547991;
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761);
+      h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ h1 >>> 16, 2246822507) ^ Math.imul(h2 ^ h2 >>> 13, 3266489909);
+    h2 = Math.imul(h2 ^ h2 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  };
+  function mkPin() {
+    const pin = String(1e5 + Math.floor(Math.random() * 9e5)), salt = Math.random().toString(36).slice(2, 10);
+    return { pin, salt, h: cyrb(salt + ":" + pin) };
+  }
+  var logE = (L, s) => {
+    L.log = L.log || [];
+    L.log.push({ t: now(), s: clip(s, 80) });
+    if (L.log.length > 30) L.log.shift();
+  };
+  var targets = (L) => [L.holder].concat((L.deps || []).map((d) => d.mn));
+  var tell = (L, t, data2) => {
+    for (const mn of targets(L)) kSend(mn, t, Object.assign({ id: L.id }, data2 || {}));
+  };
+  var stateMsg = (L) => ({ state: "on", end: L.end, gear: L.gear, asset: L.asset, anat: myAnat(), rules: L.rules, hide: !!L.hide, hideOk: !!L.hideOk, pin: !!L.pin, pen: L.pen || 0, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
+  var tellState = (L) => tell(L, "kState", stateMsg(L));
+  var syncKey = (L) => {
+    if (ST.key && ST.key.lock) {
+      ST.key.end = L.end || ST.key.end;
+      ST.key.open = !L.end;
+      ST.key.notified = false;
+    }
+  };
+  var lvl = (L, from) => !L ? 0 : from === L.holder ? 2 : (L.deps || []).some((d) => d.mn === from) ? 1 : 0;
+  var left = (L) => L.hide ? "hidden" : dur(Math.max(0, L.end - now()));
+  function penalize(L, why2) {
+    let add = 0;
+    if (L.pen && L.end) {
+      add = Math.min(L.pen, Math.max(0, Math.floor((PEN_CAP - (L.penAdded || 0)) / MIN)));
+      if (add > 0) {
+        L.end += add * MIN;
+        L.penAdded = (L.penAdded || 0) + add * MIN;
+        syncKey(L);
+      }
+    }
+    logE(L, (why2 === "pin" ? "Wrong code" : "It came off") + (add ? ": +" + add + " min" : ""));
+    tell(L, "kEvt", { e: why2, add });
+    if (add) tellState(L);
+    return add;
+  }
+  function tryPin(code) {
+    const L = ST.klock;
+    if (!L || !L.pin) return "";
+    if (now() < (L.pinLock || 0)) return "Too many wrong codes. Try again in " + dur(L.pinLock - now()) + ".";
+    code = String(code || "").replace(/\D/g, "");
+    if (code.length !== 6) return "A code is six digits.";
+    if (cyrb(L.pin.salt + ":" + code) === L.pin.h) {
+      release("code");
+      return "";
+    }
+    L.pinBad = (L.pinBad || 0) + 1;
+    const add = penalize(L, "pin");
+    let msg = "Wrong code." + (add ? " +" + add + " min." : "");
+    if (L.pinBad >= 3) {
+      L.pinBad = 0;
+      L.pinLock = now() + 5 * MIN;
+      msg += " Locked out for 5 minutes.";
+    }
+    save();
+    return msg;
+  }
   var gearFor = () => {
     const a2 = anatomy(P());
     return a2.cock && !a2.pussy ? "cage" : "belt";
   };
-  var sel = () => KL.sel || (KL.sel = { gear: gearFor(), ms: 4 * HOUR, holder: 0 });
+  var sel = () => KL.sel || (KL.sel = { gear: gearFor(), ms: 4 * HOUR, holder: 0, pen: 0, hideOk: false, pin: false });
   function askLock() {
     const s = sel(), mn = Number(s.holder) || 0;
     if (ST.klock) return "You're already locked in.";
     if (!mn) return "Pick a keyholder first.";
     if (!(peers.has(mn) && charOf(mn))) return nameOf(mn) + " has to be here in the room and running Playmates.";
-    const id = 1e5 + Math.floor(Math.random() * 899999);
-    KL.asking = { mn, id, gear: s.gear, ms: s.ms, at: now() };
-    if (!kSend(mn, "kReq", { id, gear: s.gear, ms: s.ms })) {
+    const id = 1e5 + Math.floor(Math.random() * 899999), terms = { gear: s.gear, ms: s.ms, pen: s.pen || 0, hideOk: !!s.hideOk, pin: !!s.pin };
+    KL.asking = Object.assign({ mn, id, at: now() }, terms);
+    if (!kSend(mn, "kReq", Object.assign({ id }, terms))) {
       KL.asking = null;
       return "That didn't send.";
     }
     return "";
   }
-  function startLock(A) {
-    const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0 };
+  function startLock(A, m) {
+    m = m || {};
+    const pin = A.pin && typeof m.salt === "string" && typeof m.ph === "string" && /^[a-z0-9]{1,16}$/.test(m.salt) && /^[a-z0-9]{1,16}$/.test(m.ph) ? { salt: m.salt, h: m.ph } : null;
+    const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0, deps: [], pen: A.pen || 0, penAdded: 0, hideOk: !!A.hideOk, hide: false, pin, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 0, rules: { toys: false, set: false }, choice: null };
     const why2 = equip(L);
     if (why2) {
       local("Couldn't lock you in: " + why2);
       kSend(A.mn, "kState", { id: A.id, state: "off", why: "it couldn't be put on" });
       return false;
     }
+    logE(L, "Locked in; " + L.holderName + " holds the key");
     ST.klock = L;
     ST.key = { start: L.start, end: L.end || L.start + 7 * DAY, begs: 0, lastBeg: 0, notified: false, lock: true, open: !L.end };
     S.keyHolder = A.mn;
     S.keyHolderName = L.holderName;
     save();
-    kSend(A.mn, "kState", { id: L.id, state: "on", end: L.end, gear: L.gear });
-    local("🔒 You're locked in a " + gname(L.gear) + ". " + (L.end ? "It opens in " + dur(L.end - now()) + " or when " + L.holderName + " gives you the key." : "Only " + L.holderName + " can open it.") + " The safeword always opens it.");
+    tellState(L);
+    const terms = " While locked, " + L.holderName + " picks your chastity and decides whether you may play with your own toys; your key, remote and real-toy settings are locked." + (L.pen ? " Each time it comes off" + (pin ? " or a wrong code is tried" : "") + " adds " + L.pen + " min." : "") + (pin ? " It also opens with a six-digit code only " + L.holderName + " has." : "");
+    local("🔒 You're locked in a " + gname(L.gear) + ". " + (L.end ? "It opens in " + dur(L.end - now()) + " or when " + L.holderName + " gives you the key." : "Only " + L.holderName + " can open it.") + terms + " The safeword always opens it.");
     return true;
   }
   function release(why2, who) {
@@ -1848,8 +1958,8 @@
     ST.klock = null;
     if (ST.key && ST.key.lock) ST.key = null;
     save();
-    kSend(L.holder, "kState", { id: L.id, state: "off", why: why2 });
-    local(why2 === "timer" ? "🔓 Your time is up. The lock opens." : why2 === "key" ? "🔓 " + (who || "Your keyholder") + " gave you the key. You're free." : why2 === "safeword" ? "🔓 Safeword: the lock is open." : "🔓 The lock is open.");
+    for (const mn of targets(L)) kSend(mn, "kState", { id: L.id, state: "off", why: why2 });
+    local(why2 === "timer" ? "🔓 Your time is up. The lock opens." : why2 === "key" ? "🔓 " + (who || "Your keyholder") + " gave you the key. You're free." : why2 === "code" ? "🔓 The code opened it. You're free." : why2 === "safeword" ? "🔓 Safeword: the lock is open." : "🔓 The lock is open.");
     try {
       drawPhone();
     } catch (e) {
@@ -1858,12 +1968,13 @@
   var klockSafeword = () => {
     KL.asking = null;
     KL.confirm = false;
+    KL.dep = null;
     release("safeword");
   };
   function klockMsg(m, from) {
     from = Number(from);
     if (!from || from === me() || (S.blacklist || []).includes(from)) return;
-    const id = Number(m.id) || 0, L = ST.klock;
+    const id = Number(m.id) || 0, L = ST.klock, ok = !!L && L.id === id, who = ok ? lvl(L, from) : 0;
     switch (m.t) {
       case "kReq": {
         if (S.keyHold === false) {
@@ -1871,35 +1982,132 @@
           return;
         }
         if (!rateOk(from, "kReq", 2e4) || Object.keys(ST.kreqs).length >= 5 && !ST.kreqs[from]) return;
-        ST.kreqs[from] = { id, name: nameOf(from), gear: m.gear === "cage" ? "cage" : "belt", ms: clamp(Number(m.ms) || 0, 0, 30 * DAY), at: now() };
+        const pen = PENS.some(([, v]) => v === Number(m.pen)) ? Number(m.pen) : 0;
+        ST.kreqs[from] = { id, name: nameOf(from), gear: m.gear === "cage" ? "cage" : "belt", ms: clamp(Number(m.ms) || 0, 0, 30 * DAY), pen, hideOk: !!m.hideOk, pin: !!m.pin, role: m.role === "dep" ? "dep" : "holder", at: now() };
         save();
-        local("🔑 " + nameOf(from) + " asks you to hold their key. Answer in the Key app on your phone.");
+        local("🔑 " + nameOf(from) + (m.role === "dep" ? " asks you to be able to open their lock too" : " asks you to hold their key") + ". Answer in the Key app on your phone.");
         break;
       }
       case "kAck": {
         const A = KL.asking;
-        if (!A || A.mn !== from || A.id !== id) return;
-        KL.asking = null;
-        if (m.ok) startLock(A);
-        else local(nameOf(from) + " said no, so nothing was locked.");
+        if (A && A.mn === from && A.id === id) {
+          KL.asking = null;
+          if (m.ok) startLock(A, m);
+          else local(nameOf(from) + " said no, so nothing was locked.");
+          break;
+        }
+        const D = KL.dep;
+        if (D && D.mn === from && ok && D.id === id) {
+          KL.dep = null;
+          if (m.ok && L.deps.length < DEPS_MAX && !L.deps.some((d) => d.mn === from)) {
+            L.deps.push({ mn: from, name: nameOf(from) });
+            logE(L, nameOf(from) + " can open it too");
+            save();
+            tellState(L);
+            local("🔑 " + nameOf(from) + " can open your lock too.");
+          } else local(nameOf(from) + " said no.");
+        }
         break;
       }
       case "kOpen":
-        if (L && L.holder === from && L.id === id) release("key", nameOf(from));
+        if (who >= 1) release("key", nameOf(from));
         break;
-      case "kAdd": {
-        if (!L || L.holder !== from || L.id !== id) return;
+      case "kAdd":
+      case "kSub": {
+        if (who < 1) return;
         const ms = clamp(Number(m.ms) || 0, 0, 7 * DAY);
         if (!ms) return;
-        L.end = L.end ? Math.min(L.end + ms, now() + 30 * DAY) : now() + ms;
-        if (ST.key && ST.key.lock) {
-          ST.key.end = L.end;
-          ST.key.open = false;
-          ST.key.notified = false;
+        if (m.t === "kAdd") L.end = L.end ? Math.min(L.end + ms, now() + 30 * DAY) : now() + ms;
+        else if (L.end) L.end = Math.max(now() + MIN, L.end - ms);
+        else return;
+        syncKey(L);
+        logE(L, nameOf(from) + (m.t === "kAdd" ? " added " : " took off ") + dur(ms));
+        save();
+        tellState(L);
+        local("🔒 " + nameOf(from) + (L.hide ? " changed your time." : " set your time: " + dur(L.end - now()) + " left."));
+        break;
+      }
+      case "kHide": {
+        if (who !== 2 || !L.hideOk) return;
+        L.hide = !!m.on;
+        logE(L, L.hide ? "Time hidden" : "Time shown");
+        save();
+        tellState(L);
+        local("🔒 " + nameOf(from) + (L.hide ? " hid your time." : " shows your time again."));
+        break;
+      }
+      case "kDeputy": {
+        if (who !== 2) return;
+        const mn = Number(m.mn);
+        if (!mn || mn === me() || mn === L.holder) return;
+        if (m.on) {
+          if (L.deps.length >= DEPS_MAX || L.deps.some((d) => d.mn === mn) || !(peers.has(mn) && charOf(mn))) return;
+          KL.dep = { mn, id: L.id, at: now() };
+          kSend(mn, "kReq", { id: L.id, role: "dep", gear: L.gear, ms: L.end ? Math.max(0, L.end - now()) : 0, pen: L.pen || 0, hideOk: !!L.hideOk, pin: false });
+        } else if (L.deps.some((d) => d.mn === mn)) {
+          L.deps = L.deps.filter((d) => d.mn !== mn);
+          kSend(mn, "kState", { id: L.id, state: "off", why: "removed" });
+          logE(L, nameOf(mn) + " can no longer open it");
+          save();
+          tellState(L);
+        }
+        break;
+      }
+      case "kGear": {
+        if (who !== 2) return;
+        const opt = gearOptions(myAnat()).find((o) => o.group === String(m.group) && o.asset === String(m.asset));
+        if (!opt || opt.group === L.group && opt.asset === L.asset) {
+          tellState(L);
+          return;
+        }
+        const was = { gear: L.gear, choice: L.choice, group: L.group, asset: L.asset };
+        unequip(L);
+        L.gear = opt.kind;
+        L.choice = { group: opt.group, asset: opt.asset };
+        const why2 = equip(L);
+        L.fix = now();
+        if (why2) {
+          Object.assign(L, was);
+          equip(L);
+          logE(L, "Couldn't wear " + opt.label + ": " + why2);
+          tell(L, "kEvt", { e: "gearfail" });
+          local("🔒 " + nameOf(from) + " picked a " + opt.label + ", but it couldn't go on (" + why2 + "). The old one stays.");
+        } else {
+          logE(L, nameOf(from) + " put you in: " + opt.label);
+          local("🔒 " + nameOf(from) + " put you in a " + opt.label + ".");
         }
         save();
-        kSend(from, "kState", { id, state: "on", end: L.end, gear: L.gear });
-        local("🔒 " + nameOf(from) + " set your time: " + dur(L.end - now()) + " left.");
+        tellState(L);
+        break;
+      }
+      case "kRule": {
+        if (who !== 2) return;
+        const r = { toys: !!m.toys, set: !!m.set }, was = L.rules || {};
+        if (r.toys === !!was.toys && r.set === !!was.set) return;
+        L.rules = r;
+        logE(L, nameOf(from) + ": own toys " + (r.toys ? "allowed" : "not allowed") + ", settings " + (r.set ? "open" : "locked"));
+        save();
+        tellState(L);
+        local("🔒 " + nameOf(from) + (r.toys !== !!was.toys ? r.toys ? " lets you play with your own toys again." : " took your own toys away from you." : r.set ? " lets you change your key and remote settings." : " locked your key and remote settings."));
+        break;
+      }
+      case "kPin": {
+        if (who !== 2 || !L.pin || !/^[a-z0-9]{1,16}$/.test(String(m.salt)) || !/^[a-z0-9]{1,16}$/.test(String(m.h))) return;
+        L.pin = { salt: String(m.salt), h: String(m.h) };
+        L.pinBad = 0;
+        L.pinLock = 0;
+        logE(L, "New code");
+        save();
+        local("🔑 " + nameOf(from) + " changed your code.");
+        break;
+      }
+      case "kEvt": {
+        const h = ST.kholds[from];
+        if (!h || h.id !== id || !EVT[m.e] || !rateOk(from, "kEvt", 1500)) return;
+        const add = clamp(Number(m.add) || 0, 0, 24 * 60), s = EVT[m.e] + (add ? " (+" + add + " min)" : "");
+        h.log = (h.log || []).concat([{ t: now(), s }]).slice(-20);
+        save();
+        local("🔑 " + h.name + " " + s + ".");
         break;
       }
       case "kState": {
@@ -1911,12 +2119,21 @@
           h.end = Number(m.end) || 0;
           h.seen = now();
           h.pend = null;
+          h.hide = !!m.hide;
+          h.hideOk = !!m.hideOk;
+          h.pinOn = !!m.pin;
+          h.pen = PENS.some(([, v]) => v === Number(m.pen)) ? Number(m.pen) : 0;
+          h.anat = m.anat && typeof m.anat === "object" ? { c: !!m.anat.c, p: !!m.anat.p } : null;
+          h.asset = /^[A-Za-z0-9_]{1,60}$/.test(String(m.asset)) ? String(m.asset) : "";
+          h.rules = m.rules && typeof m.rules === "object" ? { toys: !!m.rules.toys, set: !!m.rules.set } : null;
+          if (m.gear === "belt" || m.gear === "cage") h.gear = m.gear;
+          h.deps = (Array.isArray(m.deps) ? m.deps : []).slice(0, DEPS_MAX).filter((d) => d && Number(d.mn)).map((d) => ({ mn: Number(d.mn), name: clip(d.name, 40) }));
           save();
-          if (first) local("🔑 " + nameOf(from) + " is locked in. You hold the key.");
+          if (first) local("🔑 " + nameOf(from) + " is locked in. You " + (h.role === "dep" ? "can open it too" : "hold the key") + ".");
         } else {
           delete ST.kholds[from];
           save();
-          local("🔓 " + nameOf(from) + "'s lock ended (" + String(m.why || "opened").slice(0, 40) + ").");
+          local("🔓 " + nameOf(from) + "'s lock ended (" + clip(m.why || "opened", 40) + ").");
         }
         break;
       }
@@ -1930,8 +2147,20 @@
     const r = ST.kreqs[mn];
     if (!r) return;
     delete ST.kreqs[mn];
-    if (ok) ST.kholds[mn] = { id: r.id, name: r.name, gear: r.gear, start: now(), end: r.ms ? now() + r.ms : 0, seen: now(), pend: null, ok: false };
-    kSend(mn, "kAck", { id: r.id, ok: !!ok });
+    const ack = { id: r.id, ok: !!ok };
+    if (ok) {
+      const E = { id: r.id, name: r.name, gear: r.gear, start: now(), end: r.ms ? now() + r.ms : 0, seen: now(), pend: null, ok: false, role: r.role, pen: r.pen, hideOk: r.hideOk, hide: false, pin: "", pinOn: false, log: [], deps: [] };
+      if (r.pin && r.role === "holder") {
+        const p = mkPin();
+        E.pin = p.pin;
+        ack.salt = p.salt;
+        ack.ph = p.h;
+      }
+      KL.more = null;
+      KL.showPin = null;
+      ST.kholds[mn] = E;
+    }
+    kSend(mn, "kAck", ack);
     save();
   }
   function holdCmd(mn, t, ms) {
@@ -1941,7 +2170,11 @@
     h.pendAt = now();
     save();
     kSend(mn, t, { id: h.id, ms: ms || 0 });
-    KL.info = t === "kOpen" ? "Sent the key to " + h.name + "." : "Sent +" + dur(ms) + " to " + h.name + ".";
+    KL.info = t === "kOpen" ? "Sent the key to " + h.name + "." : (t === "kAdd" ? "Sent +" : "Sent -") + dur(ms) + " to " + h.name + ".";
+  }
+  function holdDo(mn, t, data2) {
+    const h = ST.kholds[mn];
+    if (h && h.role !== "dep") kSend(mn, t, Object.assign({ id: h.id }, data2 || {}));
   }
   function klockTick() {
     const t = now(), L = ST.klock;
@@ -1950,15 +2183,28 @@
       KL.asking = null;
       local("No answer from your keyholder, so nothing was locked.");
     }
+    if (KL.dep && t - KL.dep.at > 3 * MIN) KL.dep = null;
     if (L) {
       if (L.end && t >= L.end) release("timer");
-      else if (!worn(L) && t - (L.fix || 0) > 8e3) {
-        L.fix = t;
-        const why2 = equip(L);
-        if (t - (L.noteAt || 0) > MIN) {
-          L.noteAt = t;
-          local(why2 ? "🔒 Couldn't put the " + gname(L.gear) + " back on: " + why2 : "🔒 The lock held: your " + gname(L.gear) + " is back on.");
+      else if (!worn(L)) {
+        if (!L.out && t - L.start > 3e4) {
+          L.out = true;
+          L.tamper = (L.tamper || 0) + 1;
+          const add = penalize(L, "tamper");
+          save();
+          local("🔒 It came off" + (add ? ": +" + add + " min." : "."));
         }
+        if (t - (L.fix || 0) > 8e3) {
+          L.fix = t;
+          const why2 = equip(L);
+          if (t - (L.noteAt || 0) > MIN) {
+            L.noteAt = t;
+            local(why2 ? "🔒 Couldn't put the " + gname(L.gear) + " back on: " + why2 : "🔒 The lock held: your " + gname(L.gear) + " is back on.");
+          }
+        }
+      } else if (L.out) {
+        L.out = false;
+        save();
       }
     }
     for (const [mn, h] of Object.entries(ST.kholds)) if (!h.ok && t - h.start > 5 * MIN) delete ST.kholds[mn];
@@ -1966,7 +2212,7 @@
       h.pendAt = t;
       kSend(Number(mn), h.pend.t, { id: h.id, ms: h.pend.ms || 0 });
     }
-    const sig = (L ? Math.floor(((L.end || 0) - t) / MIN) + "|" + worn(L) : "-") + "|" + Object.keys(ST.kreqs).length + "|" + Object.values(ST.kholds).map((h) => Math.floor(((h.end || 0) - t) / MIN) + String(!!h.pend)).join(",") + "|" + !!KL.asking;
+    const sig = (L ? Math.floor(((L.end || 0) - t) / MIN) + "|" + worn(L) + "|" + (L.log || []).length + "|" + !!L.hide + "|" + (L.deps || []).length + "|" + Math.floor(((L.pinLock || 0) - t) / 3e4) : "-") + "|" + Object.keys(ST.kreqs).length + "|" + Object.values(ST.kholds).map((h) => Math.floor(((h.end || 0) - t) / MIN) + String(!!h.pend) + (h.log || []).length + !!h.hide + (h.deps || []).length).join(",") + "|" + !!KL.asking;
     const ch = sig !== KL.sig;
     KL.sig = sig;
     return ch;
@@ -1974,13 +2220,16 @@
   var klockBadge = () => Object.keys(ST.kreqs).length;
   var klockLine = () => {
     const L = ST.klock;
-    return !L ? "" : L.end ? "Locked, " + dur(Math.max(0, L.end - now())) + " left" : "Locked, no time";
+    return !L ? "" : L.end && !L.hide ? "Locked, " + dur(Math.max(0, L.end - now())) + " left" : L.end ? "Locked, time hidden" : "Locked, no time";
   };
   function klockClick(d) {
     const a2 = d.kl, s = sel();
     if (a2 === "gear") s.gear = d.g === "cage" ? "cage" : "belt";
     else if (a2 === "time") s.ms = Number(d.ms) || 0;
     else if (a2 === "holder") s.holder = Number(d.mn) || 0;
+    else if (a2 === "pen") s.pen = PENS.some(([, v]) => v === Number(d.m)) ? Number(d.m) : 0;
+    else if (a2 === "hideok") s.hideOk = !s.hideOk;
+    else if (a2 === "pinon") s.pin = !s.pin;
     else if (a2 === "ask") {
       KL.info = "";
       if (!s.holder) KL.info = "Pick a keyholder first.";
@@ -2000,9 +2249,45 @@
         holdCmd(Number(k), "kOpen", 0);
       } else KL.hconf[k] = now() + 5e3;
     } else if (a2 === "add") holdCmd(Number(d.mn), "kAdd", Number(d.ms) || HOUR);
-    else if (a2 === "forget") {
+    else if (a2 === "sub") holdCmd(Number(d.mn), "kSub", Number(d.ms) || HOUR);
+    else if (a2 === "hide") {
+      const h = ST.kholds[Number(d.mn)];
+      if (h) {
+        h.hide = !h.hide;
+        save();
+        holdDo(Number(d.mn), "kHide", { on: h.hide });
+      }
+    } else if (a2 === "more") KL.more = KL.more === d.mn ? null : d.mn;
+    else if (a2 === "dep") holdDo(Number(d.mn), "kDeputy", { mn: Number(d.who), on: d.on === "1" });
+    else if (a2 === "newcode") {
+      const h = ST.kholds[Number(d.mn)];
+      if (h && h.pinOn && h.role !== "dep") {
+        const p = mkPin();
+        h.pin = p.pin;
+        save();
+        holdDo(Number(d.mn), "kPin", { salt: p.salt, h: p.h });
+        KL.showPin = d.mn;
+      }
+    } else if (a2 === "showpin") KL.showPin = KL.showPin === d.mn ? null : d.mn;
+    else if (a2 === "gearpick") {
+      const h = ST.kholds[Number(d.mn)];
+      if (h && h.role !== "dep") {
+        KL.info = "Sent to " + h.name + ".";
+        holdDo(Number(d.mn), "kGear", { group: String(d.g), asset: String(d.a) });
+      }
+    } else if (a2 === "rule") {
+      const h = ST.kholds[Number(d.mn)];
+      if (h && h.role !== "dep" && h.rules && (d.r === "toys" || d.r === "set")) {
+        h.rules = Object.assign({}, h.rules, { [d.r]: !h.rules[d.r] });
+        save();
+        holdDo(Number(d.mn), "kRule", h.rules);
+      }
+    } else if (a2 === "forget") {
       delete ST.kholds[Number(d.mn)];
       save();
+    } else if (a2 === "code") {
+      const el = document.getElementById("pm-kl-pin");
+      KL.info = tryPin(el ? el.value : "");
     } else if (a2 === "safeword") {
       if (now() < KL.sw) {
         KL.sw = 0;
@@ -2011,30 +2296,65 @@
     }
     drawPhone();
   }
+  var when = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  var logHtml = (log2, n) => log2 && log2.length ? `<div class="ky-note" style="margin-top:6px">${log2.slice(-n).reverse().map((e) => esc(when(e.t) + "  " + e.s)).join("<br>")}</div>` : "";
+  function holdExtras(mn, h) {
+    if (!h.anat || !h.rules) return `<div>Chastity and rules: ${esc(h.name)} needs Playmates 0.26 or newer.</div>`;
+    const opts = gearOptions(h.anat), cur = h.asset ? opts.find((o) => o.asset === h.asset) : null;
+    const body = h.anat.c && h.anat.p ? "cock and pussy" : h.anat.c ? "cock" : "pussy";
+    const pick2 = opts.length ? opts.map((o) => `<button data-kl="gearpick" data-mn="${mn}" data-g="${esc(o.group)}" data-a="${esc(o.asset)}" class="${o.asset === h.asset ? "" : "dim"}" aria-pressed="${o.asset === h.asset}">${esc(o.label)}</button>`).join("") : "<span>No chastity items found in this game.</span>";
+    const rule = (r, on, off) => `<button data-kl="rule" data-mn="${mn}" data-r="${r}" class="${h.rules[r] ? "dim" : ""}" aria-pressed="${!h.rules[r]}">${h.rules[r] ? on : off}</button>`;
+    return `<div style="margin-top:4px">Chastity (${esc(body)}): <b>${esc(cur ? cur.label : h.asset ? assetLabel("", h.asset) : gname(h.gear))}</b></div><div>${pick2}</div>
+    <div style="margin-top:4px">While locked</div><div>${rule("toys", "Own toys: allowed", "Own toys: not allowed")}${rule("set", "Settings: open", "Settings: locked")}</div>`;
+  }
   function klockBody() {
-    const L = ST.klock, t = now(), out = [];
-    for (const [mn, r] of Object.entries(ST.kreqs)) out.push(`<div class="rc-s"><h4>${esc(r.name)} asks you to hold their key</h4><div class="ky-note">A ${esc(gname(r.gear))}, ${r.ms ? esc(dur(r.ms)) : "no time set, so only you can open it"}. You can open it any time from this app.</div><button data-kl="accept" data-mn="${mn}">Accept</button><button class="red" data-kl="decline" data-mn="${mn}">Decline</button></div>`);
+    const L = ST.klock, t = now(), out = [], room2 = [...peers.keys()].filter((mn) => charOf(mn));
+    for (const [mn, r] of Object.entries(ST.kreqs)) {
+      const terms = r.role === "dep" ? "" : (r.pen ? " Each removal or wrong code adds " + r.pen + " min." : "") + (r.hideOk ? " You may hide the time." : "") + (r.pin ? " It also opens with a code you'll get." : "");
+      out.push(`<div class="rc-s"><h4>${esc(r.name)} ${r.role === "dep" ? "asks you to be able to open their lock too" : "asks you to hold their key"}</h4><div class="ky-note">A ${esc(gname(r.gear))}, ${r.ms ? esc(dur(r.ms)) : "no time set, so only you can open it"}.${esc(terms)} You can open it any time from this app.</div><button data-kl="accept" data-mn="${mn}">Accept</button><button class="red" data-kl="decline" data-mn="${mn}">Decline</button></div>`);
+    }
     const holds = Object.entries(ST.kholds);
-    if (holds.length) out.push(`<div class="rc-s"><h4>Keys you hold</h4>${holds.map(([mn, h]) => `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${h.end ? esc(dur(Math.max(0, h.end - t))) + " left" : "no time set"}${h.pend ? ", waiting for it to arrive" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div></div>`).join("")}</div>`);
+    if (holds.length) out.push(`<div class="rc-s"><h4>Keys you hold</h4>${holds.map(([mn, h]) => {
+      const main = h.role !== "dep", more2 = KL.more === mn;
+      const tm = h.hide && !main ? "hidden" : h.end ? esc(dur(Math.max(0, h.end - t))) + " left" : "no time set";
+      const subs = h.end ? `<button data-kl="sub" data-mn="${mn}" data-ms="${HOUR}">-1 h</button><button data-kl="sub" data-mn="${mn}" data-ms="${6 * HOUR}">-6 h</button>` : "";
+      const adds = (h.deps || []).map((x) => `<span class="ky-note">${esc(x.name)}${main ? ` <button class="dim" data-kl="dep" data-mn="${mn}" data-who="${x.mn}" data-on="0">Remove</button>` : ""}</span>`).join(" ");
+      const cand = room2.filter((c) => c !== Number(mn) && !(h.deps || []).some((x) => x.mn === c));
+      const detail = more2 ? `<div class="ky-note" style="margin-top:6px">${main && h.hideOk ? `<button data-kl="hide" data-mn="${mn}">${h.hide ? "Show their time" : "Hide their time"}</button>` : ""}${main && h.pinOn ? `<button data-kl="showpin" data-mn="${mn}">${KL.showPin === mn ? "Hide code" : "Show code"}</button><button data-kl="newcode" data-mn="${mn}">New code</button>${KL.showPin === mn ? `<b> ${esc(h.pin || "")}</b>` : ""}` : ""}
+      ${h.pen ? `<div>Penalty: ${h.pen} min per removal or wrong code.</div>` : ""}${main ? holdExtras(mn, h) : ""}${main ? `<div>Others who can open it: ${adds || "none"}</div>${(h.deps || []).length < DEPS_MAX && cand.length ? cand.map((c) => `<button class="dim" data-kl="dep" data-mn="${mn}" data-who="${c}" data-on="1">+ ${esc(nameOf(c))}</button>`).join("") : ""}` : ""}${logHtml(h.log, 6)}</div>` : "";
+      return `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${tm}${main ? "" : ", you can open it too"}${h.pend ? ", waiting for it to arrive" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${subs}<button class="dim" data-kl="more" data-mn="${mn}">${more2 ? "Less" : "More"}</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div>${detail}</div>`;
+    }).join("")}</div>`);
     if (L) {
-      const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn(L);
-      out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(gname(L.gear))}</div>${L.end ? `<div class="ky-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i style="width:${Math.round(frac * 100)}%"></i></div><div class="ky-note">${esc(dur(Math.max(0, L.end - t)))} left, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-note">No time set. Only ${esc(L.holderName)} can open it.</div>`}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(L.holderName)} holds the key.</div><button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
+      const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn(L), names = [L.holderName].concat((L.deps || []).map((d) => d.name));
+      const timeLine = L.end ? L.hide ? `<div class="ky-note">The time is hidden by ${esc(L.holderName)}. It opens when the time is up, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i style="width:${Math.round(frac * 100)}%"></i></div><div class="ky-note">${esc(left(L))} left, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-note">No time set. Only ${esc(L.holderName)} can open it.</div>`;
+      const pinBox = L.pin ? `<div class="ky-note" style="margin-top:6px">${t < (L.pinLock || 0) ? "Locked out of the code for " + esc(dur(L.pinLock - t)) + "." : "It also opens with the six-digit code " + esc(L.holderName) + " holds."}</div><div><input id="pm-kl-pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Code" aria-label="Six-digit code"><button data-kl="code">Open</button></div>` : "";
+      out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(L.asset ? assetLabel(L.group, L.asset) : gname(L.gear))}</div>${timeLine}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(names.length > 1 ? names.join(", ") + " hold the key" : L.holderName + " holds the key")}.${L.pen ? " A removal or wrong code adds " + L.pen + " min" + (L.penAdded || 0 ? " (+" + Math.round(L.penAdded / MIN) + " so far)" : "") + "." : ""}</div><div class="ky-note" style="margin-top:4px">${esc(L.holderName)} picks your chastity. Your own toys: ${L.rules && L.rules.toys ? "allowed" : "not allowed"}. Key, remote and real-toy settings: ${L.rules && L.rules.set ? "open" : "locked"}.</div>${pinBox}${KL.info ? `<div class="ky-info" role="status">${esc(KL.info)}</div>` : ""}${logHtml(L.log, 5)}<button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
       return { html: out.join(""), locked: true };
     }
-    const s = sel(), a2 = anatomy(P()), gears = [a2.pussy || !a2.cock ? "belt" : null, a2.cock ? "cage" : null].filter(Boolean);
-    const room2 = [...peers.keys()].filter((mn) => charOf(mn)), who = s.holder && !room2.includes(s.holder) ? 0 : s.holder;
+    const s = sel(), a2 = anatomy(P()), gears = [a2.pussy || !a2.cock ? "belt" : null, a2.cock ? "cage" : null].filter(Boolean), who = s.holder && !room2.includes(s.holder) ? 0 : s.holder;
+    const termsTxt = (s.pen ? " Each removal or wrong code adds " + s.pen + " min." : "") + (s.hideOk ? " " + nameOf(who) + " may hide the time." : "") + (s.pin ? " It also opens with a code only " + nameOf(who) + " has." : "");
     let form;
     if (KL.asking) form = `<div class="rc-s"><h4>Waiting for ${esc(nameOf(KL.asking.mn))}</h4><div class="ky-note">They have to accept before anything is locked.</div><button data-kl="cancel">Cancel</button></div>`;
-    else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}. ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
+    else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}.${esc(termsTxt)} ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. While locked, ${esc(nameOf(who))} can change which chastity you wear and decides whether you may play with your own toys, and your key, remote and real-toy settings are locked. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
     else form = `<div class="rc-s"><h4>Lock yourself in</h4><div class="ky-note">A real ${esc(gears.map(gname).join(" or "))} in the game that only comes off when the time is up or your keyholder gives you the key.</div>
     ${gears.length > 1 ? `<div class="ky-note" style="margin-top:6px">Wear</div>${gears.map((g2) => `<button data-kl="gear" data-g="${g2}" class="${s.gear === g2 ? "" : "dim"}">${esc(gname(g2))}</button>`).join("")}` : ""}
     <div class="ky-note" style="margin-top:6px">For how long</div>${PRESETS.map(([l, ms]) => `<button data-kl="time" data-ms="${ms}" class="${s.ms === ms ? "" : "dim"}">${l}</button>`).join("")}
+    <div class="ky-note" style="margin-top:6px">Time added each time it comes off or a wrong code is tried</div>${PENS.map(([l, v]) => `<button data-kl="pen" data-m="${v}" class="${s.pen === v ? "" : "dim"}">${l}</button>`).join("")}
+    <div class="ky-note" style="margin-top:6px">Extras</div><button data-kl="hideok" class="${s.hideOk ? "" : "dim"}">Keyholder may hide the time: ${s.hideOk ? "on" : "off"}</button><button data-kl="pinon" class="${s.pin ? "" : "dim"}">Opens with a code too: ${s.pin ? "on" : "off"}</button>
     <div class="ky-note" style="margin-top:6px">Keyholder (here in the room, running Playmates)</div>${room2.length ? room2.map((mn) => `<button data-kl="holder" data-mn="${mn}" class="${who === mn ? "" : "dim"}">${esc(nameOf(mn))}</button>`).join("") : `<div class="ky-note">Nobody here is running Playmates.</div>`}
     <div style="margin-top:8px"><button data-kl="ask" ${who ? "" : "disabled"}>Lock me in…</button></div></div>`;
     if (!KL.confirm && who !== s.holder) s.holder = who;
     if (KL.confirm && !who) KL.confirm = false;
     out.unshift(form + (KL.info ? `<div class="ky-info">${esc(KL.info)}</div>` : ""));
     return { html: out.join(""), locked: false };
+  }
+  function klockAlert(e) {
+    const L = ST.klock;
+    if (!L || !EVT[e]) return 0;
+    logE(L, "I " + EVT[e]);
+    save();
+    tell(L, "kEvt", { e });
+    return targets(L).length;
   }
 
   // src/communication/24-messages.js
@@ -2079,8 +2399,24 @@
 @keyframes pm-toast{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @keyframes pm-ring{0%,100%{transform:translate(0,0) rotate(0)}15%{transform:translate(-3px,1px) rotate(-1.5deg)}30%{transform:translate(3px,-1px) rotate(1.5deg)}45%{transform:translate(-3px,0) rotate(-1deg)}60%{transform:translate(3px,1px) rotate(1deg)}75%{transform:translate(-2px,0)}}
 #pm-phone.ring,#pm-phone-btn.ring{animation:pm-ring .5s ease-in-out 2}
+#pm-phone .mg-b{position:relative}
+#pm-phone .ph-body button.mg-rp{all:unset;cursor:pointer;position:absolute;top:1px;right:7px;padding:0 4px;font-size:12px;line-height:16px;color:#fff;opacity:.4}
+#pm-phone .mg-b.me .ph-body button.mg-rp,#pm-phone .mg-b.me button.mg-rp{left:7px;right:auto}
+#pm-phone .mg-b:hover button.mg-rp,#pm-phone .ph-body button.mg-rp:focus-visible{opacity:1}
+#pm-phone .mg-q{display:block;margin:0 0 4px;padding:3px 8px;border-left:3px solid #f2b5c4;background:#00000030;border-radius:6px;font-size:12px;color:#f2d3da;overflow-wrap:anywhere}
+#pm-phone .mg-quote{flex:none;display:flex;align-items:center;gap:6px;margin:4px 12px 0;padding:4px 8px;border-left:3px solid var(--pink);background:#ffffff10;border-radius:8px;font-size:12px;color:var(--muted)}
+#pm-phone .mg-quote span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pm-phone .mg-quote button{all:unset;cursor:pointer;padding:0 4px;color:var(--pink)}
+#pm-phone .mg-nick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0 6px}
+#pm-phone .mg-nick input{flex:1;min-width:130px;font:13px 'Hanken Grotesk',system-ui,sans-serif;color:#fff;background:#ffffff12;border:1px solid var(--line);border-radius:999px;padding:6px 12px;outline:none}
+#pm-phone .mg-nick input:focus{border-color:var(--pink)}
+#pm-phone .mg-row2{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#pm-toast .pm-tq{display:flex;gap:8px;align-items:center;margin-top:4px}
+#pm-toast .pm-tq button{all:unset;cursor:pointer;color:#f2b5c4;font-size:12px;font-weight:600}
+#pm-toast .pm-tq input{flex:1;min-width:0;font:13px 'Hanken Grotesk',system-ui,sans-serif;color:#fff;background:#ffffff14;border:1px solid #4a2430;border-radius:999px;padding:4px 10px;outline:none}
+#pm-toast .pm-tm{display:flex;flex-direction:column;gap:2px}
 @media (prefers-reduced-motion:reduce){#pm-phone.ring,#pm-phone-btn.ring,#pm-toast{animation:none}}`;
-  var MS = { data: null, dataKey: "", saveT: 0, thread: null, online: /* @__PURE__ */ new Map(), onlineAt: 0, askedAt: 0, stick: false, lastSend: 0, sock: false, ctx: null, toastT: 0, wipe: 0, err: "" };
+  var MS = { quote: null, nickEdit: null, data: null, dataKey: "", saveT: 0, thread: null, online: /* @__PURE__ */ new Map(), onlineAt: 0, askedAt: 0, stick: false, lastSend: 0, sock: false, ctx: null, toastT: 0, wipe: 0, err: "" };
   var bn = (x) => S[x] === false ? false : true;
   function ensureStyle2() {
     if (!document.getElementById("pm-msg-style")) {
@@ -2124,7 +2460,7 @@
     const C2 = P() || {};
     return [C2.BlackList, C2.GhostList].some((l) => Array.isArray(l) && l.includes(mn));
   };
-  function nameOf2(mn) {
+  function realName(mn) {
     const t = threads()[mn];
     if (t && t.name) return t.name;
     const o = MS.online.get(mn);
@@ -2132,6 +2468,18 @@
     const fn = P() && P().FriendNames, n = fn instanceof Map ? fn.get(mn) : fn && fn[mn];
     return n ? String(n) : "#" + mn;
   }
+  var nick = (mn) => {
+    const n = (data().nick || {})[mn];
+    return n ? String(n) : "";
+  };
+  function setNick(mn, text) {
+    const d = data(), x = clean(text).slice(0, 24);
+    d.nick = d.nick || {};
+    if (x) d.nick[mn] = x;
+    else delete d.nick[mn];
+    saveMsgs();
+  }
+  var nameOf2 = (mn) => nick(mn) || realName(mn);
   var fresh2 = () => MS.onlineAt > 0 && Date.now() - MS.onlineAt < 18e4;
   var hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   function getThread(mn) {
@@ -2197,28 +2545,86 @@
       setTimeout(() => el.classList.remove("ring"), 1300);
     }
   }
-  function toast(mn, name, x) {
+  var stopKeys = (e) => e.stopPropagation();
+  function toast(mn, name, x, opts) {
     ensureStyle2();
     let el = document.getElementById("pm-toast");
     if (!el) {
-      el = document.createElement("button");
+      el = document.createElement("div");
       el.id = "pm-toast";
-      el.type = "button";
-      el.addEventListener("click", () => {
+      el.setAttribute("role", "button");
+      el.tabIndex = 0;
+      el.addEventListener("click", (e) => {
+        const b = e.target.closest ? e.target.closest("button") : null;
+        if (e.target.closest && e.target.closest(".pm-tq")) {
+          if (b && b.dataset.act === "r") quickReply(el);
+          else if (b && b.dataset.act === "s") quickSend(el);
+          return;
+        }
         const m = Number(el.dataset.mn);
         el.remove();
         openPhone("messages");
         openThread(m);
       });
+      el.addEventListener("keydown", (e) => {
+        stopKeys(e);
+        if (e.target && e.target.tagName === "INPUT" && e.key === "Enter") {
+          e.preventDefault();
+          quickSend(el);
+        }
+      });
+      el.addEventListener("keyup", stopKeys);
+      el.addEventListener("wheel", stopKeys);
       document.body.appendChild(el);
     }
+    const on = !!(opts && opts.online);
     el.dataset.mn = String(mn);
-    el.innerHTML = `<b>${esc(name)}</b><span>${esc(x.length > 90 ? x.slice(0, 89) + "…" : x)}</span>`;
+    el.dataset.online = on ? "1" : "";
+    el.innerHTML = `<div class="pm-tm"><b>${esc(name)}</b><span>${esc(x.length > 90 ? x.slice(0, 89) + "…" : x)}</span></div>` + (on ? "" : '<div class="pm-tq"><button data-act="r">Reply</button></div>');
     clearTimeout(MS.toastT);
     MS.toastT = setTimeout(() => {
       const t = document.getElementById("pm-toast");
       if (t) t.remove();
     }, 6500);
+  }
+  function quickReply(el) {
+    const q = el.querySelector(".pm-tq");
+    if (!q) return;
+    q.innerHTML = '<input class="pm-ti" maxlength="300" autocomplete="off" placeholder="Reply to ' + esc(nameOf2(Number(el.dataset.mn))) + '"><button data-act="s">Send</button>';
+    clearTimeout(MS.toastT);
+    MS.toastT = setTimeout(() => {
+      const t = document.getElementById("pm-toast");
+      if (t) t.remove();
+    }, 45e3);
+    const i = q.querySelector("input");
+    if (i) i.focus();
+  }
+  function quickSend(el) {
+    const mn = Number(el.dataset.mn), i = el.querySelector(".pm-ti");
+    if (!i || !mn) return;
+    const x = clean(i.value);
+    if (!x) return;
+    const r = msgSendTo(mn, x);
+    if (!r.ok) {
+      i.placeholder = r.why || "That didn't send.";
+      return;
+    }
+    const t = threads()[mn];
+    if (t) {
+      t.unread = 0;
+      receiptFor(mn, t);
+    }
+    saveMsgs();
+    clearTimeout(MS.toastT);
+    el.remove();
+    drawPhone();
+  }
+  function cameOnline(list) {
+    if (S.msgDnd || dndOn() || !list.length) return;
+    const cur = document.getElementById("pm-toast");
+    if (cur && !cur.dataset.online) return;
+    const first = list[0];
+    toast(first, nameOf2(first), list.length === 1 ? "is online" : "and " + (list.length - 1) + " other" + (list.length > 2 ? "s" : "") + " are online", { online: true });
   }
   function ring(mn, name, x) {
     if (S.msgDnd || dndOn()) return;
@@ -2247,7 +2653,7 @@
       t.lastIn = mk.id ? { id: mk.id, sent: false } : null;
       if (!viewing) {
         t.unread = (t.unread || 0) + 1;
-        ring(mn, t.name || nameOf2(mn), x);
+        ring(mn, nameOf2(mn), x);
       } else MS.stick = true;
       saveMsgs();
       drawPhone();
@@ -2312,14 +2718,19 @@
   }
   function onQueryResult(d) {
     if (!d || d.Query !== "OnlineFriends" || !Array.isArray(d.Result)) return;
+    const prev = MS.online, first = MS.onlineAt === 0;
     MS.online = new Map(d.Result.filter((r) => r && Number(r.MemberNumber)).map((r) => [Number(r.MemberNumber), { name: String(r.MemberName || ""), room: r.Private ? "" : String(r.ChatRoomName || "") }]));
     MS.onlineAt = Date.now();
+    if (!first && bn("msgOn") && bn("msgOnline")) {
+      const came = [...MS.online.keys()].filter((m) => !prev.has(m) && m !== myMn() && !blocked(m));
+      if (came.length) cameOnline(came);
+    }
     const ph = phoneState();
     if (ph.open && ph.app === "messages") drawPhone();
   }
-  function queryOnline(force) {
+  function queryOnline(force, gap) {
     const t = Date.now();
-    if (t - MS.askedAt < (force ? 4e3 : 3e4)) return;
+    if (t - MS.askedAt < (force ? 4e3 : gap || 3e4)) return;
     MS.askedAt = t;
     try {
       if (typeof W.ServerSend === "function") W.ServerSend("AccountQuery", { Query: "OnlineFriends" });
@@ -2338,20 +2749,18 @@
     if (!MS.hooked) {
       MS.hooked = true;
       try {
-        hook("ServerAccountBeep", 0, (args, next) => {
+        hook("ServerAccountBeep", 0, (args, next2) => {
           const d = args && args[0];
           if (d && (d.BeepType === RC || d.BeepType === KB)) return void 0;
-          return next(args);
+          return next2(args);
         });
       } catch (e) {
         warn("receipt hook:", e);
       }
     }
-    const ph = phoneState();
-    if (ph.open && ph.app === "messages") {
-      queryOnline(false);
-      seeThread();
-    }
+    const ph = phoneState(), inMsg = ph.open && ph.app === "messages";
+    if (bn("msgOn")) queryOnline(false, inMsg ? 2e4 : ph.open ? 45e3 : 6e4);
+    if (inMsg) seeThread();
     if (MS.wipe && Date.now() > MS.wipe) {
       MS.wipe = 0;
       if (ph.open && ph.app === "messages") drawPhone();
@@ -2378,7 +2787,7 @@
   function rowHtml(f) {
     const last2 = f.t && f.t.list.length ? f.t.list[f.t.list.length - 1] : null, un = f.t ? f.t.unread || 0 : 0;
     const sub = last2 ? (last2.me ? "You: " : "") + last2.x : f.on ? f.room ? "in " + f.room : "online" : "offline";
-    return `<button class="mg-row" data-msg="open" data-mn="${f.mn}" aria-label="${esc(f.name)}${f.on ? ", online" : ""}${un ? ", " + un + " unread" : ""}"><span class="mg-av">${esc(f.name.replace(/^#/, "").charAt(0).toUpperCase() || "?")}${f.on ? '<i class="mg-dot"></i>' : ""}</span><span class="mg-main"><span class="mg-name">${esc(f.name)}</span><span class="mg-sub">${esc(sub)}</span></span>${un ? `<span class="mg-n">${un > 99 ? "99+" : un}</span>` : ""}</button>`;
+    return `<button class="mg-row" data-msg="open" data-mn="${f.mn}"${nick(f.mn) ? ` title="${esc(realName(f.mn))}"` : ""} aria-label="${esc(f.name)}${f.on ? ", online" : ""}${un ? ", " + un + " unread" : ""}"><span class="mg-av">${esc(f.name.replace(/^#/, "").charAt(0).toUpperCase() || "?")}${f.on ? '<i class="mg-dot"></i>' : ""}</span><span class="mg-main"><span class="mg-name">${esc(f.name)}</span><span class="mg-sub">${esc(sub)}</span></span>${un ? `<span class="mg-n">${un > 99 ? "99+" : un}</span>` : ""}</button>`;
   }
   function controlsHtml() {
     const tune = (TUNES[S.msgTune] || TUNES.chime)[0], vol = Number(S.msgVolume === void 0 ? 40 : S.msgVolume);
@@ -2397,14 +2806,20 @@
     return h + `</div>` + controlsHtml();
   }
   var stateHtml = (m) => `<div class="mg-st${m.read ? " rd" : ""}" role="status">${m.read ? "Read " + esc(hhmm(m.read)) : m.st === "unsure" ? "Sent (the game reported an error)" : "Sent"}</div>`;
+  var QUOTE = /^\u21AA \u201C([^\u201D]{0,100})\u201D ([\s\S]*)$/;
+  var bubble = (m, i) => {
+    const q = QUOTE.exec(m.x);
+    return `<div class="mg-b ${m.me ? "me" : "they"}">${q ? `<span class="mg-q">${esc(q[1])}</span>${esc(q[2])}` : esc(m.x)}<i>${esc(hhmm(m.t))}</i><button class="mg-rp" data-msg="quote" data-i="${i}" aria-label="Reply to this message" title="Reply to this message">↩</button></div>`;
+  };
   function threadHtml() {
-    const t = threads()[MS.thread], list = t ? t.list : [], off = fresh2() && !MS.online.has(MS.thread);
+    const mn = MS.thread, t = threads()[mn], list = t ? t.list : [], off = fresh2() && !MS.online.has(mn);
     let h = `<div class="mg-thread">`;
-    if (!list.length) h += `<p class="mg-note">Say hi to ${esc(nameOf2(MS.thread))}.</p>`;
-    h += list.map((m, i) => `<div class="mg-b ${m.me ? "me" : "they"}">${esc(m.x)}<i>${esc(hhmm(m.t))}</i></div>` + (i === list.length - 1 && m.me ? stateHtml(m) : "")).join("");
-    if (off) h += `<p class="mg-note">${esc(nameOf2(MS.thread))} is offline. Messages only reach friends who are online.</p>`;
+    if (MS.nickEdit === mn) h += `<div class="mg-nick"><input id="pm-nick-in" data-th="${mn}" maxlength="24" autocomplete="off" placeholder="Nickname for ${esc(realName(mn))}" value="${esc(nick(mn))}"><button data-msg="nicksave">Save</button>${nick(mn) ? '<button data-msg="nickclear">Remove</button>' : ""}<button data-msg="nickcancel">Cancel</button></div>`;
+    if (!list.length) h += `<p class="mg-note">Say hi to ${esc(nameOf2(mn))}.</p>`;
+    h += list.map((m, i) => bubble(m, i) + (i === list.length - 1 && m.me ? stateHtml(m) : "")).join("");
+    if (off) h += `<p class="mg-note">${esc(nameOf2(mn))} is offline. Messages only reach friends who are online.</p>`;
     if (MS.err) h += `<p class="mg-note">${esc(MS.err)}</p>`;
-    if (list.length) h += `<button data-msg="clear" class="dim">Clear this chat</button>`;
+    h += `<div class="mg-row2"><button data-msg="nick" class="dim">${nick(mn) ? "Change nickname" : "Nickname"}</button>${list.length ? '<button data-msg="clear" class="dim">Clear this chat</button>' : ""}</div>`;
     return h + `</div>`;
   }
   function msgBody() {
@@ -2414,9 +2829,14 @@
   function msgFoot() {
     if (!MS.thread) return "";
     const off = fresh2() && !MS.online.has(MS.thread);
-    return `<div class="mg-compose"><input id="pm-msg-in" class="mg-in" data-th="${MS.thread}" maxlength="300" autocomplete="off" placeholder="${off ? "Offline right now" : "Message " + esc(nameOf2(MS.thread))}"${off ? " disabled" : ""}><button class="mg-send" data-msg="send" aria-label="Send">Send</button></div>`;
+    const q = MS.quote && MS.quote.mn === MS.thread ? `<div class="mg-quote"><span>Replying to “${esc(MS.quote.x)}”</span><button data-msg="unquote" aria-label="Cancel reply">×</button></div>` : "";
+    return q + `<div class="mg-compose"><input id="pm-msg-in" class="mg-in" data-th="${MS.thread}" maxlength="300" autocomplete="off" placeholder="${off ? "Offline right now" : "Message " + esc(nameOf2(MS.thread))}"${off ? " disabled" : ""}><button class="mg-send" data-msg="send" aria-label="Send">Send</button></div>`;
   }
   function openThread(mn) {
+    if (MS.thread !== mn) {
+      MS.quote = null;
+      MS.nickEdit = null;
+    }
     MS.thread = mn;
     MS.err = "";
     const t = threads()[mn];
@@ -2432,8 +2852,9 @@
   function send2() {
     const inp = document.getElementById("pm-msg-in"), mn = MS.thread;
     if (!inp || !mn) return;
-    const x = clean(inp.value);
+    let x = clean(inp.value);
     if (!x) return;
+    if (MS.quote && MS.quote.mn === mn) x = clean("↪ “" + MS.quote.x.replace(/[\u201C\u201D]/g, '"') + "” " + x);
     const t02 = Date.now();
     if (t02 - MS.lastSend < 600) return;
     MS.lastSend = t02;
@@ -2453,6 +2874,7 @@
     MS.err = why2 ? "The game reported an error while sending (" + why2 + "). It may still have gone through." : "";
     addMsg(mn, "", true, x, { id, st: why2 ? "unsure" : "sent" });
     inp.value = "";
+    MS.quote = null;
     saveMsgs();
     MS.stick = true;
     drawPhone();
@@ -2489,6 +2911,49 @@
     if (a2 === "back") {
       MS.thread = null;
       MS.err = "";
+      MS.quote = null;
+      MS.nickEdit = null;
+      drawPhone();
+      return;
+    }
+    if (a2 === "quote") {
+      const t = threads()[MS.thread], m = t && t.list[Number(ds.i)];
+      if (m) {
+        const q = QUOTE.exec(m.x);
+        MS.quote = { mn: MS.thread, x: (q ? q[2] : m.x).slice(0, 70) };
+        drawPhone();
+        const i = document.getElementById("pm-msg-in");
+        if (i && !i.disabled) i.focus();
+      }
+      return;
+    }
+    if (a2 === "unquote") {
+      MS.quote = null;
+      drawPhone();
+      return;
+    }
+    if (a2 === "nick") {
+      MS.nickEdit = MS.thread;
+      drawPhone();
+      const i = document.getElementById("pm-nick-in");
+      if (i) {
+        i.focus();
+        i.select();
+      }
+      return;
+    }
+    if (a2 === "nicksave") {
+      saveNick();
+      return;
+    }
+    if (a2 === "nickclear") {
+      setNick(MS.thread, "");
+      MS.nickEdit = null;
+      drawPhone();
+      return;
+    }
+    if (a2 === "nickcancel") {
+      MS.nickEdit = null;
       drawPhone();
       return;
     }
@@ -2527,7 +2992,13 @@
     save();
     drawPhone();
   }
-  var msgEnter = () => send2();
+  function saveNick() {
+    const i = document.getElementById("pm-nick-in");
+    if (i && MS.thread) setNick(MS.thread, i.value);
+    MS.nickEdit = null;
+    drawPhone();
+  }
+  var msgEnter = (id) => id === "pm-nick-in" ? saveNick() : send2();
   var msgOpened = () => {
     queryOnline(true);
     seeThread();
@@ -2795,7 +3266,7 @@
       else gt.mn = 0;
     } else if (a2 === "set" || a2 === "mode") {
       const C2 = charBy(gt.mn), t = C2 ? toysOf(C2).find((x) => x.key === gt.key) : null;
-      gt.info = !t ? "That item isn't on them any more." : setVibe(C2, t.group, t.asset, a2 === "set" ? { level: Number(d.lvl) } : { mode: String(d.mode) });
+      gt.info = !t ? "That item isn't on them any more." : C2.MemberNumber === me() && keyBlocks("toys") ? "Your keyholder doesn't let you play with your own toys while you're locked in." : setVibe(C2, t.group, t.asset, a2 === "set" ? { level: Number(d.lvl) } : { mode: String(d.mode) });
     }
     drawPhone();
   }
@@ -2961,6 +3432,67 @@
     drawPhone();
   }
 
+  // src/management/35-safety.js
+  var next = 0;
+  var asked2 = 0;
+  var exposed = () => !!ST.klock || !!(ST.remote && (Object.keys(ST.remote.holds || {}).length || Object.keys(ST.remote.grants || {}).length)) || !!scene;
+  var every = () => (Number(S.ckEvery) || 60) * MIN;
+  var grace = () => (Number(S.ckGrace) || 5) * MIN;
+  var beep2 = (text) => {
+    try {
+      if (typeof W.ServerAccountBeep === "function" && W.Player) W.ServerAccountBeep({ MemberNumber: W.Player.MemberNumber, MemberName: "BnB Playmates", BeepType: "", Message: text, ChatRoomName: null, ChatRoomSpace: "", Private: false, BeepTimer: Date.now() });
+    } catch (e) {
+    }
+  };
+  function safetyPause(why2) {
+    remotePause();
+    irlStop(true);
+    const told = klockAlert(why2 === "missed" ? "missed" : "pause");
+    local(why2 === "missed" ? "🛟 No answer to the check-in, so everything is paused for an hour." : "🛟 Paused for an hour: nobody can work your toys, and real toys got a Stop.", "#9fe0c0");
+    if (told) local("Your keyholder" + (told > 1 ? "s were" : " was") + " told. The lock itself is still on; the safeword opens it.", "#9fe0c0");
+    next = now() + every();
+    asked2 = 0;
+  }
+  function safetyOk() {
+    if (!asked2) {
+      local("🛟 Nothing was waiting. Next check-in " + (S.ckOn ? "in about " + Math.round(every() / MIN) + " min." : "is off."));
+      return;
+    }
+    asked2 = 0;
+    next = now() + every();
+    local("🛟 Thanks. Next check-in in about " + Math.round(every() / MIN) + " min.", "#9fe0c0");
+  }
+  function safetyTick() {
+    if (!S.ckOn || !exposed()) {
+      next = 0;
+      asked2 = 0;
+      return;
+    }
+    const t = now();
+    if (!next) next = t + every();
+    if (!asked2 && t >= next) {
+      asked2 = t;
+      const m = "Safety check-in: are you OK? Tap I'm OK in the Remote app or type /pm ok within " + Math.round(grace() / MIN) + " min, or everything pauses and your keyholder is told.";
+      local("🛟 " + m, "#ffd27a");
+      beep2(m);
+    } else if (asked2 && t - asked2 > grace()) safetyPause("missed");
+  }
+  var safetyDue = () => !!asked2;
+  function safetyLine() {
+    if (!S.ckOn) return "Check-in is off.";
+    if (!exposed()) return "Check-in is on and waits until a lock, remote control or a scene is active.";
+    if (asked2) return "Are you OK? Answer within " + Math.max(1, Math.ceil((asked2 + grace() - now()) / MIN)) + " min.";
+    return "Next check-in in about " + Math.max(1, Math.ceil((next - now()) / MIN)) + " min.";
+  }
+  function safetyClick(d) {
+    if (d === "skPause") safetyPause("pause");
+    else if (d === "skOk") safetyOk();
+  }
+  var esc3 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function safetyCard(cls) {
+    return `<div class="rc-s pm-card"><h4>Safety</h4><small>${esc3(safetyLine())}</small><div>${asked2 ? `<button class="${cls || ""}" data-do="skOk">I'm OK</button>` : ""}<button class="${cls || ""} red" data-do="skPause">Pause everything for 1 h</button></div></div>`;
+  }
+
   // src/communication/23-phone.js
   var SVG = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   var ICON = {
@@ -3115,7 +3647,10 @@
   function drawPhone() {
     if (pbox) {
       const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, atBottom = keep ? keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40 : true;
-      const inp = pbox.querySelector("#pm-msg-in"), draft = inp ? { v: inp.value, th: inp.dataset.th, focus: document.activeElement === inp, s: inp.selectionStart, e: inp.selectionEnd } : null;
+      const drafts = ["pm-msg-in", "pm-nick-in"].map((id) => {
+        const el = pbox.querySelector("#" + id);
+        return el ? { id, v: el.value, th: el.dataset.th, focus: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd } : null;
+      }).filter(Boolean);
       const html = phoneHtml();
       pbox.dataset.mood = wall();
       pbox.innerHTML = html;
@@ -3124,14 +3659,16 @@
       lastHome = app === "home" || app === "lock" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
       const b = pbox.querySelector(".ph-body");
       if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
-      const ni = pbox.querySelector("#pm-msg-in");
-      if (ni && draft && ni.dataset.th === draft.th) {
-        ni.value = draft.v;
-        if (draft.focus && !ni.disabled) {
-          ni.focus();
-          try {
-            ni.setSelectionRange(draft.s, draft.e);
-          } catch (x) {
+      for (const dr of drafts) {
+        const ni = pbox.querySelector("#" + dr.id);
+        if (ni && ni.dataset.th === dr.th) {
+          ni.value = dr.v;
+          if (dr.focus && !ni.disabled) {
+            ni.focus();
+            try {
+              ni.setSelectionRange(dr.s, dr.e);
+            } catch (x) {
+            }
           }
         }
       }
@@ -3195,7 +3732,8 @@
       drawPhone();
       return;
     }
-    if (el.dataset.do) rcDo(el.dataset);
+    if (el.dataset.do === "skPause" || el.dataset.do === "skOk") safetyClick(el.dataset.do);
+    else if (el.dataset.do) rcDo(el.dataset);
   }
   function ensureStyle3() {
     if (!document.getElementById("pm-phone-style")) {
@@ -3231,12 +3769,15 @@
         e.preventDefault();
         return;
       }
-      if (e.key === "Enter" && e.target && e.target.id === "pm-msg-in" && !e.isComposing) {
+      if (e.key === "Enter" && e.target && (e.target.id === "pm-msg-in" || e.target.id === "pm-nick-in") && !e.isComposing) {
         e.preventDefault();
-        msgEnter();
+        msgEnter(e.target.id);
       } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) {
         e.preventDefault();
         irlClick({ irl: "save", k: e.target.dataset.irlIn }, app);
+      } else if (e.key === "Enter" && e.target && e.target.id === "pm-kl-pin" && !e.isComposing) {
+        e.preventDefault();
+        klockClick({ kl: "code" });
       } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) {
         e.preventDefault();
         petClick({ pet: "adopt" });
@@ -3458,6 +3999,16 @@
   }
   function irlClick(d, app2) {
     const k = app2 === "xtoys" ? "xt" : "lov";
+    if (["tog", "save", "cap", "sec"].includes(d.irl) && keyBlocks("set")) {
+      ST_[k] = { s: "error", msg: "Your keyholder has locked these settings while you're locked in." };
+      drawPhone();
+      return;
+    }
+    if (d.irl === "go" && keyBlocks("toys")) {
+      ST_[k] = { s: "error", msg: "Your keyholder doesn't let you play with your own toys while you're locked in." };
+      drawPhone();
+      return;
+    }
     if (d.irl === "tog") {
       if (["irlOn", "irlLov", "irlXt", "irlSync", "irlRemote", "irlMirror"].includes(d.k)) {
         S[d.k] = d.k === "irlSync" ? S.irlSync === false : !S[d.k];
@@ -3816,6 +4367,7 @@
     if (r.pending) out.push(`<div class="rc-s"><b>${esc(r.pending.name)}</b> asks to lock your remote settings (${r.pending.mode}).<small>${r.pending.mode === "hardcore" ? "Hardcore starts after 7 days. After that you can't take control back unless they let you. The safeword always pauses everything." : "You can take control back any time."}</small><div>${btn2("Accept", 'data-do="rcAccept"')}${btn2("Decline", 'data-do="rcDecline"', "red")}</div></div>`);
     if (L) out.push(`<div class="rc-s"><h4>Your settings are locked</h4><small>${esc(lockText())}</small><div>${btn2("Take control back", 'data-do="rcTakeBack"', canTakeBack() ? "" : "dim")}</div></div>`);
     const paused = now() < r.pauseUntil;
+    out.push(safetyCard());
     out.push(`<div class="rc-s"><h4>Your toys</h4><small>${paused ? "Remote control is paused." : "Who: " + esc((RC_WHO.find(([v]) => v === S.remoteWho) || [0, "?"])[1]) + ". Change it on the Remote control page."}</small><div>${paused ? btn2("Resume", 'data-do="rcResume"') : btn2("Pause for an hour", 'data-do="rcPause"', "red")}</div></div>`);
     for (const [mn, g2] of Object.entries(r.grants)) if (g2 === 1 || g2 > now()) out.push(`<div class="rc-s"><b>${esc(nameOf(Number(mn)))}</b> can work your toys${g2 === 1 ? "" : " for " + days(g2 - now())}. ${btn2("Take it back", `data-do="rcRevoke" data-mn="${mn}"`)}</div>`);
     out.push(`<div class="rc-s"><h4>Real toys</h4><small>Lovense / XToys: ${esc(irlLine())}</small><div>${btn2("Lovense", 'data-app="lovense"')}${btn2("XToys", 'data-app="xtoys"')}</div></div>`);
@@ -4190,6 +4742,141 @@
     ].join("\n");
   }
 
+  // src/management/36-backup.js
+  var PRIVATE = /^(on|consentMode|whitelist|blacklist|allow[A-Z]\w*|maxLoadMl|shareStats|remote\w*|irl\w*|key(Hold|Holder|HolderName|LastBeg)|ck[A-Z]\w*|upd\w*|newsSeen|phoneBtnPos|msg\w*|itemX|itemY)$/;
+  var okKey = (k, full) => Object.prototype.hasOwnProperty.call(DEFAULTS, k) && DEFAULTS[k] !== null && typeof DEFAULTS[k] !== "undefined" && (full || !PRIVATE.test(k)) && !/^(updTold|updSeen|updLog)$/.test(k);
+  function backupMake(kind2) {
+    const full = kind2 === "backup", s = {};
+    for (const k of Object.keys(DEFAULTS)) if (okKey(k, full) && !(full && /^(irlLovIp|irlXtId)$/.test(k))) s[k] = S[k];
+    return { app: "bnb-playmates", v: VERSION, kind: full ? "backup" : "setup", mn: full ? W.Player.MemberNumber : 0, at: (/* @__PURE__ */ new Date()).toISOString(), s };
+  }
+  function backupApply(text) {
+    let f;
+    try {
+      f = JSON.parse(String(text).slice(0, 4e5));
+    } catch (e) {
+      return { ok: false, msg: "That isn't a Playmates file." };
+    }
+    if (!f || f.app !== "bnb-playmates" || !f.s || typeof f.s !== "object" || Array.isArray(f.s)) return { ok: false, msg: "That isn't a Playmates file." };
+    const full = f.kind === "backup" && Number(f.mn) === W.Player.MemberNumber, take = {};
+    let skipped = 0;
+    for (const [k, v] of Object.entries(f.s)) {
+      const d = DEFAULTS[k];
+      if (!okKey(k, full) || /^(irlLovIp|irlXtId)$/.test(k) || keySettingLocked(k)) {
+        skipped++;
+        continue;
+      }
+      if (Array.isArray(d)) {
+        if (!Array.isArray(v)) {
+          skipped++;
+          continue;
+        }
+        take[k] = v.slice(0, 200).map((x) => typeof x === "number" ? Number.isFinite(x) ? x : 0 : String(x).slice(0, 60));
+      } else if (typeof d === "number") {
+        if (!Number.isFinite(Number(v))) {
+          skipped++;
+          continue;
+        }
+        take[k] = clamp(Number(v), -1e9, 1e9);
+      } else if (typeof d === "boolean") {
+        if (typeof v !== "boolean") {
+          skipped++;
+          continue;
+        }
+        take[k] = v;
+      } else if (typeof d === "string") {
+        if (typeof v !== "string") {
+          skipped++;
+          continue;
+        }
+        take[k] = v.slice(0, 60);
+      } else skipped++;
+    }
+    Object.assign(S, take);
+    save();
+    return { ok: true, n: Object.keys(take).length, skipped, full, msg: "Took in " + Object.keys(take).length + " settings" + (skipped ? " (" + skipped + " left out)" : "") + (full ? "" : ". Consent, remote control, key and safety settings are never taken from a shared file.") };
+  }
+  function backupDownload(kind2) {
+    try {
+      const b = backupMake(kind2), blob = new Blob([JSON.stringify(b, null, 1)], { type: "application/json" }), a2 = document.createElement("a");
+      a2.href = URL.createObjectURL(blob);
+      a2.download = "bnb-playmates-" + b.kind + ".json";
+      document.body.appendChild(a2);
+      a2.click();
+      a2.remove();
+      setTimeout(() => URL.revokeObjectURL(a2.href), 4e3);
+      local("Saved " + Object.keys(b.s).length + " settings to bnb-playmates-" + b.kind + ".json.");
+    } catch (e) {
+      local("Couldn't make the file: " + (e && e.message));
+    }
+  }
+  function backupPick(after) {
+    const i = document.createElement("input");
+    i.type = "file";
+    i.accept = ".json,application/json";
+    i.onchange = async () => {
+      const f = i.files && i.files[0];
+      if (!f) return;
+      if (f.size > 4e5) {
+        local("That file is too big to be a Playmates file.");
+        return;
+      }
+      const r = backupApply(await f.text());
+      local(r.msg);
+      if (r.ok && after) after();
+    };
+    i.click();
+  }
+
+  // src/management/37-selftest.js
+  var NEED = ["Player", "ServerSend", "InventoryGet", "InventoryWear", "InventoryRemove", "CharacterRefresh", "ChatRoomCharacterUpdate", "ChatRoomSendLocal", "ChatRoomMessage", "ChatRoomCharacter", "AssetGet", "AssetGroupGet", "LZString", "ServerPlayerExtensionSettingsSync"];
+  var NICE = [
+    ["ServerChatRoomGetAllowItem", "Game toys (the game's item permissions)"],
+    ["InventoryBlockedOrLimited", "Game toys (blocked and limited items)"],
+    ["InventoryItemHasEffect", "Locks, toys"],
+    ["InventoryGroupIsBlocked", "Locks, toys"],
+    ["InventoryLock", "Key lock"],
+    ["InventoryUnlock", "Key lock"],
+    ["InventoryAdd", "Custom items"],
+    ["AssetAdd", "Custom items"],
+    ["ServerAccountBeep", "Friend beeps, update notices, check-in beeps"],
+    ["ActivitySetArousal", "Arousal, orgasm"],
+    ["ActivityOrgasmPrepare", "Orgasm"],
+    ["ActivityOrgasmRuined", "Orgasm"],
+    ["CommandCombine", "The /pm command"],
+    ["PreferenceRegisterExtensionSetting", "The Extensions button in Preferences"],
+    ["CraftingDescription", "Crafted toys"],
+    ["FarmhandCompanion", "BnB link (drawing)"],
+    ["FarmhandDispensary", "BnB link (loads)"],
+    ["ServerSocket", "Friend beeps"]
+  ];
+  var has = (n) => {
+    try {
+      return typeof W[n] !== "undefined" && W[n] !== null;
+    } catch (e) {
+      return false;
+    }
+  };
+  function selftestText() {
+    const out = [], miss = [], missNice = [];
+    for (const n of NEED) if (!has(n)) miss.push(n);
+    for (const [n, what] of NICE) if (!has(n)) missNice.push(n + " (" + what + ")");
+    out.push("Playmates " + VERSION + " self-test · game " + (W.GameVersion || "version unknown"));
+    out.push(miss.length ? "✗ Missing and needed: " + miss.join(", ") : "✓ All " + NEED.length + " needed game functions are there");
+    out.push(missNice.length ? "✗ Missing, one feature each: " + missNice.join("; ") : "✓ All " + NICE.length + " optional ones are there");
+    out.push((hookState.room ? "✓" : "✗") + " room messages hooked · " + (hookState.orgasm ? "✓" : "✗") + " orgasm hooked · " + (hookState.sdk ? "✓ mod SDK" : "· direct patch (no mod SDK)"));
+    let ok = false;
+    try {
+      const t = W.Player && W.Player.ExtensionSettings;
+      ok = !!t;
+    } catch (e) {
+    }
+    out.push((ok ? "✓" : "✗") + " account storage reachable · save is " + Math.round(JSON.stringify({ s: S, st: ST }).length / 1024) + " KB");
+    out.push("In a room: " + (W.ChatRoomData ? W.ChatRoomData.Name : "no") + " · " + peers.size + " other Playmates user" + (peers.size === 1 ? "" : "s") + " seen");
+    out.push(!miss.length ? missNice.length ? "Works, with the gaps above." : "Everything the script needs is here." : "Playmates will misbehave on this game version. Send this report along with /pm debug.");
+    return out;
+  }
+
   // src/ui/13-commands.js
   function findChar(q) {
     q = String(q || "").trim().toLowerCase();
@@ -4280,6 +4967,22 @@
         }
         if (/^(safeword|safe|red|reset)$/.test(lw)) {
           safeword();
+          return;
+        }
+        if (lw === "ok") {
+          safetyOk();
+          return;
+        }
+        if (lw === "pause") {
+          safetyPause("pause");
+          return;
+        }
+        if (lw === "selftest") {
+          for (const l of selftestText()) local(l, /^✗/.test(l) ? "#ff9a9a" : void 0);
+          return;
+        }
+        if (m = /^export(?:\s+(backup))?$/.exec(lw)) {
+          backupDownload(m[1] || "setup");
           return;
         }
         if (m = /^out(?:\s+(face|forehead|chest|tummy|belly|hair|thighs|back))?$/.exec(lw)) {
@@ -4381,6 +5084,10 @@
             return;
           }
           if (C2.MemberNumber === me()) {
+            if (keyBlocks("toys")) {
+              local("Your keyholder doesn't let you play with your own toys while you're locked in.");
+              return;
+            }
             const ty = myToys().find((x) => toyActs(x).includes(m[2].toLowerCase()));
             if (!ty || !toyAct(ty, m[2].toLowerCase(), me())) local("None of your toys can do that.");
             return;
@@ -4414,7 +5121,7 @@
           local("Milk: " + amountSay(ST.breast.milk) + " / " + amountSay(milkCap()) + (lactating() ? ", lactating" : ", not lactating"));
           return;
         }
-        local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
+        local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
       }
     }]);
   }
@@ -4614,7 +5321,7 @@ ${liquid}
     const C2 = P(), a2 = anatomy(C2), cg = chastity(C2), held = liquidTotal() + airTotal();
     const rows = [leader("Belly", litres(held) + " of " + litres(bellyCap()))];
     if (a2.cock) {
-      const lvl = ballsLevel(), eta = ballsEta(), ml = Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl));
+      const lvl2 = ballsLevel(), eta = ballsEta(), ml = Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl2));
       rows.push(leader("Next load", amountSay(ml) + (eta ? ", full in " + dur3(eta) : ", ready")));
     }
     if (S.soreOn) {
@@ -4860,7 +5567,7 @@ ${liquid}
   var NAV = [
     ["Now", [["overview", "Overview"], ["room", "Scene and mood"], ["partners", "Partners"]]],
     ["My body", [["belly", "Body and belly"], ["gape", "Stretch and soreness"], ["breasts", "Breasts and breeding"]]],
-    ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["giving", "Giving"], ["toys", "Toys"]]],
+    ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["safety", "Safety and backup"], ["giving", "Giving"], ["toys", "Toys"]]],
     ["More", [["items", "Items"], ["ach", "Achievements"], ["stats", "All stats"], ["narration", "Narration"], ["bnb", "BnB link"]]]
   ];
   var TABS = NAV.flatMap(([, items]) => items);
@@ -4888,7 +5595,8 @@ ${liquid}
       ["msgVolume", "Tune volume", "0 to 100.", "num", [0, 100]],
       ["msgVibrate", "Vibrate", "The phone and its button shake, and a real phone buzzes if your browser allows it.", "bool"],
       ["msgReceipts", "Read receipts", "Show when your message was read, and let people with Playmates see when you have read theirs. Needs Playmates on both sides. Off: your messages go out as plain text.", "bool"],
-      ["msgToast", "Pop-up preview", "A small pop-up shows who messaged and what they said. Tap it to open the chat.", "bool"],
+      ["msgToast", "Pop-up preview", "A small pop-up shows who messaged and what they said. Tap it to open the chat, or press Reply to answer right there.", "bool"],
+      ["msgOnline", "Friend online pop-up", "A small pop-up when a friend comes online while you're playing. The Messages app also keeps its online list up to date by itself.", "bool"],
       ["consentMode", "Who can use me", "Who may cum in/on you, breed you, milk you and work your toys.", "sel", [["everyone", "Everyone (not blacklisted)"], ["friends", "Friends, whitelist, owner, lovers"], ["whitelist", "Whitelist, owner, lovers"], ["owner", "Owner and lovers only"]]],
       ["allowInside", "Cum inside me", "Off: loads land on you instead.", "bool"],
       ["allowOn", "Cum on me", "Off (with inside off): nothing changes on your body.", "bool"],
@@ -4992,6 +5700,11 @@ ${liquid}
     ["remoteLockFrom", "Who may ask to lock these settings", "They still need your OK every time, and a lock can't stop the safeword.", "sel", [["owner", "Owner and lovers"], ["whitelist", "Whitelist, owner, lovers"]]],
     ["remoteAllow", "Always allow (member numbers)", "These people can work your toys whatever the setting above says.", "list"],
     ["remoteDeny", "Never allow (member numbers)", "These people never can, not even if they ask.", "list"]
+  ];
+  ROWS2.safety = [
+    ["ckOn", "Safety check-in", 'While a key lock, remote control or a scene is active, ask "are you OK?" every so often. No answer in time pauses remote control for an hour, stops real toys and tells your keyholders.', "bool"],
+    ["ckEvery", "Ask every", "", "sel", [[30, "30 min"], [60, "1 h"], [120, "2 h"]]],
+    ["ckGrace", "Time to answer", "", "sel", [[3, "3 min"], [5, "5 min"], [10, "10 min"]]]
   ];
   ROWS2.toys = [
     ["autoEvery", "Auto toys every (min)", "How often a toy with auto / random / possessed / timer acts on its own (power makes it faster).", "num", [0.5, 120]]
@@ -5100,7 +5813,9 @@ ${liquid}
       case "breasts":
         return pageHead(a2.breasts ? "Breasts and breeding" : "Breeding") + `<div class="pm-sgrid">${statsHtml(["breasts", "breed"], true)}</div>` + rowsCard("Breasts", ROWS2.breasts) + rowsCard("Breeding", ROWS2.breeding);
       case "remote":
-        return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() ? "disabled" : ""}>${rowsCard("Access", ROWS2.remote)}</fieldset>`;
+        return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() || keyBlocks("set") ? "disabled" : ""}>${keyBlocks("set") ? `<p class="pm-help">Your keyholder has locked these while you're locked in.</p>` : ""}${rowsCard("Access", ROWS2.remote)}</fieldset>`;
+      case "safety":
+        return pageHead("Safety and backup", "A one-tap pause, an optional check-in, and your settings in a file.") + `<div class="pm-card"><h3>Pause</h3><p class="pm-help">${esc(safetyLine())} Pausing stops remote control for an hour, stops real toys and tells your keyholders. It doesn't open a lock: the safeword does that.</p><div class="pm-btns">${safetyDue() ? `<button class="pm-b on" data-do="skOk">I'm OK</button>` : ""}<button class="pm-b red" data-do="skPause">Pause everything for 1 h</button></div></div>` + rowsCard("Check-in", ROWS2.safety) + `<div class="pm-card"><h3>Backup</h3><p class="pm-help"><b>Setup</b> is safe to share: your taste settings only. Who may touch you (consent, remote control, real toys, key, check-in) never goes in or out of a shared file. <b>Backup</b> is all your settings, for you; only your own member number takes it back in whole. Stats, locks and your pet stay with your account.</p><div class="pm-btns"><button class="pm-b" data-do="bkSetup">Download setup</button><button class="pm-b" data-do="bkBackup">Download backup</button><button class="pm-b" data-do="bkLoad">Load a file…</button></div></div>`;
       case "consent":
         return pageHead("Consent", "Anything that changes your body checks this first. People it doesn't allow are still narrated, but nothing happens to you.") + rowsCard("", ROWS2.consent);
       case "giving":
@@ -5122,7 +5837,7 @@ ${liquid}
     }
     return "";
   }
-  var ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote" };
+  var ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote", safety: "safety" };
   function searchHtml() {
     const q = query.trim().toLowerCase();
     const hits = [];
@@ -5187,6 +5902,11 @@ ${liquid}
       finishPick(el.dataset.finish);
       return;
     }
+    if (el.dataset.toy && keyBlocks("toys")) {
+      local("Your keyholder doesn't let you play with your own toys while you're locked in.");
+      draw();
+      return;
+    }
     if (el.dataset.toy) {
       const t = myToys().find((x) => x.key === el.dataset.toy);
       if (t) toyAct(t, el.dataset.act, me());
@@ -5200,6 +5920,28 @@ ${liquid}
     }
     if (el.dataset.do === "rcOpen") {
       openRemote();
+      return;
+    }
+    if (el.dataset.do === "skPause" || el.dataset.do === "skOk") {
+      safetyClick(el.dataset.do);
+      draw();
+      return;
+    }
+    if (el.dataset.do === "bkSetup") {
+      backupDownload("setup");
+      return;
+    }
+    if (el.dataset.do === "bkBackup") {
+      backupDownload("backup");
+      return;
+    }
+    if (el.dataset.do === "bkLoad") {
+      backupPick(() => {
+        anaCache.clear();
+        bridgeNudge();
+        helloSoon();
+        draw();
+      });
       return;
     }
     if (/^rc[A-Z]/.test(el.dataset.do || "")) {
@@ -5297,6 +6039,11 @@ ${liquid}
   function onBoxChange(e) {
     const el = e.target, k = el.dataset && el.dataset.k;
     if (!k) return;
+    if (keySettingLocked(k)) {
+      local("Your keyholder has locked your key, remote and real-toy settings while you're locked in.");
+      draw();
+      return;
+    }
     if (/^remote/.test(k) && remoteLocked()) {
       local("These settings are locked. Take control back first (Rules, Remote control).");
       draw();
@@ -5692,7 +6439,8 @@ ${liquid}
     const el = e.target.closest ? e.target.closest("button") : null;
     if (!el || el.disabled) return;
     const a2 = el.dataset.item;
-    if (a2 === "milk" || a2 === "empty") {
+    if ((a2 === "milk" || a2 === "empty") && keyBlocks("toys")) local("Your keyholder doesn't let you play with your own toys while you're locked in.");
+    else if (a2 === "milk" || a2 === "empty") {
       const t = myToys().find((x) => x.a && x.a.cockmilk);
       if (t) toyAct(t, a2, me());
     } else itemDo(el.dataset);
@@ -5988,15 +6736,15 @@ ${liquid}
           say(line("toy_milk_full", me(), X) + tail, { ambient: !by });
           return false;
         }
-        const lvl = ballsLevel();
-        if (S.ballsOn && lvl < 0.08) {
+        const lvl2 = ballsLevel();
+        if (S.ballsOn && lvl2 < 0.08) {
           say(line("toy_milk_dry", me(), X) + tail);
           addArousal(4 + 3 * t.power);
           break;
         }
-        const ml = Math.min(cap2 - have, Math.max(5, Math.round((Number(S.loadMl) || 120) * loadFactor(lvl) * (0.25 + 0.2 * t.power))));
+        const ml = Math.min(cap2 - have, Math.max(5, Math.round((Number(S.loadMl) || 120) * loadFactor(lvl2) * (0.25 + 0.2 * t.power))));
         jars()[t.key] = have + ml;
-        if (S.ballsOn) ST.balls = clamp(lvl - (0.07 + 0.05 * t.power), 0, 1);
+        if (S.ballsOn) ST.balls = clamp(lvl2 - (0.07 + 0.05 * t.power), 0, 1);
         ST.stats.milkedCum = (Number(ST.stats.milkedCum) || 0) + ml;
         ST.stats.milkedCumTimes = (Number(ST.stats.milkedCumTimes) || 0) + 1;
         say(line("toy_milk", me(), Object.assign(X, { ml })) + tail, { ambient: !by });
@@ -6350,11 +7098,11 @@ ${liquid}
     const strapCum = out && out.strap && out.cum;
     const fk = fuckedNow(), tb = !fk ? touchedBy() : null;
     const realCock = hasPenis(C2) && !strapCum;
-    const lvl = realCock ? ballsDrain(ruined) : 1, dry = realCock && S.ballsOn && lvl < 0.25;
+    const lvl2 = realCock ? ballsDrain(ruined) : 1, dry = realCock && S.ballsOn && lvl2 < 0.25;
     if (dry) ST.dryOnce = true;
     let said = false;
     if (hasPenis(C2) && !c.cage || strapCum) {
-      const ml = Math.max(1, Math.round((strapCum ? out.ml : (Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl)) * (ruined ? 0.3 : 1)));
+      const ml = Math.max(1, Math.round((strapCum ? out.ml : (Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl2)) * (ruined ? 0.3 : 1)));
       if (out && out.cum) {
         const nf = nextFinish;
         let mode = nf ? nf.mode || "on" : S.finish === "random" ? Math.random() < 0.5 ? "in" : "on" : S.finish === "outside" ? "on" : "in";
@@ -6549,6 +7297,13 @@ ${liquid}
       case "kAck":
       case "kOpen":
       case "kAdd":
+      case "kSub":
+      case "kHide":
+      case "kGear":
+      case "kRule":
+      case "kDeputy":
+      case "kPin":
+      case "kEvt":
       case "kState":
         klockMsg(m, from);
         break;
@@ -7619,6 +8374,10 @@ ${liquid}
     irlRemote: false,
     irlMirror: false,
     // 0.21: real toys (33-irl.js)
+    ckOn: false,
+    ckEvery: 60,
+    ckGrace: 5,
+    // 0.25 safety check-in (35-safety.js)
     tetStake: "off",
     tetGoal: 1e3,
     // 0.19 Tetris: play for a stake (off | mood | toy) and the score to beat
@@ -7642,7 +8401,8 @@ ${liquid}
     msgVolume: 40,
     msgVibrate: true,
     msgToast: true,
-    msgReceipts: true
+    msgReceipts: true,
+    msgOnline: true
   };
   var freshStats = () => ({
     loadsIn: 0,
@@ -7734,18 +8494,75 @@ ${liquid}
     if (!Number.isFinite(start2) || !Number.isFinite(end) || end <= start2) return null;
     return { start: start2, end: Math.min(end, start2 + 30 * 864e5), begs: clamp(Math.round(Number(k.begs) || 0), 0, 9999), lastBeg: Number(k.lastBeg) || 0, notified: !!k.notified, lock: !!k.lock, open: !!k.open };
   }
+  var kClip = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+  var kRules = (r) => r && typeof r === "object" ? { toys: !!r.toys, set: !!r.set } : { toys: true, set: false };
+  var kChoice = (c) => c && typeof c === "object" && /^Item[A-Za-z]{1,30}$/.test(String(c.group)) && /^[A-Za-z0-9_]{1,60}$/.test(String(c.asset)) ? { group: String(c.group), asset: String(c.asset) } : null;
+  var kAnat = (a2) => a2 && typeof a2 === "object" ? { c: !!a2.c, p: !!a2.p } : null;
+  var keyBlocks = (what) => {
+    const L = ST.klock;
+    return !!(L && L.rules && !L.rules[what]);
+  };
+  var KEY_SETTINGS = /^(key|remote|irl|gameToys)/;
+  var keySettingLocked = (k) => KEY_SETTINGS.test(String(k)) && keyBlocks("set");
+  var kPen = (v) => [10, 30, 60].includes(Number(v)) ? Number(v) : 0;
+  var kLog = (l, n) => (Array.isArray(l) ? l : []).filter((e) => e && Number.isFinite(Number(e.t))).slice(-n).map((e) => ({ t: Number(e.t), s: kClip(e.s, 80) }));
+  var kDeps = (d) => (Array.isArray(d) ? d : []).slice(0, 3).filter((x) => x && Number.isInteger(Number(x.mn)) && Number(x.mn) > 0).map((x) => ({ mn: Number(x.mn), name: kClip(x.name, 40) }));
+  var kCode = (c) => c && typeof c === "object" && /^[a-z0-9]{1,16}$/.test(String(c.salt)) && /^[a-z0-9]{1,16}$/.test(String(c.h)) ? { salt: String(c.salt), h: String(c.h) } : null;
   function klockClean(k) {
     if (!k || typeof k !== "object") return null;
     const holder = Number(k.holder), start2 = Number(k.start), end = Number(k.end) || 0;
     if (!Number.isInteger(holder) || holder <= 0 || !Number.isFinite(start2) || !["belt", "cage"].includes(k.gear)) return null;
-    return { id: Number(k.id) || 0, gear: k.gear, group: String(k.group || "").slice(0, 40), asset: String(k.asset || "").slice(0, 60), holder, holderName: String(k.holderName || "").slice(0, 40), start: start2, end: end > 0 ? Math.min(end, Date.now() + 40 * 864e5) : 0 };
+    return {
+      id: Number(k.id) || 0,
+      gear: k.gear,
+      group: String(k.group || "").slice(0, 40),
+      asset: String(k.asset || "").slice(0, 60),
+      holder,
+      holderName: String(k.holderName || "").slice(0, 40),
+      start: start2,
+      end: end > 0 ? Math.min(end, Date.now() + 40 * 864e5) : 0,
+      rules: kRules(k.rules),
+      choice: kChoice(k.choice),
+      deps: kDeps(k.deps),
+      pen: kPen(k.pen),
+      penAdded: Math.min(Math.max(0, Number(k.penAdded) || 0), 864e5),
+      hideOk: !!k.hideOk,
+      hide: !!k.hide && !!k.hideOk,
+      pin: kCode(k.pin),
+      pinBad: Math.min(3, Math.max(0, Number(k.pinBad) || 0)),
+      pinLock: Number(k.pinLock) || 0,
+      log: kLog(k.log, 30),
+      out: !!k.out,
+      tamper: Math.max(0, Number(k.tamper) || 0)
+    };
   }
   function kholdsClean(h) {
     const out = {};
     if (!h || typeof h !== "object" || Array.isArray(h)) return out;
     for (const [mn, v] of Object.entries(h).slice(0, 30)) {
       if (!v || typeof v !== "object" || !Number(mn)) continue;
-      out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", start: Number(v.start) || Date.now(), end: Number(v.end) || 0, seen: Number(v.seen) || 0, pend: v.pend && ["kOpen", "kAdd"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0 } : null, pendAt: Number(v.pendAt) || 0, ok: v.ok !== false };
+      out[mn] = {
+        id: Number(v.id) || 0,
+        name: String(v.name || "").slice(0, 40),
+        gear: v.gear === "cage" ? "cage" : "belt",
+        start: Number(v.start) || Date.now(),
+        end: Number(v.end) || 0,
+        seen: Number(v.seen) || 0,
+        pend: v.pend && ["kOpen", "kAdd", "kSub"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0 } : null,
+        pendAt: Number(v.pendAt) || 0,
+        ok: v.ok !== false,
+        role: v.role === "dep" ? "dep" : "holder",
+        pen: kPen(v.pen),
+        hideOk: !!v.hideOk,
+        hide: !!v.hide,
+        pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "",
+        pinOn: !!v.pinOn,
+        log: kLog(v.log, 20),
+        deps: kDeps(v.deps),
+        anat: kAnat(v.anat),
+        asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "",
+        rules: v.rules ? kRules(v.rules) : null
+      };
     }
     return out;
   }
@@ -7753,7 +8570,7 @@ ${liquid}
     const out = {};
     if (!r || typeof r !== "object" || Array.isArray(r)) return out;
     for (const [mn, v] of Object.entries(r).slice(0, 5)) {
-      if (v && typeof v === "object" && Number(mn) && Date.now() - Number(v.at) < 15 * 6e4) out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", ms: Number(v.ms) || 0, at: Number(v.at) };
+      if (v && typeof v === "object" && Number(mn) && Date.now() - Number(v.at) < 15 * 6e4) out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", ms: Number(v.ms) || 0, pen: kPen(v.pen), hideOk: !!v.hideOk, pin: !!v.pin, role: v.role === "dep" ? "dep" : "holder", at: Number(v.at) };
     }
     return out;
   }
@@ -7932,6 +8749,7 @@ ${liquid}
     setInterval(() => {
       try {
         tick();
+        safetyTick();
         phoneSync();
         msgSync();
         itemsSync();

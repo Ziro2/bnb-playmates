@@ -2,6 +2,24 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.26.0 — 2026-12-11
+
+A stronger keyholder: they pick the chastity, and decide what you can still do while you're locked in.
+
+- **The keyholder chooses your chastity.** In the Key app, the main keyholder's **More** shows what you wear and every chastity item this game has that fits your body: **belts for a pussy, cages for a cock, both if you have both**. Tap one and it replaces what you wear, still locked and still marked as the Playmates lock. If it can't go on, your old one stays and the keyholder is told. Only the main keyholder can do this, and your Playmates checks that the item really fits you, so a made-up request does nothing.
+- **Rules while you're locked in** (the keyholder switches each on or off in **More**):
+  - **Own toys: not allowed** (the default for a new lock). You can't work your own toys: the Toys page buttons, the Remote app's game toys on yourself, the Lovense and XToys "Try it" buttons, the milking machine buttons and `/pm toy` on yourself. Other people's access to your toys, in-game toys that already run, and **Stop** are untouched.
+  - **Settings: locked** (the default). Your key, remote control and real-toy (Lovense / XToys) settings, and loading a backup file that would change them, are locked. Everything else in Settings, the safety check-in and the pause button stay yours.
+- The lock request and its confirm now spell this out, and your lock card shows the rules and the item you wear. Locks made before 0.26 keep your own toys allowed, because that was never agreed; their settings are locked as well.
+- The **safeword** still opens everything at once, and with it the rules end.
+- Tests: `tests/keyrules.mjs` and `tests/keyrules2.mjs`.
+
+**NOTES 0.26.0**
+
+- `31-chastity.js`: `gearList(kind)` / `gearOptions({ c, p })` / `kindsFor()` find the usable items in `W.Asset` (belts: `ItemPelvis`, chaste or "chastity belt"; cages: `ItemPenis` / `ItemVulva`, name has "cage"; preferred names first, at most 12 per kind). New messages: `kGear { group, asset }` (the wearer re-checks the item against its own body and list, swaps, and falls back to the old item if it can't go on; `kEvt gearfail` tells the keyholders) and `kRule { toys, set }`. `kState` now also carries `asset`, `anat { c, p }` and `rules`; keyholders keep them in `ST.kholds[mn]`.
+- `01-settings.js`: `ST.klock.rules { toys, set }` (true = the wearer may), `ST.klock.choice { group, asset }` (the keyholder's pick; `equip()` uses it for every re-fit), `keyBlocks("toys" | "set")` and `keySettingLocked(k)` (settings matching `/^(key|remote|irl|gameToys)/`). The checks sit in `14-page.js` (settings changes, Toys buttons, the Remote page), `33-irl.js`, `34-gametoys.js`, `29-items.js`, `13-commands.js` and `36-backup.js`.
+- A keyholder on an older Playmates sees "needs Playmates 0.26 or newer" instead of the new controls, and an older wearer just doesn't enforce the rules.
+
 ## 0.25.0 — 2026-12-11
 
 Safety, a self-test and settings backup.
