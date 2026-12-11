@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.26.0
+// @version      0.27.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.26.0";
+  var VERSION = "0.27.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -2325,10 +2325,10 @@
       return `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${tm}${main ? "" : ", you can open it too"}${h.pend ? ", waiting for it to arrive" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${subs}<button class="dim" data-kl="more" data-mn="${mn}">${more2 ? "Less" : "More"}</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div>${detail}</div>`;
     }).join("")}</div>`);
     if (L) {
-      const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn(L), names = [L.holderName].concat((L.deps || []).map((d) => d.name));
+      const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn(L), names2 = [L.holderName].concat((L.deps || []).map((d) => d.name));
       const timeLine = L.end ? L.hide ? `<div class="ky-note">The time is hidden by ${esc(L.holderName)}. It opens when the time is up, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i style="width:${Math.round(frac * 100)}%"></i></div><div class="ky-note">${esc(left(L))} left, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-note">No time set. Only ${esc(L.holderName)} can open it.</div>`;
       const pinBox = L.pin ? `<div class="ky-note" style="margin-top:6px">${t < (L.pinLock || 0) ? "Locked out of the code for " + esc(dur(L.pinLock - t)) + "." : "It also opens with the six-digit code " + esc(L.holderName) + " holds."}</div><div><input id="pm-kl-pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Code" aria-label="Six-digit code"><button data-kl="code">Open</button></div>` : "";
-      out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(L.asset ? assetLabel(L.group, L.asset) : gname(L.gear))}</div>${timeLine}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(names.length > 1 ? names.join(", ") + " hold the key" : L.holderName + " holds the key")}.${L.pen ? " A removal or wrong code adds " + L.pen + " min" + (L.penAdded || 0 ? " (+" + Math.round(L.penAdded / MIN) + " so far)" : "") + "." : ""}</div><div class="ky-note" style="margin-top:4px">${esc(L.holderName)} picks your chastity. Your own toys: ${L.rules && L.rules.toys ? "allowed" : "not allowed"}. Key, remote and real-toy settings: ${L.rules && L.rules.set ? "open" : "locked"}.</div>${pinBox}${KL.info ? `<div class="ky-info" role="status">${esc(KL.info)}</div>` : ""}${logHtml(L.log, 5)}<button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
+      out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(L.asset ? assetLabel(L.group, L.asset) : gname(L.gear))}</div>${timeLine}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(names2.length > 1 ? names2.join(", ") + " hold the key" : L.holderName + " holds the key")}.${L.pen ? " A removal or wrong code adds " + L.pen + " min" + (L.penAdded || 0 ? " (+" + Math.round(L.penAdded / MIN) + " so far)" : "") + "." : ""}</div><div class="ky-note" style="margin-top:4px">${esc(L.holderName)} picks your chastity. Your own toys: ${L.rules && L.rules.toys ? "allowed" : "not allowed"}. Key, remote and real-toy settings: ${L.rules && L.rules.set ? "open" : "locked"}.</div>${pinBox}${KL.info ? `<div class="ky-info" role="status">${esc(KL.info)}</div>` : ""}${logHtml(L.log, 5)}<button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
       return { html: out.join(""), locked: true };
     }
     const s = sel(), a2 = anatomy(P()), gears = [a2.pussy || !a2.cock ? "belt" : null, a2.cock ? "cage" : null].filter(Boolean), who = s.holder && !room2.includes(s.holder) ? 0 : s.holder;
@@ -3493,9 +3493,88 @@
     return `<div class="rc-s pm-card"><h4>Safety</h4><small>${esc3(safetyLine())}</small><div>${asked2 ? `<button class="${cls || ""}" data-do="skOk">I'm OK</button>` : ""}<button class="${cls || ""} red" data-do="skPause">Pause everything for 1 h</button></div></div>`;
   }
 
+  // src/communication/38-store.js
+  var SYSTEM = ["store", "settings"];
+  var CATALOG = [
+    { id: "messages", name: "Messages", desc: "Chat with friends who run Playmates, even when they are in another room." },
+    { id: "remote", name: "Remote", desc: "Let people work your toys, and work theirs, with the permissions you set. Has the safety pause." },
+    { id: "key", name: "Key", desc: "Keyholder timers and key locks: lock yourself in, or hold someone's key." },
+    { id: "pet", name: "Pet", desc: "A small pet to feed, play with and look after." },
+    { id: "tetris", name: "Tetris", desc: "A game for when you're waiting. Keeps your best scores." },
+    { id: "lovense", name: "Lovense", desc: "Connect your real Lovense toy and let your in-game toys move it." },
+    { id: "xtoys", name: "XToys", desc: "Connect XToys and let your in-game toys move your real toy." },
+    { id: "news", name: "What's new", desc: "What changed in each Playmates update." }
+  ];
+  var known = (id) => CATALOG.some((a2) => a2.id === id);
+  var installed = (id) => SYSTEM.includes(id) || (S.appsOn || []).includes(id);
+  var hint = "";
+  var busy = {};
+  var note = "";
+  var names = () => Object.fromEntries(CATALOG.map((a2) => [a2.id, a2.name]));
+  var setHint = (id) => {
+    hint = known(id) ? id : "";
+  };
+  function whyNot(id) {
+    if (SYSTEM.includes(id)) return "It's part of the phone.";
+    if (id === "key" && (ST.klock || Object.keys(ST.kholds || {}).length)) return "Finish your key locks first (you're locked in, or you hold someone's key).";
+    const r = ST.remote;
+    if (id === "remote" && r && (Object.keys(r.holds || {}).length || Object.keys(r.grants || {}).length)) return "Remote control is in use. End it first, or use the safety pause.";
+    return "";
+  }
+  function install(id, redraw) {
+    if (!known(id) || installed(id) || busy[id]) return;
+    busy[id] = true;
+    note = "";
+    redraw();
+    setTimeout(() => {
+      delete busy[id];
+      if (!(S.appsOn || []).includes(id)) S.appsOn = (S.appsOn || []).concat([id]);
+      if (hint === id) hint = "";
+      note = names()[id] + " is installed.";
+      save();
+      redraw();
+    }, 1400);
+  }
+  function remove(id, redraw) {
+    const why2 = whyNot(id);
+    if (why2) {
+      note = "Can't remove it: " + why2;
+      redraw();
+      return;
+    }
+    S.appsOn = (S.appsOn || []).filter((x) => x !== id);
+    if (id === "lovense") S.irlLov = false;
+    if (id === "xtoys") S.irlXt = false;
+    if (id === "lovense" || id === "xtoys") irlStop(true);
+    note = names()[id] + " is removed. Its settings are kept.";
+    save();
+    redraw();
+  }
+  function storeClick(d, redraw) {
+    if (d.st === "get") install(d.id, redraw);
+    else if (d.st === "del") remove(d.id, redraw);
+  }
+  function storeBody(p) {
+    const esc4 = p.esc, row = (a2) => {
+      const on = installed(a2.id), b = on ? 0 : Number(p.badge(a2.id)) || 0;
+      const act3 = busy[a2.id] ? `<button disabled>Installing…</button>` : on ? `<button data-app="${a2.id}">Open</button><button class="dim" data-st="del" data-id="${a2.id}">Remove</button>` : `<button data-st="get" data-id="${a2.id}">Install</button>`;
+      return `<div class="rc-s st-app"><button class="ph-app st-ico" data-app="${a2.id}" tabindex="-1" aria-hidden="true"><span class="ph-ico">${p.icon(a2.id)}</span></button><div class="st-t"><h4>${esc4(a2.name)}</h4><small>${esc4(a2.desc)}${b ? ` <b class="st-w">${b} waiting. Install it to answer.</b>` : ""}</small><div>${act3}</div></div></div>`;
+    };
+    const h = hint && !installed(hint) ? `<div class="ky-info" role="status">Install ${esc4(names()[hint])} to open it.</div>` : "";
+    const n = note ? `<div class="ky-info" role="status">${esc4(note)}</div>` : "";
+    const mine = CATALOG.filter((a2) => installed(a2.id)), more2 = CATALOG.filter((a2) => !installed(a2.id));
+    return `<div class="rc-s"><small>Apps live on your phone only. Removing one just hides it, and everything you set up in it is kept.</small></div>${h}${n}${more2.length ? `<div class="st-h">Get</div>${more2.map(row).join("")}` : ""}${mine.length ? `<div class="st-h">Installed</div>${mine.map(row).join("")}` : ""}`;
+  }
+  var storeWaiting = (badge) => CATALOG.reduce((n, a2) => n + (installed(a2.id) ? 0 : Number(badge(a2.id)) || 0), 0);
+  var storeLeave = () => {
+    note = "";
+    hint = "";
+  };
+
   // src/communication/23-phone.js
   var SVG = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   var ICON = {
+    store: SVG('<path d="M5 8.5h14l-1 11.5H6z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>'),
     remote: SVG('<rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="8" r="1.6"/><path d="M10.5 13h3M10.5 16.5h3M4.5 7.5a8 8 0 0 0 0 7M19.5 7.5a8 8 0 0 1 0 7"/>'),
     pet: SVG('<path d="M12 3.5c3.6 0 6 3.6 6 7.6 0 3.8-2.6 6.4-6 6.4s-6-2.6-6-6.4c0-4 2.4-7.6 6-7.6z"/><path d="M9.5 10.5h.01M14.5 10.5h.01M10.5 13.5c.9.8 2.1.8 3 0M8 20.5h8"/>'),
     settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
@@ -3508,6 +3587,7 @@
     phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>')
   };
   var APPS = [
+    { id: "store", name: "Store", badge: () => storeWaiting(appBadge) },
     { id: "messages", name: "Messages", badge: () => msgBadge() },
     { id: "remote", name: "Remote", badge: () => rcBadge() },
     { id: "pet", name: "Pet", badge: () => petBadge() },
@@ -3518,6 +3598,11 @@
     { id: "tetris", name: "Tetris", badge: () => 0 },
     { id: "settings", name: "Settings", badge: () => 0 }
   ];
+  var appBadge = (id) => {
+    const a2 = APPS.find((x) => x.id === id);
+    return a2 ? a2.badge() : 0;
+  };
+  var shown = () => APPS.filter((a2) => installed(a2.id));
   var CSS4 = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
 #pm-phone *{box-sizing:border-box}
 #pm-phone{position:fixed;right:16px;bottom:16px;width:min(320px,calc(100vw - 24px));height:min(640px,calc(100vh - 32px));z-index:2147483001;background:#0d0408;border-radius:42px;padding:8px;box-shadow:0 0 0 2px #3a1d29,inset 0 0 0 1px #5a2f3b,0 18px 54px #000d}
@@ -3549,6 +3634,14 @@
 #pm-phone .ph-app:hover .ph-ico,#pm-phone .ph-app:focus-visible .ph-ico{transform:translateY(-2px) scale(1.04)}
 #pm-phone .ph-app:focus-visible{outline:2px solid var(--pink);outline-offset:3px;border-radius:12px}
 #pm-phone .ph-ico svg{width:28px;height:28px}
+#pm-phone .ph-app[data-app=store] .ph-ico{background:linear-gradient(145deg,#f2b5c4,#9a4a78)}
+#pm-phone .st-h{margin:12px 0 2px;font:600 11px 'Hanken Grotesk',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+#pm-phone .st-app{display:flex;gap:12px;align-items:flex-start}
+#pm-phone .st-app .st-ico{all:unset;flex:none;width:46px;cursor:pointer}
+#pm-phone .st-app .st-ico .ph-ico{width:46px;height:46px;border-radius:13px}
+#pm-phone .st-t{min-width:0;flex:1}
+#pm-phone .st-t small{display:block;color:var(--muted);margin-bottom:6px}
+#pm-phone .st-w{color:var(--gold);font-weight:600}
 #pm-phone .ph-app[data-app=messages] .ph-ico{background:linear-gradient(145deg,#e6a95e,#a8583a)}
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
@@ -3607,14 +3700,14 @@
       want = desire().name;
     } catch (e) {
     }
-    const apps = APPS.map((a2) => `<button class="ph-app" data-app="${a2.id}" aria-label="${esc(a2.name)}${a2.badge() ? ", " + a2.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a2.id]}${badgeHtml(a2.badge())}</span>${esc(a2.name)}</button>`).join("");
+    const apps = shown().map((a2) => `<button class="ph-app" data-app="${a2.id}" aria-label="${esc(a2.name)}${a2.badge() ? ", " + a2.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a2.id]}${badgeHtml(a2.badge())}</span>${esc(a2.name)}</button>`).join("");
     return `<div class="ph-home"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
     <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div><div><span>Key</span><b>${esc(keyLine())}</b></div></div>
     <div class="ph-grid">${apps}</div></div>`;
   }
   var NOTE_TXT = { messages: (n) => n + " new message" + (n === 1 ? "" : "s"), remote: () => "Someone is asking to use your remote", pet: () => "Your pet needs you", key: () => "Your key timer has run out", news: () => "A new version is listed in What's new" };
   function lockHtml() {
-    const rows = APPS.filter((a2) => a2.badge() > 0).map((a2) => {
+    const rows = shown().filter((a2) => a2.badge() > 0).map((a2) => {
       const n = a2.badge(), t = NOTE_TXT[a2.id] ? NOTE_TXT[a2.id](n) : a2.name + ": " + n + " waiting";
       return `<button class="ph-note" data-app="${a2.id}"><b>${esc(a2.name)}</b><span>${esc(t)}</span></button>`;
     }).join("");
@@ -3623,6 +3716,7 @@
   }
   var wall = () => S.phoneWall === false ? "" : ["sweet", "dirty", "rough"].includes(S.mood) ? S.mood : "dirty";
   function appBody() {
+    if (app === "store") return { title: "Store", html: storeBody({ esc, icon: (id) => ICON[id] || "", badge: appBadge }) };
     if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
     if (app === "pet") return { title: petTitle(), html: petBody() };
     if (app === "key") return { title: keyTitle(), html: keyBody() };
@@ -3725,8 +3819,13 @@
       openPage();
       return;
     }
+    if (el.dataset.st) {
+      storeClick(el.dataset, drawPhone);
+      return;
+    }
     if (el.dataset.app) {
-      app = el.dataset.app;
+      if (app === "store" && el.dataset.app !== "store") storeLeave();
+      app = route(el.dataset.app);
       if (app === "messages") msgOpened();
       if (app === "remote") askAround();
       drawPhone();
@@ -3750,8 +3849,13 @@
       document.head.appendChild(l);
     }
   }
+  var route = (id) => {
+    if (installed(id)) return id;
+    setHint(id);
+    return "store";
+  };
   function openPhone(which) {
-    app = APPS.some((a2) => a2.id === which) ? which : !pbox && S.phoneLock !== false ? "lock" : "home";
+    app = which && APPS.some((a2) => a2.id === which) ? route(which) : !pbox && S.phoneLock !== false ? "lock" : "home";
     if (app === "messages") msgOpened();
     if (app === "remote") askAround();
     if (pbox) {
@@ -3812,7 +3916,7 @@
   }
   function syncBadge() {
     if (!btn) return;
-    const n = APPS.reduce((s, a2) => s + (Number(a2.badge()) || 0), 0);
+    const n = shown().reduce((s, a2) => s + (Number(a2.badge()) || 0), 0);
     btn.innerHTML = ICON.phone + badgeHtml(n);
     btn.setAttribute("aria-label", "Open the phone" + (n ? ", " + n + " waiting" : ""));
   }
@@ -4453,7 +4557,7 @@
       if (!A) return "";
     }
     const other = iGive ? receiver : giver, hole = ZONE_HOLE[f.grp] || "", mood = moodWith(other);
-    let note2 = A.id;
+    let note3 = A.id;
     if (iTake && S.on && allowed(giver) && rateOk(giver, "act:" + A.id, 1e3)) {
       const fx2 = A.fx || {};
       const spot = fx2.soreOn || (hole === "butt" || hole === "vulva" ? hole : "");
@@ -4469,7 +4573,7 @@
         if (!A.soft) sceneTouch(giver, "got " + A.id);
       }
       desireTouch(giver, A.id);
-      note2 += " (effects applied)";
+      note3 += " (effects applied)";
     } else if (iGive && S.on && rateOk(receiver, "act:" + A.id, 1e3)) {
       if (A.care) {
         ST.stats.aftercareGiven = (Number(ST.stats.aftercareGiven) || 0) + 1;
@@ -4480,16 +4584,16 @@
       }
       addArousal(1);
     }
-    if (!S.on || !S.actLines) return note2 + ", lines off";
+    if (!S.on || !S.actLines) return note3 + ", lines off";
     const narr = A.narr === "receiver" ? iTake || iGive && !peers.has(receiver) : iGive || iTake && !peers.has(giver);
-    if (!narr) return note2 + ", their script narrates";
-    if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1e3 * rnd(0.8, 1.3))) return note2 + ", line on cooldown";
+    if (!narr) return note3 + ", their script narrates";
+    if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1e3 * rnd(0.8, 1.3))) return note3 + ", line on cooldown";
     let text = "";
     if (A.belly && iTake) text = bellyReact(A.belly, giver, mood);
     if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole });
     if (text) say(text, { ambient: true });
     save();
-    return note2 + ", line " + mood;
+    return note3 + ", line " + mood;
   }
   function bellyReact(kind2, giver, mood) {
     const f = fillStage(), pg = ST.preg ? pregStage() : 0, o = { t: giver };
@@ -7643,7 +7747,7 @@ ${liquid}
     return A ? (g2[1] === "gave" ? "you gave " : "") + A.label : k;
   };
   function recapText(sc) {
-    const names = Object.values(sc.who), mins = Math.max(1, Math.round((sc.last - sc.start) / MIN));
+    const names2 = Object.values(sc.who), mins = Math.max(1, Math.round((sc.last - sc.start) / MIN));
     const parts = [];
     const acts = Object.entries(sc.acts).sort((a2, b) => b[1] - a2[1]).slice(0, 6).map(([k, v]) => actName(k) + " ×" + v);
     if (acts.length) parts.push(acts.join(", "));
@@ -7654,7 +7758,7 @@ ${liquid}
     for (const h of ["butt", "vulva"]) if (sc.openMax[h] - sc.open0[h] >= 0.8) parts.push(holeWord(h) + " stretched " + sc.open0[h].toFixed(1) + " → " + sc.openMax[h].toFixed(1));
     if (sc.soreMax >= 1) parts.push("sorest " + soreMax().toFixed(0) + "/10 now");
     if (sc.care) parts.push("aftercare ✓");
-    return "Scene with " + (names.join(", ") || "someone") + " (" + mins + " min): " + parts.join(" · ") + ".";
+    return "Scene with " + (names2.join(", ") || "someone") + " (" + mins + " min): " + parts.join(" · ") + ".";
   }
   function sceneTick() {
     if (!scene) return;
@@ -7828,7 +7932,7 @@ ${liquid}
         p.forms.baby = formOf(p.care);
         changed = true;
         say2(p.name + " hatched!");
-        note(p.name + " hatched! Open the phone to meet your pet.");
+        note2(p.name + " hatched! Open the phone to meet your pet.");
       }
     } else {
       step3(p, dt);
@@ -7838,13 +7942,13 @@ ${liquid}
         p.forms[want] = formOf(p.care);
         changed = true;
         say2(p.name + " grew into " + a(want) + "!");
-        note(p.name + " grew into " + a(want) + ".", true);
+        note2(p.name + " grew into " + a(want) + ".", true);
       }
     }
     if (S.petAlerts !== false) {
       for (const [k, text] of p.stage === "egg" ? [] : needs(p)) if (t - (p.alerted[k] || 0) > 2 * HOUR) {
         p.alerted[k] = t;
-        note(p.name + " " + text + ". Phone → Pet.");
+        note2(p.name + " " + text + ". Phone → Pet.");
       }
     }
     if (changed) helloSoon();
@@ -7854,7 +7958,7 @@ ${liquid}
     }
   }
   var a = (x) => x === "adult" ? "an adult" : "a " + x;
-  var note = (t, quiet) => {
+  var note2 = (t, quiet) => {
     if (dndOn()) return;
     if (!quiet || S.petAlerts !== false) local("🐣 " + t);
   };
@@ -8046,7 +8150,7 @@ ${liquid}
     p.joy = clamp(p.joy + 6, 0, 100);
     fx("happy", 1800);
     say2(String(m.n || "A pet").replace(/[<>&"]/g, "").slice(0, 14) + " says hi to " + p.name + "!");
-    note(nameOf(from) + "'s pet says hi to " + p.name + ".", true);
+    note2(nameOf(from) + "'s pet says hi to " + p.name + ".", true);
     save();
     try {
       drawPhone();
@@ -8374,6 +8478,9 @@ ${liquid}
     irlRemote: false,
     irlMirror: false,
     // 0.21: real toys (33-irl.js)
+    appsInit: false,
+    appsOn: [],
+    // 0.26 the Store: which apps are installed (38-store.js)
     ckOn: false,
     ckEvery: 60,
     ckGrace: 5,
@@ -8593,6 +8700,11 @@ ${liquid}
     }
     if (raw && typeof raw === "object") {
       S = Object.assign({}, DEFAULTS, raw.s || {});
+      if (!S.appsInit) {
+        S.appsOn = ["messages", "remote", "key", "pet", "tetris", "lovense", "xtoys", "news"];
+        S.appsInit = true;
+      }
+      S.appsOn = (Array.isArray(S.appsOn) ? S.appsOn : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20));
       const f = freshState();
       ST = Object.assign(f, raw.st || {});
       ST.belly = Object.assign(f.belly, ST.belly || {});
@@ -8626,6 +8738,9 @@ ${liquid}
         if (!ST.met.includes(Number(mn))) ST.met.push(Number(mn));
       }
       ST.v = 3;
+    } else {
+      S.appsOn = ["messages"];
+      S.appsInit = true;
     }
   }
   var saveT = null;

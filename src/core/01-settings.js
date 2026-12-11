@@ -52,6 +52,7 @@ const DEFAULTS = {
   // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
   itemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true, itemPanel: true,
   irlOn: false, irlLov: false, irlXt: false, irlLovIp: "", irlXtId: "", irlCap: 50, irlSec: 10, irlSync: true, irlRemote: false, irlMirror: false,   // 0.21: real toys (33-irl.js)
+  appsInit: false, appsOn: [],   // 0.26 the Store: which apps are installed (38-store.js)
   ckOn: false, ckEvery: 60, ckGrace: 5,   // 0.25 safety check-in (35-safety.js)
   tetStake: "off", tetGoal: 1000,    // 0.19 Tetris: play for a stake (off | mood | toy) and the score to beat
   keyDesire: true, keyBegEvery: 15, keyBadge: true, keyHolder: 0, keyHolderName: "", keyLastBeg: 0, keyHold: true,   // 0.17 Key app
@@ -137,6 +138,8 @@ function loadStore() {
   if (!raw) { try { raw = JSON.parse(localStorage.getItem(KEY + ":" + W.Player.MemberNumber) || "null"); } catch (e) { raw = null; } }
   if (raw && typeof raw === "object") {
     S = Object.assign({}, DEFAULTS, raw.s || {});
+    if (!S.appsInit) { S.appsOn = ["messages", "remote", "key", "pet", "tetris", "lovense", "xtoys", "news"]; S.appsInit = true; }   // everyone who played before the Store keeps all their apps
+    S.appsOn = (Array.isArray(S.appsOn) ? S.appsOn : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20));
     const f = freshState();
     ST = Object.assign(f, raw.st || {});
     ST.belly = Object.assign(f.belly, ST.belly || {});
@@ -168,7 +171,7 @@ function loadStore() {
       if (!ST.met.includes(Number(mn))) ST.met.push(Number(mn));
     }
     ST.v = 3;
-  }
+  } else { S.appsOn = ["messages"]; S.appsInit = true; }   // a new player starts with Messages and the Store
 }
 let saveT = null;
 function save() {

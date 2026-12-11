@@ -12,6 +12,7 @@ import { newsBadge, newsBody, newsClick, newsTitle } from "./32-news.js";
 import { hello } from "../physical/09-room.js";
 import { safetyClick } from "../management/35-safety.js";
 import { irlBody, irlClick } from "./33-irl.js";
+import { installed, setHint, storeBody, storeClick, storeLeave, storeWaiting } from "./38-store.js";
 import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, msgOpened, msgStick, msgTitle } from "./24-messages.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -23,6 +24,7 @@ import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, m
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 const SVG = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 const ICON = {
+  store: SVG('<path d="M5 8.5h14l-1 11.5H6z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>'),
   remote: SVG('<rect x="8" y="3" width="8" height="18" rx="4"/><circle cx="12" cy="8" r="1.6"/><path d="M10.5 13h3M10.5 16.5h3M4.5 7.5a8 8 0 0 0 0 7M19.5 7.5a8 8 0 0 1 0 7"/>'),
   pet: SVG('<path d="M12 3.5c3.6 0 6 3.6 6 7.6 0 3.8-2.6 6.4-6 6.4s-6-2.6-6-6.4c0-4 2.4-7.6 6-7.6z"/><path d="M9.5 10.5h.01M14.5 10.5h.01M10.5 13.5c.9.8 2.1.8 3 0M8 20.5h8"/>'),
   settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
@@ -35,6 +37,7 @@ const ICON = {
   phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
 };
 const APPS = [
+  { id: "store", name: "Store", badge: () => storeWaiting(appBadge) },
   { id: "messages", name: "Messages", badge: () => msgBadge() },
   { id: "remote", name: "Remote", badge: () => rcBadge() },
   { id: "pet", name: "Pet", badge: () => petBadge() },
@@ -45,6 +48,8 @@ const APPS = [
   { id: "tetris", name: "Tetris", badge: () => 0 },
   { id: "settings", name: "Settings", badge: () => 0 },
 ];
+const appBadge = (id) => { const a = APPS.find((x) => x.id === id); return a ? a.badge() : 0; };
+const shown = () => APPS.filter((a) => installed(a.id));
 const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
 #pm-phone *{box-sizing:border-box}
 #pm-phone{position:fixed;right:16px;bottom:16px;width:min(320px,calc(100vw - 24px));height:min(640px,calc(100vh - 32px));z-index:2147483001;background:#0d0408;border-radius:42px;padding:8px;box-shadow:0 0 0 2px #3a1d29,inset 0 0 0 1px #5a2f3b,0 18px 54px #000d}
@@ -76,6 +81,14 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-app:hover .ph-ico,#pm-phone .ph-app:focus-visible .ph-ico{transform:translateY(-2px) scale(1.04)}
 #pm-phone .ph-app:focus-visible{outline:2px solid var(--pink);outline-offset:3px;border-radius:12px}
 #pm-phone .ph-ico svg{width:28px;height:28px}
+#pm-phone .ph-app[data-app=store] .ph-ico{background:linear-gradient(145deg,#f2b5c4,#9a4a78)}
+#pm-phone .st-h{margin:12px 0 2px;font:600 11px 'Hanken Grotesk',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+#pm-phone .st-app{display:flex;gap:12px;align-items:flex-start}
+#pm-phone .st-app .st-ico{all:unset;flex:none;width:46px;cursor:pointer}
+#pm-phone .st-app .st-ico .ph-ico{width:46px;height:46px;border-radius:13px}
+#pm-phone .st-t{min-width:0;flex:1}
+#pm-phone .st-t small{display:block;color:var(--muted);margin-bottom:6px}
+#pm-phone .st-w{color:var(--gold);font-weight:600}
 #pm-phone .ph-app[data-app=messages] .ph-ico{background:linear-gradient(145deg,#e6a95e,#a8583a)}
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
@@ -119,7 +132,7 @@ const badgeHtml = (n) => (n > 0 ? `<i class="ph-bd">${n > 9 ? "9+" : n}</i>` : "
 
 function homeHtml() {
   let want = "-"; try { want = desire().name; } catch (e) { /* not in game yet */ }
-  const apps = APPS.map((a) => `<button class="ph-app" data-app="${a.id}" aria-label="${esc(a.name)}${a.badge() ? ", " + a.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a.id]}${badgeHtml(a.badge())}</span>${esc(a.name)}</button>`).join("");
+  const apps = shown().map((a) => `<button class="ph-app" data-app="${a.id}" aria-label="${esc(a.name)}${a.badge() ? ", " + a.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a.id]}${badgeHtml(a.badge())}</span>${esc(a.name)}</button>`).join("");
   return `<div class="ph-home"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
     <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div><div><span>Key</span><b>${esc(keyLine())}</b></div></div>
     <div class="ph-grid">${apps}</div></div>`;
@@ -127,12 +140,13 @@ function homeHtml() {
 // the lock screen: the time, and what's waiting (the apps with a red dot), each one tap from its app
 const NOTE_TXT = { messages: (n) => n + " new message" + (n === 1 ? "" : "s"), remote: () => "Someone is asking to use your remote", pet: () => "Your pet needs you", key: () => "Your key timer has run out", news: () => "A new version is listed in What's new" };
 function lockHtml() {
-  const rows = APPS.filter((a) => a.badge() > 0).map((a) => { const n = a.badge(), t = NOTE_TXT[a.id] ? NOTE_TXT[a.id](n) : a.name + ": " + n + " waiting"; return `<button class="ph-note" data-app="${a.id}"><b>${esc(a.name)}</b><span>${esc(t)}</span></button>`; }).join("");
+  const rows = shown().filter((a) => a.badge() > 0).map((a) => { const n = a.badge(), t = NOTE_TXT[a.id] ? NOTE_TXT[a.id](n) : a.name + ": " + n + " waiting"; return `<button class="ph-note" data-app="${a.id}"><b>${esc(a.name)}</b><span>${esc(t)}</span></button>`; }).join("");
   return `<div class="ph-lock"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>${dndOn() ? `<div class="ph-dnd">Do not disturb</div>` : ""}
     <div class="ph-notes">${rows || `<div class="ph-none">Nothing new</div>`}</div><button class="ph-unlock" data-unlock="1">Unlock</button></div>`;
 }
 const wall = () => (S.phoneWall === false ? "" : ["sweet", "dirty", "rough"].includes(S.mood) ? S.mood : "dirty");
 function appBody() {
+  if (app === "store") return { title: "Store", html: storeBody({ esc, icon: (id) => ICON[id] || "", badge: appBadge }) };
   if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
   if (app === "pet") return { title: petTitle(), html: petBody() };
   if (app === "key") return { title: keyTitle(), html: keyBody() };
@@ -175,7 +189,8 @@ function onPhoneClick(e) {
   if (el.dataset.kl) { klockClick(el.dataset); return; }
   if (el.dataset.pet) { petClick(el.dataset); drawPhone(); return; }
   if (el.dataset.app === "settings") { closePhone(); openPage(); return; }
-  if (el.dataset.app) { app = el.dataset.app; if (app === "messages") msgOpened(); if (app === "remote") askAround(); drawPhone(); return; }
+  if (el.dataset.st) { storeClick(el.dataset, drawPhone); return; }
+  if (el.dataset.app) { if (app === "store" && el.dataset.app !== "store") storeLeave(); app = route(el.dataset.app); if (app === "messages") msgOpened(); if (app === "remote") askAround(); drawPhone(); return; }
   if (el.dataset.do === "skPause" || el.dataset.do === "skOk") safetyClick(el.dataset.do);
   else if (el.dataset.do) rcDo(el.dataset);
 }
@@ -187,8 +202,10 @@ function ensureStyle() {
     document.head.appendChild(l);
   }
 }
+// an app that isn't installed sends you to the Store, with a note saying which one
+const route = (id) => { if (installed(id)) return id; setHint(id); return "store"; };
 function openPhone(which) {
-  app = APPS.some((a) => a.id === which) ? which : !pbox && S.phoneLock !== false ? "lock" : "home";
+  app = which && APPS.some((a) => a.id === which) ? route(which) : !pbox && S.phoneLock !== false ? "lock" : "home";
   if (app === "messages") msgOpened();
   if (app === "remote") askAround();
   if (pbox) { drawPhone(); return; }
@@ -213,7 +230,7 @@ function placeButton() {
 }
 function syncBadge() {
   if (!btn) return;
-  const n = APPS.reduce((s, a) => s + (Number(a.badge()) || 0), 0);
+  const n = shown().reduce((s, a) => s + (Number(a.badge()) || 0), 0);
   btn.innerHTML = ICON.phone + badgeHtml(n); btn.setAttribute("aria-label", "Open the phone" + (n ? ", " + n + " waiting" : ""));
 }
 function makeButton() {
