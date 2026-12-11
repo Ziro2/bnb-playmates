@@ -2,6 +2,26 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.27.0 — 2026-12-11
+
+An app Store. Each player installs the apps they want on their own phone.
+
+- **New Store app** on the phone (always there, like Settings). It lists every app you can **Get**, with a short description, and the ones you have under **Installed**, each with Open and Remove.
+- **Per player.** What you install is saved with your own settings, so it follows you and never changes anyone else's phone.
+- **New players start with Messages, the Store and Settings.** Players who had settings saved before 0.27 keep every app they had.
+- **Removing only hides an app.** Everything you set up in it is kept and comes back if you install it again. Removing Lovense or XToys also stops it driving a real toy.
+- **Some apps can't be removed while in use:** Key while you are locked in or holding keys, and Remote while remote control is active.
+- **Opening an app you don't have** (for example from a Remote button or `/pm remote`) takes you to the Store with "Install it to open it". Requests waiting for an app you haven't installed show as a badge on the Store.
+- Installing takes a moment ("Installing…") so it feels like a real store. Nothing is downloaded.
+- Test: `tests/store.mjs`.
+
+**NOTES 0.27.0**
+
+- `38-store.js`: the catalog (`CATALOG`), `installed(id)`, `install()`, `remove()`, `whyNot(id)`, `storeBody`, `storeClick`, `storeWaiting`. `SYSTEM = ["store","settings"]` are always installed.
+- `01-settings.js`: `S.appsOn` (installed app ids) and `S.appsInit`. `loadStore` gives a save without `appsInit` all 8 apps, and a brand-new player `["messages"]`.
+- `23-phone.js`: `shown()` filters the home and lock screens; `route(id)` sends an uninstalled app to the Store.
+- `tests/harness.mjs`: `opts.fresh` skips the settings seed to simulate a brand-new player.
+
 ## 0.26.0 — 2026-12-11
 
 A stronger keyholder: they pick the chastity, and decide what you can still do while you're locked in.
