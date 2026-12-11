@@ -85,8 +85,10 @@ npm run watch        # rebuild on every save
 npm test             # build + all tests: smoke, features, two players
 ```
 
-The code is in `src/parts/`, one ES module per part, bundled by esbuild from `src/main.js` into one userscript. GitHub
-Actions builds and tests every push and pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [docs/HANDOFF.md](docs/HANDOFF.md) for how
+The code is in `src/`, split into folders (`core/`, `game/`, `interaction/`, `physical/`, `ui/`, `advanced/`,
+`communication/`, `management/`), one ES module per file, bundled by esbuild from `src/main.js` into one userscript.
+GitHub Actions builds and tests every push and pull request, and only a push that passes moves the `release` branch
+that the auto-updating loader reads. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [docs/HANDOFF.md](docs/HANDOFF.md) for how
 everything works: the BnB bridge, the data model, the network messages and the lines.
 
 ## License

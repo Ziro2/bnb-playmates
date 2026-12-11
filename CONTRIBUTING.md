@@ -16,56 +16,68 @@ npx playwright install chromium  # once
 
 ## The loop
 
-1. Edit files in `src/parts/` (and `src/header.txt` for the userscript header). **Never edit `dist/` by hand.**
+1. Edit the files in `src/`, in the folders `core/`, `game/`, `interaction/`, `physical/`, `ui/`, `advanced/`,
+   `communication/` and `management/` (table below), and `src/header.txt` for the userscript header. **Never edit
+   `dist/` by hand.**
 2. `npm run build` (or `npm run watch`).
 3. `npm test`. All checks must pass: `tests/smoke.mjs` (the basics), `tests/features.mjs` (actions, moods, soreness,
    finishing, scenes, achievements, partners) and `tests/two-players.mjs` (two Playmates players talking to each other), plus `desire`, `consent`, `remote`, `phone`, `messages`, `receipts` and `pet` (`npm test` runs them all).
-   GitHub Actions runs the same on every push and pull request.
+   GitHub Actions (`.github/workflows/ci.yml`) runs the same on every push and pull request, and first checks that the
+   committed `dist/` is exactly what `src/` builds to.
 4. Try it in game: install `dist/bnb-playmates.user.js` in Violentmonkey (drag the file in, or use *Install from URL* with a
    local server), then test with two accounts in a private room. `/pm trace live` shows what Playmates sees.
 5. Commit `src/` **and** `dist/` together. `dist/` is committed on purpose: it's what players install and what
-   auto-updates point at. (If you forget, the GitHub Action rebuilds `dist/` on `main` and commits it.)
+   auto-updates point at. If you forget, CI fails with "dist/ doesn't match src/" and nothing is released. Build with the
+   esbuild version pinned in `package.json` (`npm install` takes care of that), or `dist/` won't match.
 
 ## Where things go
 
-| Part | What lives there |
+| File (in `src/`) | What lives there |
 |---|---|
-| `00-core.js` | version, constants, tiny helpers (`clamp`, `rnd`, `pick`, `now`) |
-| `01-settings.js` | `DEFAULTS`, `freshState()`, `freshStats()`, saving and loading (and old-save migration) |
-| `02-game-helpers.js` | reading the game: characters, items, pronouns, chastity, plugs, **`anatomy()`**, consent, stat helpers |
-| `03-talking.js` | room narration, local notes, hidden messages, error notes and the activity trace |
-| `04-lines.js` | every narration line (`LINES`) and `line()`, which fills in names and pronouns |
-| `05-body.js` | belly fullness, stretch, milk, pregnancy, what's sent to BnB, leak lines (`leakLine`, `leakSoon`) |
-| `06-toys.js` | crafted toy keywords and what they do |
-| `07-receiving.js` | loads in/on you, squirts on you, milking, conceiving |
-| `08-stretch-and-clock.js` | hole stretching and the 5-second clock (draining, drips, milk, pregnancy, toys) |
-| `09-room.js` | reading activities and orgasms, penetration, act/body lines, your climax and theirs, talking to other Playmates |
-| `10-washing.js` | washing (game splatters and BnB's drawn messes) |
-| `11-bridge.js` | the `window.FarmhandDispensary` getter that feeds BnB's Companion |
-| `12-hooks.js` | mod SDK hooks |
-| `13-commands.js` | `/pm` commands and `/pm debug` |
-| `14-page.js` | the settings window: CSS, header, grouped sidebar + search, rows, every page (`NAV`, `pageHtml`) |
-| `15-stats-page.js` | the stat cards (used on most pages and on All stats) |
-| `16-moods-actions.js` | moods and **the action table** (`ACTIONS`): touching lines, belly reactions, mood versions of lines |
-| `17-sore-balls-finish.js` | soreness and aftercare, balls that refill, the finish buttons, plugging someone after |
-| `18-scene-achievements.js` | scenes, recaps and achievements (`ACH`) |
-| `19-partners-page.js` | the Partners page |
-| `20-overview.js` | the Overview page (figure, headline, consent options, next achievement) and the Achievements page |
-| `21-desire.js` | desire levels (Calm to Frantic), escalating ambient lines and reactions to touch |
-| `22-remote.js` | remote control: locks, presets, forged-message checks |
-| `23-phone.js` | the phone: button, home screen and the app list (`APPS`) |
-| `24-messages.js` | the Messages app: friend chat over beeps, tunes, read receipts |
-| `25-pet.js` | the Pet app: a Tamagotchi that grows in real time |
-| `26-tetris.js` | the Tetris app: the game rules, the canvas, keys and buttons |
-| `27-update.js` | update notices: checks GitHub for a newer version and beeps with a short change list |
-| `99-start.js` | the public `window.BnBPlaymates`, boot and the clock loop |
+| `core/00-core.js` | version, constants, tiny helpers (`clamp`, `rnd`, `pick`, `now`) |
+| `core/01-settings.js` | `DEFAULTS`, `freshState()`, `freshStats()`, saving and loading (and old-save migration) |
+| `game/02-game-helpers.js` | reading the game: characters, items, pronouns, chastity, plugs, **`anatomy()`**, consent, stat helpers |
+| `interaction/03-talking.js` | room narration, local notes, hidden messages, error notes and the activity trace |
+| `interaction/04-lines.js` | every narration line (`LINES`) and `line()`, which fills in names and pronouns |
+| `physical/05-body.js` | belly fullness, stretch, milk, pregnancy, what's sent to BnB, leak lines (`leakLine`, `leakSoon`) |
+| `physical/06-toys.js` | crafted toy keywords and what they do |
+| `interaction/07-receiving.js` | loads in/on you, squirts on you, milking, conceiving |
+| `physical/08-stretch-and-clock.js` | hole stretching and the 5-second clock (draining, drips, milk, pregnancy, toys) |
+| `physical/09-room.js` | reading activities and orgasms, penetration, act/body lines, your climax and theirs, talking to other Playmates |
+| `physical/10-washing.js` | washing (game splatters and BnB's drawn messes) |
+| `game/11-bridge.js` | the `window.FarmhandDispensary` getter that feeds BnB's Companion |
+| `game/12-hooks.js` | mod SDK hooks |
+| `ui/13-commands.js` | `/pm` commands and `/pm debug` |
+| `ui/14-page.js` | the settings window: CSS, header, grouped sidebar + search, rows, every page (`NAV`, `pageHtml`) |
+| `ui/15-stats-page.js` | the stat cards (used on most pages and on All stats) |
+| `advanced/16-moods-actions.js` | moods and **the action table** (`ACTIONS`): touching lines, belly reactions, mood versions of lines |
+| `advanced/17-sore-balls-finish.js` | soreness and aftercare, balls that refill, the finish buttons, plugging someone after |
+| `advanced/18-scene-achievements.js` | scenes, recaps and achievements (`ACH`) |
+| `ui/19-partners-page.js` | the Partners page |
+| `advanced/20-overview.js` | the Overview page (figure, headline, consent options, next achievement) and the Achievements page |
+| `advanced/21-desire.js` | desire levels (Calm to Frantic), escalating ambient lines and reactions to touch |
+| `communication/22-remote.js` | remote control: locks, presets, forged-message checks |
+| `communication/23-phone.js` | the phone: button, home screen and the app list (`APPS`) |
+| `communication/24-messages.js` | the Messages app: friend chat over beeps, tunes, read receipts |
+| `advanced/25-pet.js` | the Pet app: a Tamagotchi that grows in real time |
+| `advanced/26-tetris.js` | the Tetris app: the game rules, the canvas, keys and buttons |
+| `management/27-update.js` | update notices: checks GitHub for a newer version and beeps with a short change list |
+| `ui/28-milker-art.js` | the milking machine picture (`milkerSvg`), used on the Toys page and by 29-items.js |
+| `game/29-items.js` | the wearable milking machine item: adds it to the game and swaps in its pictures |
+| `communication/30-key.js` | the Key app: the chastity-session timer and begging your keyholder for the key |
+| `physical/31-chastity.js` | the chastity lock: finding the belt or cage, locking, timers and the safeword |
+| `communication/32-news.js` | the What's new app (reads CHANGELOG.md from GitHub) |
+| `communication/33-irl.js` | real toys: the Lovense and XToys apps and their drivers |
+| `physical/34-gametoys.js` | the game's own vibrating items: listing them and setting their mode |
+| `core/99-start.js` | the public `window.BnBPlaymates`, boot and the clock loop |
+| `loader.user.js` | the auto-updating loader, copied to `dist/` as it is (not part of the bundle) |
 
-**Modules.** Every part is an ES module: it imports what it uses from other parts and exports what it defines.
-`src/main.js` imports all of them in number order, and esbuild bundles them. Parts only *define* things; `99-start.js`
+**Modules.** Every file is an ES module: it imports what it uses from other files and exports what it defines.
+`src/main.js` imports all of them in number order (the folder doesn't change the order), and esbuild bundles them. Parts only *define* things; `99-start.js`
 starts the script. Two rules:
 - An imported variable can't be assigned (`nextFinish = x` fails in another module). The owning part exports a setter
   (`setNextFinish(x)`); add one if you need it.
-- Code that runs while the script loads (like `Object.assign(LINES, …)`) may only use things from parts that load first.
+- Code that runs while the script loads (like `Object.assign(LINES, …)`) may only use things from files that load first.
   Inside functions anything goes.
 
 **Adding an action** (say, tickling feet): add an entry to `ACTIONS` in `16-moods-actions.js` (zone, activity names,
@@ -91,4 +103,12 @@ No other code. Check the activity name with `/pm trace live` in game.
 2. Add a section at the top of `CHANGELOG.md`: what players notice, then **Notes** for developers if anything works in a
    non-obvious way.
 3. `npm test`, then commit `src/`, `dist/`, `package.json` and `CHANGELOG.md` together and push to `main`.
-   Violentmonkey/Tampermonkey users get the update automatically.
+4. GitHub Actions builds and tests it. **Only when everything passes** does it move the `release` branch to that commit
+   and tag it `vX.Y.Z`. The auto-updating loader reads `release`, so its users get the update on their next reload; a
+   push that fails never reaches them. (Users of the regular script get it from `main` when Violentmonkey checks.)
+5. Something broke anyway? Revert the commit on `main` and push: `release` moves forward to the revert once it passes.
+   Never push to `release` by hand; the workflow refuses to move it if it has commits main doesn't.
+
+**Protect `release`** (once, in the repo's Settings → Rules → Rulesets): target branch `release`, restrict updates and
+deletions, and only let GitHub Actions bypass. Then even someone who gets hold of your GitHub login can't push straight
+to what every loader runs without also getting past the tests.

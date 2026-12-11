@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (auto-updating)
 // @namespace    bnbplaymates-loader
-// @version      1.0.0
+// @version      1.1.0
 // @description  Loads the newest BnB Playmates from GitHub every time you open the game, so you never have to reinstall it. Remove the regular "BnB Playmates" script when you install this one.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -14,23 +14,21 @@
 // @match        *://bondage-europe.com/*
 // @match        *://*.bondageprojects.com/*
 // @match        *://bondageprojects.com/*
-// @match        *://*.bondage-asia.com/*
-// @match        *://bondage-asia.com/*
-// @match        *://*.bondageeurope.com/*
-// @match        *://bondageeurope.com/*
-// @grant        none
-// @run-at       document-end
-// ==/UserScript==
 
-// How it works: on every game load it asks GitHub for the newest commit on main (one tiny request), then runs
-// dist/bnb-playmates.user.js from exactly that commit. Pinning to the commit skips GitHub's 5-minute raw cache, so a push
-// shows up on the next reload. The last copy is kept in localStorage: it's reused while nothing changed (no 450 KB
-// download every time) and it's the fallback when GitHub can't be reached.
+// How it works (1.1): on every game load it asks GitHub which commit the `release` branch points at (one tiny request),
+// then runs dist/bnb-playmates.user.js from exactly that commit. `release` only moves after GitHub Actions has built and
+// tested a push to main (.github/workflows/ci.yml), so a broken push never reaches players. Pinning to the commit also
+// skips GitHub's 5-minute raw cache.
+// Safety net: a download must look like Playmates and compile before it runs, and only a copy that actually started is
+// kept. If a new copy fails to start, the last copy that worked runs instead. If GitHub can't be reached (or it says
+// "too many requests", which can happen on a shared IP), the kept copy runs.
+// Until the first `release` branch exists it reads main, so installing it early still works.
 (function () {
   "use strict";
   if (window.__bnbPlaymatesLoader) return;
   window.__bnbPlaymatesLoader = true;
   const REPO = "Ziro2/bnb-playmates", FILE = "dist/bnb-playmates.user.js", KEY = "BnBPlaymatesLoader";
+  const API = "https://api.github.com/repos/" + REPO + "/commits/", RAW = "https://raw.githubusercontent.com/" + REPO + "/";
   const log = (...a) => console.log("[Playmates loader]", ...a);
 
   function saved() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
@@ -39,9 +37,28 @@
     const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
     try {
       const r = await fetch(url, Object.assign({ cache: "no-store", signal: c.signal }, opt));
-      if (!r.ok) throw new Error(r.status + " from " + url);
+      if (!r.ok) { const e = new Error(r.status + " from " + url); e.status = r.status; throw e; }
       return await r.text();
     } finally { clearTimeout(t); }
+  }
+  // the newest tested commit: release, or main while no release branch exists yet
+  async function newest() {
+    for (const branch of ["release", "main"]) {
+      try {
+        const sha = (await get(API + branch, { headers: { Accept: "application/vnd.github.sha" } })).trim();
+        if (/^[0-9a-f]{40}$/.test(sha)) return { ref: sha, label: branch + " " + sha.slice(0, 7), sha };
+      } catch (e) {
+        if (e.status === 404 || e.status === 422) continue;   // no such branch yet
+        log("couldn't ask GitHub for the newest version:", e.message);
+        return null;                                            // offline or rate-limited: don't guess, use the kept copy
+      }
+    }
+    return null;
+  }
+  function looksRight(code) {
+    if (!/^\s*\/\/ ==UserScript==/.test(code) || !/@name\s+BnB Playmates/.test(code) || !/@namespace\s+bnbplaymates\s/.test(code)) return "the download isn't the Playmates script";
+    try { new Function(code); } catch (e) { if (e instanceof SyntaxError) return "the download is broken (" + e.message + ")"; }
+    return "";
   }
   function run(code, from) {
     window.BnBPlaymatesLoader = Object.freeze({ from, at: Date.now() });
@@ -52,24 +69,31 @@
     (document.head || document.documentElement).appendChild(s);
     s.remove();
     if (!window.__bnbPlaymatesRan) { try { (0, eval)(src); } catch (e) { log("couldn't start Playmates:", e); } }
-    log("started Playmates from " + from);
+    const ok = !!(window.__bnbPlaymatesRan && window.BnBPlaymates);
+    log(ok ? "started Playmates from " + from : "Playmates from " + from + " didn't start");
+    return ok;
   }
   async function main() {
-    const old = saved();
-    let sha = "";
-    try {
-      sha = (await get("https://api.github.com/repos/" + REPO + "/commits/main", { headers: { Accept: "application/vnd.github.sha" } })).trim();
-      if (!/^[0-9a-f]{40}$/.test(sha)) sha = "";
-    } catch (e) { log("couldn't ask GitHub for the newest version:", e.message); }
-    if (sha && old && old.sha === sha && old.code) return run(old.code, "saved copy of " + sha.slice(0, 7));
-    try {
-      const url = "https://raw.githubusercontent.com/" + REPO + "/" + (sha || "main") + "/" + FILE + (sha ? "" : "?t=" + Date.now());
-      const code = await get(url);
-      if (!/@name\s+BnB Playmates/.test(code)) throw new Error("the download isn't the Playmates script");
-      keep(sha, code);
-      return run(code, "GitHub " + (sha ? sha.slice(0, 7) : "main"));
-    } catch (e) { log("download failed:", e.message); }
-    if (old && old.code) return run(old.code, "saved copy (offline)");
+    const old = saved(), want = await newest();
+    if (want && old && old.sha === want.sha && old.code) return run(old.code, "saved copy of " + want.label);
+    if (want) {
+      try {
+        const code = await get(RAW + want.ref + "/" + FILE);
+        const bad = looksRight(code);
+        if (bad) throw new Error(bad);
+        if (run(code, "GitHub " + want.label)) { keep(want.sha, code); return; }
+        if (window.BnBPlaymates) return;   // half-started: don't start a second copy on top
+      } catch (e) { log("couldn't use the new version:", e.message); }
+    }
+    if (old && old.code) return run(old.code, "saved copy" + (old.sha ? " of " + old.sha.slice(0, 7) : "") + (want ? " (the new one failed)" : " (GitHub unreachable)"));
+    if (!want) {   // first ever load and the API is unreachable: take the release branch directly, then main
+      for (const branch of ["release", "main"]) {
+        try {
+          const code = await get(RAW + branch + "/" + FILE + "?t=" + Date.now());
+          if (!looksRight(code) && run(code, "GitHub " + branch)) { keep("", code); return; }
+        } catch (e) { /* try the next */ }
+      }
+    }
     log("no copy of Playmates could be loaded; check your connection and reload");
   }
   main();

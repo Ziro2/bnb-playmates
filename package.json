@@ -31,7 +31,7 @@
     "test:gametoys": "node tests/gametoys.mjs"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
+    "esbuild": "0.28.2",
     "playwright": "^1.48.0"
   },
   "repository": {

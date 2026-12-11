@@ -23,22 +23,32 @@ drawing tests.
 ```
 src/header.txt          userscript header (__VERSION__ is filled in from package.json)
 src/main.js             imports every part in number order (the esbuild entry point)
-src/parts/NN-name.js    one ES module per part, with its own imports and exports
+src/<folder>/NN-name.js one ES module per file (folders: core, game, interaction, physical, ui, advanced,
+                        communication, management); the map is in CONTRIBUTING.md
+src/loader.user.js      the auto-updating loader, copied to dist/ by the build
 tools/build.mjs         esbuild → one IIFE, header on top, version filled in, node --check
 dist/bnb-playmates.user.js   the built file players install (committed; @updateURL points here)
 tests/fake-game.mjs     a tiny fake Bondage Club (Player, chat, inventory, mod SDK with priorities, a fake Companion)
 tests/harness.mjs       opens a page with the fake game + the built script; relays messages for two-player tests
 tests/smoke.mjs         the basics · tests/features.mjs 0.7/0.8 features · tests/two-players.mjs two scripts talking · tests/desire, consent, remote, phone, messages, receipts and pet.mjs one per feature
-.github/workflows/build.yml   build + all tests on push and PR; commits a rebuilt dist/ on main
+dist/bnb-playmates.loader.user.js   the auto-updating loader (reads the release branch)
+.github/workflows/ci.yml      on push and PR: dist/ must match src/, then every test; on main, a green run moves
+                              the release branch to that commit and tags vX.Y.Z
 ```
 
 Until 0.6.1 the parts shared one scope and were simply joined. 0.8.0 turned them into real modules (a one-off tool
 worked out each part's imports from the code). Parts only define things; `99-start.js` starts the script. An imported
-variable can't be assigned, so the parts that own `nextFinish`, `sdk`, `traceLive`, `lastOut`, `scene`, `lastStage` and
+variable can't be assigned, so the files that own `nextFinish`, `sdk`, `traceLive`, `lastOut`, `scene`, `lastStage` and
 `lastPregStage` export setters (`setNextFinish()` …). esbuild turns top-level `let` into `var`, so in `99-start.js` the
 state variables are declared *before* `boot0()` runs (declared after, they'd be reset to their start values).
 
-The parts map is in CONTRIBUTING.md.
+The file map is in CONTRIBUTING.md.
+
+**Releases and the loader.** The loader asks the GitHub API which commit `release` points at, downloads
+`dist/bnb-playmates.user.js` from that commit (so the 5-minute raw cache doesn't matter), checks it looks like
+Playmates and compiles, runs it, and keeps it in localStorage (`BnBPlaymatesLoader`) only once it has started. If a new
+copy fails, the kept one runs. If the API can't be reached or rate-limits (60 requests an hour per IP, unauthenticated),
+the kept copy runs. Until a `release` branch exists it reads `main`.
 
 ## 3. Boot
 
