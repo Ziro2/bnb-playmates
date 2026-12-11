@@ -2,6 +2,22 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.25.0 — 2026-12-11
+
+Safety, a self-test and settings backup.
+
+- **One-tap pause.** The Remote app has a **Safety** card with **Pause everything for 1 h** (also `/pm pause` and a button on the new **Safety and backup** settings page). It stops remote control for an hour (grants and asks are cleared), sends Stop to real toys, and **tells your keyholders** (a message and a line in their log). It doesn't open a lock; the safeword still does that.
+- **Check-in timer** (off until you switch it on, Settings, Safety and backup). While a key lock, remote control or a scene is active it asks "are you OK?" every 30 min, 1 h or 2 h (chat line and a friend-beep). Answer with **I'm OK** in the Remote app or `/pm ok`. No answer within 3, 5 or 10 minutes does the same as the pause and tells your keyholders you didn't answer.
+- **`/pm selftest`** checks that the game functions Playmates relies on exist in this game version, says which feature each missing optional one breaks, shows whether the room and orgasm hooks are on, and prints your save size. Send it along with `/pm debug` when something doesn't work.
+- **Settings backup.** `/pm export` (or **Download setup**) saves your taste settings to a file you can share. `/pm export backup` (or **Download backup**) saves all your settings, for you. **Load a file** on the Safety and backup page takes one back in. Who may touch you (consent, remote control, real toys, key, check-in, block list) is never taken from a shared file, and a backup is only taken back whole by the same member number. Stats, locks and your pet stay with your account.
+- Tests: `tests/safety.mjs`.
+
+**NOTES 0.25.0**
+
+- New modules `management/35-safety.js` (pause, check-in, `safetyCard()` used by the Remote app and the page), `36-backup.js` (`backupMake`, `backupApply`, the `PRIVATE` key pattern is the one list that decides what a shared file can carry) and `37-selftest.js` (the `NEED` and `NICE` lists of game functions). `klockAlert(e)` in `31-chastity.js` sends the new keyholder events `pause` and `missed` (`kEvt`).
+- The check-in timer is not saved: after a reload it starts again. It only counts while something can affect you (`exposed()`).
+- Not done yet from the ideas list: keyholder challenges (Tetris score, aftercare) and shared scene recaps.
+
 ## 0.24.0 — 2026-12-09
 
 Messages, upgraded.
