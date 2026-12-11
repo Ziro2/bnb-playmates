@@ -35,4 +35,7 @@ import "./communication/30-key.js";
 import "./communication/32-news.js";
 import "./physical/34-gametoys.js";
 import "./communication/33-irl.js";
+import "./management/35-safety.js";
+import "./management/36-backup.js";
+import "./management/37-selftest.js";
 import "./core/99-start.js";

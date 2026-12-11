@@ -10,6 +10,7 @@ import { klockClick } from "../physical/31-chastity.js";
 import { gtClick } from "../physical/34-gametoys.js";
 import { newsBadge, newsBody, newsClick, newsTitle } from "./32-news.js";
 import { hello } from "../physical/09-room.js";
+import { safetyClick } from "../management/35-safety.js";
 import { irlBody, irlClick } from "./33-irl.js";
 import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, msgOpened, msgStick, msgTitle } from "./24-messages.js";
 
@@ -175,7 +176,8 @@ function onPhoneClick(e) {
   if (el.dataset.pet) { petClick(el.dataset); drawPhone(); return; }
   if (el.dataset.app === "settings") { closePhone(); openPage(); return; }
   if (el.dataset.app) { app = el.dataset.app; if (app === "messages") msgOpened(); if (app === "remote") askAround(); drawPhone(); return; }
-  if (el.dataset.do) rcDo(el.dataset);
+  if (el.dataset.do === "skPause" || el.dataset.do === "skOk") safetyClick(el.dataset.do);
+  else if (el.dataset.do) rcDo(el.dataset);
 }
 function ensureStyle() {
   if (!document.getElementById("pm-phone-style")) { const s = document.createElement("style"); s.id = "pm-phone-style"; s.textContent = CSS; document.head.appendChild(s); }

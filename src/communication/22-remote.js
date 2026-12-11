@@ -6,6 +6,7 @@ import { myToys, toyActs } from "../physical/06-toys.js";
 import { helloSoon, peers } from "../physical/09-room.js";
 import { esc, refreshPage } from "../ui/14-page.js";
 import { irlLine } from "./33-irl.js";
+import { safetyCard } from "../management/35-safety.js";
 import { gameToysHtml } from "../physical/34-gametoys.js";
 import { closePhone, drawPhone, openPhone } from "./23-phone.js";
 
@@ -160,6 +161,7 @@ function remoteBody() {
   if (r.pending) out.push(`<div class="rc-s"><b>${esc(r.pending.name)}</b> asks to lock your remote settings (${r.pending.mode}).<small>${r.pending.mode === "hardcore" ? "Hardcore starts after 7 days. After that you can't take control back unless they let you. The safeword always pauses everything." : "You can take control back any time."}</small><div>${btn("Accept", 'data-do="rcAccept"')}${btn("Decline", 'data-do="rcDecline"', "red")}</div></div>`);
   if (L) out.push(`<div class="rc-s"><h4>Your settings are locked</h4><small>${esc(lockText())}</small><div>${btn("Take control back", 'data-do="rcTakeBack"', canTakeBack() ? "" : "dim")}</div></div>`);
   const paused = now() < r.pauseUntil;
+  out.push(safetyCard());
   out.push(`<div class="rc-s"><h4>Your toys</h4><small>${paused ? "Remote control is paused." : "Who: " + esc((RC_WHO.find(([v]) => v === S.remoteWho) || [0, "?"])[1]) + ". Change it on the Remote control page."}</small><div>${paused ? btn("Resume", 'data-do="rcResume"') : btn("Pause for an hour", 'data-do="rcPause"', "red")}</div></div>`);
   for (const [mn, g] of Object.entries(r.grants)) if (g === 1 || g > now()) out.push(`<div class="rc-s"><b>${esc(nameOf(Number(mn)))}</b> can work your toys${g === 1 ? "" : " for " + days(g - now())}. ${btn("Take it back", `data-do="rcRevoke" data-mn="${mn}"`)}</div>`);
   out.push(`<div class="rc-s"><h4>Real toys</h4><small>Lovense / XToys: ${esc(irlLine())}</small><div>${btn("Lovense", 'data-app="lovense"')}${btn("XToys", 'data-app="xtoys"')}</div></div>`);

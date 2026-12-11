@@ -17,6 +17,7 @@ import { tetrisHooks } from "../advanced/26-tetris.js";
 import { finishClicks } from "../advanced/17-sore-balls-finish.js";
 import { recapText, scene } from "../advanced/18-scene-achievements.js";
 import { phoneSync } from "../communication/23-phone.js";
+import { safetyTick } from "../management/35-safety.js";
 import { updateStart } from "../management/27-update.js";
 import { msgSync } from "../communication/24-messages.js";
 import { itemsInit, itemsSync } from "../game/29-items.js";
@@ -78,6 +79,7 @@ function start() {
   setInterval(() => {
     try {
       tick();
+      safetyTick();
       phoneSync();
       msgSync();
       itemsSync();

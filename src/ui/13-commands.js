@@ -19,6 +19,9 @@ import { MOOD_NAME, moodWith, setMood } from "../advanced/16-moods-actions.js";
 import { SORE_NAME, SORE_SPOTS, finishPick, sealed, soreOf, soreWord, unseal } from "../advanced/17-sore-balls-finish.js";
 import { ACH, achCount, recapText, scene, setScene } from "../advanced/18-scene-achievements.js";
 import { klockSafeword } from "../physical/31-chastity.js";
+import { safetyOk, safetyPause } from "../management/35-safety.js";
+import { backupDownload } from "../management/36-backup.js";
+import { selftestText } from "../management/37-selftest.js";
 import { irlStop } from "../communication/33-irl.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -84,6 +87,10 @@ function commands() {
       if (lw === "update" || lw === "updates") { local("Checking GitHub for a newer version…"); updateCheck(true).then(() => local(updateStatus())); return; }
       if (/^items?(?:\s|$)/.test(lw)) { itemCmd(a.replace(/^items?\s*/i, "")); return; }
       if (/^(safeword|safe|red|reset)$/.test(lw)) { safeword(); return; }
+      if (lw === "ok") { safetyOk(); return; }
+      if (lw === "pause") { safetyPause("pause"); return; }
+      if (lw === "selftest") { for (const l of selftestText()) local(l, /^✗/.test(l) ? "#ff9a9a" : undefined); return; }
+      if ((m = /^export(?:\s+(backup))?$/.exec(lw))) { backupDownload(m[1] || "setup"); return; }
       if ((m = /^out(?:\s+(face|forehead|chest|tummy|belly|hair|thighs|back))?$/.exec(lw))) { setNextFinish({ mode: "on", area: m[1] === "belly" ? "tummy" : m[1] || null }); local("Next time you finish, you'll pull out" + (m[1] ? " onto their " + m[1] : "") + "."); return; }
       if (lw === "in") { setNextFinish({ mode: "in" }); local("Next time you finish, it's going inside."); return; }
       if (/^(?:in\s+plug|plug)$/.test(lw)) { finishPick("plug"); return; }
@@ -119,7 +126,7 @@ function commands() {
         send("wash", { mode }, who.MemberNumber); local("Washing " + nameOfC(who) + "..."); return;
       }
       if (lw === "milk") { local("Milk: " + amountSay(ST.breast.milk) + " / " + amountSay(milkCap()) + (lactating() ? ", lactating" : ", not lactating")); return; }
-      local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
+      local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
     },
   }]);
 }

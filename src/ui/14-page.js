@@ -12,6 +12,8 @@ import { safeword } from "./13-commands.js";
 import { resetCard, statsHtml } from "./15-stats-page.js";
 import { MOODS, MOOD_NAME, moodWith, setMood } from "../advanced/16-moods-actions.js";
 import { finishPick } from "../advanced/17-sore-balls-finish.js";
+import { safetyClick, safetyDue, safetyLine } from "../management/35-safety.js";
+import { backupDownload, backupPick } from "../management/36-backup.js";
 import { RC_WHO, openRemote, rcDo, remoteLocked, remotePageExtras } from "../communication/22-remote.js";
 import { openPhone } from "../communication/23-phone.js";
 import { milkerSvg } from "./28-milker-art.js";
@@ -180,7 +182,7 @@ let box = null, tab = "overview", query = "";
 const NAV = [
   ["Now", [["overview", "Overview"], ["room", "Scene and mood"], ["partners", "Partners"]]],
   ["My body", [["belly", "Body and belly"], ["gape", "Stretch and soreness"], ["breasts", "Breasts and breeding"]]],
-  ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["giving", "Giving"], ["toys", "Toys"]]],
+  ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["safety", "Safety and backup"], ["giving", "Giving"], ["toys", "Toys"]]],
   ["More", [["items", "Items"], ["ach", "Achievements"], ["stats", "All stats"], ["narration", "Narration"], ["bnb", "BnB link"]]],
 ];
 const TABS = NAV.flatMap(([, items]) => items);
@@ -315,6 +317,11 @@ ROWS.remote = [
   ["remoteAllow", "Always allow (member numbers)", "These people can work your toys whatever the setting above says.", "list"],
   ["remoteDeny", "Never allow (member numbers)", "These people never can, not even if they ask.", "list"],
 ];
+ROWS.safety = [
+  ["ckOn", "Safety check-in", "While a key lock, remote control or a scene is active, ask \"are you OK?\" every so often. No answer in time pauses remote control for an hour, stops real toys and tells your keyholders.", "bool"],
+  ["ckEvery", "Ask every", "", "sel", [[30, "30 min"], [60, "1 h"], [120, "2 h"]]],
+  ["ckGrace", "Time to answer", "", "sel", [[3, "3 min"], [5, "5 min"], [10, "10 min"]]],
+];
 ROWS.toys = [
   ["autoEvery", "Auto toys every (min)", "How often a toy with auto / random / possessed / timer acts on its own (power makes it faster).", "num", [0.5, 120]],
 ];
@@ -416,6 +423,8 @@ function pageHtml(t) {
     case "gape": return pageHead("Stretch and soreness") + gapeHtml() + `<div class="pm-sgrid">${statsHtml(["butt", "vulva", "throat", "sore"], true)}</div>` + rowsCard("Stretch settings", ROWS.gape);
     case "breasts": return pageHead(a.breasts ? "Breasts and breeding" : "Breeding") + `<div class="pm-sgrid">${statsHtml(["breasts", "breed"], true)}</div>` + rowsCard("Breasts", ROWS.breasts) + rowsCard("Breeding", ROWS.breeding);
     case "remote": return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() ? "disabled" : ""}>${rowsCard("Access", ROWS.remote)}</fieldset>`;
+    case "safety": return pageHead("Safety and backup", "A one-tap pause, an optional check-in, and your settings in a file.") + `<div class="pm-card"><h3>Pause</h3><p class="pm-help">${esc(safetyLine())} Pausing stops remote control for an hour, stops real toys and tells your keyholders. It doesn't open a lock: the safeword does that.</p><div class="pm-btns">${safetyDue() ? '<button class="pm-b on" data-do="skOk">I\'m OK</button>' : ""}<button class="pm-b red" data-do="skPause">Pause everything for 1 h</button></div></div>` + rowsCard("Check-in", ROWS.safety) +
+      `<div class="pm-card"><h3>Backup</h3><p class="pm-help"><b>Setup</b> is safe to share: your taste settings only. Who may touch you (consent, remote control, real toys, key, check-in) never goes in or out of a shared file. <b>Backup</b> is all your settings, for you; only your own member number takes it back in whole. Stats, locks and your pet stay with your account.</p><div class="pm-btns"><button class="pm-b" data-do="bkSetup">Download setup</button><button class="pm-b" data-do="bkBackup">Download backup</button><button class="pm-b" data-do="bkLoad">Load a file…</button></div></div>`;
     case "consent": return pageHead("Consent", "Anything that changes your body checks this first. People it doesn't allow are still narrated, but nothing happens to you.") + rowsCard("", ROWS.consent);
     case "giving": return pageHead("Giving") + `<div class="pm-sgrid">${statsHtml(["cock", "balls", "giving", "touch"], true)}</div>` + rowsCard("Giving", ROWS.giving);
     case "toys": return pageHead("Toys", "Craft an item with the right words in its name or description, wear it, and it shows up here.") + toysListHtml() + rowsCard("Toy settings", ROWS.consent.filter((r) => /Toys|Inflate/.test(r[0])).concat(ROWS.toys)) + toysHtml();
@@ -429,7 +438,7 @@ function pageHtml(t) {
   return "";
 }
 // "Find a setting": every settings row whose name or help matches
-const ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote" };
+const ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote", safety: "safety" };
 function searchHtml() {
   const q = query.trim().toLowerCase();
   const hits = [];
@@ -474,6 +483,10 @@ function onBoxClick(e) {
   if (el.dataset.toy) { const t = myToys().find((x) => x.key === el.dataset.toy); if (t) toyAct(t, el.dataset.act, me()); draw(); return; }
   if (el.dataset.item) { itemDo(el.dataset); draw(); return; }
   if (el.dataset.do === "rcOpen") { openRemote(); return; }
+  if (el.dataset.do === "skPause" || el.dataset.do === "skOk") { safetyClick(el.dataset.do); draw(); return; }
+  if (el.dataset.do === "bkSetup") { backupDownload("setup"); return; }
+  if (el.dataset.do === "bkBackup") { backupDownload("backup"); return; }
+  if (el.dataset.do === "bkLoad") { backupPick(() => { anaCache.clear(); bridgeNudge(); helloSoon(); draw(); }); return; }
   if (/^rc[A-Z]/.test(el.dataset.do || "")) { rcDo(el.dataset); draw(); return; }
   if (el.dataset.rtoy) { send("toy", { key: el.dataset.key, act: el.dataset.act }, Number(el.dataset.rtoy)); return; }
   if (el.dataset.wash) { send("wash", { mode: "wash" }, Number(el.dataset.wash)); local("Washing " + nameOf(Number(el.dataset.wash)) + "..."); return; }

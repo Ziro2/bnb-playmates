@@ -89,7 +89,7 @@ function klockBeep(from, text) {
 // the keyholder may hide the time, and whether the lock also opens with a six-digit code the keyholder holds. None of it touches the safeword.
 const PENS = [["Off", 0], ["10 min", 10], ["30 min", 30], ["1 h", 60]];
 const PEN_CAP = 24 * HOUR, DEPS_MAX = 3;
-const EVT = { tamper: "took it off, and it went back on", pin: "tried a wrong code" };
+const EVT = { tamper: "took it off, and it went back on", pin: "tried a wrong code", pause: "paused everything for an hour", missed: "didn't answer a safety check-in, so everything was paused" };
 const clip = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 // a small string hash (cyrb53). The code lives in browsers we don't control, so this is a speed bump and not a safe: it keeps the code out of plain sight.
 const cyrb = (str) => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
@@ -346,4 +346,6 @@ function klockBody() {
   out.unshift(form + (KL.info ? `<div class="ky-info">${esc(KL.info)}</div>` : ""));
   return { html: out.join(""), locked: false };
 }
-export { klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };
+// tells my keyholders something happened (a pause, a missed check-in); returns how many were told
+function klockAlert(e) { const L = ST.klock; if (!L || !EVT[e]) return 0; logE(L, "I " + EVT[e]); save(); tell(L, "kEvt", { e }); return targets(L).length; }
+export { klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };

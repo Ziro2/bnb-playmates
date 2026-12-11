@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.24.0
+// @version      0.25.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.24.0";
+  var VERSION = "0.25.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1200,7 +1200,7 @@
     return true;
   }
   function installHooks() {
-    hookState.room = !!hook("ChatRoomMessage", 5, (args, next) => {
+    hookState.room = !!hook("ChatRoomMessage", 5, (args, next2) => {
       try {
         const data2 = args[0];
         if (data2 && data2.Type === "Activity") {
@@ -1213,15 +1213,15 @@
       } catch (e) {
         oops("room", e);
       }
-      return next(args);
+      return next2(args);
     });
-    hookState.orgasm = !!hook("ActivityOrgasmStart", 3, (args, next) => {
+    hookState.orgasm = !!hook("ActivityOrgasmStart", 3, (args, next2) => {
       try {
         const C2 = args[0];
         if (C2 && typeof C2.IsPlayer === "function" && C2.IsPlayer()) setTimeout(onMyClimax, 350);
       } catch (e) {
       }
-      return next(args);
+      return next2(args);
     });
   }
   function setSdk(v) {
@@ -1809,7 +1809,7 @@
   var PENS = [["Off", 0], ["10 min", 10], ["30 min", 30], ["1 h", 60]];
   var PEN_CAP = 24 * HOUR;
   var DEPS_MAX = 3;
-  var EVT = { tamper: "took it off, and it went back on", pin: "tried a wrong code" };
+  var EVT = { tamper: "took it off, and it went back on", pin: "tried a wrong code", pause: "paused everything for an hour", missed: "didn't answer a safety check-in, so everything was paused" };
   var clip = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
   var cyrb = (str) => {
     let h1 = 3735928559, h2 = 1103547991;
@@ -2254,6 +2254,14 @@
     out.unshift(form + (KL.info ? `<div class="ky-info">${esc(KL.info)}</div>` : ""));
     return { html: out.join(""), locked: false };
   }
+  function klockAlert(e) {
+    const L = ST.klock;
+    if (!L || !EVT[e]) return 0;
+    logE(L, "I " + EVT[e]);
+    save();
+    tell(L, "kEvt", { e });
+    return targets(L).length;
+  }
 
   // src/communication/24-messages.js
   var TUNES = {
@@ -2647,10 +2655,10 @@
     if (!MS.hooked) {
       MS.hooked = true;
       try {
-        hook("ServerAccountBeep", 0, (args, next) => {
+        hook("ServerAccountBeep", 0, (args, next2) => {
           const d = args && args[0];
           if (d && (d.BeepType === RC || d.BeepType === KB)) return void 0;
-          return next(args);
+          return next2(args);
         });
       } catch (e) {
         warn("receipt hook:", e);
@@ -3330,6 +3338,67 @@
     drawPhone();
   }
 
+  // src/management/35-safety.js
+  var next = 0;
+  var asked2 = 0;
+  var exposed = () => !!ST.klock || !!(ST.remote && (Object.keys(ST.remote.holds || {}).length || Object.keys(ST.remote.grants || {}).length)) || !!scene;
+  var every = () => (Number(S.ckEvery) || 60) * MIN;
+  var grace = () => (Number(S.ckGrace) || 5) * MIN;
+  var beep2 = (text) => {
+    try {
+      if (typeof W.ServerAccountBeep === "function" && W.Player) W.ServerAccountBeep({ MemberNumber: W.Player.MemberNumber, MemberName: "BnB Playmates", BeepType: "", Message: text, ChatRoomName: null, ChatRoomSpace: "", Private: false, BeepTimer: Date.now() });
+    } catch (e) {
+    }
+  };
+  function safetyPause(why2) {
+    remotePause();
+    irlStop(true);
+    const told = klockAlert(why2 === "missed" ? "missed" : "pause");
+    local(why2 === "missed" ? "🛟 No answer to the check-in, so everything is paused for an hour." : "🛟 Paused for an hour: nobody can work your toys, and real toys got a Stop.", "#9fe0c0");
+    if (told) local("Your keyholder" + (told > 1 ? "s were" : " was") + " told. The lock itself is still on; the safeword opens it.", "#9fe0c0");
+    next = now() + every();
+    asked2 = 0;
+  }
+  function safetyOk() {
+    if (!asked2) {
+      local("🛟 Nothing was waiting. Next check-in " + (S.ckOn ? "in about " + Math.round(every() / MIN) + " min." : "is off."));
+      return;
+    }
+    asked2 = 0;
+    next = now() + every();
+    local("🛟 Thanks. Next check-in in about " + Math.round(every() / MIN) + " min.", "#9fe0c0");
+  }
+  function safetyTick() {
+    if (!S.ckOn || !exposed()) {
+      next = 0;
+      asked2 = 0;
+      return;
+    }
+    const t = now();
+    if (!next) next = t + every();
+    if (!asked2 && t >= next) {
+      asked2 = t;
+      const m = "Safety check-in: are you OK? Tap I'm OK in the Remote app or type /pm ok within " + Math.round(grace() / MIN) + " min, or everything pauses and your keyholder is told.";
+      local("🛟 " + m, "#ffd27a");
+      beep2(m);
+    } else if (asked2 && t - asked2 > grace()) safetyPause("missed");
+  }
+  var safetyDue = () => !!asked2;
+  function safetyLine() {
+    if (!S.ckOn) return "Check-in is off.";
+    if (!exposed()) return "Check-in is on and waits until a lock, remote control or a scene is active.";
+    if (asked2) return "Are you OK? Answer within " + Math.max(1, Math.ceil((asked2 + grace() - now()) / MIN)) + " min.";
+    return "Next check-in in about " + Math.max(1, Math.ceil((next - now()) / MIN)) + " min.";
+  }
+  function safetyClick(d) {
+    if (d === "skPause") safetyPause("pause");
+    else if (d === "skOk") safetyOk();
+  }
+  var esc3 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function safetyCard(cls) {
+    return `<div class="rc-s pm-card"><h4>Safety</h4><small>${esc3(safetyLine())}</small><div>${asked2 ? `<button class="${cls || ""}" data-do="skOk">I'm OK</button>` : ""}<button class="${cls || ""} red" data-do="skPause">Pause everything for 1 h</button></div></div>`;
+  }
+
   // src/communication/23-phone.js
   var SVG = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   var ICON = {
@@ -3569,7 +3638,8 @@
       drawPhone();
       return;
     }
-    if (el.dataset.do) rcDo(el.dataset);
+    if (el.dataset.do === "skPause" || el.dataset.do === "skOk") safetyClick(el.dataset.do);
+    else if (el.dataset.do) rcDo(el.dataset);
   }
   function ensureStyle3() {
     if (!document.getElementById("pm-phone-style")) {
@@ -4193,6 +4263,7 @@
     if (r.pending) out.push(`<div class="rc-s"><b>${esc(r.pending.name)}</b> asks to lock your remote settings (${r.pending.mode}).<small>${r.pending.mode === "hardcore" ? "Hardcore starts after 7 days. After that you can't take control back unless they let you. The safeword always pauses everything." : "You can take control back any time."}</small><div>${btn2("Accept", 'data-do="rcAccept"')}${btn2("Decline", 'data-do="rcDecline"', "red")}</div></div>`);
     if (L) out.push(`<div class="rc-s"><h4>Your settings are locked</h4><small>${esc(lockText())}</small><div>${btn2("Take control back", 'data-do="rcTakeBack"', canTakeBack() ? "" : "dim")}</div></div>`);
     const paused = now() < r.pauseUntil;
+    out.push(safetyCard());
     out.push(`<div class="rc-s"><h4>Your toys</h4><small>${paused ? "Remote control is paused." : "Who: " + esc((RC_WHO.find(([v]) => v === S.remoteWho) || [0, "?"])[1]) + ". Change it on the Remote control page."}</small><div>${paused ? btn2("Resume", 'data-do="rcResume"') : btn2("Pause for an hour", 'data-do="rcPause"', "red")}</div></div>`);
     for (const [mn, g2] of Object.entries(r.grants)) if (g2 === 1 || g2 > now()) out.push(`<div class="rc-s"><b>${esc(nameOf(Number(mn)))}</b> can work your toys${g2 === 1 ? "" : " for " + days(g2 - now())}. ${btn2("Take it back", `data-do="rcRevoke" data-mn="${mn}"`)}</div>`);
     out.push(`<div class="rc-s"><h4>Real toys</h4><small>Lovense / XToys: ${esc(irlLine())}</small><div>${btn2("Lovense", 'data-app="lovense"')}${btn2("XToys", 'data-app="xtoys"')}</div></div>`);
@@ -4567,6 +4638,141 @@
     ].join("\n");
   }
 
+  // src/management/36-backup.js
+  var PRIVATE = /^(on|consentMode|whitelist|blacklist|allow[A-Z]\w*|maxLoadMl|shareStats|remote\w*|irl\w*|key(Hold|Holder|HolderName|LastBeg)|ck[A-Z]\w*|upd\w*|newsSeen|phoneBtnPos|msg\w*|itemX|itemY)$/;
+  var okKey = (k, full) => Object.prototype.hasOwnProperty.call(DEFAULTS, k) && DEFAULTS[k] !== null && typeof DEFAULTS[k] !== "undefined" && (full || !PRIVATE.test(k)) && !/^(updTold|updSeen|updLog)$/.test(k);
+  function backupMake(kind2) {
+    const full = kind2 === "backup", s = {};
+    for (const k of Object.keys(DEFAULTS)) if (okKey(k, full) && !(full && /^(irlLovIp|irlXtId)$/.test(k))) s[k] = S[k];
+    return { app: "bnb-playmates", v: VERSION, kind: full ? "backup" : "setup", mn: full ? W.Player.MemberNumber : 0, at: (/* @__PURE__ */ new Date()).toISOString(), s };
+  }
+  function backupApply(text) {
+    let f;
+    try {
+      f = JSON.parse(String(text).slice(0, 4e5));
+    } catch (e) {
+      return { ok: false, msg: "That isn't a Playmates file." };
+    }
+    if (!f || f.app !== "bnb-playmates" || !f.s || typeof f.s !== "object" || Array.isArray(f.s)) return { ok: false, msg: "That isn't a Playmates file." };
+    const full = f.kind === "backup" && Number(f.mn) === W.Player.MemberNumber, take = {};
+    let skipped = 0;
+    for (const [k, v] of Object.entries(f.s)) {
+      const d = DEFAULTS[k];
+      if (!okKey(k, full) || /^(irlLovIp|irlXtId)$/.test(k)) {
+        skipped++;
+        continue;
+      }
+      if (Array.isArray(d)) {
+        if (!Array.isArray(v)) {
+          skipped++;
+          continue;
+        }
+        take[k] = v.slice(0, 200).map((x) => typeof x === "number" ? Number.isFinite(x) ? x : 0 : String(x).slice(0, 60));
+      } else if (typeof d === "number") {
+        if (!Number.isFinite(Number(v))) {
+          skipped++;
+          continue;
+        }
+        take[k] = clamp(Number(v), -1e9, 1e9);
+      } else if (typeof d === "boolean") {
+        if (typeof v !== "boolean") {
+          skipped++;
+          continue;
+        }
+        take[k] = v;
+      } else if (typeof d === "string") {
+        if (typeof v !== "string") {
+          skipped++;
+          continue;
+        }
+        take[k] = v.slice(0, 60);
+      } else skipped++;
+    }
+    Object.assign(S, take);
+    save();
+    return { ok: true, n: Object.keys(take).length, skipped, full, msg: "Took in " + Object.keys(take).length + " settings" + (skipped ? " (" + skipped + " left out)" : "") + (full ? "" : ". Consent, remote control, key and safety settings are never taken from a shared file.") };
+  }
+  function backupDownload(kind2) {
+    try {
+      const b = backupMake(kind2), blob = new Blob([JSON.stringify(b, null, 1)], { type: "application/json" }), a2 = document.createElement("a");
+      a2.href = URL.createObjectURL(blob);
+      a2.download = "bnb-playmates-" + b.kind + ".json";
+      document.body.appendChild(a2);
+      a2.click();
+      a2.remove();
+      setTimeout(() => URL.revokeObjectURL(a2.href), 4e3);
+      local("Saved " + Object.keys(b.s).length + " settings to bnb-playmates-" + b.kind + ".json.");
+    } catch (e) {
+      local("Couldn't make the file: " + (e && e.message));
+    }
+  }
+  function backupPick(after) {
+    const i = document.createElement("input");
+    i.type = "file";
+    i.accept = ".json,application/json";
+    i.onchange = async () => {
+      const f = i.files && i.files[0];
+      if (!f) return;
+      if (f.size > 4e5) {
+        local("That file is too big to be a Playmates file.");
+        return;
+      }
+      const r = backupApply(await f.text());
+      local(r.msg);
+      if (r.ok && after) after();
+    };
+    i.click();
+  }
+
+  // src/management/37-selftest.js
+  var NEED = ["Player", "ServerSend", "InventoryGet", "InventoryWear", "InventoryRemove", "CharacterRefresh", "ChatRoomCharacterUpdate", "ChatRoomSendLocal", "ChatRoomMessage", "ChatRoomCharacter", "AssetGet", "AssetGroupGet", "LZString", "ServerPlayerExtensionSettingsSync"];
+  var NICE = [
+    ["ServerChatRoomGetAllowItem", "Game toys (the game's item permissions)"],
+    ["InventoryBlockedOrLimited", "Game toys (blocked and limited items)"],
+    ["InventoryItemHasEffect", "Locks, toys"],
+    ["InventoryGroupIsBlocked", "Locks, toys"],
+    ["InventoryLock", "Key lock"],
+    ["InventoryUnlock", "Key lock"],
+    ["InventoryAdd", "Custom items"],
+    ["AssetAdd", "Custom items"],
+    ["ServerAccountBeep", "Friend beeps, update notices, check-in beeps"],
+    ["ActivitySetArousal", "Arousal, orgasm"],
+    ["ActivityOrgasmPrepare", "Orgasm"],
+    ["ActivityOrgasmRuined", "Orgasm"],
+    ["CommandCombine", "The /pm command"],
+    ["PreferenceRegisterExtensionSetting", "The Extensions button in Preferences"],
+    ["CraftingDescription", "Crafted toys"],
+    ["FarmhandCompanion", "BnB link (drawing)"],
+    ["FarmhandDispensary", "BnB link (loads)"],
+    ["ServerSocket", "Friend beeps"]
+  ];
+  var has = (n) => {
+    try {
+      return typeof W[n] !== "undefined" && W[n] !== null;
+    } catch (e) {
+      return false;
+    }
+  };
+  function selftestText() {
+    const out = [], miss = [], missNice = [];
+    for (const n of NEED) if (!has(n)) miss.push(n);
+    for (const [n, what] of NICE) if (!has(n)) missNice.push(n + " (" + what + ")");
+    out.push("Playmates " + VERSION + " self-test · game " + (W.GameVersion || "version unknown"));
+    out.push(miss.length ? "✗ Missing and needed: " + miss.join(", ") : "✓ All " + NEED.length + " needed game functions are there");
+    out.push(missNice.length ? "✗ Missing, one feature each: " + missNice.join("; ") : "✓ All " + NICE.length + " optional ones are there");
+    out.push((hookState.room ? "✓" : "✗") + " room messages hooked · " + (hookState.orgasm ? "✓" : "✗") + " orgasm hooked · " + (hookState.sdk ? "✓ mod SDK" : "· direct patch (no mod SDK)"));
+    let ok = false;
+    try {
+      const t = W.Player && W.Player.ExtensionSettings;
+      ok = !!t;
+    } catch (e) {
+    }
+    out.push((ok ? "✓" : "✗") + " account storage reachable · save is " + Math.round(JSON.stringify({ s: S, st: ST }).length / 1024) + " KB");
+    out.push("In a room: " + (W.ChatRoomData ? W.ChatRoomData.Name : "no") + " · " + peers.size + " other Playmates user" + (peers.size === 1 ? "" : "s") + " seen");
+    out.push(!miss.length ? missNice.length ? "Works, with the gaps above." : "Everything the script needs is here." : "Playmates will misbehave on this game version. Send this report along with /pm debug.");
+    return out;
+  }
+
   // src/ui/13-commands.js
   function findChar(q) {
     q = String(q || "").trim().toLowerCase();
@@ -4657,6 +4863,22 @@
         }
         if (/^(safeword|safe|red|reset)$/.test(lw)) {
           safeword();
+          return;
+        }
+        if (lw === "ok") {
+          safetyOk();
+          return;
+        }
+        if (lw === "pause") {
+          safetyPause("pause");
+          return;
+        }
+        if (lw === "selftest") {
+          for (const l of selftestText()) local(l, /^✗/.test(l) ? "#ff9a9a" : void 0);
+          return;
+        }
+        if (m = /^export(?:\s+(backup))?$/.exec(lw)) {
+          backupDownload(m[1] || "setup");
           return;
         }
         if (m = /^out(?:\s+(face|forehead|chest|tummy|belly|hair|thighs|back))?$/.exec(lw)) {
@@ -4791,7 +5013,7 @@
           local("Milk: " + amountSay(ST.breast.milk) + " / " + amountSay(milkCap()) + (lactating() ? ", lactating" : ", not lactating"));
           return;
         }
-        local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
+        local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
       }
     }]);
   }
@@ -5237,7 +5459,7 @@ ${liquid}
   var NAV = [
     ["Now", [["overview", "Overview"], ["room", "Scene and mood"], ["partners", "Partners"]]],
     ["My body", [["belly", "Body and belly"], ["gape", "Stretch and soreness"], ["breasts", "Breasts and breeding"]]],
-    ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["giving", "Giving"], ["toys", "Toys"]]],
+    ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["safety", "Safety and backup"], ["giving", "Giving"], ["toys", "Toys"]]],
     ["More", [["items", "Items"], ["ach", "Achievements"], ["stats", "All stats"], ["narration", "Narration"], ["bnb", "BnB link"]]]
   ];
   var TABS = NAV.flatMap(([, items]) => items);
@@ -5371,6 +5593,11 @@ ${liquid}
     ["remoteAllow", "Always allow (member numbers)", "These people can work your toys whatever the setting above says.", "list"],
     ["remoteDeny", "Never allow (member numbers)", "These people never can, not even if they ask.", "list"]
   ];
+  ROWS2.safety = [
+    ["ckOn", "Safety check-in", 'While a key lock, remote control or a scene is active, ask "are you OK?" every so often. No answer in time pauses remote control for an hour, stops real toys and tells your keyholders.', "bool"],
+    ["ckEvery", "Ask every", "", "sel", [[30, "30 min"], [60, "1 h"], [120, "2 h"]]],
+    ["ckGrace", "Time to answer", "", "sel", [[3, "3 min"], [5, "5 min"], [10, "10 min"]]]
+  ];
   ROWS2.toys = [
     ["autoEvery", "Auto toys every (min)", "How often a toy with auto / random / possessed / timer acts on its own (power makes it faster).", "num", [0.5, 120]]
   ];
@@ -5479,6 +5706,8 @@ ${liquid}
         return pageHead(a2.breasts ? "Breasts and breeding" : "Breeding") + `<div class="pm-sgrid">${statsHtml(["breasts", "breed"], true)}</div>` + rowsCard("Breasts", ROWS2.breasts) + rowsCard("Breeding", ROWS2.breeding);
       case "remote":
         return pageHead("Remote control", "Let other players work your crafted toys, only as far as you allow. Your owner or a lover can ask to lock these settings, and you decide whether to accept.") + remotePageExtras() + `<fieldset style="border:0;padding:0;margin:0;min-width:0" ${remoteLocked() ? "disabled" : ""}>${rowsCard("Access", ROWS2.remote)}</fieldset>`;
+      case "safety":
+        return pageHead("Safety and backup", "A one-tap pause, an optional check-in, and your settings in a file.") + `<div class="pm-card"><h3>Pause</h3><p class="pm-help">${esc(safetyLine())} Pausing stops remote control for an hour, stops real toys and tells your keyholders. It doesn't open a lock: the safeword does that.</p><div class="pm-btns">${safetyDue() ? `<button class="pm-b on" data-do="skOk">I'm OK</button>` : ""}<button class="pm-b red" data-do="skPause">Pause everything for 1 h</button></div></div>` + rowsCard("Check-in", ROWS2.safety) + `<div class="pm-card"><h3>Backup</h3><p class="pm-help"><b>Setup</b> is safe to share: your taste settings only. Who may touch you (consent, remote control, real toys, key, check-in) never goes in or out of a shared file. <b>Backup</b> is all your settings, for you; only your own member number takes it back in whole. Stats, locks and your pet stay with your account.</p><div class="pm-btns"><button class="pm-b" data-do="bkSetup">Download setup</button><button class="pm-b" data-do="bkBackup">Download backup</button><button class="pm-b" data-do="bkLoad">Load a file…</button></div></div>`;
       case "consent":
         return pageHead("Consent", "Anything that changes your body checks this first. People it doesn't allow are still narrated, but nothing happens to you.") + rowsCard("", ROWS2.consent);
       case "giving":
@@ -5500,7 +5729,7 @@ ${liquid}
     }
     return "";
   }
-  var ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote" };
+  var ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote", safety: "safety" };
   function searchHtml() {
     const q = query.trim().toLowerCase();
     const hits = [];
@@ -5578,6 +5807,28 @@ ${liquid}
     }
     if (el.dataset.do === "rcOpen") {
       openRemote();
+      return;
+    }
+    if (el.dataset.do === "skPause" || el.dataset.do === "skOk") {
+      safetyClick(el.dataset.do);
+      draw();
+      return;
+    }
+    if (el.dataset.do === "bkSetup") {
+      backupDownload("setup");
+      return;
+    }
+    if (el.dataset.do === "bkBackup") {
+      backupDownload("backup");
+      return;
+    }
+    if (el.dataset.do === "bkLoad") {
+      backupPick(() => {
+        anaCache.clear();
+        bridgeNudge();
+        helloSoon();
+        draw();
+      });
       return;
     }
     if (/^rc[A-Z]/.test(el.dataset.do || "")) {
@@ -8002,6 +8253,10 @@ ${liquid}
     irlRemote: false,
     irlMirror: false,
     // 0.21: real toys (33-irl.js)
+    ckOn: false,
+    ckEvery: 60,
+    ckGrace: 5,
+    // 0.25 safety check-in (35-safety.js)
     tetStake: "off",
     tetGoal: 1e3,
     // 0.19 Tetris: play for a stake (off | mood | toy) and the score to beat
@@ -8359,6 +8614,7 @@ ${liquid}
     setInterval(() => {
       try {
         tick();
+        safetyTick();
         phoneSync();
         msgSync();
         itemsSync();

@@ -255,6 +255,12 @@ and `13-commands.js`).
 beeps `BnBPMKey`). The wearer's side decides who may do what with `lvl()`. The safeword (`klockSafeword`) is never gated by any option.
 To lock another kind of item, add an entry to `GEAR`; the rest works on the item in `L.group`.
 
+## 14c. Safety, selftest, backup (0.25)
+
+`management/35-safety.js`: `safetyPause(why)` (remote pause + `irlStop` + `klockAlert`), the check-in clock `safetyTick()` (called every second from `99-start.js`), `safetyCard()`.
+`36-backup.js`: `PRIVATE` is the one list of settings a shared file may never carry; `backupApply()` type-checks every value against `DEFAULTS`.
+`37-selftest.js`: add a name to `NEED` (script breaks without it) or `NICE` (one feature breaks) when the code starts relying on another game function.
+
 ## 15. Known gaps and next steps
 
 - Activity names for touching in R134 (especially `ItemPenis`/`ItemGlans` and some held-item ones) still need checking
