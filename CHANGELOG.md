@@ -2,6 +2,18 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.28.0 — 2026-12-12
+
+Padlock types for the Key lock.
+
+- **Pick a padlock** when you lock yourself in: **Classic**, **Trial**, **Mystery** (time may be hidden), **Code** (also opens with a six-digit code) and **Long haul**. One tap sets the time, penalty, hidden time and code; you can still change any of them, and it then shows as Custom.
+- Every padlock is made of the same safe parts, so the **safeword always opens all of them**.
+- Test: `tests/padlocks.mjs`.
+
+**NOTES 0.28.0**
+
+- `31-chastity.js`: `PADLOCKS` is a list of `{ id, name, for, blurb, t }`. Add a row to add a padlock. `for` is what it locks (only `"chastity"` so far, so other kinds can share the list later). `padOf(sel)` finds which padlock the current terms match. Nothing was copied from Divine Padlock (GPL-3.0); these are our own presets.
+
 ## 0.27.0 — 2026-12-11
 
 An app Store. Each player installs the apps they want on their own phone.
