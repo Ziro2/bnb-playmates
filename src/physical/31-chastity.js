@@ -25,6 +25,17 @@ const GEAR = {
   belt: { label: "chastity belt", groups: ["ItemPelvis"], prefer: ["MetalChastityBelt", "LeatherChastityBelt", "PolishedChastityBelt", "SleekLeatherChastityBelt"], re: /belt/i },
   cage: { label: "chastity cage", groups: ["ItemPenis", "ItemVulva"], prefer: ["ChastityCage", "CockCage", "PenisCage", "MetalChastityCage"], re: /cage/i },
 };
+// Padlock types (0.28). A padlock is a named set of terms the wearer picks in one tap; she can still change any term afterwards.
+// To add a padlock: add a row here. "for" says what it locks (only "chastity" exists so far; other kinds can use the same list later).
+// Every padlock is built from the same safe parts (time, penalty, hidden time, code), so the safeword opens all of them.
+const PADLOCKS = [
+  { id: "classic", name: "Classic", for: "chastity", blurb: "4 hours. The keyholder can open it any time.", t: { ms: 4 * 3600000, pen: 0, hideOk: false, pin: false } },
+  { id: "trial", name: "Trial", for: "chastity", blurb: "1 hour, to try it out.", t: { ms: 3600000, pen: 0, hideOk: false, pin: false } },
+  { id: "mystery", name: "Mystery", for: "chastity", blurb: "1 day, and the keyholder may hide the time. 10 min added if it comes off.", t: { ms: 86400000, pen: 10, hideOk: true, pin: false } },
+  { id: "code", name: "Code", for: "chastity", blurb: "4 hours, and it also opens with a six-digit code the keyholder holds. Wrong codes add time.", t: { ms: 4 * 3600000, pen: 10, hideOk: false, pin: true } },
+  { id: "longhaul", name: "Long haul", for: "chastity", blurb: "7 days, time may be hidden, 30 min added if it comes off.", t: { ms: 7 * 86400000, pen: 30, hideOk: true, pin: false } },
+];
+const padOf = (s) => (PADLOCKS.find((x) => x.for === "chastity" && Object.keys(x.t).every((k) => x.t[k] === s[k])) || {}).id || "custom";
 const PRESETS = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY], ["No time", 0]];
 const KL = { sel: null, confirm: false, asking: null, dep: null, more: null, showPin: null, sw: 0, hconf: {}, info: "", sig: "" };
 const dur = (ms) => { const m = Math.max(1, Math.ceil(ms / MIN)); return m >= 2880 ? Math.floor(m / 1440) + " days " + Math.round((m % 1440) / 60) + " h" : m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min"; };
@@ -317,7 +328,8 @@ const klockLine = () => { const L = ST.klock; return !L ? "" : L.end && !L.hide 
 // ── the screen ──
 function klockClick(d) {
   const a = d.kl, s = sel();
-  if (a === "gear") s.gear = d.g === "cage" ? "cage" : "belt";
+  if (a === "pad") { const x = PADLOCKS.find((y) => y.id === d.id && y.for === "chastity"); if (x) Object.assign(s, x.t); }
+  else if (a === "gear") s.gear = d.g === "cage" ? "cage" : "belt";
   else if (a === "time") s.ms = Number(d.ms) || 0;
   else if (a === "holder") s.holder = Number(d.mn) || 0;
   else if (a === "pen") s.pen = PENS.some(([, v]) => v === Number(d.m)) ? Number(d.m) : 0;
@@ -386,6 +398,7 @@ function klockBody() {
   if (KL.asking) form = `<div class="rc-s"><h4>Waiting for ${esc(nameOf(KL.asking.mn))}</h4><div class="ky-note">They have to accept before anything is locked.</div><button data-kl="cancel">Cancel</button></div>`;
   else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}.${esc(termsTxt)} ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. While locked, ${esc(nameOf(who))} can change which chastity you wear and decides whether you may play with your own toys, and your key, remote and real-toy settings are locked. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
   else form = `<div class="rc-s"><h4>Lock yourself in</h4><div class="ky-note">A real ${esc(gears.map(gname).join(" or "))} in the game that only comes off when the time is up or your keyholder gives you the key.</div>
+    <div class="ky-note" style="margin-top:6px">Padlock</div>${PADLOCKS.filter((x) => x.for === "chastity").map((x) => `<button data-kl="pad" data-id="${x.id}" title="${esc(x.blurb)}" class="${padOf(s) === x.id ? "" : "dim"}">${esc(x.name)}</button>`).join("")}<button class="${padOf(s) === "custom" ? "" : "dim"}" disabled>Custom</button><div class="ky-note">${esc((PADLOCKS.find((x) => x.id === padOf(s)) || { blurb: "Your own mix of the terms below." }).blurb)}</div>
     ${gears.length > 1 ? `<div class="ky-note" style="margin-top:6px">Wear</div>${gears.map((g) => `<button data-kl="gear" data-g="${g}" class="${s.gear === g ? "" : "dim"}">${esc(gname(g))}</button>`).join("")}` : ""}
     <div class="ky-note" style="margin-top:6px">For how long</div>${PRESETS.map(([l, ms]) => `<button data-kl="time" data-ms="${ms}" class="${s.ms === ms ? "" : "dim"}">${l}</button>`).join("")}
     <div class="ky-note" style="margin-top:6px">Time added each time it comes off or a wrong code is tried</div>${PENS.map(([l, v]) => `<button data-kl="pen" data-m="${v}" class="${s.pen === v ? "" : "dim"}">${l}</button>`).join("")}
@@ -399,4 +412,4 @@ function klockBody() {
 }
 // tells my keyholders something happened (a pause, a missed check-in); returns how many were told
 function klockAlert(e) { const L = ST.klock; if (!L || !EVT[e]) return 0; logE(L, "I " + EVT[e]); save(); tell(L, "kEvt", { e }); return targets(L).length; }
-export { gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };
+export { PADLOCKS, gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };

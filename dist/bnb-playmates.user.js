@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.27.0
+// @version      0.28.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.27.0";
+  var VERSION = "0.28.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1704,6 +1704,14 @@
     belt: { label: "chastity belt", groups: ["ItemPelvis"], prefer: ["MetalChastityBelt", "LeatherChastityBelt", "PolishedChastityBelt", "SleekLeatherChastityBelt"], re: /belt/i },
     cage: { label: "chastity cage", groups: ["ItemPenis", "ItemVulva"], prefer: ["ChastityCage", "CockCage", "PenisCage", "MetalChastityCage"], re: /cage/i }
   };
+  var PADLOCKS = [
+    { id: "classic", name: "Classic", for: "chastity", blurb: "4 hours. The keyholder can open it any time.", t: { ms: 4 * 36e5, pen: 0, hideOk: false, pin: false } },
+    { id: "trial", name: "Trial", for: "chastity", blurb: "1 hour, to try it out.", t: { ms: 36e5, pen: 0, hideOk: false, pin: false } },
+    { id: "mystery", name: "Mystery", for: "chastity", blurb: "1 day, and the keyholder may hide the time. 10 min added if it comes off.", t: { ms: 864e5, pen: 10, hideOk: true, pin: false } },
+    { id: "code", name: "Code", for: "chastity", blurb: "4 hours, and it also opens with a six-digit code the keyholder holds. Wrong codes add time.", t: { ms: 4 * 36e5, pen: 10, hideOk: false, pin: true } },
+    { id: "longhaul", name: "Long haul", for: "chastity", blurb: "7 days, time may be hidden, 30 min added if it comes off.", t: { ms: 7 * 864e5, pen: 30, hideOk: true, pin: false } }
+  ];
+  var padOf = (s) => (PADLOCKS.find((x) => x.for === "chastity" && Object.keys(x.t).every((k) => x.t[k] === s[k])) || {}).id || "custom";
   var PRESETS = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY], ["No time", 0]];
   var KL = { sel: null, confirm: false, asking: null, dep: null, more: null, showPin: null, sw: 0, hconf: {}, info: "", sig: "" };
   var dur = (ms) => {
@@ -2224,7 +2232,10 @@
   };
   function klockClick(d) {
     const a2 = d.kl, s = sel();
-    if (a2 === "gear") s.gear = d.g === "cage" ? "cage" : "belt";
+    if (a2 === "pad") {
+      const x = PADLOCKS.find((y) => y.id === d.id && y.for === "chastity");
+      if (x) Object.assign(s, x.t);
+    } else if (a2 === "gear") s.gear = d.g === "cage" ? "cage" : "belt";
     else if (a2 === "time") s.ms = Number(d.ms) || 0;
     else if (a2 === "holder") s.holder = Number(d.mn) || 0;
     else if (a2 === "pen") s.pen = PENS.some(([, v]) => v === Number(d.m)) ? Number(d.m) : 0;
@@ -2337,6 +2348,7 @@
     if (KL.asking) form = `<div class="rc-s"><h4>Waiting for ${esc(nameOf(KL.asking.mn))}</h4><div class="ky-note">They have to accept before anything is locked.</div><button data-kl="cancel">Cancel</button></div>`;
     else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}.${esc(termsTxt)} ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. While locked, ${esc(nameOf(who))} can change which chastity you wear and decides whether you may play with your own toys, and your key, remote and real-toy settings are locked. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
     else form = `<div class="rc-s"><h4>Lock yourself in</h4><div class="ky-note">A real ${esc(gears.map(gname).join(" or "))} in the game that only comes off when the time is up or your keyholder gives you the key.</div>
+    <div class="ky-note" style="margin-top:6px">Padlock</div>${PADLOCKS.filter((x) => x.for === "chastity").map((x) => `<button data-kl="pad" data-id="${x.id}" title="${esc(x.blurb)}" class="${padOf(s) === x.id ? "" : "dim"}">${esc(x.name)}</button>`).join("")}<button class="${padOf(s) === "custom" ? "" : "dim"}" disabled>Custom</button><div class="ky-note">${esc((PADLOCKS.find((x) => x.id === padOf(s)) || { blurb: "Your own mix of the terms below." }).blurb)}</div>
     ${gears.length > 1 ? `<div class="ky-note" style="margin-top:6px">Wear</div>${gears.map((g2) => `<button data-kl="gear" data-g="${g2}" class="${s.gear === g2 ? "" : "dim"}">${esc(gname(g2))}</button>`).join("")}` : ""}
     <div class="ky-note" style="margin-top:6px">For how long</div>${PRESETS.map(([l, ms]) => `<button data-kl="time" data-ms="${ms}" class="${s.ms === ms ? "" : "dim"}">${l}</button>`).join("")}
     <div class="ky-note" style="margin-top:6px">Time added each time it comes off or a wrong code is tried</div>${PENS.map(([l, v]) => `<button data-kl="pen" data-m="${v}" class="${s.pen === v ? "" : "dim"}">${l}</button>`).join("")}
