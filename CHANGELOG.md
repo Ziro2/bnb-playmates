@@ -2,6 +2,23 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.29.0 — 2026-12-12
+
+A Locks app: buy padlocks with your game money, and they go on for real.
+
+- **New Locks app** (get it in the Store). It shows your game money and sells the padlocks: **Classic** (free, always yours), **Trial** $10, **Mystery** $40, **Code** $60 and **Long haul** $100. Buying takes two taps (the first asks, the second pays), and you can't buy what you can't afford.
+- **They are real padlocks in the game.** When you lock yourself in with a bought padlock, it goes on your chastity as that game padlock (Mystery: Intricate, Code: Exclusive, Long haul: High Security, Trial and Classic: Metal; if your game doesn't have one, the Metal Padlock goes on). The padlock is **used up** once the lock goes on.
+- **In the Key app** you can only pick a padlock you own. The buttons show how many you have (×2) and a 🔒 for ones you'd have to buy. Changing the terms by hand (Custom) stays free.
+- The **safeword** still opens every lock, whichever padlock it is.
+- Payment goes through the game's own money function, and a padlock is only handed over once your money has really gone down. A game that doesn't take the payment never gives a free padlock.
+- Tests: `tests/locks.mjs` (and `tests/padlocks.mjs` now buys its padlocks first).
+
+**NOTES 0.29.0**
+
+- `39-locks.js` is the shop; `PADLOCKS` rows in `31-chastity.js` now have `price` and `bc`. To sell a new padlock add a row there. `S.locksOwned` is `{ id: count }` (cleaned on load, at most 99 each). `ST.klock.lockId` says which padlock is on, `owned(id)` and `padAsset(id)` are exported from `31-chastity.js`.
+- Money is `Player.Money`, spent with `CharacterChangeMoney(Player, -price)`. If that function is missing, buying is switched off with a note.
+- **Not checked in the real game:** which padlock names exist in your game version (the fallback is Metal), and whether the game's own padlock rules (such as who may open an Exclusive or High Security padlock) get in the way. Playmates still opens its own locks through the timer, the keyholder and the safeword.
+
 ## 0.28.0 — 2026-12-12
 
 Padlock types for the Key lock.

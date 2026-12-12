@@ -70,6 +70,11 @@ npx playwright install chromium  # once
 | `communication/33-irl.js` | real toys: the Lovense and XToys apps and their drivers |
 | `physical/34-gametoys.js` | the game's own vibrating items: listing them and setting their mode |
 | `core/99-start.js` | the public `window.BnBPlaymates`, boot and the clock loop |
+| `management/35-safety.js` | the Safety page: pause, check-in, self test and settings backup entry points |
+| `management/36-backup.js` | saving and loading your settings as a file (never ids or locks that belong to someone else) |
+| `management/37-selftest.js` | `/pm selftest`: checks which game functions each feature needs |
+| `communication/38-store.js` | the Store app: which apps are installed (per player) and the app catalog |
+| `communication/39-locks.js` | the Locks app: the padlock shop (game money); the padlocks themselves are `PADLOCKS` in 31-chastity.js |
 | `loader.user.js` | the auto-updating loader, copied to `dist/` as it is (not part of the bundle) |
 
 **Modules.** Every file is an ES module: it imports what it uses from other files and exports what it defines.
