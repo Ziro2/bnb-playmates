@@ -27,14 +27,17 @@ const GEAR = {
 };
 // Padlock types (0.28). A padlock is a named set of terms the wearer picks in one tap; she can still change any term afterwards.
 // To add a padlock: add a row here. "for" says what it locks (only "chastity" exists so far; other kinds can use the same list later).
+// 0.29: "price" is what the Locks app charges in game money (0 = always yours); "bc" is the real game padlock that goes on the item (MetalPadlock if this game has no such one).
 // Every padlock is built from the same safe parts (time, penalty, hidden time, code), so the safeword opens all of them.
 const PADLOCKS = [
-  { id: "classic", name: "Classic", for: "chastity", blurb: "4 hours. The keyholder can open it any time.", t: { ms: 4 * 3600000, pen: 0, hideOk: false, pin: false } },
-  { id: "trial", name: "Trial", for: "chastity", blurb: "1 hour, to try it out.", t: { ms: 3600000, pen: 0, hideOk: false, pin: false } },
-  { id: "mystery", name: "Mystery", for: "chastity", blurb: "1 day, and the keyholder may hide the time. 10 min added if it comes off.", t: { ms: 86400000, pen: 10, hideOk: true, pin: false } },
-  { id: "code", name: "Code", for: "chastity", blurb: "4 hours, and it also opens with a six-digit code the keyholder holds. Wrong codes add time.", t: { ms: 4 * 3600000, pen: 10, hideOk: false, pin: true } },
-  { id: "longhaul", name: "Long haul", for: "chastity", blurb: "7 days, time may be hidden, 30 min added if it comes off.", t: { ms: 7 * 86400000, pen: 30, hideOk: true, pin: false } },
+  { id: "classic", name: "Classic", price: 0, bc: "MetalPadlock", for: "chastity", blurb: "4 hours. The keyholder can open it any time.", t: { ms: 4 * 3600000, pen: 0, hideOk: false, pin: false } },
+  { id: "trial", name: "Trial", price: 10, bc: "MetalPadlock", for: "chastity", blurb: "1 hour, to try it out.", t: { ms: 3600000, pen: 0, hideOk: false, pin: false } },
+  { id: "mystery", name: "Mystery", price: 40, bc: "IntricatePadlock", for: "chastity", blurb: "1 day, and the keyholder may hide the time. 10 min added if it comes off.", t: { ms: 86400000, pen: 10, hideOk: true, pin: false } },
+  { id: "code", name: "Code", price: 60, bc: "ExclusivePadlock", for: "chastity", blurb: "4 hours, and it also opens with a six-digit code the keyholder holds. Wrong codes add time.", t: { ms: 4 * 3600000, pen: 10, hideOk: false, pin: true } },
+  { id: "longhaul", name: "Long haul", price: 100, bc: "HighSecurityPadlock", for: "chastity", blurb: "7 days, time may be hidden, 30 min added if it comes off.", t: { ms: 7 * 86400000, pen: 30, hideOk: true, pin: false } },
 ];
+const owned = (id) => { const p = PADLOCKS.find((x) => x.id === id); return !p || !p.price || (Number((S.locksOwned || {})[id]) || 0) > 0; };
+const padAsset = (id) => { const p = PADLOCKS.find((x) => x.id === id), n = p && p.bc; return n && Array.isArray(W.Asset) && W.Asset.some((a) => a && a.Name === n) ? n : "MetalPadlock"; };
 const padOf = (s) => (PADLOCKS.find((x) => x.for === "chastity" && Object.keys(x.t).every((k) => x.t[k] === s[k])) || {}).id || "custom";
 const PRESETS = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY], ["No time", 0]];
 const KL = { sel: null, confirm: false, asking: null, dep: null, more: null, showPin: null, sw: 0, hconf: {}, info: "", sig: "" };
@@ -82,7 +85,7 @@ function equip(L) {
     const it = W.InventoryGet(C, g.group);
     if (it) {
       it.Craft = craft;
-      try { if (typeof W.InventoryLock === "function") W.InventoryLock(C, it, "MetalPadlock", L.holder, false); } catch (e) { warn("lock:", e); }
+      if (typeof W.InventoryLock === "function") { try { W.InventoryLock(C, it, padAsset(L.lockId), L.holder, false); } catch (e) { warn("lock:", e); try { W.InventoryLock(C, it, "MetalPadlock", L.holder, false); } catch (e2) { /* fine */ } } }
     }
     try { if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C, true, false); } catch (e) { /* fine */ }
     if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C);
@@ -161,8 +164,10 @@ function askLock() {
   if (ST.klock) return "You're already locked in.";
   if (!mn) return "Pick a keyholder first.";
   if (!(peers.has(mn) && charOf(mn))) return nameOf(mn) + " has to be here in the room and running Playmates.";
+  const pid = padOf(s);
+  if (pid !== "custom" && !owned(pid)) return "You don't own a " + (PADLOCKS.find((x) => x.id === pid) || {}).name + " padlock yet. Get one in the Locks app.";
   const id = 100000 + Math.floor(Math.random() * 899999), terms = { gear: s.gear, ms: s.ms, pen: s.pen || 0, hideOk: !!s.hideOk, pin: !!s.pin };
-  KL.asking = Object.assign({ mn, id, at: now() }, terms);
+  KL.asking = Object.assign({ mn, id, at: now(), pad: pid }, terms);
   if (!kSend(mn, "kReq", Object.assign({ id }, terms))) { KL.asking = null; return "That didn't send."; }
   return "";
 }
@@ -170,8 +175,10 @@ function startLock(A, m) {
   m = m || {};
   const pin = A.pin && typeof m.salt === "string" && typeof m.ph === "string" && /^[a-z0-9]{1,16}$/.test(m.salt) && /^[a-z0-9]{1,16}$/.test(m.ph) ? { salt: m.salt, h: m.ph } : null;
   const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0, deps: [], pen: A.pen || 0, penAdded: 0, hideOk: !!A.hideOk, hide: false, pin, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 0, rules: { toys: false, set: false }, choice: null };
+  L.lockId = A.pad && A.pad !== "custom" && owned(A.pad) ? A.pad : "classic";
   const why = equip(L);
   if (why) { local("Couldn't lock you in: " + why); kSend(A.mn, "kState", { id: A.id, state: "off", why: "it couldn't be put on" }); return false; }
+  { const p = PADLOCKS.find((x) => x.id === L.lockId); if (p && p.price) S.locksOwned[p.id] = Math.max(0, (Number(S.locksOwned[p.id]) || 0) - 1); }   // a bought padlock is used up
   logE(L, "Locked in; " + L.holderName + " holds the key");
   ST.klock = L;
   ST.key = { start: L.start, end: L.end || L.start + 7 * DAY, begs: 0, lastBeg: 0, notified: false, lock: true, open: !L.end };   // the Key timer follows the lock (and feeds the desire score)
@@ -328,7 +335,7 @@ const klockLine = () => { const L = ST.klock; return !L ? "" : L.end && !L.hide 
 // ── the screen ──
 function klockClick(d) {
   const a = d.kl, s = sel();
-  if (a === "pad") { const x = PADLOCKS.find((y) => y.id === d.id && y.for === "chastity"); if (x) Object.assign(s, x.t); }
+  if (a === "pad") { const x = PADLOCKS.find((y) => y.id === d.id && y.for === "chastity"); if (x && !owned(x.id)) KL.info = "You don't own a " + x.name + " padlock yet. Get one in the Locks app."; else if (x) Object.assign(s, x.t); }
   else if (a === "gear") s.gear = d.g === "cage" ? "cage" : "belt";
   else if (a === "time") s.ms = Number(d.ms) || 0;
   else if (a === "holder") s.holder = Number(d.mn) || 0;
@@ -398,7 +405,7 @@ function klockBody() {
   if (KL.asking) form = `<div class="rc-s"><h4>Waiting for ${esc(nameOf(KL.asking.mn))}</h4><div class="ky-note">They have to accept before anything is locked.</div><button data-kl="cancel">Cancel</button></div>`;
   else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}.${esc(termsTxt)} ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. While locked, ${esc(nameOf(who))} can change which chastity you wear and decides whether you may play with your own toys, and your key, remote and real-toy settings are locked. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
   else form = `<div class="rc-s"><h4>Lock yourself in</h4><div class="ky-note">A real ${esc(gears.map(gname).join(" or "))} in the game that only comes off when the time is up or your keyholder gives you the key.</div>
-    <div class="ky-note" style="margin-top:6px">Padlock</div>${PADLOCKS.filter((x) => x.for === "chastity").map((x) => `<button data-kl="pad" data-id="${x.id}" title="${esc(x.blurb)}" class="${padOf(s) === x.id ? "" : "dim"}">${esc(x.name)}</button>`).join("")}<button class="${padOf(s) === "custom" ? "" : "dim"}" disabled>Custom</button><div class="ky-note">${esc((PADLOCKS.find((x) => x.id === padOf(s)) || { blurb: "Your own mix of the terms below." }).blurb)}</div>
+    <div class="ky-note" style="margin-top:6px">Padlock</div>${PADLOCKS.filter((x) => x.for === "chastity").map((x) => `<button data-kl="pad" data-id="${x.id}" title="${esc(x.blurb)}" class="${padOf(s) === x.id ? "" : "dim"}">${esc(x.name)}${x.price ? (owned(x.id) ? " ×" + (Number((S.locksOwned || {})[x.id]) || 0) : " 🔒") : ""}</button>`).join("")}<button class="${padOf(s) === "custom" ? "" : "dim"}" disabled>Custom</button><div class="ky-note">${esc((PADLOCKS.find((x) => x.id === padOf(s)) || { blurb: "Your own mix of the terms below." }).blurb)}</div>
     ${gears.length > 1 ? `<div class="ky-note" style="margin-top:6px">Wear</div>${gears.map((g) => `<button data-kl="gear" data-g="${g}" class="${s.gear === g ? "" : "dim"}">${esc(gname(g))}</button>`).join("")}` : ""}
     <div class="ky-note" style="margin-top:6px">For how long</div>${PRESETS.map(([l, ms]) => `<button data-kl="time" data-ms="${ms}" class="${s.ms === ms ? "" : "dim"}">${l}</button>`).join("")}
     <div class="ky-note" style="margin-top:6px">Time added each time it comes off or a wrong code is tried</div>${PENS.map(([l, v]) => `<button data-kl="pen" data-m="${v}" class="${s.pen === v ? "" : "dim"}">${l}</button>`).join("")}
@@ -412,4 +419,4 @@ function klockBody() {
 }
 // tells my keyholders something happened (a pause, a missed check-in); returns how many were told
 function klockAlert(e) { const L = ST.klock; if (!L || !EVT[e]) return 0; logE(L, "I " + EVT[e]); save(); tell(L, "kEvt", { e }); return targets(L).length; }
-export { PADLOCKS, gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };
+export { PADLOCKS, owned, padAsset, gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };

@@ -12,6 +12,7 @@ import { newsBadge, newsBody, newsClick, newsTitle } from "./32-news.js";
 import { hello } from "../physical/09-room.js";
 import { safetyClick } from "../management/35-safety.js";
 import { irlBody, irlClick } from "./33-irl.js";
+import { locksBody, locksClick, locksLeave } from "./39-locks.js";
 import { installed, setHint, storeBody, storeClick, storeLeave, storeWaiting } from "./38-store.js";
 import { msgBack, msgBadge, msgBody, msgClick, msgEnter, msgFoot, msgInThread, msgOpened, msgStick, msgTitle } from "./24-messages.js";
 
@@ -29,6 +30,7 @@ const ICON = {
   pet: SVG('<path d="M12 3.5c3.6 0 6 3.6 6 7.6 0 3.8-2.6 6.4-6 6.4s-6-2.6-6-6.4c0-4 2.4-7.6 6-7.6z"/><path d="M9.5 10.5h.01M14.5 10.5h.01M10.5 13.5c.9.8 2.1.8 3 0M8 20.5h8"/>'),
   settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
   messages: SVG('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/>'),
+  locks: SVG('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14v2.5"/>'),
   key: SVG('<circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21M17 12v3.5M20 12v2.5"/>'),
   lovense: SVG('<path d="M12 20.5s-7-4.4-7-10a4 4 0 0 1 7-2.6 4 4 0 0 1 7 2.6c0 5.6-7 10-7 10z"/>'),
   xtoys: SVG('<path d="M7 17a5 5 0 0 1 10 0M12 12V4M9 7l3-3 3 3"/>'),
@@ -42,6 +44,7 @@ const APPS = [
   { id: "remote", name: "Remote", badge: () => rcBadge() },
   { id: "pet", name: "Pet", badge: () => petBadge() },
   { id: "key", name: "Key", badge: () => keyBadge() },
+  { id: "locks", name: "Locks", badge: () => 0 },
   { id: "news", name: "What's new", badge: () => newsBadge() },
   { id: "lovense", name: "Lovense", badge: () => 0 },
   { id: "xtoys", name: "XToys", badge: () => 0 },
@@ -93,6 +96,7 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
 #pm-phone .ph-app[data-app=key] .ph-ico{background:linear-gradient(145deg,#e8c86a,#a8782e)}
+#pm-phone .ph-app[data-app=locks] .ph-ico{background:linear-gradient(145deg,#e3c36b,#9a7424)}
 #pm-phone .ph-app[data-app=news] .ph-ico{background:linear-gradient(145deg,#8fd3b6,#3f8f74)}
 #pm-phone .ph-app[data-app=lovense] .ph-ico{background:linear-gradient(145deg,#f08aa8,#b02a5a)}
 #pm-phone .ph-app[data-app=xtoys] .ph-ico{background:linear-gradient(145deg,#8fd0e0,#2f7f9a)}
@@ -150,6 +154,7 @@ function appBody() {
   if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
   if (app === "pet") return { title: petTitle(), html: petBody() };
   if (app === "key") return { title: keyTitle(), html: keyBody() };
+  if (app === "locks") return { title: "Locks", html: locksBody() };
   if (app === "news") return { title: newsTitle(), html: newsBody() };
   if (app === "lovense") return { title: "Lovense", html: irlBody("lov") };
   if (app === "xtoys") return { title: "XToys", html: irlBody("xt") };
@@ -185,6 +190,7 @@ function onPhoneClick(e) {
   if (el.dataset.gt) { gtClick(el.dataset); return; }
   if (el.dataset.kt) { keyClick(el.dataset); return; }
   if (el.dataset.nw) { newsClick(el.dataset); return; }
+  if (el.dataset.lk) { locksClick(el.dataset, drawPhone); return; }
   if (el.dataset.irl) { irlClick(el.dataset, app); return; }
   if (el.dataset.kl) { klockClick(el.dataset); return; }
   if (el.dataset.pet) { petClick(el.dataset); drawPhone(); return; }

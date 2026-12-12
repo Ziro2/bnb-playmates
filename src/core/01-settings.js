@@ -52,6 +52,7 @@ const DEFAULTS = {
   // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
   itemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true, itemPanel: true,
   irlOn: false, irlLov: false, irlXt: false, irlLovIp: "", irlXtId: "", irlCap: 50, irlSec: 10, irlSync: true, irlRemote: false, irlMirror: false,   // 0.21: real toys (33-irl.js)
+  locksOwned: {},   // 0.29 the Locks app: padlocks you bought, { id: count } (39-locks.js)
   appsInit: false, appsOn: [],   // 0.26 the Store: which apps are installed (38-store.js)
   ckOn: false, ckEvery: 60, ckGrace: 5,   // 0.25 safety check-in (35-safety.js)
   tetStake: "off", tetGoal: 1000,    // 0.19 Tetris: play for a stake (off | mood | toy) and the score to beat
@@ -113,7 +114,7 @@ function klockClean(k) {
   const holder = Number(k.holder), start = Number(k.start), end = Number(k.end) || 0;
   if (!Number.isInteger(holder) || holder <= 0 || !Number.isFinite(start) || !["belt", "cage"].includes(k.gear)) return null;
   return { id: Number(k.id) || 0, gear: k.gear, group: String(k.group || "").slice(0, 40), asset: String(k.asset || "").slice(0, 60), holder, holderName: String(k.holderName || "").slice(0, 40), start, end: end > 0 ? Math.min(end, Date.now() + 40 * 86400000) : 0,
-    rules: kRules(k.rules), choice: kChoice(k.choice),
+    rules: kRules(k.rules), choice: kChoice(k.choice), lockId: /^[a-z]{2,12}$/.test(String(k.lockId)) ? String(k.lockId) : "",
     deps: kDeps(k.deps), pen: kPen(k.pen), penAdded: Math.min(Math.max(0, Number(k.penAdded) || 0), 86400000), hideOk: !!k.hideOk, hide: !!k.hide && !!k.hideOk, pin: kCode(k.pin), pinBad: Math.min(3, Math.max(0, Number(k.pinBad) || 0)), pinLock: Number(k.pinLock) || 0, log: kLog(k.log, 30), out: !!k.out, tamper: Math.max(0, Number(k.tamper) || 0) };
 }
 function kholdsClean(h) {
@@ -139,6 +140,7 @@ function loadStore() {
   if (raw && typeof raw === "object") {
     S = Object.assign({}, DEFAULTS, raw.s || {});
     if (!S.appsInit) { S.appsOn = ["messages", "remote", "key", "pet", "tetris", "lovense", "xtoys", "news"]; S.appsInit = true; }   // everyone who played before the Store keeps all their apps
+    { const o = {}; if (S.locksOwned && typeof S.locksOwned === "object") for (const k of Object.keys(S.locksOwned).slice(0, 20)) { const n = Math.floor(Number(S.locksOwned[k])); if (/^[a-z]{2,12}$/.test(k) && n > 0) o[k] = Math.min(n, 99); } S.locksOwned = o; }
     S.appsOn = (Array.isArray(S.appsOn) ? S.appsOn : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20));
     const f = freshState();
     ST = Object.assign(f, raw.st || {});

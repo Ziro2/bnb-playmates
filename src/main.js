@@ -39,4 +39,5 @@ import "./management/35-safety.js";
 import "./management/36-backup.js";
 import "./management/37-selftest.js";
 import "./communication/38-store.js";
+import "./communication/39-locks.js";
 import "./core/99-start.js";

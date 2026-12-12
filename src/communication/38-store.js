@@ -18,6 +18,7 @@ const CATALOG = [
   { id: "tetris", name: "Tetris", desc: "A game for when you're waiting. Keeps your best scores." },
   { id: "lovense", name: "Lovense", desc: "Connect your real Lovense toy and let your in-game toys move it." },
   { id: "xtoys", name: "XToys", desc: "Connect XToys and let your in-game toys move your real toy." },
+  { id: "locks", name: "Locks", desc: "Buy padlocks with your game money. They go on your chastity as real padlocks, and the Key app uses them." },
   { id: "news", name: "What's new", desc: "What changed in each Playmates update." },
 ];
 const known = (id) => CATALOG.some((a) => a.id === id);

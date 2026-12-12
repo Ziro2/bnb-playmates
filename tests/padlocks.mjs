@@ -7,7 +7,13 @@ try {
   await A.pg.waitForTimeout(6500);
   const click = (s) => A.pg.evaluate((x) => document.querySelector(x).click(), s);
   const body = () => A.pg.evaluate(() => (document.querySelector("#pm-phone .ph-body") || { innerText: "" }).innerText);
-  await A.pg.click("#pm-phone-btn"); await click('#pm-phone [data-app="key"]');
+  // 0.29: padlocks other than Classic are bought in the Locks app, so buy Mystery and Code first
+  await A.pg.evaluate(() => { Player.Money = 500; window.CharacterChangeMoney = (C, v) => { C.Money += v; }; });
+  await A.pg.click("#pm-phone-btn"); await click('#pm-phone [data-app="store"]');
+  await click('#pm-phone [data-st="get"][data-id="locks"]'); await A.pg.waitForTimeout(1900);
+  await click('#pm-phone .ph-back[data-home]'); await click('#pm-phone [data-app="locks"]');
+  for (const id of ["mystery", "code"]) { await click(`#pm-phone [data-lk="buy"][data-id="${id}"]`); await click(`#pm-phone [data-lk="buy"][data-id="${id}"]`); }
+  await click('#pm-phone .ph-back[data-home]'); await click('#pm-phone [data-app="key"]');
   let t = await body();
   check(/Padlock/.test(t) && /Classic/.test(t) && /Mystery/.test(t) && /Code/.test(t) && /Long haul/.test(t) && /Trial/.test(t), "the Key app offers padlock types", t.slice(0, 300));
   check(/4 hours/.test(t), "Classic is the starting padlock");
