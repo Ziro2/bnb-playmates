@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.29.0
+// @version      0.30.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.29.0";
+  var VERSION = "0.30.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1697,6 +1697,80 @@
     return o && typeof o === "object" ? { best: n(o.best), lines: n(o.lines), games: n(o.games) } : { best: 0, lines: 0, games: 0 };
   }
 
+  // src/physical/40-lock-tiers.js
+  var SETUP_MS = 5 * 6e4;
+  var OPT_LABEL = {
+    roles: "Role keyholders (friend, whitelist, family, lover, owner)",
+    holders: "Keyholders by member number",
+    code: "6-digit PIN or a long password",
+    timer: "Countdown timer",
+    retime: "Keyholders can extend, shorten or hide the timer",
+    pen: "Penalty time for failed attempts",
+    note: "Inspectable note",
+    hidden: "Hidden settings (the wearer still sees who placed it)",
+    log: "Action log for this lock",
+    setup: "5-minute setup window when you lock yourself",
+    sole: "Only the placer opens it (the wearer's owner can as a safety)"
+  };
+  var TIERS = [
+    {
+      id: "role",
+      name: "Role Latch",
+      price: 20,
+      bc: "MetalPadlock",
+      opts: ["roles", "holders", "note"],
+      blurb: "The key goes to whoever fits a role, or to member numbers you pick.",
+      t: { ms: 4 * 36e5, pen: 0, hideOk: false, pin: false }
+    },
+    {
+      id: "cipher",
+      name: "Cipher Padlock",
+      price: 40,
+      bc: "IntricatePadlock",
+      opts: ["holders", "code", "pen", "note"],
+      blurb: "Opens with a code too. Each wrong try adds time.",
+      t: { ms: 4 * 36e5, pen: 10, hideOk: false, pin: true }
+    },
+    {
+      id: "chrono",
+      name: "Chrono Padlock",
+      price: 40,
+      bc: "ExclusivePadlock",
+      opts: ["holders", "timer", "retime", "note"],
+      blurb: "A countdown the keyholders can stretch, cut or hide.",
+      t: { ms: DAYS(1), pen: 0, hideOk: true, pin: false }
+    },
+    {
+      id: "sole",
+      name: "Sole-Key Padlock",
+      price: 60,
+      bc: "ExclusivePadlock",
+      opts: ["sole", "note"],
+      blurb: "Only whoever placed it can open it. Someone who isn't whitelisted has to be accepted by the wearer first.",
+      t: { ms: 0, pen: 0, hideOk: false, pin: false }
+    },
+    {
+      id: "vault",
+      name: "Sovereign Vault",
+      price: 150,
+      bc: "HighSecurityPadlock",
+      opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup"],
+      blurb: "Everything at once. Put it on yourself and you get five minutes to set it up, then it's out of your hands.",
+      t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true }
+    }
+  ];
+  function DAYS(n) {
+    return n * 864e5;
+  }
+  var tierOf = (id) => TIERS.find((x) => x.id === id) || null;
+  var tierName = (id) => (tierOf(id) || { name: "Plain lock" }).name;
+  var have = (id) => Number((S.locksOwned || {})[id]) || 0;
+  var owned = (id) => !id || !tierOf(id) || have(id) > 0;
+  var padAsset = (id) => {
+    const t = tierOf(id), n = t && t.bc;
+    return n && Array.isArray(W.Asset) && W.Asset.some((a2) => a2 && a2.Name === n) ? n : "MetalPadlock";
+  };
+
   // src/physical/31-chastity.js
   var KB = "BnBPMKey";
   var MARK = "Playmates lock";
@@ -1704,22 +1778,6 @@
     belt: { label: "chastity belt", groups: ["ItemPelvis"], prefer: ["MetalChastityBelt", "LeatherChastityBelt", "PolishedChastityBelt", "SleekLeatherChastityBelt"], re: /belt/i },
     cage: { label: "chastity cage", groups: ["ItemPenis", "ItemVulva"], prefer: ["ChastityCage", "CockCage", "PenisCage", "MetalChastityCage"], re: /cage/i }
   };
-  var PADLOCKS = [
-    { id: "classic", name: "Classic", price: 0, bc: "MetalPadlock", for: "chastity", blurb: "4 hours. The keyholder can open it any time.", t: { ms: 4 * 36e5, pen: 0, hideOk: false, pin: false } },
-    { id: "trial", name: "Trial", price: 10, bc: "MetalPadlock", for: "chastity", blurb: "1 hour, to try it out.", t: { ms: 36e5, pen: 0, hideOk: false, pin: false } },
-    { id: "mystery", name: "Mystery", price: 40, bc: "IntricatePadlock", for: "chastity", blurb: "1 day, and the keyholder may hide the time. 10 min added if it comes off.", t: { ms: 864e5, pen: 10, hideOk: true, pin: false } },
-    { id: "code", name: "Code", price: 60, bc: "ExclusivePadlock", for: "chastity", blurb: "4 hours, and it also opens with a six-digit code the keyholder holds. Wrong codes add time.", t: { ms: 4 * 36e5, pen: 10, hideOk: false, pin: true } },
-    { id: "longhaul", name: "Long haul", price: 100, bc: "HighSecurityPadlock", for: "chastity", blurb: "7 days, time may be hidden, 30 min added if it comes off.", t: { ms: 7 * 864e5, pen: 30, hideOk: true, pin: false } }
-  ];
-  var owned = (id) => {
-    const p = PADLOCKS.find((x) => x.id === id);
-    return !p || !p.price || (Number((S.locksOwned || {})[id]) || 0) > 0;
-  };
-  var padAsset = (id) => {
-    const p = PADLOCKS.find((x) => x.id === id), n = p && p.bc;
-    return n && Array.isArray(W.Asset) && W.Asset.some((a2) => a2 && a2.Name === n) ? n : "MetalPadlock";
-  };
-  var padOf = (s) => (PADLOCKS.find((x) => x.for === "chastity" && Object.keys(x.t).every((k) => x.t[k] === s[k])) || {}).id || "custom";
   var PRESETS = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY], ["No time", 0]];
   var KL = { sel: null, confirm: false, asking: null, dep: null, more: null, showPin: null, sw: 0, hconf: {}, info: "", sig: "" };
   var dur = (ms) => {
@@ -1887,7 +1945,7 @@
   var tell = (L, t, data2) => {
     for (const mn of targets(L)) kSend(mn, t, Object.assign({ id: L.id }, data2 || {}));
   };
-  var stateMsg = (L) => ({ state: "on", end: L.end, gear: L.gear, asset: L.asset, anat: myAnat(), rules: L.rules, hide: !!L.hide, hideOk: !!L.hideOk, pin: !!L.pin, pen: L.pen || 0, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
+  var stateMsg = (L) => ({ state: "on", end: L.end, gear: L.gear, asset: L.asset, tier: L.lockId || "", anat: myAnat(), rules: L.rules, hide: !!L.hide, hideOk: !!L.hideOk, pin: !!L.pin, pen: L.pen || 0, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
   var tellState = (L) => tell(L, "kState", stateMsg(L));
   var syncKey = (L) => {
     if (ST.key && ST.key.lock) {
@@ -1938,14 +1996,14 @@
     const a2 = anatomy(P());
     return a2.cock && !a2.pussy ? "cage" : "belt";
   };
-  var sel = () => KL.sel || (KL.sel = { gear: gearFor(), ms: 4 * HOUR, holder: 0, pen: 0, hideOk: false, pin: false });
+  var sel = () => KL.sel || (KL.sel = { gear: gearFor(), ms: 4 * HOUR, holder: 0, pen: 0, hideOk: false, pin: false, tier: "" });
   function askLock() {
     const s = sel(), mn = Number(s.holder) || 0;
     if (ST.klock) return "You're already locked in.";
     if (!mn) return "Pick a keyholder first.";
     if (!(peers.has(mn) && charOf(mn))) return nameOf(mn) + " has to be here in the room and running Playmates.";
-    const pid = padOf(s);
-    if (pid !== "custom" && !owned(pid)) return "You don't own a " + (PADLOCKS.find((x) => x.id === pid) || {}).name + " padlock yet. Get one in the Locks app.";
+    const pid = s.tier || "";
+    if (pid && !owned(pid)) return "You don't own a " + tierName(pid) + " yet. Get one in the Playmate Locks app.";
     const id = 1e5 + Math.floor(Math.random() * 899999), terms = { gear: s.gear, ms: s.ms, pen: s.pen || 0, hideOk: !!s.hideOk, pin: !!s.pin };
     KL.asking = Object.assign({ mn, id, at: now(), pad: pid }, terms);
     if (!kSend(mn, "kReq", Object.assign({ id }, terms))) {
@@ -1958,17 +2016,14 @@
     m = m || {};
     const pin = A.pin && typeof m.salt === "string" && typeof m.ph === "string" && /^[a-z0-9]{1,16}$/.test(m.salt) && /^[a-z0-9]{1,16}$/.test(m.ph) ? { salt: m.salt, h: m.ph } : null;
     const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0, deps: [], pen: A.pen || 0, penAdded: 0, hideOk: !!A.hideOk, hide: false, pin, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 0, rules: { toys: false, set: false }, choice: null };
-    L.lockId = A.pad && A.pad !== "custom" && owned(A.pad) ? A.pad : "classic";
+    L.lockId = kTier(A.pad) && owned(kTier(A.pad)) ? kTier(A.pad) : "";
     const why2 = equip(L);
     if (why2) {
       local("Couldn't lock you in: " + why2);
       kSend(A.mn, "kState", { id: A.id, state: "off", why: "it couldn't be put on" });
       return false;
     }
-    {
-      const p = PADLOCKS.find((x) => x.id === L.lockId);
-      if (p && p.price) S.locksOwned[p.id] = Math.max(0, (Number(S.locksOwned[p.id]) || 0) - 1);
-    }
+    if (L.lockId) S.locksOwned[L.lockId] = Math.max(0, have(L.lockId) - 1);
     logE(L, "Locked in; " + L.holderName + " holds the key");
     ST.klock = L;
     ST.key = { start: L.start, end: L.end || L.start + 7 * DAY, begs: 0, lastBeg: 0, notified: false, lock: true, open: !L.end };
@@ -2152,6 +2207,7 @@
           h.hideOk = !!m.hideOk;
           h.pinOn = !!m.pin;
           h.pen = PENS.some(([, v]) => v === Number(m.pen)) ? Number(m.pen) : 0;
+          h.tier = kTier(m.tier);
           h.anat = m.anat && typeof m.anat === "object" ? { c: !!m.anat.c, p: !!m.anat.p } : null;
           h.asset = /^[A-Za-z0-9_]{1,60}$/.test(String(m.asset)) ? String(m.asset) : "";
           h.rules = m.rules && typeof m.rules === "object" ? { toys: !!m.rules.toys, set: !!m.rules.set } : null;
@@ -2254,9 +2310,14 @@
   function klockClick(d) {
     const a2 = d.kl, s = sel();
     if (a2 === "pad") {
-      const x = PADLOCKS.find((y) => y.id === d.id && y.for === "chastity");
-      if (x && !owned(x.id)) KL.info = "You don't own a " + x.name + " padlock yet. Get one in the Locks app.";
-      else if (x) Object.assign(s, x.t);
+      KL.info = "";
+      const x = tierOf(d.id);
+      if (!d.id) s.tier = "";
+      else if (x && !owned(x.id)) KL.info = "You don't own a " + x.name + " yet. Get one in the Playmate Locks app.";
+      else if (x) {
+        s.tier = x.id;
+        Object.assign(s, x.t);
+      }
     } else if (a2 === "gear") s.gear = d.g === "cage" ? "cage" : "belt";
     else if (a2 === "time") s.ms = Number(d.ms) || 0;
     else if (a2 === "holder") s.holder = Number(d.mn) || 0;
@@ -2370,7 +2431,7 @@
     if (KL.asking) form = `<div class="rc-s"><h4>Waiting for ${esc(nameOf(KL.asking.mn))}</h4><div class="ky-note">They have to accept before anything is locked.</div><button data-kl="cancel">Cancel</button></div>`;
     else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}.${esc(termsTxt)} ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. While locked, ${esc(nameOf(who))} can change which chastity you wear and decides whether you may play with your own toys, and your key, remote and real-toy settings are locked. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
     else form = `<div class="rc-s"><h4>Lock yourself in</h4><div class="ky-note">A real ${esc(gears.map(gname).join(" or "))} in the game that only comes off when the time is up or your keyholder gives you the key.</div>
-    <div class="ky-note" style="margin-top:6px">Padlock</div>${PADLOCKS.filter((x) => x.for === "chastity").map((x) => `<button data-kl="pad" data-id="${x.id}" title="${esc(x.blurb)}" class="${padOf(s) === x.id ? "" : "dim"}">${esc(x.name)}${x.price ? owned(x.id) ? " ×" + (Number((S.locksOwned || {})[x.id]) || 0) : " 🔒" : ""}</button>`).join("")}<button class="${padOf(s) === "custom" ? "" : "dim"}" disabled>Custom</button><div class="ky-note">${esc((PADLOCKS.find((x) => x.id === padOf(s)) || { blurb: "Your own mix of the terms below." }).blurb)}</div>
+    <div class="ky-note" style="margin-top:6px">Lock</div><button data-kl="pad" data-id="" class="${s.tier ? "dim" : ""}" title="The free basic lock">Plain</button>${TIERS.map((x) => `<button data-kl="pad" data-id="${x.id}" title="${esc(x.blurb)}" class="${s.tier === x.id ? "" : "dim"}">${esc(x.name)}${owned(x.id) ? " ×" + have(x.id) : " 🔒"}</button>`).join("")}<div class="ky-note">${esc(s.tier ? tierOf(s.tier).blurb : "The free basic lock: you set the terms below.")}</div>
     ${gears.length > 1 ? `<div class="ky-note" style="margin-top:6px">Wear</div>${gears.map((g2) => `<button data-kl="gear" data-g="${g2}" class="${s.gear === g2 ? "" : "dim"}">${esc(gname(g2))}</button>`).join("")}` : ""}
     <div class="ky-note" style="margin-top:6px">For how long</div>${PRESETS.map(([l, ms]) => `<button data-kl="time" data-ms="${ms}" class="${s.ms === ms ? "" : "dim"}">${l}</button>`).join("")}
     <div class="ky-note" style="margin-top:6px">Time added each time it comes off or a wrong code is tried</div>${PENS.map(([l, v]) => `<button data-kl="pen" data-m="${v}" class="${s.pen === v ? "" : "dim"}">${l}</button>`).join("")}
@@ -3529,6 +3590,7 @@
 
   // src/communication/39-locks.js
   var MAX = 20;
+  var tab = "shop";
   var armed = "";
   var note = "";
   var money = () => {
@@ -3536,14 +3598,17 @@
     return Number.isFinite(m) ? m : null;
   };
   var canPay = () => typeof W.CharacterChangeMoney === "function" && money() !== null;
-  var have = (id) => Number((S.locksOwned || {})[id]) || 0;
   var label2 = (id) => {
     const n = padAsset(id), a2 = (Array.isArray(W.Asset) ? W.Asset : []).find((x) => x && x.Name === n);
     return String(a2 && (a2.Description || a2.Name) || n).replace(/([a-z])([A-Z])/g, "$1 $2");
   };
+  var span = (ms) => {
+    const m = Math.max(1, Math.ceil(ms / MIN));
+    return m >= 2880 ? Math.floor(m / 1440) + " days" : m >= 60 ? Math.floor(m / 60) + " h " + m % 60 + " min" : m + " min";
+  };
   function buy(id, redraw) {
-    const p = PADLOCKS.find((x) => x.id === id);
-    if (!p || !p.price) return;
+    const p = TIERS.find((x) => x.id === id);
+    if (!p) return;
     if (have(id) >= MAX) {
       note = "You already have " + MAX + " of those.";
       armed = "";
@@ -3578,24 +3643,46 @@
     }
     if (!S.locksOwned || typeof S.locksOwned !== "object") S.locksOwned = {};
     S.locksOwned[id] = have(id) + 1;
-    note = "Bought a " + p.name + " padlock for $" + p.price + ". Pick it in the Key app when you lock yourself in.";
+    note = "Bought a " + p.name + " for $" + p.price + ". It's in your keyring.";
     save();
     redraw();
   }
   function locksClick(d, redraw) {
-    if (d.lk === "buy") buy(String(d.id), redraw);
+    if (d.lk === "tab") {
+      tab = d.t === "ring" ? "ring" : "shop";
+      armed = "";
+      note = "";
+      redraw();
+    } else if (d.lk === "buy") buy(String(d.id), redraw);
     else if (d.lk === "no") {
       armed = "";
       redraw();
     }
   }
-  function locksBody() {
+  var locksLeave = () => {
+    armed = "";
+    note = "";
+    tab = "shop";
+  };
+  function shopHtml() {
     const m = money(), row = (p) => {
-      const n = have(p.id), free = !p.price;
-      const act3 = free ? "<small>Always yours</small>" : armed === p.id ? `<button class="red" data-lk="buy" data-id="${p.id}">Pay $${p.price}</button><button class="dim" data-lk="no">Cancel</button>` : `<button data-lk="buy" data-id="${p.id}" ${canPay() && m >= p.price && n < MAX ? "" : "disabled"}>Buy $${p.price}</button>`;
-      return `<div class="rc-s"><h4>${esc(p.name)}${free ? "" : " · you have " + n}</h4><small>${esc(p.blurb)}</small><div><small>Goes on as: ${esc(label2(p.id))}</small></div><div>${act3}</div></div>`;
+      const act3 = armed === p.id ? `<button class="red" data-lk="buy" data-id="${p.id}">Pay $${p.price}</button><button class="dim" data-lk="no">Cancel</button>` : `<button data-lk="buy" data-id="${p.id}" ${canPay() && m >= p.price && have(p.id) < MAX ? "" : "disabled"}>Buy $${p.price}</button>`;
+      return `<div class="rc-s"><h4>${esc(p.name)} · you have ${have(p.id)}</h4><small>${esc(p.blurb)}</small>
+      <ul class="lk-opts">${p.opts.map((o) => `<li>${esc(OPT_LABEL[o])}</li>`).join("")}</ul><div><small>Goes on as: ${esc(label2(p.id))}</small></div><div>${act3}</div></div>`;
     };
-    return `<div class="rc-s"><small>${m === null ? "This game version doesn't show your money, so buying is off." : "Your money: <b>$" + m + "</b>"}. A padlock goes on your chastity as a real padlock in the game, and it is used up when you lock yourself in with it. The safeword always opens every lock.</small></div>${note ? `<div class="ky-info" role="status">${esc(note)}</div>` : ""}${PADLOCKS.filter((p) => p.for === "chastity").map(row).join("")}`;
+    return `<div class="rc-s"><small>${m === null ? "This game version doesn't show your money, so buying is off." : "Your money: <b>$" + m + "</b>"}. Each lock is a real padlock in the game, and it is used up when it goes on. A lock only has the options listed under it. The safeword opens every lock.</small></div>${note ? `<div class="ky-info" role="status">${esc(note)}</div>` : ""}${TIERS.map(row).join("")}`;
+  }
+  function ringHtml() {
+    const t = now(), mine = TIERS.filter((p) => have(p.id) > 0), L = ST.klock;
+    const owned2 = mine.length ? mine.map((p) => `<div><b>${esc(p.name)}</b> ×${have(p.id)}</div>`).join("") : `<small>Nothing yet. Buy a lock in the Lockshop.</small>`;
+    const worn3 = L ? `<div><b>${esc(tierName(L.lockId))}</b> on you, key held by ${esc(L.holderName || "someone")} · ${L.hide ? "time hidden" : L.end ? esc(span(Math.max(0, L.end - t))) + " left" : "no time set"}</div>` : `<small>You aren't locked in.</small>`;
+    const held = Object.entries(ST.kholds || {}).filter(([, h]) => h && h.ok);
+    const keys = held.length ? held.map(([mn, h]) => `<div><b>${esc(h.name || "#" + mn)}</b> · ${esc(tierName(h.tier))}${h.role === "dep" ? " (deputy)" : ""} · ${h.hide && h.role !== "dep" ? "time hidden" : h.end ? esc(span(Math.max(0, h.end - t))) + " left" : "no time set"}</div>`).join("") : `<small>You hold no keys.</small>`;
+    return `<div class="rc-s"><h4>Your locks</h4>${owned2}</div><div class="rc-s"><h4>On you</h4>${worn3}</div><div class="rc-s"><h4>Keys you hold</h4>${keys}<div><small>Open the Key app to manage them.</small></div></div>`;
+  }
+  function locksBody() {
+    const b = (id, name) => `<button data-lk="tab" data-t="${id}" class="${tab === id ? "" : "dim"}" aria-pressed="${tab === id}">${name}</button>`;
+    return `<div class="rc-s">${b("shop", "Lockshop")}${b("ring", "Keyring")}</div>${tab === "ring" ? ringHtml() : shopHtml()}`;
   }
 
   // src/communication/38-store.js
@@ -3608,7 +3695,7 @@
     { id: "tetris", name: "Tetris", desc: "A game for when you're waiting. Keeps your best scores." },
     { id: "lovense", name: "Lovense", desc: "Connect your real Lovense toy and let your in-game toys move it." },
     { id: "xtoys", name: "XToys", desc: "Connect XToys and let your in-game toys move your real toy." },
-    { id: "locks", name: "Locks", desc: "Buy padlocks with your game money. They go on your chastity as real padlocks, and the Key app uses them." },
+    { id: "locks", name: "Playmate Locks", desc: "Buy locks with your game money (Lockshop) and keep track of them (Keyring). They go on your chastity as real padlocks." },
     { id: "news", name: "What's new", desc: "What changed in each Playmates update." }
   ];
   var known = (id) => CATALOG.some((a2) => a2.id === id);
@@ -3754,6 +3841,7 @@
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
 #pm-phone .ph-app[data-app=key] .ph-ico{background:linear-gradient(145deg,#e8c86a,#a8782e)}
+#pm-phone .lk-opts{margin:4px 0 4px 16px;padding:0;font-size:12px;color:var(--soft,#c9a9b8)}#pm-phone .lk-opts li{margin:1px 0}
 #pm-phone .ph-app[data-app=locks] .ph-ico{background:linear-gradient(145deg,#e3c36b,#9a7424)}
 #pm-phone .ph-app[data-app=news] .ph-ico{background:linear-gradient(145deg,#8fd3b6,#3f8f74)}
 #pm-phone .ph-app[data-app=lovense] .ph-ico{background:linear-gradient(145deg,#f08aa8,#b02a5a)}
@@ -3829,7 +3917,7 @@
     if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
     if (app === "pet") return { title: petTitle(), html: petBody() };
     if (app === "key") return { title: keyTitle(), html: keyBody() };
-    if (app === "locks") return { title: "Locks", html: locksBody() };
+    if (app === "locks") return { title: "Playmate Locks", html: locksBody() };
     if (app === "news") return { title: newsTitle(), html: newsBody() };
     if (app === "lovense") return { title: "Lovense", html: irlBody("lov") };
     if (app === "xtoys") return { title: "XToys", html: irlBody("xt") };
@@ -3939,6 +4027,7 @@
     }
     if (el.dataset.app) {
       if (app === "store" && el.dataset.app !== "store") storeLeave();
+      if (app === "locks" && el.dataset.app !== "locks") locksLeave();
       app = route(el.dataset.app);
       if (app === "messages") msgOpened();
       if (app === "remote") askAround();
@@ -5780,7 +5869,7 @@ ${liquid}
  .pm-ov-two{flex-direction:column;gap:0}.pm-seg{max-width:100%}.pm-row{flex-wrap:wrap}.pm-hl{font-size:26px}}
 `;
   var box = null;
-  var tab = "overview";
+  var tab2 = "overview";
   var query = "";
   var NAV = [
     ["Now", [["overview", "Overview"], ["room", "Scene and mood"], ["partners", "Partners"]]],
@@ -6074,14 +6163,14 @@ ${liquid}
     <button class="pm-close" data-do="phone">Phone</button><button class="pm-close" data-do="close">Close</button></div>`;
   }
   function navHtml() {
-    return `<input id="pm-find" type="text" placeholder="Find a setting" aria-label="Find a setting" value="${esc(query)}">` + NAV.map(([g2, items]) => `<div class="nh">${esc(g2)}</div>` + items.map(([id, l]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${esc(l)}</button>`).join("")).join("");
+    return `<input id="pm-find" type="text" placeholder="Find a setting" aria-label="Find a setting" value="${esc(query)}">` + NAV.map(([g2, items]) => `<div class="nh">${esc(g2)}</div>` + items.map(([id, l]) => `<button data-tab="${id}" class="${tab2 === id ? "on" : ""}">${esc(l)}</button>`).join("")).join("");
   }
   function draw() {
     if (!box) return;
-    if (tab === "search" && !query.trim()) tab = "overview";
+    if (tab2 === "search" && !query.trim()) tab2 = "overview";
     const scroll = box.querySelector("#pm-body") ? box.querySelector("#pm-body").scrollTop : 0;
     const find = box.querySelector("#pm-find"), hadFocus = find && document.activeElement === find, caret = find ? find.selectionStart : 0;
-    box.innerHTML = GRAIN + `<div class="pm-dash"></div>` + headHtml() + `<div id="pm-wrap"><div id="pm-nav">${navHtml()}</div><div id="pm-body">${pageHtml(tab)}</div></div>`;
+    box.innerHTML = GRAIN + `<div class="pm-dash"></div>` + headHtml() + `<div id="pm-wrap"><div id="pm-nav">${navHtml()}</div><div id="pm-body">${pageHtml(tab2)}</div></div>`;
     box.querySelector("#pm-body").scrollTop = scroll;
     fadeCheck();
     if (hadFocus) {
@@ -6100,17 +6189,17 @@ ${liquid}
   function drawBody() {
     const b = box && box.querySelector("#pm-body");
     if (b) {
-      b.innerHTML = pageHtml(tab);
+      b.innerHTML = pageHtml(tab2);
       b.scrollTop = 0;
     }
     fadeCheck();
-    box.querySelectorAll("#pm-nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab));
+    box.querySelectorAll("#pm-nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab2));
   }
   function onBoxClick(e) {
     const el = e.target.closest("button");
     if (!el) return;
     if (el.dataset.tab) {
-      tab = el.dataset.tab;
+      tab2 = el.dataset.tab;
       query = "";
       draw();
       box.querySelector("#pm-body").scrollTop = 0;
@@ -6313,15 +6402,15 @@ ${liquid}
       if (e.key === "Escape" && e.target.id === "pm-find" && query) {
         query = "";
         e.target.value = "";
-        tab = "overview";
+        tab2 = "overview";
         drawBody();
       }
     });
     box.addEventListener("input", (e) => {
       if (e.target.id !== "pm-find") return;
       query = e.target.value;
-      if (query.trim()) tab = "search";
-      else if (tab === "search") tab = "overview";
+      if (query.trim()) tab2 = "search";
+      else if (tab2 === "search") tab2 = "overview";
       drawBody();
     });
     document.body.appendChild(box);
@@ -8727,6 +8816,12 @@ ${liquid}
   };
   var KEY_SETTINGS = /^(key|remote|irl|gameToys)/;
   var keySettingLocked = (k) => KEY_SETTINGS.test(String(k)) && keyBlocks("set");
+  var TIER_IDS = ["role", "cipher", "chrono", "sole", "vault"];
+  var TIER_LEGACY = { trial: "role", mystery: "chrono", code: "cipher", longhaul: "vault" };
+  var kTier = (id) => {
+    const t = TIER_LEGACY[String(id || "")] || String(id || "");
+    return TIER_IDS.includes(t) ? t : "";
+  };
   var kPen = (v) => [10, 30, 60].includes(Number(v)) ? Number(v) : 0;
   var kLog = (l, n) => (Array.isArray(l) ? l : []).filter((e) => e && Number.isFinite(Number(e.t))).slice(-n).map((e) => ({ t: Number(e.t), s: kClip(e.s, 80) }));
   var kDeps = (d) => (Array.isArray(d) ? d : []).slice(0, 3).filter((x) => x && Number.isInteger(Number(x.mn)) && Number(x.mn) > 0).map((x) => ({ mn: Number(x.mn), name: kClip(x.name, 40) }));
@@ -8746,7 +8841,7 @@ ${liquid}
       end: end > 0 ? Math.min(end, Date.now() + 40 * 864e5) : 0,
       rules: kRules(k.rules),
       choice: kChoice(k.choice),
-      lockId: /^[a-z]{2,12}$/.test(String(k.lockId)) ? String(k.lockId) : "",
+      lockId: kTier(k.lockId),
       deps: kDeps(k.deps),
       pen: kPen(k.pen),
       penAdded: Math.min(Math.max(0, Number(k.penAdded) || 0), 864e5),
@@ -8783,6 +8878,7 @@ ${liquid}
         pinOn: !!v.pinOn,
         log: kLog(v.log, 20),
         deps: kDeps(v.deps),
+        tier: kTier(v.tier),
         anat: kAnat(v.anat),
         asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "",
         rules: v.rules ? kRules(v.rules) : null
@@ -8824,8 +8920,8 @@ ${liquid}
       {
         const o = {};
         if (S.locksOwned && typeof S.locksOwned === "object") for (const k of Object.keys(S.locksOwned).slice(0, 20)) {
-          const n = Math.floor(Number(S.locksOwned[k]));
-          if (/^[a-z]{2,12}$/.test(k) && n > 0) o[k] = Math.min(n, 99);
+          const t = kTier(k), n = Math.floor(Number(S.locksOwned[k]));
+          if (t && n > 0) o[t] = Math.min(99, (o[t] || 0) + n);
         }
         S.locksOwned = o;
       }
@@ -9005,7 +9101,7 @@ ${liquid}
         }
         if (rn && now() - lastHello > 5 * MIN) hello(false);
         for (const [mn, p] of peers) if (now() - p.at > 15 * MIN || !charOf(mn)) peers.delete(mn);
-        if (box && tab !== "consent" && tab !== "giving") refreshPage();
+        if (box && tab2 !== "consent" && tab2 !== "giving") refreshPage();
       } catch (e) {
         oops("tick", e);
       }
