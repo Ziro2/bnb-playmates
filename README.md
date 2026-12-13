@@ -1,95 +1,154 @@
 # BnB Playmates
 
-Player-to-player RP add-on for [Bondage Club](https://www.bondageeurope.com/R134/BondageClub/) (R134). It rides on
-[BnB Farms](https://github.com/Laynie667/BnBfarms)' **Farmhand Companion** (and, if you have it, the **Farmhand's
-Dispensary**) for the drawn belly, breasts and messes, without loading any of their code a second time.
+A player-to-player roleplay add-on for [Bondage Club](https://www.bondageeurope.com/R134/BondageClub/) (R134). It narrates what you and your partners do, tracks what happens to your body, and adds a phone with apps, toys, chastity locks and keyholders.
 
-> Adults only. Everything that changes another player goes through that player's own consent settings.
+It works with [BnB Farms](https://github.com/Laynie667/BnBfarms)' **Farmhand Companion** (and the **Dispensary**, if you have it) to draw bellies, breasts and messes. It never loads their code a second time.
+
+> **Adults only.** Anything that affects another player goes through *that player's* consent settings. The **safeword** always works.
+
+---
+
+## Get started in 3 minutes
+
+1. Install [Violentmonkey](https://violentmonkey.github.io/) (or Tampermonkey) in your browser.
+2. Click **[Install BnB Playmates (auto-updating)](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.loader.user.js)** and confirm.
+3. Open Bondage Club and log in. Chat says **"BnB Playmates vX is running"**.
+
+That's it. The auto-updating version loads the newest Playmates every time you open the game, so you never reinstall.
+
+**Optional but recommended:** install BnB Farms' **Farmhand Companion** the way its page describes. Without it, Playmates still works, but your belly, breasts and messes aren't drawn.
+
+<details>
+<summary>Other ways to install, and if updates don't arrive</summary>
+
+- **Fixed copy:** [install the regular script](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js) instead. Violentmonkey checks it about once a day.
+- **Install one, not both.** If both are installed, the regular copy starts first and the auto-updating one steps aside, so you'd stay on the old version. In Violentmonkey's dashboard, keep only *"BnB Playmates (auto-updating)"*.
+- **Pasted a copy in by hand once?** Remove it, or you'll run two.
+- To check what you're running, type `/pm debug` in chat. It says *"auto-updating, from GitHub …"* or *"installed copy"*.
+
+</details>
+
+---
+
+## Find your way around
+
+| Where | What's there |
+|---|---|
+| **Settings window**: *Preferences → Extensions → BnB Playmates* | Everything configurable. Start on **Overview**: your body at a glance, the mood slider and the **Safeword** button. Use *Find a setting* to jump to anything. |
+| **Phone button**: the round button on the game screen (drag it where you like) | Your phone with apps: messages, remote control, keys, locks, games. |
+| **Chat commands**: type `/pm` | Quick actions and diagnostics (list below). |
+
+First things worth doing: set your **Body type** on *Body and belly* if *Auto* guesses wrong, and look at **Consent** to decide who can do what to you.
+
+---
 
 ## What it does
 
-- **Fucking, pegging and toys get narrated.** The act gets a line when a scene starts and on rough thrusts. Your body gets
-  lines while it goes on. Lines know about cages, chastity belts, plugs, clothes, how stretched, sore and full you are.
-  If your partner doesn't run Playmates, your script narrates their side too.
-- **So does everything else:** fingering, handjobs, fisting, oral, rimming, spanking, nipple and breast play, belly rubs and
-  pokes, aftercare, and different climaxes for each.
-- **Moods: Sweet, Dirty or Rough.** Pick one and the narration changes for both of you (`/pm mood`).
-- **Pull out or stay in.** When you're close, chat asks where it goes: inside, inside and plug them, or on their face, chest or
-  belly. Balls empty when you cum and refill over a few hours.
-- **Soreness and aftercare.** Rough use makes you sore for a while; aftercare after a scene heals it faster.
-- **Cum inside and on.** From a real cock, or a strap-on/toy crafted with cum words ("cum 200ml"). Loads fill your belly and
-  leak back out: through your panties, around a belt, or past a cage. Only a plug holds it in.
-- **Squirting, milk, breeding and pregnancy**, with your belly and breasts drawn by BnB's Companion.
-- **Stretching.** Holes open with use and toys, train bigger over time and recover with rest. The belly stretches with overfilling.
-- **Crafted toys.** Keywords in a crafted item's name or description make it expand, squirt, move, vibrate and more.
-- **Body detection.** Pussy, cock, both (futa) and flat chest, from the game body, crafted items ("futa", "real cock") or
-  your own setting. Every line, stat and mechanic uses it.
-- **Stats page.** Belly, ass, pussy, throat, cock, balls, breasts, breeding, soreness, touching, scenes, messes, partners and
-  a history of what happened.
-- **Scene recaps, achievements and partner cards.** A short summary when a scene ends, 28 achievements to unlock, and a
-  card for everyone you play with (how often, favourite holes, whether your consent settings let them use you).
-- **Washing.** `/pm wash` takes off BnB's drawn goo and the game's splatters at once.
-- **Settings** live in the game's *Preferences → Extensions → BnB Playmates*, like other mods.
+### Scenes and narration
+- Sex, pegging, toys, fingering, handjobs, fisting, oral, rimming, spanking, breast and belly play and aftercare all get **narrated lines**, different for each climax. They know about cages, belts, plugs, clothes, and how stretched, sore and full you are.
+- If your partner doesn't run Playmates, your copy narrates their side too.
+- **Moods: Sweet, Dirty or Rough.** Pick one and the narration changes for both of you.
+- **Pull out or stay in.** When you're close, chat asks where it goes: inside, inside and plug them, or on their face, chest or belly.
+- A short **scene recap** when a scene ends, **28 achievements**, and a **partner card** for everyone you play with.
 
-## Install
+### Your body
+- **Cum inside and on, squirting, milk, breeding and pregnancy.** Loads fill your belly and leak back out (through panties, around a belt, past a cage). Only a plug holds it in.
+- **Stretching and soreness.** Holes open with use, train over time and recover with rest. Rough use makes you sore, and aftercare heals it faster.
+- **Body detection.** Pussy, cock, both, or flat chest, read from the game body or crafted items, with your own override.
+- **Stats page** for belly, holes, balls, breasts, breeding, soreness, scenes, messes and partners. **Washing** with `/pm wash`.
 
-1. Install [Violentmonkey](https://violentmonkey.github.io/) (or Tampermonkey).
-2. Install BnB Farms' **Farmhand Companion** the way its repo describes (optional but recommended; it draws the body
-   and the messes). The **Dispensary** is optional too.
-3. Click **[install BnB Playmates (auto-updating)](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.loader.user.js)**.
-   This small script loads the newest Playmates from GitHub every time you open the game, so a new version is there on
-   your next reload with nothing to reinstall. If GitHub can't be reached it runs the last copy it saw.
-   Prefer a fixed copy? **[Install the regular script](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js)**
-   instead (Violentmonkey checks it about once a day; the refresh icon in its dashboard updates it now). Install one or
-   the other, not both: with both, the regular copy starts first and the auto-updating one stands aside. The game also beeps you when a
-   newer version is out, with a short list of what's new; turn that off with **Update notices** on the BnB link page.
-4. Log in to Bondage Club. You'll see *"BnB Playmates vX is running"* in chat.
+### Toys
+- **Crafted toys:** put keywords in a crafted item's name or description and it expands, squirts, vibrates, moves and more (`/pm toys` lists them).
+- **Game toys** (the game's own vibrators) can be controlled from the Remote app.
+- **Real toys:** the *Lovense* and *XToys* apps can run a physical toy from what happens in game. They're off until you switch them on, with a strength cap and a time cap. *(Browsers can block these connections, so they may need tweaking.)*
 
-If you had an older copy that you pasted in by hand, remove it first so you don't run two.
+### Chastity, keys and locks
+- **Key app:** lock yourself in a real chastity belt or cage from the game, with a timer and a keyholder who must be in the room and running Playmates.
+- **Keyholders** can add or remove time, hide the timer, choose which chastity you wear (belts for a pussy, cages for a cock), and decide whether you may play with your own toys. They can add deputies who can open it too. Penalties and a 6-digit code are optional.
+- **Playmate Locks app:** buy locks with your game money in the **Lockshop** (five tiers: Role Latch, Cipher Padlock, Chrono Padlock, Sole-Key Padlock and Sovereign Vault), and track them in the **Keyring**. A lock goes on as a real game padlock and is used up. *More lock features, like placing a lock on another player and per-lock options screens, are being added step by step.*
+- **Rules while you're locked in:** your key, remote-control and real-toy settings are locked, and your own toys are blocked if your keyholder says so. **The safeword always opens everything.**
 
-## Using it
+### Phone apps
+New players start with **Messages**, the **Store** and **Settings** (players from before the Store keep all their apps). Install the rest from the **Store** and remove any you don't want.
 
-Open **Preferences → Extensions → BnB Playmates**. The first page, **Overview**, shows your body at a
-glance: how full you are, what's plugged, how sore, who can use you, and your next achievement. The mood slider and the
-**Safeword** button are always at the top. Type in **Find a setting** to jump to any setting. Set your **Body type** on
-**Body and belly** if Auto gets it wrong. **Consent** decides who can do what to you.
+| App | What it's for |
+|---|---|
+| **Messages** | Private messages with other Playmates users, with read receipts. |
+| **Remote** | Let other players work your toys, only as far as you allow. Set who, which toys and which acts. |
+| **Key** | Chastity timer, locking yourself in, and holding keys for others. |
+| **Playmate Locks** | Lockshop and Keyring (see above). |
+| **Lovense / XToys** | Link a real toy. |
+| **Pet** | A little Tamagotchi on your phone. |
+| **Tetris** | Play alone, or on a room leaderboard, optionally for a stake. |
+| **What's new** | What changed in each update. |
+
+---
+
+## Safety and consent
+
+- **Consent decides everything.** *Who can use me* (everyone, friends+, whitelist+, owner and lovers), plus a blacklist, apply to anything that changes your body, toys or remote control. People it doesn't allow are still narrated, but nothing happens to you.
+- **Safeword:** the red button on *Overview*, or `/pm safeword`. It empties you, stops everything, **opens any lock** and switches real toys off.
+- **Pause:** `/pm pause` (or the pause button on *Safety and backup*) stops remote control for an hour, stops real toys and tells your keyholders. It doesn't open a lock; the safeword does.
+- **Check-in:** an optional reminder to say you're OK.
+- **Backup:** save your settings to a file and load them again. A *Setup* file is safe to share, because it holds only taste settings and never anything about who may touch you.
+- **Self-test:** `/pm selftest` checks that the game functions each feature needs are actually there.
+- Everything runs in **your own browser**. Playmates makes it hard to cheat but can't make it impossible. Don't lock yourself in with someone you don't trust.
+
+---
+
+## Chat commands
+
+Type these in any chat. `/pm` on its own shows the list.
 
 | Command | What it does |
 |---|---|
 | `/pm` | list of commands |
-| `/pm stats` | short stat summary in chat |
+| `/pm stats` | short stat summary |
 | `/pm body [auto\|pussy\|cock\|both]` | show or set what your body has |
-| `/pm mood [sweet\|dirty\|rough]` | show or set the mood (a scene uses whichever of you picked last) |
-| `/pm in` · `/pm out [area]` · `/pm plug` | where your next load goes: inside, on them, or inside and plug them |
+| `/pm mood [sweet\|dirty\|rough]` | show or set the mood |
+| `/pm in` · `/pm out [area]` · `/pm plug` | where your next load goes |
 | `/pm unplug` | take out a plug someone put in you |
 | `/pm sore` | how sore you are, and whether aftercare is helping |
-| `/pm recap` | the scene so far, or the last one |
-| `/pm ach` | achievements |
+| `/pm recap` · `/pm ach` | scene recap · achievements |
 | `/pm wash` · `/pm rinse` · `/pm wash <name>` | wash yourself, rinse a little, or wash someone who allows it |
 | `/pm toys` | your crafted toys and what their keywords do |
-| `/pm trace` · `/pm trace live` | the last actions Playmates saw and what it did with each (for bug reports) |
-| `/pm debug` | everything useful for a bug report |
-| `/pm safeword` | empties you and stops everything |
+| `/pm phone` · `/pm remote` · `/pm key` · `/pm pet` · `/pm tetris` | open the phone, or one of its apps |
+| `/pm pause` | pause remote control and real toys for an hour |
+| `/pm safeword` | empties you, opens locks and stops everything |
+| `/pm update` | check GitHub for a newer version |
+| `/pm selftest` | check the game functions Playmates needs |
+| `/pm debug` · `/pm trace` · `/pm trace live` | information for a bug report |
 
-## Reporting a bug
+---
 
-Open an [issue](https://github.com/Ziro2/bnb-playmates/issues) with what you did, what you expected, and the output of
-`/pm trace` and `/pm debug`.
+## Something wrong?
 
-## Working on it
+| Problem | Try this |
+|---|---|
+| It doesn't update | You probably have the regular script *and* the auto-updating one. Keep only the auto-updating one. See *Other ways to install* above. |
+| Belly, breasts or messes aren't drawn | Install BnB Farms' Farmhand Companion, then check `/pm debug` says it was found. |
+| A feature does nothing | Run `/pm selftest`. It names any missing game function and the feature it breaks. |
+| Lines are missing for an action | `/pm trace` shows what Playmates saw and what it did with it. |
+| A real toy doesn't respond | Check the app is switched on, then use **Try it**. Browsers can block these connections. |
+
+**Reporting a bug:** open an [issue](https://github.com/Ziro2/bnb-playmates/issues) with what you did, what you expected, and the output of `/pm debug` and `/pm trace`.
+
+---
+
+## For developers
 
 ```bash
 npm install          # esbuild (the build) and Playwright (the tests)
 npm run build        # src/ → dist/bnb-playmates.user.js
 npm run watch        # rebuild on every save
-npm test             # build + all tests: smoke, features, two players
+npm test             # build + every test
 ```
 
-The code is in `src/`, split into folders (`core/`, `game/`, `interaction/`, `physical/`, `ui/`, `advanced/`,
-`communication/`, `management/`), one ES module per file, bundled by esbuild from `src/main.js` into one userscript.
-GitHub Actions builds and tests every push and pull request, and only a push that passes moves the `release` branch
-that the auto-updating loader reads. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [docs/HANDOFF.md](docs/HANDOFF.md) for how
-everything works: the BnB bridge, the data model, the network messages and the lines.
+The code is in `src/`, one ES module per file in folders (`core/`, `game/`, `interaction/`, `physical/`, `ui/`, `advanced/`, `communication/`, `management/`), bundled by esbuild from `src/main.js` into one userscript. `dist/` is committed on purpose, because it's what players install.
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): the workflow, the file map and how to release.
+- [docs/HANDOFF.md](docs/HANDOFF.md): how it all works (the BnB bridge, the data model, network messages, the lines).
+- [CHANGELOG.md](CHANGELOG.md): every version.
 
 ## License
 
