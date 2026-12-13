@@ -96,6 +96,7 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-app[data-app=remote] .ph-ico{background:linear-gradient(145deg,#e0728c,#8d3550)}
 #pm-phone .ph-app[data-app=pet] .ph-ico{background:linear-gradient(145deg,#8fd0a8,#3f8a73)}
 #pm-phone .ph-app[data-app=key] .ph-ico{background:linear-gradient(145deg,#e8c86a,#a8782e)}
+#pm-phone .lk-opts{margin:4px 0 4px 16px;padding:0;font-size:12px;color:var(--soft,#c9a9b8)}#pm-phone .lk-opts li{margin:1px 0}
 #pm-phone .ph-app[data-app=locks] .ph-ico{background:linear-gradient(145deg,#e3c36b,#9a7424)}
 #pm-phone .ph-app[data-app=news] .ph-ico{background:linear-gradient(145deg,#8fd3b6,#3f8f74)}
 #pm-phone .ph-app[data-app=lovense] .ph-ico{background:linear-gradient(145deg,#f08aa8,#b02a5a)}
@@ -154,7 +155,7 @@ function appBody() {
   if (app === "messages") return { title: msgTitle(), html: msgBody(), foot: msgFoot(), back: msgBack() };
   if (app === "pet") return { title: petTitle(), html: petBody() };
   if (app === "key") return { title: keyTitle(), html: keyBody() };
-  if (app === "locks") return { title: "Locks", html: locksBody() };
+  if (app === "locks") return { title: "Playmate Locks", html: locksBody() };
   if (app === "news") return { title: newsTitle(), html: newsBody() };
   if (app === "lovense") return { title: "Lovense", html: irlBody("lov") };
   if (app === "xtoys") return { title: "XToys", html: irlBody("xt") };
@@ -196,7 +197,7 @@ function onPhoneClick(e) {
   if (el.dataset.pet) { petClick(el.dataset); drawPhone(); return; }
   if (el.dataset.app === "settings") { closePhone(); openPage(); return; }
   if (el.dataset.st) { storeClick(el.dataset, drawPhone); return; }
-  if (el.dataset.app) { if (app === "store" && el.dataset.app !== "store") storeLeave(); app = route(el.dataset.app); if (app === "messages") msgOpened(); if (app === "remote") askAround(); drawPhone(); return; }
+  if (el.dataset.app) { if (app === "store" && el.dataset.app !== "store") storeLeave(); if (app === "locks" && el.dataset.app !== "locks") locksLeave(); app = route(el.dataset.app); if (app === "messages") msgOpened(); if (app === "remote") askAround(); drawPhone(); return; }
   if (el.dataset.do === "skPause" || el.dataset.do === "skOk") safetyClick(el.dataset.do);
   else if (el.dataset.do) rcDo(el.dataset);
 }

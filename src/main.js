@@ -40,4 +40,5 @@ import "./management/36-backup.js";
 import "./management/37-selftest.js";
 import "./communication/38-store.js";
 import "./communication/39-locks.js";
+import "./physical/40-lock-tiers.js";
 import "./core/99-start.js";

@@ -104,6 +104,9 @@ const kAnat = (a) => (a && typeof a === "object" ? { c: !!a.c, p: !!a.p } : null
 const keyBlocks = (what) => { const L = ST.klock; return !!(L && L.rules && !L.rules[what]); };
 const KEY_SETTINGS = /^(key|remote|irl|gameToys)/;
 const keySettingLocked = (k) => KEY_SETTINGS.test(String(k)) && keyBlocks("set");
+// 0.30 Playmate Locks: the five lock tiers. Padlocks bought before 0.30 turn into the nearest tier; the free "classic" one is the plain lock ("").
+const TIER_IDS = ["role", "cipher", "chrono", "sole", "vault"], TIER_LEGACY = { trial: "role", mystery: "chrono", code: "cipher", longhaul: "vault" };
+const kTier = (id) => { const t = TIER_LEGACY[String(id || "")] || String(id || ""); return TIER_IDS.includes(t) ? t : ""; };
 const kPen = (v) => ([10, 30, 60].includes(Number(v)) ? Number(v) : 0);
 const kLog = (l, n) => (Array.isArray(l) ? l : []).filter((e) => e && Number.isFinite(Number(e.t))).slice(-n).map((e) => ({ t: Number(e.t), s: kClip(e.s, 80) }));
 const kDeps = (d) => (Array.isArray(d) ? d : []).slice(0, 3).filter((x) => x && Number.isInteger(Number(x.mn)) && Number(x.mn) > 0).map((x) => ({ mn: Number(x.mn), name: kClip(x.name, 40) }));
@@ -114,13 +117,13 @@ function klockClean(k) {
   const holder = Number(k.holder), start = Number(k.start), end = Number(k.end) || 0;
   if (!Number.isInteger(holder) || holder <= 0 || !Number.isFinite(start) || !["belt", "cage"].includes(k.gear)) return null;
   return { id: Number(k.id) || 0, gear: k.gear, group: String(k.group || "").slice(0, 40), asset: String(k.asset || "").slice(0, 60), holder, holderName: String(k.holderName || "").slice(0, 40), start, end: end > 0 ? Math.min(end, Date.now() + 40 * 86400000) : 0,
-    rules: kRules(k.rules), choice: kChoice(k.choice), lockId: /^[a-z]{2,12}$/.test(String(k.lockId)) ? String(k.lockId) : "",
+    rules: kRules(k.rules), choice: kChoice(k.choice), lockId: kTier(k.lockId),
     deps: kDeps(k.deps), pen: kPen(k.pen), penAdded: Math.min(Math.max(0, Number(k.penAdded) || 0), 86400000), hideOk: !!k.hideOk, hide: !!k.hide && !!k.hideOk, pin: kCode(k.pin), pinBad: Math.min(3, Math.max(0, Number(k.pinBad) || 0)), pinLock: Number(k.pinLock) || 0, log: kLog(k.log, 30), out: !!k.out, tamper: Math.max(0, Number(k.tamper) || 0) };
 }
 function kholdsClean(h) {
   const out = {}; if (!h || typeof h !== "object" || Array.isArray(h)) return out;
   for (const [mn, v] of Object.entries(h).slice(0, 30)) { if (!v || typeof v !== "object" || !Number(mn)) continue; out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", start: Number(v.start) || Date.now(), end: Number(v.end) || 0, seen: Number(v.seen) || 0, pend: v.pend && ["kOpen", "kAdd", "kSub"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0 } : null, pendAt: Number(v.pendAt) || 0, ok: v.ok !== false,
-    role: v.role === "dep" ? "dep" : "holder", pen: kPen(v.pen), hideOk: !!v.hideOk, hide: !!v.hide, pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "", pinOn: !!v.pinOn, log: kLog(v.log, 20), deps: kDeps(v.deps), anat: kAnat(v.anat), asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "", rules: v.rules ? kRules(v.rules) : null }; }
+    role: v.role === "dep" ? "dep" : "holder", pen: kPen(v.pen), hideOk: !!v.hideOk, hide: !!v.hide, pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "", pinOn: !!v.pinOn, log: kLog(v.log, 20), deps: kDeps(v.deps), tier: kTier(v.tier), anat: kAnat(v.anat), asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "", rules: v.rules ? kRules(v.rules) : null }; }
   return out;
 }
 function kreqsClean(r) {
@@ -140,7 +143,7 @@ function loadStore() {
   if (raw && typeof raw === "object") {
     S = Object.assign({}, DEFAULTS, raw.s || {});
     if (!S.appsInit) { S.appsOn = ["messages", "remote", "key", "pet", "tetris", "lovense", "xtoys", "news"]; S.appsInit = true; }   // everyone who played before the Store keeps all their apps
-    { const o = {}; if (S.locksOwned && typeof S.locksOwned === "object") for (const k of Object.keys(S.locksOwned).slice(0, 20)) { const n = Math.floor(Number(S.locksOwned[k])); if (/^[a-z]{2,12}$/.test(k) && n > 0) o[k] = Math.min(n, 99); } S.locksOwned = o; }
+    { const o = {}; if (S.locksOwned && typeof S.locksOwned === "object") for (const k of Object.keys(S.locksOwned).slice(0, 20)) { const t = kTier(k), n = Math.floor(Number(S.locksOwned[k])); if (t && n > 0) o[t] = Math.min(99, (o[t] || 0) + n); } S.locksOwned = o; }
     S.appsOn = (Array.isArray(S.appsOn) ? S.appsOn : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20));
     const f = freshState();
     ST = Object.assign(f, raw.st || {});
@@ -194,4 +197,4 @@ function save() {
   }, 1500);
 }
 
-export { keyBlocks, keySettingLocked, DEFAULTS, freshStats, freshRemote, freshState, S, ST, loadStore, saveT, save };
+export { TIER_IDS, kTier, keyBlocks, keySettingLocked, DEFAULTS, freshStats, freshRemote, freshState, S, ST, loadStore, saveT, save };

@@ -1,0 +1,47 @@
+import { W } from "../core/00-core.js";
+import { S, TIER_IDS } from "../core/01-settings.js";
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+//  PLAYMATE LOCKS: the five lock tiers (0.30). This file is only data and tiny helpers; the shop and the keyring are in 39-locks.js, and the
+//  lock itself (timer, code, penalty, log, keyholders) is the Key lock in 31-chastity.js.
+//  Every tier lists the options it has (`opts`), and a lock exposes and enforces only those. The ideas (tiers, role ladder, a sole key, a
+//  short self-bondage setup window) come from the Divine Padlock mod's design; the code here is our own.
+//
+//  Options:   roles    keyholders by role (friend, whitelist, family, lover, owner)        holders  keyholders by member number
+//             code     a 6-digit PIN or a long password                                    timer    a countdown that opens the lock
+//             retime   keyholders can extend, shorten or hide the countdown                pen      time added for a failed attempt
+//             note     a note anyone inspecting the lock can read                          hidden   settings hidden from the wearer (they still see who placed it)
+//             log      a per-lock action log                                               setup    a 5-minute setup window on a lock you put on yourself
+//             sole     only the placer can open it (plus the wearer's owner as a safety); a placer who isn't whitelisted needs the wearer to accept
+//  To sell a new tier: add a row here (and its id to TIER_IDS in 01-settings.js).
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+const ROLES = ["friend", "whitelist", "family", "lover", "owner"];   // low to high: a role holds the key when the placer is at least that close
+const SETUP_MS = 5 * 60000;
+const OPT_LABEL = {
+  roles: "Role keyholders (friend, whitelist, family, lover, owner)", holders: "Keyholders by member number", code: "6-digit PIN or a long password",
+  timer: "Countdown timer", retime: "Keyholders can extend, shorten or hide the timer", pen: "Penalty time for failed attempts", note: "Inspectable note",
+  hidden: "Hidden settings (the wearer still sees who placed it)", log: "Action log for this lock", setup: "5-minute setup window when you lock yourself",
+  sole: "Only the placer opens it (the wearer's owner can as a safety)",
+};
+const TIERS = [
+  { id: "role", name: "Role Latch", price: 20, bc: "MetalPadlock", opts: ["roles", "holders", "note"],
+    blurb: "The key goes to whoever fits a role, or to member numbers you pick.", t: { ms: 4 * 3600000, pen: 0, hideOk: false, pin: false } },
+  { id: "cipher", name: "Cipher Padlock", price: 40, bc: "IntricatePadlock", opts: ["holders", "code", "pen", "note"],
+    blurb: "Opens with a code too. Each wrong try adds time.", t: { ms: 4 * 3600000, pen: 10, hideOk: false, pin: true } },
+  { id: "chrono", name: "Chrono Padlock", price: 40, bc: "ExclusivePadlock", opts: ["holders", "timer", "retime", "note"],
+    blurb: "A countdown the keyholders can stretch, cut or hide.", t: { ms: DAYS(1), pen: 0, hideOk: true, pin: false } },
+  { id: "sole", name: "Sole-Key Padlock", price: 60, bc: "ExclusivePadlock", opts: ["sole", "note"],
+    blurb: "Only whoever placed it can open it. Someone who isn't whitelisted has to be accepted by the wearer first.", t: { ms: 0, pen: 0, hideOk: false, pin: false } },
+  { id: "vault", name: "Sovereign Vault", price: 150, bc: "HighSecurityPadlock", opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup"],
+    blurb: "Everything at once. Put it on yourself and you get five minutes to set it up, then it's out of your hands.", t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true } },
+];
+function DAYS(n) { return n * 86400000; }
+const tierOf = (id) => TIERS.find((x) => x.id === id) || null;
+const tierName = (id) => (tierOf(id) || { name: "Plain lock" }).name;
+// does this lock (a tier id, or "" for the plain lock) have the option? The plain lock is the free basic lock from before the tiers.
+const tierHas = (id, opt) => { const t = tierOf(id); return t ? t.opts.includes(opt) : opt !== "sole"; };
+const have = (id) => Number((S.locksOwned || {})[id]) || 0;
+const owned = (id) => !id || !tierOf(id) || have(id) > 0;
+// the real game padlock that goes on the item (the Metal Padlock if this game version has no such one)
+const padAsset = (id) => { const t = tierOf(id), n = t && t.bc; return n && Array.isArray(W.Asset) && W.Asset.some((a) => a && a.Name === n) ? n : "MetalPadlock"; };
+export { ROLES, SETUP_MS, OPT_LABEL, TIERS, TIER_IDS, tierOf, tierName, tierHas, have, owned, padAsset };
