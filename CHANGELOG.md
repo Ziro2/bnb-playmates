@@ -2,6 +2,22 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.31.0 — 2026-12-13
+
+The Cipher Padlock and the Role Latch are now real items in the game.
+
+- **Both show up in the game's own item menu** (the Misc group, next to the game's padlocks) with their own pictures and names, once you own one. You get one entry for each tier you own, and it goes away when you've used them all up.
+- **They are the padlock that goes on.** When you lock yourself in with a Cipher Padlock or a Role Latch, the chastity gets that padlock, not a stand-in game padlock. A tier with no picture yet (Chrono, Sole-Key, Sovereign Vault) keeps using the game padlock it's listed with.
+- Only people running Playmates can see these items; to everyone else the lock on your chastity looks like a plain lock. Your saved account inventory is never changed (they're added locally each time the game loads).
+- Test: `tests/lockitems.mjs`.
+
+**NOTES 0.31.0**
+
+- `src/game/41-lock-items.js`: `ITEMS` (tier, asset name, description, picture), `lockItemsInit` (AssetAdd with `IsLock: true`, `Wear: false`), `lockItemsSync` (the item menu follows `have(tier)`), `lockItemFor(tier)`. `lock-art.js` holds the 128 px icons made from the artwork.
+- `29-items.js`: the image hook also answers `Bnb(CipherPadlock|RoleLatch)` pictures: the Preview path gets the icon (`EXTRA_ART`), anything else a clear 1×1.
+- `40-lock-tiers.js`: `padAsset(id)` prefers the tier's own item. To give another tier an item: add its picture, a row in `ITEMS`, and (nothing else needed in the tier).
+- Not verified against the real game: whether R134 accepts `IsLock` in `AssetAdd`, and how the game's own lock menu treats these locks if you pick them there by hand (the safeword in Playmates always opens the Key lock either way).
+
 ## 0.30.0 — 2026-12-13
 
 Playmate Locks, step 1: five lock tiers, a Lockshop to buy them and a Keyring to keep track of them.
