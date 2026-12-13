@@ -2,6 +2,22 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.30.0 — 2026-12-13
+
+Playmate Locks, step 1: five lock tiers, a Lockshop to buy them and a Keyring to keep track of them.
+
+- **Five lock tiers** replace the old padlock presets. Each one has only the options listed for it: **Role Latch** (role keyholders: friend, whitelist, family, lover, owner, or member numbers; a note), **Cipher Padlock** (keyholders, a 6-digit PIN or long password, penalty time for failed tries, a note), **Chrono Padlock** (keyholders, a countdown that keyholders can extend, shorten or hide, a note), **Sole-Key Padlock** (only the placer opens it, plus your owner as a safety; a note) and **Sovereign Vault** (all of it: keyholders, PIN/password, timer, penalty, hidden settings, an action log and a 5-minute setup window when you lock yourself).
+- **The Locks app is now Playmate Locks, with two tabs.** **Lockshop** sells each tier for game money ($20 / $40 / $40 / $60 / $150), listing what it can do and which real game padlock it goes on as. **Keyring** shows the locks you own, the lock on you and who holds its key, and the keys you hold for other people (with the lock type).
+- **The Key app** offers the free **Plain** lock (as before) and the five tiers; you can only pick a tier you own, and a tier you use is used up when it goes on. Padlocks bought in 0.29 carry over: Trial became Role Latch, Mystery became Chrono, Code became Cipher and Long haul became Sovereign Vault (never more than 99 of one tier). The free Classic is now the Plain lock.
+- Still to come in the next steps: placing a lock on another player with their consent, the Sole-Key and setup-window rules, and each tier's own options screen. Until then a tier sets its starting terms, and every option can still be changed in the Key app.
+- Tests: `tests/locktiers.mjs` (old padlocks turning into tiers), and `tests/locks.mjs` / `tests/padlocks.mjs` now cover the Lockshop, the Keyring and the tiers in the Key app.
+
+**NOTES 0.30.0**
+
+- `src/physical/40-lock-tiers.js` is the one place that defines the tiers (`TIERS`, each with `price`, `bc` game padlock, `opts` and starting terms `t`), plus `tierOf`, `tierName`, `tierHas(id, opt)`, `have`, `owned`, `padAsset`, `ROLES` (the role ladder) and `SETUP_MS` (the 5-minute window). `tierHas` is what the next step will use to show and enforce only a tier's own options; the plain lock ("") has every option except `sole`. To sell a new tier: add a row there and its id to `TIER_IDS` in `01-settings.js`.
+- `01-settings.js`: `S.locksOwned { tierId: count }`, `kTier()` (also maps the 0.29 ids), `ST.klock.lockId` is the tier on you ("" = plain), `ST.kholds[mn].tier` is the tier on someone you hold the key for. `kState` now carries `tier`.
+- The ideas (tiers, role ladder, sole key, setup window) are adapted from the Divine Padlock mod's design (GPL-3.0); no code was copied, and this repo stays MIT.
+
 ## 0.29.0 — 2026-12-12
 
 A Locks app: buy padlocks with your game money, and they go on for real.
