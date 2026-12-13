@@ -32,7 +32,7 @@ window.ChatRoomCharacterUpdate = () => {}; window.ActivitySetArousal = (C, v) =>
 window.ServerPlayerExtensionSettingsSync = () => {}; window.CommandCombine = (c) => { window.CMD = c[0]; };
 window.PreferenceRegisterExtensionSetting = () => {};
 if (!__T.p.noAssets) {
-  window.__groups = { ItemVulva: { Name: "ItemVulva", Asset: [] } }; if (!__T.p.noPenisGroup) window.__groups.ItemPenis = { Name: "ItemPenis", Asset: [] }; Player.Inventory = []; window.__INV = [];
+  window.__groups = { ItemVulva: { Name: "ItemVulva", Asset: [] }, ItemMisc: { Name: "ItemMisc", Asset: [] } }; if (!__T.p.noPenisGroup) window.__groups.ItemPenis = { Name: "ItemPenis", Asset: [] }; Player.Inventory = []; window.__INV = [];
   window.InventoryAdd = (C, n, g, push) => { window.__INV.push([n, g, push]); C.Inventory.push({ Name: n, Group: g }); }; window.Asset = []; window.__ADDED = [];
   window.AssetGroupGet = (f, g) => window.__groups[g] || null;
   window.AssetGet = (f, g, n) => (window.__groups[g] ? window.__groups[g].Asset.find((a) => a.Name === n) || null : null);

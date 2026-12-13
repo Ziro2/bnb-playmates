@@ -1,5 +1,6 @@
 import { W } from "../core/00-core.js";
 import { S, TIER_IDS } from "../core/01-settings.js";
+import { lockItemFor } from "../game/41-lock-items.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  PLAYMATE LOCKS: the five lock tiers (0.30). This file is only data and tiny helpers; the shop and the keyring are in 39-locks.js, and the
@@ -43,5 +44,5 @@ const tierHas = (id, opt) => { const t = tierOf(id); return t ? t.opts.includes(
 const have = (id) => Number((S.locksOwned || {})[id]) || 0;
 const owned = (id) => !id || !tierOf(id) || have(id) > 0;
 // the real game padlock that goes on the item (the Metal Padlock if this game version has no such one)
-const padAsset = (id) => { const t = tierOf(id), n = t && t.bc; return n && Array.isArray(W.Asset) && W.Asset.some((a) => a && a.Name === n) ? n : "MetalPadlock"; };
+const padAsset = (id) => { const own = lockItemFor(id); if (own) return own; const t = tierOf(id), n = t && t.bc; return n && Array.isArray(W.Asset) && W.Asset.some((a) => a && a.Name === n) ? n : "MetalPadlock"; };
 export { ROLES, SETUP_MS, OPT_LABEL, TIERS, TIER_IDS, tierOf, tierName, tierHas, have, owned, padAsset };

@@ -31,8 +31,12 @@ const step = (ok, txt) => { IT.steps.push((ok ? "ok: " : "FAILED: ") + txt); if 
 const fail = (why) => { IT.why = why; return step(false, why); };
 
 // ── 1. give the game our pictures ──
+const EXTRA_ART = {};   // other Playmates items (41-lock-items.js): asset name -> its menu icon
+const BLANK = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";   // 1x1 clear, for pictures the game asks for that a padlock doesn't have
 const MATCH = /(?:^|\/)(Preview\/)?BnbMilker(?:_[^/]*)?\.png(?:\?.*)?$/;
+const MATCH2 = /(?:^|\/)(Preview\/)?(Bnb(?:CipherPadlock|RoleLatch))(?:_[^/]*)?\.png(?:\?.*)?$/;
 function rewrite(v) {
+  if (typeof v === "string" && v.indexOf("Bnb") >= 0 && v.slice(0, 5) !== "data:" && v.slice(0, 5) !== "blob:") { const x = MATCH2.exec(v); if (x) return x[1] ? EXTRA_ART[x[2]] || v : BLANK; }
   if (typeof v !== "string" || v.indexOf(NAME) < 0 || v.slice(0, 5) === "data:" || v.slice(0, 5) === "blob:") return v;
   if (IT.seen.indexOf(v) < 0 && IT.seen.length < 8) IT.seen.push(v);   // what the game really asks for (shown on the Items page)
   const m = MATCH.exec(v); if (!m) return v;
@@ -255,4 +259,4 @@ function itemsHtml() {
 }
 // called every few seconds: the item menu is rebuilt from the server on login, so make sure ours is in it
 const itemsSync = () => { if (IT.asset) ensureInventory(); };
-export { NAME as MILKER_ASSET, itemsSync, itemsInit, itemsHtml, itemDo, itemCmd, itemsStatus, wearMilker, removeMilker, buildArt };
+export { EXTRA_ART, NAME as MILKER_ASSET, itemsSync, itemsInit, itemsHtml, itemDo, itemCmd, itemsStatus, wearMilker, removeMilker, buildArt };

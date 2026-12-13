@@ -12,7 +12,7 @@ try {
   await B.pg.waitForTimeout(6500);
 
   // 1. registered, once, with our description
-  check(await bob(() => window.__ADDED.length === 1 && window.__ADDED[0].Name === "BnbMilker"), "the item is registered once");
+  check(await bob(() => window.__ADDED.filter((d) => d.Name === "BnbMilker").length === 1), "the item is registered once");
   check(await bob(() => { const a = AssetGet("Female3DCG", "ItemPenis", "BnbMilker"); return !!a && a.Description === "Cock Milker"; }), "it's in the penis slot (ItemPenis, with the cages and cock rings) and has a name");
   check(await bob(() => !AssetGet("Female3DCG", "ItemVulva", "BnbMilker")), "and not in the vulva slot");
   check(await bob(() => window.__INV.length === 1 && window.__INV[0][0] === "BnbMilker" && window.__INV[0][1] === "ItemPenis" && window.__INV[0][2] === false && Player.Inventory.some((i) => i.Name === "BnbMilker")), "it's in your item menu, added locally only (nothing pushed to your account)");

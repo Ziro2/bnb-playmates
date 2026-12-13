@@ -21,6 +21,7 @@ import { safetyTick } from "../management/35-safety.js";
 import { updateStart } from "../management/27-update.js";
 import { msgSync } from "../communication/24-messages.js";
 import { itemsInit, itemsSync } from "../game/29-items.js";
+import { lockItemsInit, lockItemsSync } from "../game/41-lock-items.js";
 
 // Tetris stakes and the room leaderboard (26-tetris.js stays light, so the pieces it needs are handed over here)
 tetrisHooks({
@@ -71,6 +72,7 @@ function start() {
   commands();
   registerPage();
   try { itemsInit(); } catch (e) { warn("items:", e); }
+  try { lockItemsInit(); } catch (e) { warn("lock items:", e); }
   try { phoneSync(); msgSync(); } catch (e) { warn("phone:", e); }
   try { updateStart(); } catch (e) { warn("updates:", e); }
   finishClicks();
@@ -82,7 +84,7 @@ function start() {
       safetyTick();
       phoneSync();
       msgSync();
-      itemsSync();
+      itemsSync(); lockItemsSync();
       const rn = inRoom() && W.ChatRoomData ? String(W.ChatRoomData.Name || "") : "";
       if (rn && rn !== lastRoom) { lastRoom = rn; peers.clear(); setTimeout(() => hello(true), 2000); }
       if (!rn) { lastRoom = ""; peers.clear(); }
