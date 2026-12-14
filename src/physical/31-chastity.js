@@ -5,6 +5,7 @@ import { local, send as pmSend } from "../interaction/03-talking.js";
 import { peers, rateOk } from "./09-room.js";
 import { TIERS, have, owned, padAsset, tierName, tierOf } from "./40-lock-tiers.js";
 import { esc } from "../ui/14-page.js";
+import { lockItemsSafeword } from "../game/41-lock-items.js";
 import { drawPhone } from "../communication/23-phone.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -182,7 +183,7 @@ function release(why, who) {
   local(why === "timer" ? "🔓 Your time is up. The lock opens." : why === "key" ? "🔓 " + (who || "Your keyholder") + " gave you the key. You're free." : why === "code" ? "🔓 The code opened it. You're free." : why === "safeword" ? "🔓 Safeword: the lock is open." : "🔓 The lock is open.");
   try { drawPhone(); } catch (e) { /* closed */ }
 }
-const klockSafeword = () => { KL.asking = null; KL.confirm = false; KL.dep = null; release("safeword"); };
+const klockSafeword = () => { KL.asking = null; KL.confirm = false; KL.dep = null; release("safeword"); try { lockItemsSafeword(); } catch (e) { warn("safeword locks:", e); } };
 
 // ── messages (rooms and beeps both end up here) ──
 function klockMsg(m, from) {
@@ -293,6 +294,9 @@ function holdCmd(mn, t, ms) {
   h.pend = { t, ms: ms || 0 }; h.pendAt = now(); save(); kSend(mn, t, { id: h.id, ms: ms || 0 });
   KL.info = t === "kOpen" ? "Sent the key to " + h.name + "." : (t === "kAdd" ? "Sent +" : "Sent -") + dur(ms) + " to " + h.name + ".";
 }
+// the lock screen in the game (41-lock-items.js): am I holding this person's key through the Key app, and give it to them
+const klockHeld = (mn) => !!(ST.kholds && ST.kholds[mn]);
+function klockGiveKey(mn) { if (!klockHeld(mn)) return false; holdCmd(Number(mn), "kOpen", 0); return true; }
 function holdDo(mn, t, data) { const h = ST.kholds[mn]; if (h && h.role !== "dep") kSend(mn, t, Object.assign({ id: h.id }, data || {})); }
 
 // ── the clock: called every few seconds ──
@@ -406,4 +410,4 @@ function klockBody() {
 }
 // tells my keyholders something happened (a pause, a missed check-in); returns how many were told
 function klockAlert(e) { const L = ST.klock; if (!L || !EVT[e]) return 0; logE(L, "I " + EVT[e]); save(); tell(L, "kEvt", { e }); return targets(L).length; }
-export { gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };
+export { klockHeld, klockGiveKey, gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };

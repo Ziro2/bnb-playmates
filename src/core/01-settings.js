@@ -77,6 +77,7 @@ const freshState = () => ({
   partners: {},                // mn → { name, n, last, what }
   log: [],                     // last 25 events: [time, text]
   pet: null,                   // 0.14: the phone pet (see 25-pet.js)
+  plocks: {},   // 0.32: settings of the Playmates padlocks on me / placed by me (41-lock-items.js)
   klock: null, kholds: {}, kreqs: {},   // 0.18: the key lock (see 31-chastity.js)
   news: [],                    // 0.20: the last few changelog entries the update checker saw [{ v, head, items }] (see 32-news.js)
   key: null,                   // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)

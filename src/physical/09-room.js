@@ -1,4 +1,5 @@
 import { HOUR, MIN, VERSION, W, clamp, log, now, rnd } from "../core/00-core.js";
+import { plockMsg, plockSend, plsetMsg, plopenMsg } from "../game/41-lock-items.js";
 import { S, ST, save } from "../core/01-settings.js";
 import { P, addArousal, allowed, amountSay, anaCache, charOf, chastity, craftText, hasPenis, hasVagina, holeStat, holeWord, inRoom, me, nameOf, nameOfC, parseAmount, partnerHit, plugLabel, plugged, statLog } from "../game/02-game-helpers.js";
 import { local, oops, say, send, traceAdd } from "../interaction/03-talking.js";
@@ -325,6 +326,9 @@ function onMsg(m) {
     }
     case "petHi": petMsg(m, from); break;
     case "kReq": case "kAck": case "kOpen": case "kAdd": case "kSub": case "kHide": case "kGear": case "kRule": case "kDeputy": case "kPin": case "kEvt": case "kState": klockMsg(m, from); break;
+    case "plset": if (rateOk(from, "plset", 600)) plsetMsg(m, from); break;
+    case "plopen": if (rateOk(from, "plopen", 600)) plopenMsg(m, from); break;
+    case "plock": if (rateOk(from, "plock", 800)) plockMsg(m, from); break;
     case "msgRead": if (rateOk(from, "msgRead", 300)) msgReadIn(from, Number(m.id) || 0); break;
     case "rcAsk": case "rcAnswer": case "rcLockReq": case "rcLockAck": case "rcSet": case "rcRelease": case "rcResetOk": case "rcEnd": remoteMsg(m, from); break;
     case "toyNo": local("Couldn't: " + (Object.assign({ none: "they have no toy that does that", cant: "the toy can't do that right now", wash: "their settings don't let you wash them" }, RC_WHY)[m.why] || "no")); break;
@@ -341,6 +345,7 @@ function hello(ask) {
   send("hello", { ver: VERSION, ask: !!ask, stage: ourBellyStage(), cups: ourCups(), preg: !!ST.preg && pregStage() >= 1,
     ana: { o: S.anatomy || "auto", b: S.breasts || "auto" }, sum: S.shareStats ? statSummary() : null, mood: S.mood, moodAt: Number(S.moodAt) || 0,
     rc: rcSummary(), pet: petSummary(), tet: tetSummary(), toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) })) });
+  try { plockSend(true); } catch (e) { /* the lock list is optional */ }
 }
 
 export function setLastOut(v) { lastOut = v; }

@@ -2,6 +2,7 @@ import { W, clamp, warn } from "../core/00-core.js";
 import { S, keyBlocks, save } from "../core/01-settings.js";
 import { P, amountSay, inRoom, me } from "./02-game-helpers.js";
 import { jarState, myToys, toyAct } from "../physical/06-toys.js";
+import { lockItemsStatus } from "./41-lock-items.js";
 import { local } from "../interaction/03-talking.js";
 import { esc } from "../ui/14-page.js";
 import { milkerSvg, wornMilkerSvg } from "../ui/28-milker-art.js";
@@ -227,7 +228,7 @@ function itemDo(ds) {
 }
 function itemCmd(arg) {
   const a = String(arg || "").trim().toLowerCase(), n = a.split(/\s+/).slice(1).map(Number);
-  if (!a || a === "status") { local("Items: " + itemsStatus() + (IT.steps.length ? " (" + IT.steps.join("; ") + ")" : "")); return; }
+  if (!a || a === "status") { local("Items: " + itemsStatus() + "; " + lockItemsStatus() + (IT.steps.length ? " (" + IT.steps.join("; ") + ")" : "")); return; }
   if (/^(wear|on)$/.test(a)) { wearMilker(); return; }
   if (/^(remove|off|take off)$/.test(a)) { removeMilker(); return; }
   if (/^move\b/.test(a) && n.length >= 2 && n.every(Number.isFinite)) { nudge(n[0], n[1], 0); local("Moved. Now at " + pos().x + ", " + pos().y + "."); return; }

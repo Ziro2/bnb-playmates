@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.31.1
+// @version      0.32.0
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.31.1";
+  var VERSION = "0.32.0";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -54,6 +54,82 @@
   var rnd = (a2, b) => a2 + Math.random() * (b - a2);
   var pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   var now = () => Date.now();
+
+  // src/physical/40-lock-tiers.js
+  var SETUP_MS = 5 * 6e4;
+  var OPT_LABEL = {
+    roles: "Role keyholders (friend, whitelist, family, lover, owner)",
+    holders: "Keyholders by member number",
+    code: "6-digit PIN or a long password",
+    timer: "Countdown timer",
+    retime: "Keyholders can extend, shorten or hide the timer",
+    pen: "Penalty time for failed attempts",
+    note: "Inspectable note",
+    hidden: "Hidden settings (the wearer still sees who placed it)",
+    log: "Action log for this lock",
+    setup: "5-minute setup window when you lock yourself",
+    sole: "Only the placer opens it (the wearer's owner can as a safety)"
+  };
+  var TIERS = [
+    {
+      id: "role",
+      name: "Role Latch",
+      price: 20,
+      bc: "MetalPadlock",
+      opts: ["roles", "holders", "note"],
+      blurb: "The key goes to whoever fits a role, or to member numbers you pick.",
+      t: { ms: 4 * 36e5, pen: 0, hideOk: false, pin: false }
+    },
+    {
+      id: "cipher",
+      name: "Cipher Padlock",
+      price: 40,
+      bc: "IntricatePadlock",
+      opts: ["holders", "code", "pen", "note"],
+      blurb: "Opens with a code too. Each wrong try adds time.",
+      t: { ms: 4 * 36e5, pen: 10, hideOk: false, pin: true }
+    },
+    {
+      id: "chrono",
+      name: "Chrono Padlock",
+      price: 40,
+      bc: "ExclusivePadlock",
+      opts: ["holders", "timer", "retime", "note"],
+      blurb: "A countdown the keyholders can stretch, cut or hide.",
+      t: { ms: DAYS(1), pen: 0, hideOk: true, pin: false }
+    },
+    {
+      id: "sole",
+      name: "Sole-Key Padlock",
+      price: 60,
+      bc: "ExclusivePadlock",
+      opts: ["sole", "note"],
+      blurb: "Only whoever placed it can open it. Someone who isn't whitelisted has to be accepted by the wearer first.",
+      t: { ms: 0, pen: 0, hideOk: false, pin: false }
+    },
+    {
+      id: "vault",
+      name: "Sovereign Vault",
+      price: 150,
+      bc: "HighSecurityPadlock",
+      opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup"],
+      blurb: "Everything at once. Put it on yourself and you get five minutes to set it up, then it's out of your hands.",
+      t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true }
+    }
+  ];
+  function DAYS(n) {
+    return n * 864e5;
+  }
+  var tierOf = (id) => TIERS.find((x) => x.id === id) || null;
+  var tierName = (id) => (tierOf(id) || { name: "Plain lock" }).name;
+  var have = (id) => Number((S.locksOwned || {})[id]) || 0;
+  var owned = (id) => !id || !tierOf(id) || have(id) > 0;
+  var padAsset = (id) => {
+    const own = lockItemFor(id);
+    if (own) return own;
+    const t = tierOf(id), n = t && t.bc;
+    return n && Array.isArray(W.Asset) && W.Asset.some((a2) => a2 && a2.Name === n) ? n : "MetalPadlock";
+  };
 
   // src/interaction/03-talking.js
   function local(text, color) {
@@ -373,8 +449,8 @@
     return lvl2;
   }
   var ballsEta = () => {
-    const left2 = 1 - ballsLevel();
-    return left2 <= 0.01 ? 0 : left2 * clamp(Number(S.ballsRefill) || 6, 0.25, 72) * HOUR;
+    const left3 = 1 - ballsLevel();
+    return left3 <= 0.01 ? 0 : left3 * clamp(Number(S.ballsRefill) || 6, 0.25, 72) * HOUR;
   };
   var asked = {};
   function finishPrompt(target, pen) {
@@ -909,13 +985,13 @@
   };
   var bridgeProxy = null;
   function makeBridgeProxy() {
-    const src = () => bridge.real || STUB, mine2 = { seedBelly: bridgeStageOut, grow: bridgeGrowOut };
-    const own = (k) => Object.prototype.hasOwnProperty.call(mine2, k);
+    const src = () => bridge.real || STUB, mine = { seedBelly: bridgeStageOut, grow: bridgeGrowOut };
+    const own = (k) => Object.prototype.hasOwnProperty.call(mine, k);
     return new Proxy({}, {
       get(_, k) {
         if (k === "__bnbpm") return true;
         if (k === "__bnbpmReal") return bridge.real;
-        if (own(k)) return mine2[k];
+        if (own(k)) return mine[k];
         const s = src(), v = s[k];
         return typeof v === "function" ? v.bind(s) : v;
       },
@@ -930,10 +1006,10 @@
         return true;
       },
       ownKeys() {
-        return Array.from(new Set(Reflect.ownKeys(src()).concat(Object.keys(mine2))));
+        return Array.from(new Set(Reflect.ownKeys(src()).concat(Object.keys(mine))));
       },
       getOwnPropertyDescriptor(_, k) {
-        if (own(k)) return { value: mine2[k], enumerable: true, configurable: true, writable: true };
+        if (own(k)) return { value: mine[k], enumerable: true, configurable: true, writable: true };
         const d = Reflect.getOwnPropertyDescriptor(src(), k);
         return d ? { value: src()[k], enumerable: !!d.enumerable, configurable: true, writable: true } : void 0;
       }
@@ -1062,246 +1138,558 @@
     lastStage = v;
   }
 
-  // src/physical/40-lock-tiers.js
-  var SETUP_MS = 5 * 6e4;
-  var OPT_LABEL = {
-    roles: "Role keyholders (friend, whitelist, family, lover, owner)",
-    holders: "Keyholders by member number",
-    code: "6-digit PIN or a long password",
-    timer: "Countdown timer",
-    retime: "Keyholders can extend, shorten or hide the timer",
-    pen: "Penalty time for failed attempts",
-    note: "Inspectable note",
-    hidden: "Hidden settings (the wearer still sees who placed it)",
-    log: "Action log for this lock",
-    setup: "5-minute setup window when you lock yourself",
-    sole: "Only the placer opens it (the wearer's owner can as a safety)"
-  };
-  var TIERS = [
-    {
-      id: "role",
-      name: "Role Latch",
-      price: 20,
-      bc: "MetalPadlock",
-      opts: ["roles", "holders", "note"],
-      blurb: "The key goes to whoever fits a role, or to member numbers you pick.",
-      t: { ms: 4 * 36e5, pen: 0, hideOk: false, pin: false }
-    },
-    {
-      id: "cipher",
-      name: "Cipher Padlock",
-      price: 40,
-      bc: "IntricatePadlock",
-      opts: ["holders", "code", "pen", "note"],
-      blurb: "Opens with a code too. Each wrong try adds time.",
-      t: { ms: 4 * 36e5, pen: 10, hideOk: false, pin: true }
-    },
-    {
-      id: "chrono",
-      name: "Chrono Padlock",
-      price: 40,
-      bc: "ExclusivePadlock",
-      opts: ["holders", "timer", "retime", "note"],
-      blurb: "A countdown the keyholders can stretch, cut or hide.",
-      t: { ms: DAYS(1), pen: 0, hideOk: true, pin: false }
-    },
-    {
-      id: "sole",
-      name: "Sole-Key Padlock",
-      price: 60,
-      bc: "ExclusivePadlock",
-      opts: ["sole", "note"],
-      blurb: "Only whoever placed it can open it. Someone who isn't whitelisted has to be accepted by the wearer first.",
-      t: { ms: 0, pen: 0, hideOk: false, pin: false }
-    },
-    {
-      id: "vault",
-      name: "Sovereign Vault",
-      price: 150,
-      bc: "HighSecurityPadlock",
-      opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup"],
-      blurb: "Everything at once. Put it on yourself and you get five minutes to set it up, then it's out of your hands.",
-      t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true }
-    }
-  ];
-  function DAYS(n) {
-    return n * 864e5;
+  // src/ui/28-milker-art.js
+  function milkerSvg(frac, running) {
+    const f = Math.min(1, Math.max(0, Number(frac) || 0)), h = Math.round(68 * f), y = 204 - h, pct = Math.round(f * 100);
+    const liquid = h > 0 ? `<g clip-path="url(#mk-jar)"><rect x="26" y="${y}" width="52" height="${h}" fill="url(#mk-milk)"/><rect x="26" y="${y}" width="52" height="2.6" fill="#fff" opacity=".85"/></g>` : "";
+    return `<svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Milking machine, jar ${pct}% full">
+<defs>
+<linearGradient id="mk-glass" x1="0" x2="1"><stop offset="0" stop-color="#cfe6f7" stop-opacity=".55"/><stop offset=".45" stop-color="#eaf5fc" stop-opacity=".16"/><stop offset="1" stop-color="#9ec4e0" stop-opacity=".5"/></linearGradient>
+<linearGradient id="mk-sleeve" x1="0" x2="1"><stop offset="0" stop-color="#d3a983"/><stop offset=".5" stop-color="#f3d8bc"/><stop offset="1" stop-color="#c49a76"/></linearGradient>
+<linearGradient id="mk-case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d2d34"/><stop offset="1" stop-color="#121216"/></linearGradient>
+<linearGradient id="mk-milk" x1="0" x2="1"><stop offset="0" stop-color="#eadfc8"/><stop offset=".5" stop-color="#fffaf0"/><stop offset="1" stop-color="#ded1b4"/></linearGradient>
+<clipPath id="mk-jar"><rect x="26" y="136" width="52" height="68" rx="9"/></clipPath>
+</defs>
+<ellipse cx="160" cy="230" rx="142" ry="8" fill="#000" opacity=".3"/>
+<path d="M152 214 C 160 238, 200 238, 208 192" stroke="#0b0b0e" stroke-width="9" fill="none" stroke-linecap="round"/>
+<path d="M152 214 C 160 238, 200 238, 208 192" stroke="#3d3d48" stroke-width="2" fill="none" stroke-linecap="round" transform="translate(-1.8 -1.8)"/>
+<path d="M82 216 C 30 240, 4 172, 46 126" stroke="#0b0b0e" stroke-width="8" fill="none" stroke-linecap="round"/>
+<path d="M82 216 C 30 240, 4 172, 46 126" stroke="#3d3d48" stroke-width="2" fill="none" stroke-linecap="round" transform="translate(-1.6 -1.6)"/>
+<path d="M214 102 q0 -28 28 -28 q28 0 28 28" stroke="#2a2a31" stroke-width="7" fill="none" stroke-linecap="round"/>
+<rect x="190" y="102" width="104" height="104" rx="9" fill="url(#mk-case)" stroke="#9c9caa" stroke-width="2.5"/>
+<rect x="190" y="130" width="104" height="3.5" fill="#9c9caa" opacity=".45"/>
+<rect x="205" y="118" width="15" height="9" rx="2" fill="#b9b9c6"/><rect x="264" y="118" width="15" height="9" rx="2" fill="#b9b9c6"/>
+<circle cx="224" cy="168" r="13" fill="#202026" stroke="#b9b9c6" stroke-width="2"/><path d="M224 158 v8" stroke="#e8c86a" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="268" cy="162" r="4.6" fill="${running ? "#7bd88f" : "#e8c86a"}"/><rect x="252" y="176" width="32" height="6" rx="3" fill="#2d2d36"/>
+<text x="242" y="198" font-size="8" text-anchor="middle" fill="#b9b9c6" font-family="'Hanken Grotesk',system-ui,sans-serif" letter-spacing="1.6">MILKER</text>
+<rect x="76" y="44" width="68" height="168" rx="26" fill="url(#mk-glass)" stroke="#9ec4e0" stroke-width="2"/>
+<path d="M90 62 H130 C130 94 120 104 120 126 C120 148 130 160 130 190 H90 C90 160 100 148 100 126 C100 104 90 94 90 62 Z" fill="url(#mk-sleeve)"/>
+<path d="M92 76 H128 M94 90 H126 M99 104 H121 M99 148 H121 M94 162 H126 M92 176 H128" stroke="#b88a66" stroke-width="1.4" opacity=".55" fill="none"/>
+<ellipse cx="110" cy="62" rx="20" ry="5" fill="#b98f6b"/>
+<rect x="84" y="56" width="6" height="140" rx="3" fill="#fff" opacity=".42"/>
+<rect x="70" y="30" width="80" height="22" rx="9" fill="#15151a" stroke="#4a4a56"/>
+<rect x="70" y="204" width="80" height="20" rx="9" fill="#15151a" stroke="#4a4a56"/>
+<rect x="146" y="209" width="14" height="9" rx="3" fill="#b9b9c6"/>
+<rect x="26" y="136" width="52" height="68" rx="9" fill="#d9eaf7" fill-opacity=".14"/>
+${liquid}
+<rect x="26" y="136" width="52" height="68" rx="9" fill="none" stroke="#9ec4e0" stroke-width="2"/>
+<path d="M66 187 h8 M66 170 h8 M66 153 h8" stroke="#9ec4e0" stroke-width="1.6" opacity=".7"/>
+<rect x="31" y="142" width="4" height="56" rx="2" fill="#fff" opacity=".45"/>
+<rect x="22" y="126" width="60" height="14" rx="5" fill="#15151a" stroke="#4a4a56"/>
+</svg>`;
   }
-  var tierOf = (id) => TIERS.find((x) => x.id === id) || null;
-  var tierName = (id) => (tierOf(id) || { name: "Plain lock" }).name;
-  var have = (id) => Number((S.locksOwned || {})[id]) || 0;
-  var owned = (id) => !id || !tierOf(id) || have(id) > 0;
-  var padAsset = (id) => {
-    const own = lockItemFor(id);
-    if (own) return own;
-    const t = tierOf(id), n = t && t.bc;
-    return n && Array.isArray(W.Asset) && W.Asset.some((a2) => a2 && a2.Name === n) ? n : "MetalPadlock";
-  };
-
-  // src/physical/10-washing.js
-  var SPLAT_GROUPS = ["Mask", "FaceMarkings", "BodyMarkings"];
-  var WRITE_GROUPS = ["BodyMarkings", "ClothAccessory"];
-  var STAIN_SLOT = /^(?:Mask|FaceMarkings\w*|BodyMarkings\w*|Fluids)$/;
-  var STAIN_NAME = /splatter|semen|\bcum|fluid|drip|goo\b|slime|mess|sticky/i;
-  var MESS_KEY = "farmhand-messes";
-  function stainItems(C2, ink) {
-    return (C2 && C2.Appearance || []).filter((it) => {
-      const g2 = it && it.Asset && it.Asset.Group && it.Asset.Group.Name;
-      if (!g2) return false;
-      const nm = String(it.Asset.Name || "") + " " + String(it.Asset.Description || "");
-      return it.Asset.Name === "Splatters" && SPLAT_GROUPS.includes(g2) || STAIN_SLOT.test(g2) && STAIN_NAME.test(nm) || ink && it.Asset.Name === "BodyWritings" && WRITE_GROUPS.includes(g2);
-    });
-  }
-  var lockedItem = (it) => !!(it && it.Property && it.Property.LockedBy);
-  var messKeys = () => [MESS_KEY + "@" + me(), MESS_KEY];
-  var messLen = (k) => {
-    try {
-      const v = JSON.parse(localStorage.getItem(k) || "[]");
-      return Array.isArray(v) ? v.length : 0;
-    } catch (e) {
-      return 0;
-    }
-  };
-  function drawnMessCount() {
-    return messKeys().reduce((a2, k) => a2 + messLen(k), 0);
-  }
-  var BNB_BOT = 260239;
-  var FARM_MSG = "FarmhandMsg";
-  function bnbLocalWash(rinse) {
-    if (!S.washBnb || !companionHere() || typeof W.ChatRoomMessage !== "function") return false;
-    try {
-      W.ChatRoomMessage({ Type: "Hidden", Content: FARM_MSG, Sender: BNB_BOT, Dictionary: rinse ? { type: "mark", rinse: true } : { type: "mark", wash: true } });
-      return true;
-    } catch (e) {
-      oops("BnB wash", e);
-      return false;
-    }
-  }
-  function washCompanionMesses(rinse) {
-    try {
-      const F = W.FarmhandCompanion;
-      if (F && typeof F[rinse ? "rinse" : "wash"] === "function") {
-        F[rinse ? "rinse" : "wash"]();
-        return "live";
-      }
-    } catch (e) {
-    }
-    if (bnbLocalWash(rinse)) return "bnb";
-    if (rinse) return "";
-    try {
-      if (!drawnMessCount()) return "";
-      for (const k of messKeys()) if (messLen(k)) localStorage.setItem(k, "[]");
-      return "saved";
-    } catch (e) {
-      return "";
-    }
-  }
-  function washBody(mode, by) {
-    const C2 = P();
-    if (!C2) return null;
-    const rinse = mode === "rinse";
-    const freeBefore = stainItems(C2, S.washInk && !rinse).filter((it) => !lockedItem(it)).length, drawnBefore = drawnMessCount();
-    const drawn = S.washMesses ? washCompanionMesses(rinse) : "";
-    const all = stainItems(C2, S.washInk && !rinse), stuck = all.filter(lockedItem);
-    let off = all.filter((it) => !lockedItem(it));
-    let removed = drawn === "bnb" ? Math.max(0, freeBefore - off.length) : 0;
-    if (rinse) off = removed ? [] : off.filter((it) => it.Asset.Name === "Splatters").slice(0, 1);
-    for (const it of off) {
-      try {
-        if (typeof W.InventoryRemove === "function") {
-          W.InventoryRemove(C2, it.Asset.Group.Name, false);
-          removed++;
-        }
-      } catch (e) {
-        warn("wash:", e);
-      }
-    }
-    if (removed) {
-      try {
-        if (inRoom() && typeof W.ChatRoomCharacterUpdate === "function") W.ChatRoomCharacterUpdate(C2);
-        else if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C2);
-      } catch (e) {
-        warn("wash update:", e);
-      }
-    }
-    const someone = by && by !== me();
-    const drawnGone = drawn === "bnb" ? Math.max(0, drawnBefore - drawnMessCount()) : 0;
-    if (removed || drawn) {
-      ST.stats.washes++;
-      if (someone) {
-        ST.stats.washedBy++;
-        partnerHit(by, "washed you");
-      }
-      statLog(someone ? nameOf(by) + " washed you" : rinse ? "You rinsed off" : "You washed up");
-      save();
-    }
-    if (removed || drawn) say(line((rinse ? "rinse" : "wash") + (someone ? "_by" : "_self"), me(), { t: someone ? by : 0 }));
-    const notes = [];
-    if (removed) notes.push(removed + " game splatter" + (removed > 1 ? "s" : "") + " washed off");
-    if (stuck.length) notes.push(stuck.length + " locked one" + (stuck.length > 1 ? "s" : "") + " left on (" + stuck.map((it) => it.Asset.Group.Name).join(", ") + ")");
-    if (drawn === "saved") notes.push("the Companion's drawn messes are cleared from its save and vanish on your next reload (the Companion has no live wash; BnB's ?wash at the farm clears them now)");
-    if (drawn === "live") notes.push("the Companion's drawn messes washed off");
-    if (drawn === "bnb") notes.push(rinse ? "BnB rinsed one drawn mess off" : "BnB's drawn messes washed off" + (drawnGone ? " (" + drawnGone + ")" : ""));
-    if (!notes.length) notes.push(rinse ? "nothing to rinse off" : "you're already clean" + (S.washInk ? "" : ' (body writing is kept: turn on "Wash off body writing" to remove it)'));
-    local((someone ? nameOf(by) + " washed you: " : rinse ? "Rinse: " : "Wash: ") + notes.join("; ") + ".");
-    refreshPage();
-    return { removed, stuck: stuck.length, drawn };
-  }
-  function washHtml() {
-    const C2 = P(), sp = stainItems(C2, false), ink = stainItems(C2, true).filter((it) => it.Asset.Name === "BodyWritings");
-    const list = (a2) => a2.map((it) => esc(it.Asset.Group.Name) + (lockedItem(it) ? " (locked)" : "")).join(", ") || "none";
-    return `<div class="pm-card"><h3>Stains on you now</h3>
-    <div class="pm-row"><div class="pm-l"><b>Game splatters</b><small>The game's "Splatters" item BnB puts on you: ${list(sp)}</small></div><span>${sp.length}</span></div>
-    <div class="pm-row"><div class="pm-l"><b>Body writing</b><small>BnB's "BodyWritings": ${list(ink)}</small></div><span>${ink.length}</span></div>
-    <div class="pm-row"><div class="pm-l"><b>Companion's drawn messes</b><small>Drawn by the Companion. ${S.washBnb ? "Wash runs BnB's own wash, so they come off right away." : `Wash clears the save; they leave on the next reload (turn on "Use BnB's own wash" to take them off at once).`}</small></div><span>${drawnMessCount()}</span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="pm-b" data-do="wash">Wash everything off</button><button class="pm-b" data-do="rinse">Rinse (one splatter)</button></div></div>`;
+  function wornMilkerSvg() {
+    return `<svg width="260" height="290" viewBox="0 0 260 290" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="wk-glass" x1="0" x2="1"><stop offset="0" stop-color="#cfe6f7" stop-opacity=".6"/><stop offset=".45" stop-color="#eaf5fc" stop-opacity=".16"/><stop offset="1" stop-color="#9ec4e0" stop-opacity=".55"/></linearGradient>
+<linearGradient id="wk-sleeve" x1="0" x2="1"><stop offset="0" stop-color="#d3a983"/><stop offset=".5" stop-color="#f3d8bc"/><stop offset="1" stop-color="#c49a76"/></linearGradient>
+<linearGradient id="wk-belt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34343c"/><stop offset="1" stop-color="#17171c"/></linearGradient>
+</defs>
+<path d="M44 82 C 44 124, 112 98, 124 112" stroke="#0b0b0e" stroke-width="8" fill="none" stroke-linecap="round"/>
+<path d="M44 82 C 44 124, 112 98, 124 112" stroke="#3d3d48" stroke-width="2" fill="none" stroke-linecap="round" transform="translate(-1.5 -1.5)"/>
+<rect x="2" y="8" width="256" height="28" rx="9" fill="url(#wk-belt)" stroke="#4a4a56" stroke-width="2"/>
+<path d="M12 22 H248" stroke="#6a6a78" stroke-width="1.4" stroke-dasharray="5 4" opacity=".7"/>
+<rect x="110" y="5" width="40" height="34" rx="7" fill="none" stroke="#b9b9c6" stroke-width="3.2"/><rect x="127" y="5" width="6" height="34" fill="#b9b9c6"/>
+<rect x="16" y="34" width="60" height="46" rx="9" fill="#17171c" stroke="#9c9caa" stroke-width="2.2"/>
+<circle cx="36" cy="58" r="9" fill="#202026" stroke="#b9b9c6" stroke-width="1.8"/><path d="M36 51 v6" stroke="#e8c86a" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="62" cy="48" r="4.4" fill="#e8c86a"/><rect x="50" y="64" width="20" height="5" rx="2.5" fill="#2d2d36"/>
+<rect x="96" y="92" width="68" height="20" rx="8" fill="#15151a" stroke="#4a4a56"/>
+<rect x="100" y="106" width="60" height="152" rx="22" fill="url(#wk-glass)" stroke="#9ec4e0" stroke-width="2"/>
+<path d="M109 118 H151 C151 150 140 160 140 183 C140 206 151 216 151 246 H109 C109 216 120 206 120 183 C120 160 109 150 109 118 Z" fill="url(#wk-sleeve)"/>
+<path d="M111 132 H149 M113 146 H147 M119 160 H141 M119 206 H141 M113 220 H147 M111 234 H149" stroke="#b88a66" stroke-width="1.4" opacity=".55" fill="none"/>
+<rect x="106" y="112" width="5" height="140" rx="2.5" fill="#fff" opacity=".42"/>
+<rect x="96" y="252" width="68" height="20" rx="8" fill="#15151a" stroke="#4a4a56"/>
+</svg>`;
   }
 
-  // src/game/12-hooks.js
-  var sdk = null;
-  function hook(fn, prio, cb) {
-    if (sdk) {
-      try {
-        return sdk.hookFunction(fn, prio, cb);
-      } catch (e) {
-        warn("hook " + fn + ":", e);
-        return null;
-      }
+  // src/game/29-items.js
+  var NAME = "BnbMilker";
+  var FAM = "Female3DCG";
+  var GROUPS = ["ItemPenis", "ItemVulva"];
+  var DESC = "Cock Milker";
+  var TOP = 60;
+  var IT = { hits: 0, hitsPrev: 0, seen: [], mode: "", blobs: [], panelKey: "", panelOn: false, base: void 0, hooked: false, asset: false, group: "", why: "", png: "", prev: "", busy: false, again: false, steps: [] };
+  var num = (v, d) => Number.isFinite(Number(v)) ? Number(v) : d;
+  var pos = () => ({ x: clamp(num(S.itemX, 250), 0, 500), y: clamp(num(S.itemY, 470), 0, 1e3), z: clamp(num(S.itemSize, 100), 40, 250) });
+  var step = (ok, txt) => {
+    IT.steps.push((ok ? "ok: " : "FAILED: ") + txt);
+    if (IT.steps.length > 14) IT.steps.shift();
+    return ok;
+  };
+  var fail = (why2) => {
+    IT.why = why2;
+    return step(false, why2);
+  };
+  var EXTRA_ART = {};
+  var BLANK = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  var MATCH = /(?:^|\/)(Preview\/)?BnbMilker(?:_[^/]*)?\.png(?:\?.*)?$/;
+  var MATCH2 = /(?:^|\/)(Preview\/)?(Bnb(?:CipherPadlock|RoleLatch))(?:_[^/]*)?\.png(?:\?.*)?$/;
+  function rewrite(v) {
+    if (typeof v === "string" && v.indexOf("Bnb") >= 0 && v.slice(0, 5) !== "data:" && v.slice(0, 5) !== "blob:") {
+      const x = MATCH2.exec(v);
+      if (x) return x[1] ? EXTRA_ART[x[2]] || v : BLANK;
     }
-    const orig = W[fn];
-    if (typeof orig !== "function") return null;
-    W[fn] = function(...args) {
-      return cb(args, (a2) => orig.apply(this, a2));
+    if (typeof v !== "string" || v.indexOf(NAME) < 0 || v.slice(0, 5) === "data:" || v.slice(0, 5) === "blob:") return v;
+    if (IT.seen.indexOf(v) < 0 && IT.seen.length < 8) IT.seen.push(v);
+    const m = MATCH.exec(v);
+    if (!m) return v;
+    const out = (m[1] ? IT.prev : IT.png) || v;
+    if (out !== v) {
+      if (m[1]) IT.hitsPrev++;
+      else IT.hits++;
+    }
+    return out;
+  }
+  function installSrcHook() {
+    const proto = W.HTMLImageElement && W.HTMLImageElement.prototype, d = proto && Object.getOwnPropertyDescriptor(proto, "src");
+    if (!d || typeof d.set !== "function") return false;
+    if (d.set.__bnbPlaymates) return true;
+    const set2 = function(v) {
+      d.set.call(this, rewrite(v));
     };
+    set2.__bnbPlaymates = true;
+    Object.defineProperty(proto, "src", { configurable: true, enumerable: d.enumerable, get: d.get, set: set2 });
     return true;
   }
-  function installHooks() {
-    hookState.room = !!hook("ChatRoomMessage", 5, (args, next2) => {
-      try {
-        const data2 = args[0];
-        if (data2 && data2.Type === "Activity") {
-          if (/^Orgasm\d$/.test(String(data2.Content || "")) && typeof data2.Sender === "number" && data2.Sender !== me()) onOtherClimax(data2.Sender);
-          else onActivity(data2);
-        } else if (data2 && data2.Type === "Hidden") {
-          const m = readMsg(data2);
-          if (m) onMsg(m);
-        }
-      } catch (e) {
-        oops("room", e);
-      }
-      return next2(args);
-    });
-    hookState.orgasm = !!hook("ActivityOrgasmStart", 3, (args, next2) => {
-      try {
-        const C2 = args[0];
-        if (C2 && typeof C2.IsPlayer === "function" && C2.IsPlayer()) setTimeout(onMyClimax, 350);
-      } catch (e) {
-      }
-      return next2(args);
+  function loadSvg(svg) {
+    return new Promise((resolve, reject) => {
+      const img = new W.Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("the picture didn't render"));
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     });
   }
-  function setSdk(v) {
-    sdk = v;
+  async function renderWorn() {
+    const img = await loadSvg(wornMilkerSvg()), p = pos(), k = 0.7 * p.z / 100, w = 260 * k, h = 290 * k;
+    const c = W.document.createElement("canvas");
+    c.width = 500;
+    c.height = 1e3;
+    c.getContext("2d").drawImage(img, p.x - w / 2, p.y, w, h);
+    return c;
+  }
+  async function renderPreview() {
+    const img = await loadSvg(milkerSvg(0.5, false).replace("<svg ", '<svg width="320" height="240" ')), c = W.document.createElement("canvas");
+    c.width = 100;
+    c.height = 100;
+    c.getContext("2d").drawImage(img, 0, 12.5, 100, 75);
+    return c;
+  }
+  var probe = (url) => new Promise((res) => {
+    const i = new W.Image();
+    i.onload = () => res(true);
+    i.onerror = () => res(false);
+    setTimeout(() => res(false), 4e3);
+    i.src = url;
+  });
+  async function usable(c) {
+    const data2 = c.toDataURL("image/png");
+    if (await probe(data2)) return { url: data2, mode: "data" };
+    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    if (blob && W.URL && W.URL.createObjectURL) {
+      const u = W.URL.createObjectURL(blob);
+      IT.blobs.push(u);
+      if (await probe(u)) return { url: u, mode: "blob" };
+    }
+    throw new Error("this page won't load generated pictures (data: and blob: both failed)");
+  }
+  function forgetPictures() {
+    for (const n of ["DrawCacheImage", "GLDrawImageCache"]) {
+      const m = W[n];
+      if (m && typeof m.keys === "function" && typeof m.delete === "function") {
+        for (const k of [...m.keys()]) if (String(k).indexOf(NAME) >= 0) m.delete(k);
+      }
+    }
+  }
+  function redrawWearers() {
+    const all = [P()].concat(Array.isArray(W.ChatRoomCharacter) ? W.ChatRoomCharacter : []).filter((c, i, a2) => c && a2.indexOf(c) === i);
+    for (const c of all) {
+      try {
+        if (c.Appearance && c.Appearance.some((i) => i.Asset && i.Asset.Name === NAME) && typeof W.CharacterRefresh === "function") W.CharacterRefresh(c, false, false);
+      } catch (e) {
+      }
+    }
+  }
+  async function buildArt() {
+    if (IT.busy) {
+      IT.again = true;
+      return;
+    }
+    IT.busy = true;
+    try {
+      const old = IT.blobs.splice(0);
+      const a2 = await usable(await renderWorn()), b = await usable(await renderPreview());
+      IT.png = a2.url;
+      IT.prev = b.url;
+      IT.mode = a2.mode;
+      for (const u of old) {
+        try {
+          W.URL.revokeObjectURL(u);
+        } catch (e) {
+        }
+      }
+      forgetPictures();
+      redrawWearers();
+      step(true, "pictures drawn as " + a2.mode + " addresses (" + pos().x + ", " + pos().y + ", " + pos().z + "%)");
+    } catch (e) {
+      fail("pictures: " + (e && e.message || e));
+    }
+    IT.busy = false;
+    if (IT.again) {
+      IT.again = false;
+      buildArt();
+    }
+  }
+  function addAsset() {
+    if (typeof W.AssetGet !== "function" || typeof W.AssetGroupGet !== "function") return fail("the game's asset functions aren't there");
+    const G = GROUPS.find((g2) => W.AssetGroupGet(FAM, g2));
+    if (!G) return fail("there's no " + GROUPS.join(" or ") + " group");
+    if (W.AssetGet(FAM, G, NAME)) {
+      IT.group = G;
+      IT.asset = true;
+      ensureInventory();
+      return step(true, "item was already registered");
+    }
+    if (typeof W.AssetAdd !== "function") return fail("this game version has no AssetAdd (send me Scripts/Asset.js and I'll adapt it)");
+    W.AssetAdd(W.AssetGroupGet(FAM, G), { Name: NAME, Value: -1, Random: false, Difficulty: 0, Time: 5, RemoveTime: 5 }, W.AssetFemale3DCGExtended || {});
+    const a2 = W.AssetGet(FAM, G, NAME);
+    if (!a2) return fail("AssetAdd ran, but the item isn't there afterwards");
+    a2.Description = DESC;
+    IT.group = G;
+    IT.asset = true;
+    IT.base = a2.Priority;
+    applyPriority();
+    ensureInventory();
+    return step(true, "registered " + NAME + " in " + G);
+  }
+  function ensureInventory() {
+    const C2 = P();
+    if (!C2 || !IT.asset || typeof W.InventoryAdd !== "function") return;
+    if (Array.isArray(C2.Inventory) && C2.Inventory.some((i) => i && i.Name === NAME && i.Group === IT.group)) return;
+    try {
+      W.InventoryAdd(C2, NAME, IT.group, false);
+      step(true, "added to your item menu (" + IT.group + ")");
+    } catch (e) {
+      step(false, "couldn't add it to your item menu: " + (e && e.message || e));
+    }
+  }
+  function applyPriority() {
+    const a2 = typeof W.AssetGet === "function" && IT.group ? W.AssetGet(FAM, IT.group, NAME) : null;
+    if (!a2) return;
+    const p = S.itemOnTop === false ? IT.base : TOP;
+    a2.Priority = p;
+    if (Array.isArray(a2.Layer)) {
+      for (const l of a2.Layer) if (l) l.Priority = p;
+    }
+    step(true, S.itemOnTop === false ? "draws in the game's usual order (under clothes)" : "draws over clothes (priority " + TOP + ")");
+    redrawWearers();
+  }
+  async function itemsInit() {
+    if (S.itemsOn === false) {
+      step(false, "switched off (Items page)");
+      return;
+    }
+    try {
+      if (!step(installSrcHook(), "image hook")) {
+        fail("couldn't hook image loading");
+        return;
+      }
+      IT.hooked = true;
+      await buildArt();
+      if (!addAsset()) return;
+      if (!IT.panelOn) {
+        IT.panelOn = true;
+        setInterval(() => {
+          try {
+            panelTick();
+          } catch (e) {
+            warn("item panel:", e);
+          }
+        }, 600);
+      }
+    } catch (e) {
+      warn("items:", e);
+      fail("error: " + (e && e.message || e));
+    }
+  }
+  var worn = () => {
+    const C2 = P(), it = C2 && IT.group && typeof W.InventoryGet === "function" ? W.InventoryGet(C2, IT.group) : null;
+    return !!(it && it.Asset && it.Asset.Name === NAME);
+  };
+  function wearMilker() {
+    if (!IT.asset) {
+      local("The cock milker isn't available: " + (IT.why || "not set up") + ".");
+      return false;
+    }
+    const C2 = P();
+    if (!C2 || typeof W.InventoryWear !== "function") {
+      local("The game can't put it on right now.");
+      return false;
+    }
+    try {
+      if (typeof W.InventoryGroupIsBlocked === "function" && W.InventoryGroupIsBlocked(C2, IT.group)) {
+        local("Something is blocking that spot (a chastity belt?).");
+        return false;
+      }
+      const old = typeof W.InventoryGet === "function" ? W.InventoryGet(C2, IT.group) : null;
+      if (old && typeof W.InventoryItemHasEffect === "function" && W.InventoryItemHasEffect(old, "Lock", true)) {
+        local("What you're wearing there is locked.");
+        return false;
+      }
+      W.InventoryWear(C2, NAME, IT.group);
+      if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
+    } catch (e) {
+      warn("wear:", e);
+      local("Couldn't put it on: " + (e && e.message || e));
+      return false;
+    }
+    local("You put on the cock milker. Milk and Empty jar are on the Toys page.");
+    return true;
+  }
+  function removeMilker() {
+    const C2 = P();
+    if (!C2 || !worn()) {
+      local("You aren't wearing the cock milker.");
+      return false;
+    }
+    try {
+      W.InventoryRemove(C2, IT.group);
+      if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
+    } catch (e) {
+      warn("remove:", e);
+      local("Couldn't take it off: " + (e && e.message || e));
+      return false;
+    }
+    local("You take off the cock milker.");
+    return true;
+  }
+  var PANEL_CSS = `#pm-itembox{position:fixed;left:12px;bottom:12px;z-index:2147483000;width:244px;padding:10px 12px;border-radius:16px;background:#1d0e15f2;border:1px solid #c8566f88;box-shadow:0 8px 26px #000a;color:#f7e9ec;font:13px/1.4 'Hanken Grotesk',system-ui,sans-serif}
+#pm-itembox .ib-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}#pm-itembox .ib-h b{font-size:15px;color:#fff}#pm-itembox .ib-h span{color:#d9bcc3;font-size:12px}
+#pm-itembox .ib-t{margin:8px 0 3px;color:#a98893;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+#pm-itembox .ib-r{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#pm-itembox button{font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f7e9ec;background:#2e1520;border:1px solid #4a2430;border-radius:999px;padding:4px 10px;cursor:pointer}
+#pm-itembox button:hover:not(:disabled){border-color:#f2b5c4}#pm-itembox button:disabled{opacity:.45;cursor:default}
+#pm-itembox .ib-j{color:#d9bcc3;font-size:12px;margin-left:4px}`;
+  function panelHtml() {
+    const w = worn(), t = myToys().find((x) => x.a && x.a.cockmilk), j = t ? jarState(t) : null, p = pos();
+    const b = (act3, label3, attrs, off) => `<button data-item="${act3}"${attrs || ""}${off ? " disabled" : ""}>${label3}</button>`;
+    const mv = (t2, dx, dy, l) => b("move", t2, ` data-dx="${dx}" data-dy="${dy}" aria-label="${l}"`);
+    return `<div class="ib-h"><b>Cock Milker</b><span>${w ? "worn" : "not worn"}</span></div>
+    <div class="ib-r">${b("wear", "Wear it", "", w)}${b("remove", "Take it off", "", !w)}</div>
+    <div class="ib-t">Milking</div>
+    <div class="ib-r">${b("milk", "Milk", "", !t)}${b("empty", "Empty jar", "", !t)}<span class="ib-j">${j ? esc(amountSay(j.ml)) + " / " + esc(amountSay(j.cap)) : "wear it first"}</span></div>
+    <div class="ib-t">Line it up (${p.x}, ${p.y}, ${p.z}%)</div>
+    <div class="ib-r">${mv("◀", -5, 0, "left")}${mv("▲", 0, -5, "up")}${mv("▼", 0, 5, "down")}${mv("▶", 5, 0, "right")}${b("size", "−", ' data-d="-5" aria-label="smaller"')}${b("size", "+", ' data-d="5" aria-label="bigger"')}${b("reset", "Reset")}</div>
+    <div class="ib-r" style="margin-top:6px">${b("top", "Over clothes: " + (S.itemOnTop === false ? "off" : "on"))}</div>`;
+  }
+  function panelClick(e) {
+    const el = e.target.closest ? e.target.closest("button") : null;
+    if (!el || el.disabled) return;
+    const a2 = el.dataset.item;
+    if ((a2 === "milk" || a2 === "empty") && keyBlocks("toys")) local("Your keyholder doesn't let you play with your own toys while you're locked in.");
+    else if (a2 === "milk" || a2 === "empty") {
+      const t = myToys().find((x) => x.a && x.a.cockmilk);
+      if (t) toyAct(t, a2, me());
+    } else itemDo(el.dataset);
+    IT.panelKey = "";
+    panelTick();
+  }
+  function panelTick() {
+    const C2 = P(), fg = C2 && C2.FocusGroup && C2.FocusGroup.Name, doc = W.document;
+    const show = IT.asset && S.itemsOn !== false && S.itemPanel !== false && fg === IT.group;
+    let el = doc.getElementById("pm-itembox");
+    if (!show) {
+      if (el) el.remove();
+      IT.panelKey = "";
+      return;
+    }
+    if (!el) {
+      if (!doc.getElementById("pm-itembox-style")) {
+        const st = doc.createElement("style");
+        st.id = "pm-itembox-style";
+        st.textContent = PANEL_CSS;
+        doc.head.appendChild(st);
+      }
+      el = doc.createElement("div");
+      el.id = "pm-itembox";
+      el.addEventListener("click", panelClick);
+      for (const ev of ["keydown", "keyup", "wheel"]) el.addEventListener(ev, (x) => x.stopPropagation());
+      doc.body.appendChild(el);
+      IT.panelKey = "";
+    }
+    const html = panelHtml();
+    if (html !== IT.panelKey) {
+      el.innerHTML = html;
+      IT.panelKey = html;
+    }
+  }
+  function nudge(dx, dy, dz) {
+    S.itemX = clamp(pos().x + num(dx, 0), 0, 500);
+    S.itemY = clamp(pos().y + num(dy, 0), 0, 1e3);
+    S.itemSize = clamp(pos().z + num(dz, 0), 40, 250);
+    save();
+    if (IT.asset) buildArt();
+  }
+  function itemDo(ds) {
+    switch (ds.item) {
+      case "wear":
+        wearMilker();
+        break;
+      case "remove":
+        removeMilker();
+        break;
+      case "move":
+        nudge(ds.dx, ds.dy, 0);
+        break;
+      case "size":
+        nudge(0, 0, ds.d);
+        break;
+      case "reset":
+        S.itemX = 250;
+        S.itemY = 470;
+        S.itemSize = 100;
+        save();
+        if (IT.asset) buildArt();
+        break;
+      case "top":
+        S.itemOnTop = S.itemOnTop === false;
+        save();
+        if (IT.asset) applyPriority();
+        break;
+      case "retry":
+        IT.steps = [];
+        IT.why = "";
+        itemsInit();
+        break;
+    }
+  }
+  function itemCmd(arg) {
+    const a2 = String(arg || "").trim().toLowerCase(), n = a2.split(/\s+/).slice(1).map(Number);
+    if (!a2 || a2 === "status") {
+      local("Items: " + itemsStatus() + "; " + lockItemsStatus() + (IT.steps.length ? " (" + IT.steps.join("; ") + ")" : ""));
+      return;
+    }
+    if (/^(wear|on)$/.test(a2)) {
+      wearMilker();
+      return;
+    }
+    if (/^(remove|off|take off)$/.test(a2)) {
+      removeMilker();
+      return;
+    }
+    if (/^move\b/.test(a2) && n.length >= 2 && n.every(Number.isFinite)) {
+      nudge(n[0], n[1], 0);
+      local("Moved. Now at " + pos().x + ", " + pos().y + ".");
+      return;
+    }
+    if (/^size\b/.test(a2) && Number.isFinite(n[0])) {
+      S.itemSize = clamp(n[0], 40, 250);
+      save();
+      if (IT.asset) buildArt();
+      local("Size " + pos().z + "%.");
+      return;
+    }
+    if (/^top\b/.test(a2)) {
+      S.itemOnTop = !/\boff\b/.test(a2);
+      save();
+      if (IT.asset) applyPriority();
+      local("The milker now draws " + (S.itemOnTop ? "over" : "under") + " clothes.");
+      return;
+    }
+    if (a2 === "reset") {
+      itemDo({ item: "reset" });
+      local("Position and size reset.");
+      return;
+    }
+    if (a2 === "retry") {
+      itemDo({ item: "retry" });
+      local("Items: " + itemsStatus());
+      return;
+    }
+    local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry]");
+  }
+  var itemsStatus = () => IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") + "; its menu icon " + IT.hitsPrev + " time" + (IT.hitsPrev === 1 ? "" : "s") : "not available: " + (IT.why || "not started");
+  function itemsHtml() {
+    const ok = IT.asset, w = worn(), p = pos(), nb = (t, dx, dy, label3) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label3}">${t}</button>`;
+    return `<div class="pm-card"><h3>Cock milker</h3>
+    <div class="pm-art">${milkerSvg(0.4, false)}<div>A clear cylinder with a soft sleeve, a hose to a control pod and a collection jar. Wear it and you get <b>Milk</b> and <b>Empty jar</b> on the Toys page.<br><span class="pm-muted">Only people running Playmates can see this item. To everyone else it isn't there.</span></div></div>
+    <div class="pm-row"><div class="pm-l"><b>Status</b><small>${esc(itemsStatus())}</small></div>${ok ? "<span class='pm-ok'>ready</span>" : "<span class='pm-warn'>not available</span>"}</div>
+    <div class="pm-btns"><button class="pm-b" data-item="wear"${ok && !w ? "" : " disabled"}>Wear it</button><button class="pm-b" data-item="remove"${w ? "" : " disabled"}>Take it off</button>${ok ? "" : '<button class="pm-b" data-item="retry">Try again</button>'}</div></div>
+  <div class="pm-card"><h3>Line it up</h3>
+    <p class="pm-muted">If the item sits in the wrong place on the body, nudge it until it fits. Big steps are 25, small steps are 5. Now at ${p.x}, ${p.y}, size ${p.z}%.</p>
+    <div class="pm-btns">${nb("◀◀", -25, 0, "left a lot")}${nb("◀", -5, 0, "left a little")}${nb("▶", 5, 0, "right a little")}${nb("▶▶", 25, 0, "right a lot")}</div>
+    <div class="pm-btns">${nb("▲▲", 0, -25, "up a lot")}${nb("▲", 0, -5, "up a little")}${nb("▼", 0, 5, "down a little")}${nb("▼▼", 0, 25, "down a lot")}</div>
+    <div class="pm-btns"><button class="pm-b" data-item="size" data-d="-5">Smaller</button><button class="pm-b" data-item="size" data-d="5">Bigger</button><button class="pm-b" data-item="reset">Reset</button></div>
+    <div class="pm-btns"><button class="pm-b" data-item="top">Draw over clothes: ${S.itemOnTop === false ? "off" : "on"}</button></div>
+    <small class="pm-muted">If you can't see it, make sure this is on. Things in this slot are normally drawn under underwear and clothes.</small>
+    <small class="pm-muted">If you tell me where it ended up (the numbers above), I can make that the default for everyone.</small></div>
+  <div class="pm-card"><h3>Details</h3>
+    <div class="pm-btns"><span class="pm-muted">Menu icon</span>${IT.prev ? `<img src="${IT.prev}" width="50" height="50" alt="">` : '<span class="pm-warn">not drawn</span>'}<span class="pm-muted">Worn picture</span>${IT.png ? `<img src="${IT.png}" width="40" height="80" alt="" style="background:#2a1a22">` : '<span class="pm-warn">not drawn</span>'}</div>
+    <p class="pm-muted">${IT.steps.length ? IT.steps.map(esc).join("<br>") : "Nothing has run yet."}</p>
+    <p class="pm-muted">Pictures the game has asked for:<br>${IT.seen.length ? IT.seen.map((u) => esc(u) + (MATCH.test(u) ? "" : " (not matched!)")).join("<br>") : "none yet"}</p></div>`;
+  }
+  var itemsSync = () => {
+    if (IT.asset) ensureInventory();
+  };
+
+  // src/management/35-safety.js
+  var next = 0;
+  var asked2 = 0;
+  var exposed = () => !!ST.klock || !!(ST.remote && (Object.keys(ST.remote.holds || {}).length || Object.keys(ST.remote.grants || {}).length)) || !!scene;
+  var every = () => (Number(S.ckEvery) || 60) * MIN;
+  var grace = () => (Number(S.ckGrace) || 5) * MIN;
+  var beep = (text) => {
+    try {
+      if (typeof W.ServerAccountBeep === "function" && W.Player) W.ServerAccountBeep({ MemberNumber: W.Player.MemberNumber, MemberName: "BnB Playmates", BeepType: "", Message: text, ChatRoomName: null, ChatRoomSpace: "", Private: false, BeepTimer: Date.now() });
+    } catch (e) {
+    }
+  };
+  function safetyPause(why2) {
+    remotePause();
+    irlStop(true);
+    const told = klockAlert(why2 === "missed" ? "missed" : "pause");
+    local(why2 === "missed" ? "🛟 No answer to the check-in, so everything is paused for an hour." : "🛟 Paused for an hour: nobody can work your toys, and real toys got a Stop.", "#9fe0c0");
+    if (told) local("Your keyholder" + (told > 1 ? "s were" : " was") + " told. The lock itself is still on; the safeword opens it.", "#9fe0c0");
+    next = now() + every();
+    asked2 = 0;
+  }
+  function safetyOk() {
+    if (!asked2) {
+      local("🛟 Nothing was waiting. Next check-in " + (S.ckOn ? "in about " + Math.round(every() / MIN) + " min." : "is off."));
+      return;
+    }
+    asked2 = 0;
+    next = now() + every();
+    local("🛟 Thanks. Next check-in in about " + Math.round(every() / MIN) + " min.", "#9fe0c0");
+  }
+  function safetyTick() {
+    if (!S.ckOn || !exposed()) {
+      next = 0;
+      asked2 = 0;
+      return;
+    }
+    const t = now();
+    if (!next) next = t + every();
+    if (!asked2 && t >= next) {
+      asked2 = t;
+      const m = "Safety check-in: are you OK? Tap I'm OK in the Remote app or type /pm ok within " + Math.round(grace() / MIN) + " min, or everything pauses and your keyholder is told.";
+      local("🛟 " + m, "#ffd27a");
+      beep(m);
+    } else if (asked2 && t - asked2 > grace()) safetyPause("missed");
+  }
+  var safetyDue = () => !!asked2;
+  function safetyLine() {
+    if (!S.ckOn) return "Check-in is off.";
+    if (!exposed()) return "Check-in is on and waits until a lock, remote control or a scene is active.";
+    if (asked2) return "Are you OK? Answer within " + Math.max(1, Math.ceil((asked2 + grace() - now()) / MIN)) + " min.";
+    return "Next check-in in about " + Math.max(1, Math.ceil((next - now()) / MIN)) + " min.";
+  }
+  function safetyClick(d) {
+    if (d === "skPause") safetyPause("pause");
+    else if (d === "skOk") safetyOk();
+  }
+  var esc2 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function safetyCard(cls) {
+    return `<div class="rc-s pm-card"><h4>Safety</h4><small>${esc2(safetyLine())}</small><div>${asked2 ? `<button class="${cls || ""}" data-do="skOk">I'm OK</button>` : ""}<button class="${cls || ""} red" data-do="skPause">Pause everything for 1 h</button></div></div>`;
   }
 
   // src/advanced/26-tetris.js
@@ -1365,7 +1753,7 @@
   var tetrisHooks = (o) => Object.assign(hooks, o);
   var stakeOn = () => S.tetStake === "mood" || S.tetStake === "toy" ? S.tetStake : "off";
   var goal = () => Math.max(100, Math.min(1e5, Math.floor(Number(S.tetGoal) || 1e3)));
-  var esc2 = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var esc22 = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function newGame() {
     g = fresh();
     g.next = nextKind();
@@ -1484,7 +1872,7 @@
     g.held = false;
     if (g.state === "play") pull();
   }
-  function step(dt) {
+  function step2(dt) {
     if (!g || g.state !== "play") return;
     if (grounded()) {
       g.lock += dt;
@@ -1642,8 +2030,8 @@
     tt.style.setProperty("--btn", btn2 + "px");
     const keys = root.querySelector(".tt-keys");
     if (keys) keys.style.display = tall ? "" : "none";
-    const left2 = h - (2 * btn2 + 6) - 10 - 10 - (tall ? 36 : 0) - 8;
-    C = clamp(Math.floor(Math.min(left2 / ROWS, (w - side - 10 - 6) / COLS)), 8, 16);
+    const left3 = h - (2 * btn2 + 6) - 10 - 10 - (tall ? 36 : 0) - 8;
+    C = clamp(Math.floor(Math.min(left3 / ROWS, (w - side - 10 - 6) / COLS)), 8, 16);
     const sd = root.querySelector(".tt-side");
     if (sd) sd.style.width = side + "px";
   }
@@ -1661,9 +2049,9 @@
     if (!ov) return;
     const others = hooks.board().filter((r) => r && r.best > 0);
     const rows = others.concat(saved().best > 0 ? [{ name: "You", best: saved().best }] : []).sort((a2, b) => b.best - a2.best).slice(0, 4);
-    const board = others.length ? `<small>${rows.map((r) => esc2(r.name) + " " + r.best).join(" · ")}</small>` : "";
+    const board = others.length ? `<small>${rows.map((r) => esc22(r.name) + " " + r.best).join(" · ")}</small>` : "";
     const stakeBtn = `<button data-tet="stake" class="tt-stake" aria-label="Play for a stake">${stakeOn() === "off" ? "Stake: off" : "Stake: " + stakeOn() + ", beat " + goal()}</button>`;
-    const html = g.state === "ready" ? `<b>Tetris</b><button data-tet="start">Play</button>${stakeBtn}<small>Best ${saved().best}</small>${board}` : g.state === "pause" ? `<b>Paused</b><button data-tet="pause">Resume</button>` : g.state === "over" ? `<b>Game over</b><span>${g.score} points, ${g.lines} lines</span>${g.score && g.score >= saved().best ? "<span>New best!</span>" : ""}${g.result ? `<span class="tt-res">${esc2(g.result)}</span>` : ""}<button data-tet="start">Play again</button>${stakeBtn}${board}` : "";
+    const html = g.state === "ready" ? `<b>Tetris</b><button data-tet="start">Play</button>${stakeBtn}<small>Best ${saved().best}</small>${board}` : g.state === "pause" ? `<b>Paused</b><button data-tet="pause">Resume</button>` : g.state === "over" ? `<b>Game over</b><span>${g.score} points, ${g.lines} lines</span>${g.score && g.score >= saved().best ? "<span>New best!</span>" : ""}${g.result ? `<span class="tt-res">${esc22(g.result)}</span>` : ""}<button data-tet="start">Play again</button>${stakeBtn}${board}` : "";
     if (ov.dataset.k !== html) {
       ov.dataset.k = html;
       ov.innerHTML = html;
@@ -1676,7 +2064,7 @@
     last = t;
     if (document.hidden && g.state === "play") pause(true);
     if (g.state === "play") {
-      step(dt);
+      step2(dt);
       render();
     }
   }
@@ -1771,6 +2159,53 @@
   function tetrisClean(o) {
     const n = (v) => Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(1e9, Math.floor(Number(v))) : 0;
     return o && typeof o === "object" ? { best: n(o.best), lines: n(o.lines), games: n(o.games) } : { best: 0, lines: 0, games: 0 };
+  }
+
+  // src/game/12-hooks.js
+  var sdk = null;
+  function hook(fn, prio, cb) {
+    if (sdk) {
+      try {
+        return sdk.hookFunction(fn, prio, cb);
+      } catch (e) {
+        warn("hook " + fn + ":", e);
+        return null;
+      }
+    }
+    const orig = W[fn];
+    if (typeof orig !== "function") return null;
+    W[fn] = function(...args) {
+      return cb(args, (a2) => orig.apply(this, a2));
+    };
+    return true;
+  }
+  function installHooks() {
+    hookState.room = !!hook("ChatRoomMessage", 5, (args, next2) => {
+      try {
+        const data2 = args[0];
+        if (data2 && data2.Type === "Activity") {
+          if (/^Orgasm\d$/.test(String(data2.Content || "")) && typeof data2.Sender === "number" && data2.Sender !== me()) onOtherClimax(data2.Sender);
+          else onActivity(data2);
+        } else if (data2 && data2.Type === "Hidden") {
+          const m = readMsg(data2);
+          if (m) onMsg(m);
+        }
+      } catch (e) {
+        oops("room", e);
+      }
+      return next2(args);
+    });
+    hookState.orgasm = !!hook("ActivityOrgasmStart", 3, (args, next2) => {
+      try {
+        const C2 = args[0];
+        if (C2 && typeof C2.IsPlayer === "function" && C2.IsPlayer()) setTimeout(onMyClimax, 350);
+      } catch (e) {
+      }
+      return next2(args);
+    });
+  }
+  function setSdk(v) {
+    sdk = v;
   }
 
   // src/communication/24-messages.js
@@ -1902,10 +2337,10 @@
     const th = threads();
     return th[mn] || (th[mn] = { name: "", list: [], unread: 0, last: 0 });
   }
-  function addMsg(mn, name, mine2, x, extra) {
+  function addMsg(mn, name, mine, x, extra) {
     const th = threads(), t = getThread(mn);
     if (name) t.name = name;
-    t.list.push(Object.assign({ t: Date.now(), me: !!mine2, x }, extra || {}));
+    t.list.push(Object.assign({ t: Date.now(), me: !!mine, x }, extra || {}));
     if (t.list.length > 120) t.list.splice(0, t.list.length - 120);
     t.last = Date.now();
     const ks = Object.keys(th);
@@ -2571,122 +3006,6 @@
     return kl.locked ? kl.html + bg : kl.html + timer3 + who2 + bg;
   }
 
-  // src/physical/34-gametoys.js
-  var LEVELS = ["Off", "Low", "Medium", "High", "Maximum"];
-  var VIBE_MODES = ["Off", "Low", "Medium", "High", "Maximum", "Random", "Tease", "Escalate", "Deny", "Edge"];
-  var ADV = ["Random", "Tease", "Escalate", "Edge", "Deny"];
-  var ADV_NAME = { Random: "Random", Tease: "Tease", Escalate: "Escalate", Edge: "Edge", Deny: "Deny" };
-  var eff = (it) => it && it.Asset && Array.isArray(it.Asset.AllowEffect) ? it.Asset.AllowEffect : [];
-  var isVibe = (it) => it && it.Asset && it.Asset.Group && (eff(it).includes("Vibrating") || eff(it).includes("Egged"));
-  var safe = (fn, dflt) => {
-    try {
-      return fn();
-    } catch (e) {
-      return dflt;
-    }
-  };
-  var people = () => {
-    const seen2 = /* @__PURE__ */ new Set();
-    return (typeof ChatRoomCharacter !== "undefined" && Array.isArray(ChatRoomCharacter) ? ChatRoomCharacter : []).filter((c) => c && c.MemberNumber && !seen2.has(c.MemberNumber) && seen2.add(c.MemberNumber));
-  };
-  var charBy = (mn) => people().find((c) => c.MemberNumber === mn) || null;
-  var label = (C2) => C2.MemberNumber === me() ? "You" : nameOf(C2.MemberNumber);
-  function why(C2, it) {
-    if (C2.MemberNumber !== me() && typeof ServerChatRoomGetAllowItem === "function" && !safe(() => ServerChatRoomGetAllowItem(Player, C2), true)) return "their item permissions don't allow you";
-    if (typeof InventoryBlockedOrLimited === "function" && safe(() => InventoryBlockedOrLimited(C2, it), false)) return "that item is blocked or limited for you";
-    const pr = peers.get(C2.MemberNumber);
-    if (pr && pr.rc && pr.rc.paused) return "they have paused remote control";
-    return "";
-  }
-  function toysOf(C2) {
-    return (Array.isArray(C2.Appearance) ? C2.Appearance : []).filter(isVibe).map((it) => {
-      const P3 = it.Property || {}, tr = P3.TypeRecord || {}, g2 = it.Asset.Group.Name;
-      return {
-        group: g2,
-        asset: it.Asset.Name,
-        key: g2 + "|" + it.Asset.Name,
-        name: it.Craft && it.Craft.Name || it.Asset.Description || it.Asset.Name,
-        mode: String(P3.Mode || "Off"),
-        level: clamp((Number.isInteger(P3.Intensity) ? P3.Intensity : -1) + 1, 0, 4),
-        simple: "vibrating" in tr,
-        why: why(C2, it)
-      };
-    });
-  }
-  function setVibe(C2, group, asset, want) {
-    const it = InventoryGet(C2, group);
-    if (!it || it.Asset.Name !== asset) return "That item isn't on them any more.";
-    const bad = why(C2, it);
-    if (bad) return "Can't: " + bad + ".";
-    const P3 = it.Property || {}, tr = P3.TypeRecord || {}, allow = eff(it), old = Number.isInteger(P3.Intensity) ? P3.Intensity : -1;
-    let mode, bcInt;
-    if (want.mode) {
-      if (!ADV.includes(want.mode) || !("vibrating" in tr)) return "This item only has the basic levels.";
-      mode = want.mode;
-      bcInt = mode === "Edge" || mode === "Deny" ? 0 : Math.max(0, old);
-    } else {
-      const lv = clamp(Math.round(Number(want.level) || 0), 0, 4);
-      mode = LEVELS[lv];
-      bcInt = lv - 1;
-    }
-    const off = mode === "Off";
-    let Effect = Array.isArray(P3.Effect) ? P3.Effect.slice() : [];
-    if (allow.includes("Vibrating")) Effect = off || mode === "Deny" ? Effect.filter((e) => e !== "Vibrating") : Effect.includes("Vibrating") ? Effect : Effect.concat(["Vibrating"]);
-    if (allow.includes("Edged")) Effect = mode === "Edge" ? Effect.includes("Edged") ? Effect : Effect.concat(["Edged"]) : Effect.filter((e) => e !== "Edged");
-    let TypeRecord = tr;
-    if ("vibrating" in tr) TypeRecord = Object.assign({}, tr, { vibrating: Math.max(0, VIBE_MODES.indexOf(mode)) });
-    else if ("i" in tr) TypeRecord = Object.assign({}, tr, { i: off ? 0 : bcInt + 1 });
-    const Property = Object.assign({}, P3, { Mode: mode, Intensity: off ? -1 : bcInt, Effect, TypeRecord });
-    const pkt = { Target: C2.MemberNumber, Group: group, Name: it.Asset.Name, Color: it.Color != null ? it.Color : "Default", Difficulty: (it.Difficulty || 0) - (it.Asset.Difficulty || 0), Property };
-    if (it.Craft != null) pkt.Craft = it.Craft;
-    ServerSend("ChatRoomCharacterItemUpdate", pkt);
-    const content = want.mode ? "VibeModeAction" + mode : "VibeModeAction" + (Property.Intensity >= old ? "Increase" : "Decrease") + "To" + Property.Intensity;
-    ServerSend("ChatRoomChat", { Content: content, Type: "Action", Dictionary: [{ SourceCharacter: me() }, { Tag: "DestinationCharacter", MemberNumber: C2.MemberNumber, Text: label(C2) === "You" ? nameOf(me()) : nameOf(C2.MemberNumber) }, { Tag: "AssetName", AssetName: it.Asset.Name, GroupName: group }] });
-    it.Property = Property;
-    safe(() => CharacterRefresh(C2, false));
-    return "";
-  }
-  var gt = { mn: 0, key: "", info: "" };
-  function gameToysHtml() {
-    if (S.gameToys === false) return "";
-    const btn2 = (txt, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(txt)}</button>`;
-    let C2 = gt.mn ? charBy(gt.mn) : null;
-    if (!C2) {
-      gt.mn = 0;
-      gt.key = "";
-      C2 = null;
-    }
-    let body;
-    if (!C2) {
-      const rows = people().map((c) => [c, toysOf(c)]).filter(([, t]) => t.length);
-      body = rows.length ? `<div>${rows.map(([c, t]) => btn2(label(c) + " (" + t.length + ")", `data-gt="who" data-mn="${c.MemberNumber}"`)).join("")}</div>` : `<small>Nobody here is wearing a vibrator.</small>`;
-    } else {
-      const toys = toysOf(C2), t = toys.find((x) => x.key === gt.key);
-      if (gt.key && !t) gt.key = "";
-      if (!t) body = `<div>${btn2("‹ Back", 'data-gt="back"')}</div><b>${esc(label(C2))}</b>` + (toys.length ? toys.map((x) => `<div>${x.why ? `<small>${esc(x.name)}: can't (${esc(x.why)})</small>` : btn2(x.name + " · " + x.mode, `data-gt="item" data-ik="${esc(x.key)}"`)}</div>`).join("") : "<small>No vibrators on them any more.</small>");
-      else body = `<div>${btn2("‹ Back", 'data-gt="back"')}</div><b>${esc(t.name)}</b> <small>on ${esc(label(C2))} · now ${esc(t.mode)}</small>
-      <div>${LEVELS.map((l, i) => btn2(l, `data-gt="set" data-lvl="${i}" aria-pressed="${t.mode === l}"`, t.mode === l ? "on" : "")).join("")}</div>
-      ${t.simple ? `<div>${ADV.map((m) => btn2(ADV_NAME[m], `data-gt="mode" data-mode="${m}" aria-pressed="${t.mode === m}"`, t.mode === m ? "on" : "")).join("")}</div>` : "<small>This item only has the basic levels.</small>"}`;
-    }
-    return `<div class="rc-s"><h4>Game toys</h4><small>The game's own vibrators, on you and the people here. Uses the game's item permissions.</small>${body}${gt.info ? `<div role="status"><small>${esc(gt.info)}</small></div>` : ""}</div>`;
-  }
-  function gtClick(d) {
-    const a2 = d.gt;
-    gt.info = "";
-    if (a2 === "who") {
-      gt.mn = Number(d.mn) || 0;
-      gt.key = "";
-    } else if (a2 === "item") gt.key = String(d.ik || "");
-    else if (a2 === "back") {
-      if (gt.key) gt.key = "";
-      else gt.mn = 0;
-    } else if (a2 === "set" || a2 === "mode") {
-      const C2 = charBy(gt.mn), t = C2 ? toysOf(C2).find((x) => x.key === gt.key) : null;
-      gt.info = !t ? "That item isn't on them any more." : C2.MemberNumber === me() && keyBlocks("toys") ? "Your keyholder doesn't let you play with your own toys while you're locked in." : setVibe(C2, t.group, t.asset, a2 === "set" ? { level: Number(d.lvl) } : { mode: String(d.mode) });
-    }
-    drawPhone();
-  }
-
   // src/management/27-update.js
   var RAW = "https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/";
   var WEB = "https://github.com/Ziro2/bnb-playmates/blob/main/CHANGELOG.md";
@@ -2737,7 +3056,7 @@
   function longText(list) {
     return list.slice(0, 3).map((s) => s.v + (s.head ? ": " + s.head : "") + (s.items.length ? "\n  • " + s.items.slice(0, 6).join("\n  • ") : "")).join("\n");
   }
-  function beep(text) {
+  function beep2(text) {
     try {
       if (typeof W.ServerAccountBeep !== "function" || !me()) return false;
       W.ServerAccountBeep({ MemberNumber: me(), MemberName: "BnB Playmates", BeepType: "", Message: text, ChatRoomName: null, ChatRoomSpace: "", Private: false, BeepTimer: Date.now() });
@@ -2749,7 +3068,7 @@
   }
   function announce(title, list, how) {
     const body = shortText(list);
-    const sent = beep(title + (body ? "\n" + body : ""));
+    const sent = beep2(title + (body ? "\n" + body : ""));
     U.pending = { text: title + "\n" + longText(list) + (how ? "\n" + how : "") + "\nFull list: " + WEB };
     flush();
     return sent;
@@ -2763,9 +3082,9 @@
     return r.text();
   }
   function keepNews(secs, remote) {
-    const mine2 = secs.filter((s) => cmp(s.v, remote) <= 0).slice(0, 5).map((s) => ({ v: clean2(s.v, 12), head: clean2(s.head, 220), items: (s.items || []).slice(0, 8).map((x) => clean2(x, 180)) }));
-    if (mine2.length && JSON.stringify(mine2) !== JSON.stringify(ST.news)) {
-      ST.news = mine2;
+    const mine = secs.filter((s) => cmp(s.v, remote) <= 0).slice(0, 5).map((s) => ({ v: clean2(s.v, 12), head: clean2(s.head, 220), items: (s.items || []).slice(0, 8).map((x) => clean2(x, 180)) }));
+    if (mine.length && JSON.stringify(mine) !== JSON.stringify(ST.news)) {
+      ST.news = mine;
       save();
     }
   }
@@ -2848,67 +3167,6 @@
     drawPhone();
   }
 
-  // src/management/35-safety.js
-  var next = 0;
-  var asked2 = 0;
-  var exposed = () => !!ST.klock || !!(ST.remote && (Object.keys(ST.remote.holds || {}).length || Object.keys(ST.remote.grants || {}).length)) || !!scene;
-  var every = () => (Number(S.ckEvery) || 60) * MIN;
-  var grace = () => (Number(S.ckGrace) || 5) * MIN;
-  var beep2 = (text) => {
-    try {
-      if (typeof W.ServerAccountBeep === "function" && W.Player) W.ServerAccountBeep({ MemberNumber: W.Player.MemberNumber, MemberName: "BnB Playmates", BeepType: "", Message: text, ChatRoomName: null, ChatRoomSpace: "", Private: false, BeepTimer: Date.now() });
-    } catch (e) {
-    }
-  };
-  function safetyPause(why2) {
-    remotePause();
-    irlStop(true);
-    const told = klockAlert(why2 === "missed" ? "missed" : "pause");
-    local(why2 === "missed" ? "🛟 No answer to the check-in, so everything is paused for an hour." : "🛟 Paused for an hour: nobody can work your toys, and real toys got a Stop.", "#9fe0c0");
-    if (told) local("Your keyholder" + (told > 1 ? "s were" : " was") + " told. The lock itself is still on; the safeword opens it.", "#9fe0c0");
-    next = now() + every();
-    asked2 = 0;
-  }
-  function safetyOk() {
-    if (!asked2) {
-      local("🛟 Nothing was waiting. Next check-in " + (S.ckOn ? "in about " + Math.round(every() / MIN) + " min." : "is off."));
-      return;
-    }
-    asked2 = 0;
-    next = now() + every();
-    local("🛟 Thanks. Next check-in in about " + Math.round(every() / MIN) + " min.", "#9fe0c0");
-  }
-  function safetyTick() {
-    if (!S.ckOn || !exposed()) {
-      next = 0;
-      asked2 = 0;
-      return;
-    }
-    const t = now();
-    if (!next) next = t + every();
-    if (!asked2 && t >= next) {
-      asked2 = t;
-      const m = "Safety check-in: are you OK? Tap I'm OK in the Remote app or type /pm ok within " + Math.round(grace() / MIN) + " min, or everything pauses and your keyholder is told.";
-      local("🛟 " + m, "#ffd27a");
-      beep2(m);
-    } else if (asked2 && t - asked2 > grace()) safetyPause("missed");
-  }
-  var safetyDue = () => !!asked2;
-  function safetyLine() {
-    if (!S.ckOn) return "Check-in is off.";
-    if (!exposed()) return "Check-in is on and waits until a lock, remote control or a scene is active.";
-    if (asked2) return "Are you OK? Answer within " + Math.max(1, Math.ceil((asked2 + grace() - now()) / MIN)) + " min.";
-    return "Next check-in in about " + Math.max(1, Math.ceil((next - now()) / MIN)) + " min.";
-  }
-  function safetyClick(d) {
-    if (d === "skPause") safetyPause("pause");
-    else if (d === "skOk") safetyOk();
-  }
-  var esc3 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  function safetyCard(cls) {
-    return `<div class="rc-s pm-card"><h4>Safety</h4><small>${esc3(safetyLine())}</small><div>${asked2 ? `<button class="${cls || ""}" data-do="skOk">I'm OK</button>` : ""}<button class="${cls || ""} red" data-do="skPause">Pause everything for 1 h</button></div></div>`;
-  }
-
   // src/communication/39-locks.js
   var MAX = 20;
   var tab = "shop";
@@ -2919,7 +3177,7 @@
     return Number.isFinite(m) ? m : null;
   };
   var canPay = () => typeof W.CharacterChangeMoney === "function" && money() !== null;
-  var label2 = (id) => {
+  var label = (id) => {
     const n = padAsset(id), a2 = (Array.isArray(W.Asset) ? W.Asset : []).find((x) => x && x.Name === n);
     return String(a2 && (a2.Description || a2.Name) || n).replace(/([a-z])([A-Z])/g, "$1 $2");
   };
@@ -2989,13 +3247,13 @@
     const m = money(), row = (p) => {
       const act3 = armed === p.id ? `<button class="red" data-lk="buy" data-id="${p.id}">Pay $${p.price}</button><button class="dim" data-lk="no">Cancel</button>` : `<button data-lk="buy" data-id="${p.id}" ${canPay() && m >= p.price && have(p.id) < MAX ? "" : "disabled"}>Buy $${p.price}</button>`;
       return `<div class="rc-s"><h4>${esc(p.name)} · you have ${have(p.id)}</h4><small>${esc(p.blurb)}</small>
-      <ul class="lk-opts">${p.opts.map((o) => `<li>${esc(OPT_LABEL[o])}</li>`).join("")}</ul><div><small>Goes on as: ${esc(label2(p.id))}</small></div><div>${act3}</div></div>`;
+      <ul class="lk-opts">${p.opts.map((o) => `<li>${esc(OPT_LABEL[o])}</li>`).join("")}</ul><div><small>Goes on as: ${esc(label(p.id))}</small></div><div>${act3}</div></div>`;
     };
     return `<div class="rc-s"><small>${m === null ? "This game version doesn't show your money, so buying is off." : "Your money: <b>$" + m + "</b>"}. Each lock is a real padlock in the game, and it is used up when it goes on. A lock only has the options listed under it. The safeword opens every lock.</small></div>${note ? `<div class="ky-info" role="status">${esc(note)}</div>` : ""}${TIERS.map(row).join("")}`;
   }
   function ringHtml() {
-    const t = now(), mine2 = TIERS.filter((p) => have(p.id) > 0), L = ST.klock;
-    const owned2 = mine2.length ? mine2.map((p) => `<div><b>${esc(p.name)}</b> ×${have(p.id)}</div>`).join("") : `<small>Nothing yet. Buy a lock in the Lockshop.</small>`;
+    const t = now(), mine = TIERS.filter((p) => have(p.id) > 0), L = ST.klock;
+    const owned2 = mine.length ? mine.map((p) => `<div><b>${esc(p.name)}</b> ×${have(p.id)}</div>`).join("") : `<small>Nothing yet. Buy a lock in the Lockshop.</small>`;
     const worn3 = L ? `<div><b>${esc(tierName(L.lockId))}</b> on you, key held by ${esc(L.holderName || "someone")} · ${L.hide ? "time hidden" : L.end ? esc(span(Math.max(0, L.end - t))) + " left" : "no time set"}</div>` : `<small>You aren't locked in.</small>`;
     const held = Object.entries(ST.kholds || {}).filter(([, h]) => h && h.ok);
     const keys = held.length ? held.map(([mn, h]) => `<div><b>${esc(h.name || "#" + mn)}</b> · ${esc(tierName(h.tier))}${h.role === "dep" ? " (deputy)" : ""} · ${h.hide && h.role !== "dep" ? "time hidden" : h.end ? esc(span(Math.max(0, h.end - t))) + " left" : "no time set"}</div>`).join("") : `<small>You hold no keys.</small>`;
@@ -3069,15 +3327,15 @@
     else if (d.st === "del") remove(d.id, redraw);
   }
   function storeBody(p) {
-    const esc4 = p.esc, row = (a2) => {
+    const esc3 = p.esc, row = (a2) => {
       const on = installed(a2.id), b = on ? 0 : Number(p.badge(a2.id)) || 0;
       const act3 = busy[a2.id] ? `<button disabled>Installing…</button>` : on ? `<button data-app="${a2.id}">Open</button><button class="dim" data-st="del" data-id="${a2.id}">Remove</button>` : `<button data-st="get" data-id="${a2.id}">Install</button>`;
-      return `<div class="rc-s st-app"><button class="ph-app st-ico" data-app="${a2.id}" tabindex="-1" aria-hidden="true"><span class="ph-ico">${p.icon(a2.id)}</span></button><div class="st-t"><h4>${esc4(a2.name)}</h4><small>${esc4(a2.desc)}${b ? ` <b class="st-w">${b} waiting. Install it to answer.</b>` : ""}</small><div>${act3}</div></div></div>`;
+      return `<div class="rc-s st-app"><button class="ph-app st-ico" data-app="${a2.id}" tabindex="-1" aria-hidden="true"><span class="ph-ico">${p.icon(a2.id)}</span></button><div class="st-t"><h4>${esc3(a2.name)}</h4><small>${esc3(a2.desc)}${b ? ` <b class="st-w">${b} waiting. Install it to answer.</b>` : ""}</small><div>${act3}</div></div></div>`;
     };
-    const h = hint && !installed(hint) ? `<div class="ky-info" role="status">Install ${esc4(names()[hint])} to open it.</div>` : "";
-    const n = note2 ? `<div class="ky-info" role="status">${esc4(note2)}</div>` : "";
-    const mine2 = CATALOG.filter((a2) => installed(a2.id)), more2 = CATALOG.filter((a2) => !installed(a2.id));
-    return `<div class="rc-s"><small>Apps live on your phone only. Removing one just hides it, and everything you set up in it is kept.</small></div>${h}${n}${more2.length ? `<div class="st-h">Get</div>${more2.map(row).join("")}` : ""}${mine2.length ? `<div class="st-h">Installed</div>${mine2.map(row).join("")}` : ""}`;
+    const h = hint && !installed(hint) ? `<div class="ky-info" role="status">Install ${esc3(names()[hint])} to open it.</div>` : "";
+    const n = note2 ? `<div class="ky-info" role="status">${esc3(note2)}</div>` : "";
+    const mine = CATALOG.filter((a2) => installed(a2.id)), more2 = CATALOG.filter((a2) => !installed(a2.id));
+    return `<div class="rc-s"><small>Apps live on your phone only. Removing one just hides it, and everything you set up in it is kept.</small></div>${h}${n}${more2.length ? `<div class="st-h">Get</div>${more2.map(row).join("")}` : ""}${mine.length ? `<div class="st-h">Installed</div>${mine.map(row).join("")}` : ""}`;
   }
   var storeWaiting = (badge) => CATALOG.reduce((n, a2) => n + (installed(a2.id) ? 0 : Number(badge(a2.id)) || 0), 0);
   var storeLeave = () => {
@@ -3529,169 +3787,121 @@
   }
   var phoneState = () => ({ open: !!pbox, app });
 
-  // src/communication/33-irl.js
-  var IP = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-  var ID = /^[A-Za-z0-9_-]{4,64}$/;
-  var cap = () => clamp(Number(S.irlCap) || 50, 10, 100);
-  var maxSec = () => clamp(Number(S.irlSec) || 10, 2, 120);
-  var host = () => {
-    const m = IP.exec(String(S.irlLovIp || "").trim());
-    if (!m || m.slice(1).some((x) => Number(x) > 255)) return "127-0-0-1.lovense.club";
-    return m.slice(1).map(Number).join("-") + ".lovense.club";
-  };
-  var ST_ = { lov: { s: "idle", msg: "" }, xt: { s: "idle", msg: "" } };
-  var stopT = 0;
-  var inMirror = false;
-  async function post(url, init) {
-    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null, to = ctl ? setTimeout(() => ctl.abort(), 4e3) : 0;
+  // src/physical/34-gametoys.js
+  var LEVELS = ["Off", "Low", "Medium", "High", "Maximum"];
+  var VIBE_MODES = ["Off", "Low", "Medium", "High", "Maximum", "Random", "Tease", "Escalate", "Deny", "Edge"];
+  var ADV = ["Random", "Tease", "Escalate", "Edge", "Deny"];
+  var ADV_NAME = { Random: "Random", Tease: "Tease", Escalate: "Escalate", Edge: "Edge", Deny: "Deny" };
+  var eff = (it) => it && it.Asset && Array.isArray(it.Asset.AllowEffect) ? it.Asset.AllowEffect : [];
+  var isVibe = (it) => it && it.Asset && it.Asset.Group && (eff(it).includes("Vibrating") || eff(it).includes("Egged"));
+  var safe = (fn, dflt) => {
     try {
-      const r = await fetch(url, Object.assign({}, init, ctl ? { signal: ctl.signal } : {}));
-      return { ok: r.ok, status: r.status, text: (await r.text().catch(() => "")).slice(0, 120) };
-    } finally {
-      if (to) clearTimeout(to);
+      return fn();
+    } catch (e) {
+      return dflt;
     }
+  };
+  var people = () => {
+    const seen2 = /* @__PURE__ */ new Set();
+    return (typeof ChatRoomCharacter !== "undefined" && Array.isArray(ChatRoomCharacter) ? ChatRoomCharacter : []).filter((c) => c && c.MemberNumber && !seen2.has(c.MemberNumber) && seen2.add(c.MemberNumber));
+  };
+  var charBy = (mn) => people().find((c) => c.MemberNumber === mn) || null;
+  var label2 = (C2) => C2.MemberNumber === me() ? "You" : nameOf(C2.MemberNumber);
+  function why(C2, it) {
+    if (C2.MemberNumber !== me() && typeof ServerChatRoomGetAllowItem === "function" && !safe(() => ServerChatRoomGetAllowItem(Player, C2), true)) return "their item permissions don't allow you";
+    if (typeof InventoryBlockedOrLimited === "function" && safe(() => InventoryBlockedOrLimited(C2, it), false)) return "that item is blocked or limited for you";
+    const pr = peers.get(C2.MemberNumber);
+    if (pr && pr.rc && pr.rc.paused) return "they have paused remote control";
+    return "";
   }
-  var lovense = (level, sec) => post("https://" + host() + ":30010/command", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-platform": "BnB Playmates" },
-    body: JSON.stringify(level > 0 ? { command: "Function", action: "Vibrate:" + clamp(Math.round(level / 5), 1, 20), timeSec: Math.max(2, Math.round(sec)), apiVer: 1 } : { command: "Function", action: "Stop", timeSec: 0, apiVer: 1 })
-  });
-  var xtoys = (level, sec) => post("https://webhook.xtoys.app/" + String(S.irlXtId).trim() + "?action=bnbplaymates&level=" + Math.round(level) + "&seconds=" + Math.round(sec), { method: "GET" });
-  var DRV = { lov: [() => S.irlLov && S.irlOn, lovense], xt: [() => S.irlXt && S.irlOn && ID.test(String(S.irlXtId || "").trim()), xtoys] };
-  function report(k, p) {
-    p.then(
-      (r) => {
-        ST_[k] = r.ok ? { s: "ok", msg: "Answered (" + r.status + ")" + (r.text ? ": " + r.text.replace(/[<>]/g, "") : "") } : { s: "error", msg: "Answered with an error (" + r.status + ")" };
-        drawPhone();
-      },
-      (e) => {
-        ST_[k] = { s: "error", msg: e && e.name === "AbortError" ? "No answer within 4 seconds. Is the app open and on the same network?" : "Couldn't reach it. The browser may have blocked the request, or the app isn't running." };
-        drawPhone();
-      }
-    );
+  function toysOf(C2) {
+    return (Array.isArray(C2.Appearance) ? C2.Appearance : []).filter(isVibe).map((it) => {
+      const P3 = it.Property || {}, tr = P3.TypeRecord || {}, g2 = it.Asset.Group.Name;
+      return {
+        group: g2,
+        asset: it.Asset.Name,
+        key: g2 + "|" + it.Asset.Name,
+        name: it.Craft && it.Craft.Name || it.Asset.Description || it.Asset.Name,
+        mode: String(P3.Mode || "Off"),
+        level: clamp((Number.isInteger(P3.Intensity) ? P3.Intensity : -1) + 1, 0, 4),
+        simple: "vibrating" in tr,
+        why: why(C2, it)
+      };
+    });
   }
-  function irlSend(level, sec) {
-    if (!S.irlOn || rcPaused()) return false;
-    const l = Math.min(clamp(Math.round(level), 0, 100), cap()), s = Math.min(Math.max(1, sec || 5), maxSec());
-    let sent = false;
-    for (const k of Object.keys(DRV)) if (DRV[k][0]()) {
-      sent = true;
-      try {
-        report(k, DRV[k][1](l, s));
-      } catch (e) {
-        ST_[k] = { s: "error", msg: "Couldn't send." };
-      }
+  function setVibe(C2, group, asset, want) {
+    const it = InventoryGet(C2, group);
+    if (!it || it.Asset.Name !== asset) return "That item isn't on them any more.";
+    const bad = why(C2, it);
+    if (bad) return "Can't: " + bad + ".";
+    const P3 = it.Property || {}, tr = P3.TypeRecord || {}, allow = eff(it), old = Number.isInteger(P3.Intensity) ? P3.Intensity : -1;
+    let mode, bcInt;
+    if (want.mode) {
+      if (!ADV.includes(want.mode) || !("vibrating" in tr)) return "This item only has the basic levels.";
+      mode = want.mode;
+      bcInt = mode === "Edge" || mode === "Deny" ? 0 : Math.max(0, old);
+    } else {
+      const lv = clamp(Math.round(Number(want.level) || 0), 0, 4);
+      mode = LEVELS[lv];
+      bcInt = lv - 1;
     }
-    clearTimeout(stopT);
-    if (sent && l > 0) stopT = setTimeout(() => irlStop(true), s * 1e3 + 1500);
-    return sent;
+    const off = mode === "Off";
+    let Effect = Array.isArray(P3.Effect) ? P3.Effect.slice() : [];
+    if (allow.includes("Vibrating")) Effect = off || mode === "Deny" ? Effect.filter((e) => e !== "Vibrating") : Effect.includes("Vibrating") ? Effect : Effect.concat(["Vibrating"]);
+    if (allow.includes("Edged")) Effect = mode === "Edge" ? Effect.includes("Edged") ? Effect : Effect.concat(["Edged"]) : Effect.filter((e) => e !== "Edged");
+    let TypeRecord = tr;
+    if ("vibrating" in tr) TypeRecord = Object.assign({}, tr, { vibrating: Math.max(0, VIBE_MODES.indexOf(mode)) });
+    else if ("i" in tr) TypeRecord = Object.assign({}, tr, { i: off ? 0 : bcInt + 1 });
+    const Property = Object.assign({}, P3, { Mode: mode, Intensity: off ? -1 : bcInt, Effect, TypeRecord });
+    const pkt = { Target: C2.MemberNumber, Group: group, Name: it.Asset.Name, Color: it.Color != null ? it.Color : "Default", Difficulty: (it.Difficulty || 0) - (it.Asset.Difficulty || 0), Property };
+    if (it.Craft != null) pkt.Craft = it.Craft;
+    ServerSend("ChatRoomCharacterItemUpdate", pkt);
+    const content = want.mode ? "VibeModeAction" + mode : "VibeModeAction" + (Property.Intensity >= old ? "Increase" : "Decrease") + "To" + Property.Intensity;
+    ServerSend("ChatRoomChat", { Content: content, Type: "Action", Dictionary: [{ SourceCharacter: me() }, { Tag: "DestinationCharacter", MemberNumber: C2.MemberNumber, Text: label2(C2) === "You" ? nameOf(me()) : nameOf(C2.MemberNumber) }, { Tag: "AssetName", AssetName: it.Asset.Name, GroupName: group }] });
+    it.Property = Property;
+    safe(() => CharacterRefresh(C2, false));
+    return "";
   }
-  function irlStop(quiet) {
-    clearTimeout(stopT);
-    for (const k of Object.keys(DRV)) if (S.irlOn && DRV[k][0]()) {
-      try {
-        report(k, DRV[k][1](0, 0));
-      } catch (e) {
-      }
+  var gt = { mn: 0, key: "", info: "" };
+  function gameToysHtml() {
+    if (S.gameToys === false) return "";
+    const btn2 = (txt, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(txt)}</button>`;
+    let C2 = gt.mn ? charBy(gt.mn) : null;
+    if (!C2) {
+      gt.mn = 0;
+      gt.key = "";
+      C2 = null;
     }
-    if (!quiet) local("Real toys: stop sent.");
-  }
-  var MAP = { buzz: [35, 6], thrust: [60, 5], pump: [40, 6], climax: [100, 8] };
-  function irlFromToy(act3, t, by, myMn2) {
-    if (!S.irlOn || !MAP[act3] || inMirror) return;
-    const other = by && by !== myMn2;
-    if (other ? !S.irlRemote : S.irlSync === false) return;
-    const p = Math.max(0.3, Math.min(1, Number(t && t.power) || 0.5));
-    irlSend(MAP[act3][0] * (0.6 + 0.8 * p), MAP[act3][1]);
-  }
-  var kind = { lov: { name: "Lovense", on: "irlLov" }, xt: { name: "XToys", on: "irlXt" } };
-  function irlBody(k) {
-    const d = kind[k], st = ST_[k], b = (label3, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label3)}</button>`, tg = (label3, key, on) => b(label3 + ": " + (on ? "on" : "off"), `data-irl="tog" data-k="${key}"`, on ? "" : "dim");
-    const conn = k === "lov" ? `<small>Lovense Remote → Discover → Game Mode → Enable LAN. On a computer leave this empty. On a phone type the Local IP it shows (like 192.168.1.20).</small><div><input id="pm-irl-in" data-irl-in="lov" value="${esc(S.irlLovIp || "")}" placeholder="Local IP (empty = this computer)" maxlength="15" autocomplete="off" aria-label="Lovense local IP">${b("Save", 'data-irl="save" data-k="lov"')}</div>` : `<small>In XToys add an External Webhook trigger and paste its id here.</small><div><input id="pm-irl-in" data-irl-in="xt" value="${esc(S.irlXtId || "")}" placeholder="Webhook id" maxlength="64" autocomplete="off" aria-label="XToys webhook id">${b("Save", 'data-irl="save" data-k="xt"')}</div>`;
-    const tryIt = [10, 25, 50, 100].map((n) => b(n + "%", `data-irl="go" data-n="${n}"`)).join("");
-    return `<div class="rc-s"><h4>${d.name}</h4><small>${st.s === "ok" ? "✓ " : st.s === "error" ? "✗ " : ""}${esc(st.msg || (S[d.on] ? "Not tested yet." : "Not switched on."))}</small>
-    <div>${tg("Real toys", "irlOn", S.irlOn)}${tg("Use " + d.name, d.on, S[d.on])}</div></div>
-    <div class="rc-s"><h4>Connect</h4>${conn}</div>
-    <div class="rc-s"><h4>Try it</h4><small>Sends that strength for 3 seconds, never above your cap (${cap()}%).</small><div>${tryIt}${b("Stop", 'data-irl="stop"', "red")}</div></div>
-    <div class="rc-s"><h4>When it moves</h4>
-      <div>${tg("My in-game toys move my real toy", "irlSync", S.irlSync !== false)}</div>
-      <div>${tg("Other players' remote acts move it too", "irlRemote", S.irlRemote)}</div><small>Off by default. Only what the Remote app already lets them do on your in-game toys counts. The safeword stops everything.</small>
-      <div>${tg("My buttons here also work my in-game toy", "irlMirror", S.irlMirror)}</div>
-      <div><small>Strongest level</small>${[25, 50, 75, 100].map((n) => b(n + "%", `data-irl="cap" data-n="${n}"`, cap() === n ? "" : "dim")).join("")}</div>
-      <div><small>Longest single run</small>${[5, 10, 30, 60].map((n) => b(n + " s", `data-irl="sec" data-n="${n}"`, maxSec() === n ? "" : "dim")).join("")}</div></div>
-    <div class="rc-s"><small>Nothing comes back from your real toy, so in-game toys follow the real one only through the buttons here. Browsers can block these requests; if Test says it couldn't reach the app, tell me what you see.</small></div>`;
-  }
-  function mirror() {
-    const t = myToys().find((x) => x.a && x.a.vibe);
-    if (t) toyAct(t, "buzz", me());
-  }
-  function irlClick(d, app2) {
-    const k = app2 === "xtoys" ? "xt" : "lov";
-    if (["tog", "save", "cap", "sec"].includes(d.irl) && keyBlocks("set")) {
-      ST_[k] = { s: "error", msg: "Your keyholder has locked these settings while you're locked in." };
-      drawPhone();
-      return;
+    let body;
+    if (!C2) {
+      const rows = people().map((c) => [c, toysOf(c)]).filter(([, t]) => t.length);
+      body = rows.length ? `<div>${rows.map(([c, t]) => btn2(label2(c) + " (" + t.length + ")", `data-gt="who" data-mn="${c.MemberNumber}"`)).join("")}</div>` : `<small>Nobody here is wearing a vibrator.</small>`;
+    } else {
+      const toys = toysOf(C2), t = toys.find((x) => x.key === gt.key);
+      if (gt.key && !t) gt.key = "";
+      if (!t) body = `<div>${btn2("‹ Back", 'data-gt="back"')}</div><b>${esc(label2(C2))}</b>` + (toys.length ? toys.map((x) => `<div>${x.why ? `<small>${esc(x.name)}: can't (${esc(x.why)})</small>` : btn2(x.name + " · " + x.mode, `data-gt="item" data-ik="${esc(x.key)}"`)}</div>`).join("") : "<small>No vibrators on them any more.</small>");
+      else body = `<div>${btn2("‹ Back", 'data-gt="back"')}</div><b>${esc(t.name)}</b> <small>on ${esc(label2(C2))} · now ${esc(t.mode)}</small>
+      <div>${LEVELS.map((l, i) => btn2(l, `data-gt="set" data-lvl="${i}" aria-pressed="${t.mode === l}"`, t.mode === l ? "on" : "")).join("")}</div>
+      ${t.simple ? `<div>${ADV.map((m) => btn2(ADV_NAME[m], `data-gt="mode" data-mode="${m}" aria-pressed="${t.mode === m}"`, t.mode === m ? "on" : "")).join("")}</div>` : "<small>This item only has the basic levels.</small>"}`;
     }
-    if (d.irl === "go" && keyBlocks("toys")) {
-      ST_[k] = { s: "error", msg: "Your keyholder doesn't let you play with your own toys while you're locked in." };
-      drawPhone();
-      return;
-    }
-    if (d.irl === "tog") {
-      if (["irlOn", "irlLov", "irlXt", "irlSync", "irlRemote", "irlMirror"].includes(d.k)) {
-        S[d.k] = d.k === "irlSync" ? S.irlSync === false : !S[d.k];
-        if (!S.irlOn) irlStop(true);
-        save();
-      }
-    } else if (d.irl === "save") {
-      const el = document.getElementById("pm-irl-in"), v = el ? String(el.value).trim() : "";
-      if (d.k === "lov") {
-        if (v && (!IP.test(v) || v.split(".").some((x) => Number(x) > 255))) {
-          ST_.lov = { s: "error", msg: "That doesn't look like an IP address (like 192.168.1.20)." };
-          drawPhone();
-          return;
-        }
-        S.irlLovIp = v;
-      } else {
-        if (v && !ID.test(v)) {
-          ST_.xt = { s: "error", msg: "A webhook id is letters, numbers, - and _ (4 to 64)." };
-          drawPhone();
-          return;
-        }
-        S.irlXtId = v;
-      }
-      ST_[d.k] = { s: "idle", msg: "Saved." };
-      save();
-    } else if (d.irl === "cap") {
-      S.irlCap = clamp(Number(d.n) || 50, 10, 100);
-      save();
-    } else if (d.irl === "sec") {
-      S.irlSec = clamp(Number(d.n) || 10, 2, 120);
-      save();
-    } else if (d.irl === "stop") irlStop();
-    else if (d.irl === "go") {
-      if (!S.irlOn || !S[kind[k].on]) ST_[k] = { s: "error", msg: "Switch on “Real toys” and “Use " + kind[k].name + "” first." };
-      else if (rcPaused()) ST_[k] = { s: "error", msg: "Remote control is paused (safeword). Resume it in the Remote app." };
-      else {
-        ST_[k] = { s: "idle", msg: "Sending…" };
-        const only = k === "lov" ? "irlXt" : "irlLov";
-        const keep = S[only];
-        S[only] = false;
-        irlSend(Number(d.n) || 10, 3);
-        S[only] = keep;
-        if (S.irlMirror) {
-          inMirror = true;
-          try {
-            mirror();
-          } finally {
-            inMirror = false;
-          }
-        }
-      }
+    return `<div class="rc-s"><h4>Game toys</h4><small>The game's own vibrators, on you and the people here. Uses the game's item permissions.</small>${body}${gt.info ? `<div role="status"><small>${esc(gt.info)}</small></div>` : ""}</div>`;
+  }
+  function gtClick(d) {
+    const a2 = d.gt;
+    gt.info = "";
+    if (a2 === "who") {
+      gt.mn = Number(d.mn) || 0;
+      gt.key = "";
+    } else if (a2 === "item") gt.key = String(d.ik || "");
+    else if (a2 === "back") {
+      if (gt.key) gt.key = "";
+      else gt.mn = 0;
+    } else if (a2 === "set" || a2 === "mode") {
+      const C2 = charBy(gt.mn), t = C2 ? toysOf(C2).find((x) => x.key === gt.key) : null;
+      gt.info = !t ? "That item isn't on them any more." : C2.MemberNumber === me() && keyBlocks("toys") ? "Your keyholder doesn't let you play with your own toys while you're locked in." : setVibe(C2, t.group, t.asset, a2 === "set" ? { level: Number(d.lvl) } : { mode: String(d.mode) });
     }
     drawPhone();
   }
-  var irlLine = () => S.irlOn ? [S.irlLov && "Lovense", S.irlXt && "XToys"].filter(Boolean).join(" + ") || "On, no app" : "Off";
 
   // src/communication/22-remote.js
   var RC_ACTS = ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "milk", "empty", "leak", "climax"];
@@ -4023,14 +4233,603 @@
     drawRemote();
   }
 
+  // src/communication/33-irl.js
+  var IP = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+  var ID = /^[A-Za-z0-9_-]{4,64}$/;
+  var cap = () => clamp(Number(S.irlCap) || 50, 10, 100);
+  var maxSec = () => clamp(Number(S.irlSec) || 10, 2, 120);
+  var host = () => {
+    const m = IP.exec(String(S.irlLovIp || "").trim());
+    if (!m || m.slice(1).some((x) => Number(x) > 255)) return "127-0-0-1.lovense.club";
+    return m.slice(1).map(Number).join("-") + ".lovense.club";
+  };
+  var ST_ = { lov: { s: "idle", msg: "" }, xt: { s: "idle", msg: "" } };
+  var stopT = 0;
+  var inMirror = false;
+  async function post(url, init) {
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null, to = ctl ? setTimeout(() => ctl.abort(), 4e3) : 0;
+    try {
+      const r = await fetch(url, Object.assign({}, init, ctl ? { signal: ctl.signal } : {}));
+      return { ok: r.ok, status: r.status, text: (await r.text().catch(() => "")).slice(0, 120) };
+    } finally {
+      if (to) clearTimeout(to);
+    }
+  }
+  var lovense = (level, sec) => post("https://" + host() + ":30010/command", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-platform": "BnB Playmates" },
+    body: JSON.stringify(level > 0 ? { command: "Function", action: "Vibrate:" + clamp(Math.round(level / 5), 1, 20), timeSec: Math.max(2, Math.round(sec)), apiVer: 1 } : { command: "Function", action: "Stop", timeSec: 0, apiVer: 1 })
+  });
+  var xtoys = (level, sec) => post("https://webhook.xtoys.app/" + String(S.irlXtId).trim() + "?action=bnbplaymates&level=" + Math.round(level) + "&seconds=" + Math.round(sec), { method: "GET" });
+  var DRV = { lov: [() => S.irlLov && S.irlOn, lovense], xt: [() => S.irlXt && S.irlOn && ID.test(String(S.irlXtId || "").trim()), xtoys] };
+  function report(k, p) {
+    p.then(
+      (r) => {
+        ST_[k] = r.ok ? { s: "ok", msg: "Answered (" + r.status + ")" + (r.text ? ": " + r.text.replace(/[<>]/g, "") : "") } : { s: "error", msg: "Answered with an error (" + r.status + ")" };
+        drawPhone();
+      },
+      (e) => {
+        ST_[k] = { s: "error", msg: e && e.name === "AbortError" ? "No answer within 4 seconds. Is the app open and on the same network?" : "Couldn't reach it. The browser may have blocked the request, or the app isn't running." };
+        drawPhone();
+      }
+    );
+  }
+  function irlSend(level, sec) {
+    if (!S.irlOn || rcPaused()) return false;
+    const l = Math.min(clamp(Math.round(level), 0, 100), cap()), s = Math.min(Math.max(1, sec || 5), maxSec());
+    let sent = false;
+    for (const k of Object.keys(DRV)) if (DRV[k][0]()) {
+      sent = true;
+      try {
+        report(k, DRV[k][1](l, s));
+      } catch (e) {
+        ST_[k] = { s: "error", msg: "Couldn't send." };
+      }
+    }
+    clearTimeout(stopT);
+    if (sent && l > 0) stopT = setTimeout(() => irlStop(true), s * 1e3 + 1500);
+    return sent;
+  }
+  function irlStop(quiet) {
+    clearTimeout(stopT);
+    for (const k of Object.keys(DRV)) if (S.irlOn && DRV[k][0]()) {
+      try {
+        report(k, DRV[k][1](0, 0));
+      } catch (e) {
+      }
+    }
+    if (!quiet) local("Real toys: stop sent.");
+  }
+  var MAP = { buzz: [35, 6], thrust: [60, 5], pump: [40, 6], climax: [100, 8] };
+  function irlFromToy(act3, t, by, myMn2) {
+    if (!S.irlOn || !MAP[act3] || inMirror) return;
+    const other = by && by !== myMn2;
+    if (other ? !S.irlRemote : S.irlSync === false) return;
+    const p = Math.max(0.3, Math.min(1, Number(t && t.power) || 0.5));
+    irlSend(MAP[act3][0] * (0.6 + 0.8 * p), MAP[act3][1]);
+  }
+  var kind = { lov: { name: "Lovense", on: "irlLov" }, xt: { name: "XToys", on: "irlXt" } };
+  function irlBody(k) {
+    const d = kind[k], st = ST_[k], b = (label3, attrs, cls) => `<button ${cls ? `class="${cls}" ` : ""}${attrs}>${esc(label3)}</button>`, tg = (label3, key, on) => b(label3 + ": " + (on ? "on" : "off"), `data-irl="tog" data-k="${key}"`, on ? "" : "dim");
+    const conn = k === "lov" ? `<small>Lovense Remote → Discover → Game Mode → Enable LAN. On a computer leave this empty. On a phone type the Local IP it shows (like 192.168.1.20).</small><div><input id="pm-irl-in" data-irl-in="lov" value="${esc(S.irlLovIp || "")}" placeholder="Local IP (empty = this computer)" maxlength="15" autocomplete="off" aria-label="Lovense local IP">${b("Save", 'data-irl="save" data-k="lov"')}</div>` : `<small>In XToys add an External Webhook trigger and paste its id here.</small><div><input id="pm-irl-in" data-irl-in="xt" value="${esc(S.irlXtId || "")}" placeholder="Webhook id" maxlength="64" autocomplete="off" aria-label="XToys webhook id">${b("Save", 'data-irl="save" data-k="xt"')}</div>`;
+    const tryIt = [10, 25, 50, 100].map((n) => b(n + "%", `data-irl="go" data-n="${n}"`)).join("");
+    return `<div class="rc-s"><h4>${d.name}</h4><small>${st.s === "ok" ? "✓ " : st.s === "error" ? "✗ " : ""}${esc(st.msg || (S[d.on] ? "Not tested yet." : "Not switched on."))}</small>
+    <div>${tg("Real toys", "irlOn", S.irlOn)}${tg("Use " + d.name, d.on, S[d.on])}</div></div>
+    <div class="rc-s"><h4>Connect</h4>${conn}</div>
+    <div class="rc-s"><h4>Try it</h4><small>Sends that strength for 3 seconds, never above your cap (${cap()}%).</small><div>${tryIt}${b("Stop", 'data-irl="stop"', "red")}</div></div>
+    <div class="rc-s"><h4>When it moves</h4>
+      <div>${tg("My in-game toys move my real toy", "irlSync", S.irlSync !== false)}</div>
+      <div>${tg("Other players' remote acts move it too", "irlRemote", S.irlRemote)}</div><small>Off by default. Only what the Remote app already lets them do on your in-game toys counts. The safeword stops everything.</small>
+      <div>${tg("My buttons here also work my in-game toy", "irlMirror", S.irlMirror)}</div>
+      <div><small>Strongest level</small>${[25, 50, 75, 100].map((n) => b(n + "%", `data-irl="cap" data-n="${n}"`, cap() === n ? "" : "dim")).join("")}</div>
+      <div><small>Longest single run</small>${[5, 10, 30, 60].map((n) => b(n + " s", `data-irl="sec" data-n="${n}"`, maxSec() === n ? "" : "dim")).join("")}</div></div>
+    <div class="rc-s"><small>Nothing comes back from your real toy, so in-game toys follow the real one only through the buttons here. Browsers can block these requests; if Test says it couldn't reach the app, tell me what you see.</small></div>`;
+  }
+  function mirror() {
+    const t = myToys().find((x) => x.a && x.a.vibe);
+    if (t) toyAct(t, "buzz", me());
+  }
+  function irlClick(d, app2) {
+    const k = app2 === "xtoys" ? "xt" : "lov";
+    if (["tog", "save", "cap", "sec"].includes(d.irl) && keyBlocks("set")) {
+      ST_[k] = { s: "error", msg: "Your keyholder has locked these settings while you're locked in." };
+      drawPhone();
+      return;
+    }
+    if (d.irl === "go" && keyBlocks("toys")) {
+      ST_[k] = { s: "error", msg: "Your keyholder doesn't let you play with your own toys while you're locked in." };
+      drawPhone();
+      return;
+    }
+    if (d.irl === "tog") {
+      if (["irlOn", "irlLov", "irlXt", "irlSync", "irlRemote", "irlMirror"].includes(d.k)) {
+        S[d.k] = d.k === "irlSync" ? S.irlSync === false : !S[d.k];
+        if (!S.irlOn) irlStop(true);
+        save();
+      }
+    } else if (d.irl === "save") {
+      const el = document.getElementById("pm-irl-in"), v = el ? String(el.value).trim() : "";
+      if (d.k === "lov") {
+        if (v && (!IP.test(v) || v.split(".").some((x) => Number(x) > 255))) {
+          ST_.lov = { s: "error", msg: "That doesn't look like an IP address (like 192.168.1.20)." };
+          drawPhone();
+          return;
+        }
+        S.irlLovIp = v;
+      } else {
+        if (v && !ID.test(v)) {
+          ST_.xt = { s: "error", msg: "A webhook id is letters, numbers, - and _ (4 to 64)." };
+          drawPhone();
+          return;
+        }
+        S.irlXtId = v;
+      }
+      ST_[d.k] = { s: "idle", msg: "Saved." };
+      save();
+    } else if (d.irl === "cap") {
+      S.irlCap = clamp(Number(d.n) || 50, 10, 100);
+      save();
+    } else if (d.irl === "sec") {
+      S.irlSec = clamp(Number(d.n) || 10, 2, 120);
+      save();
+    } else if (d.irl === "stop") irlStop();
+    else if (d.irl === "go") {
+      if (!S.irlOn || !S[kind[k].on]) ST_[k] = { s: "error", msg: "Switch on “Real toys” and “Use " + kind[k].name + "” first." };
+      else if (rcPaused()) ST_[k] = { s: "error", msg: "Remote control is paused (safeword). Resume it in the Remote app." };
+      else {
+        ST_[k] = { s: "idle", msg: "Sending…" };
+        const only = k === "lov" ? "irlXt" : "irlLov";
+        const keep = S[only];
+        S[only] = false;
+        irlSend(Number(d.n) || 10, 3);
+        S[only] = keep;
+        if (S.irlMirror) {
+          inMirror = true;
+          try {
+            mirror();
+          } finally {
+            inMirror = false;
+          }
+        }
+      }
+    }
+    drawPhone();
+  }
+  var irlLine = () => S.irlOn ? [S.irlLov && "Lovense", S.irlXt && "XToys"].filter(Boolean).join(" + ") || "On, no app" : "Off";
+
+  // src/physical/06-toys.js
+  var TOY_WORDS = {
+    inflate: /inflat|expand|swell|balloon|pump(?:s|ing)? up|grow(?:s|ing)? inside/,
+    squirt: /squirt|(?<!auto )inject(?!or)|spray|ejaculat|flood|cum(?:s|ming)? inside|pump(?:s|ing)? (?:cum|milk|slime|water|honey)|fill(?:s|ing)? (?:you|her|him|them)/,
+    vibe: /vibrat|buzz|\bvibe/,
+    thrust: /thrust|\bmov(?:e|es|ing)\b|wriggl|squirm|piston|fuck(?:ing)? machine|grind|writh/,
+    arouse: /aphrodis|arous|tease|teasing|edging/,
+    pump: /milker|milking|breast pump|nipple pump|suction|suck(?:s|ing)? (?:milk|nipples?)/,
+    cockmilk: /(?:cock|penis|dick|prostate|cum|semen|sperm|balls?)[ -]?milk(?:er|ing)?|milk(?:s|ing)? (?:the |his |her |your |their )?(?:cock|penis|dick|balls)|\bstroker\b|milking sleeve/,
+    // a cock milker (a plain "milking machine" worn down there by someone with a cock counts too, see toyFromItem)
+    lactate: /lactat|let ?down|milk ?inducing|hucow/,
+    breed: /breed|impregnat|fertil|virile|potent/,
+    auto: /\bauto\b(?! ?inject)|automatic|random|possessed|timer|on its own|by itself/,
+    leak: /leaky|leaking|\bleaks?\b|drool|dribbl|ooz(?:e|es|ing)|dripping|\bdrips\b/,
+    // bare "drip" is Dispensary gear (an IV drip), not a leak
+    climax: /forced orgasm|force orgasm|forces? (?:an? )?(?:orgasm|climax)|makes? (?:you|her|him|them) (?:cum|climax)|orgasm trigger/
+  };
+  var KIND_WORDS = [["milk", /\bmilk/], ["slime", /\bslime|\bgoo(?:ey|y)?\b|\booze\b|\booz(?:es|ing)\b/], ["honey", /\bhoney|\bsyrup/], ["water", /\bwater|\benema/], ["piss", /\bpiss|\bpee(?:s|ing)?\b|\burine\b/], ["cum", /\bcum|\bseed|\bsemen|\bspunk|\bloads?\b/]];
+  var kindOf = (t) => {
+    for (const [k, re] of KIND_WORDS) if (re.test(t)) return k;
+    return "cum";
+  };
+  var powerOf = (t) => /\b(?:brutal|cruel|max|maximum|extreme|relentless)\b/.test(t) ? 3 : /\b(?:strong|hard|rough|intense)\b/.test(t) ? 2 : 1;
+  var HOLE_OF_GROUP = { ItemVulva: "vulva", ItemButt: "butt", ItemMouth: "stomach", ItemMouth2: "stomach", ItemMouth3: "stomach", ItemNipples: "breast", ItemBreast: "breast", ItemPelvis: "vulva", ItemTorso: "stomach", ItemVulvaPiercings: "vulva", ItemPenis: "vulva" };
+  function toyFromItem(it) {
+    const t = craftText(it);
+    if (!t) return null;
+    const a2 = {};
+    for (const [k, re] of Object.entries(TOY_WORDS)) if (re.test(t)) a2[k] = true;
+    a2.leak = TOY_WORDS.leak.test(t.replace(/(?:stop(?:s|ping)?|prevent(?:s|ing)?|no|never|without|won'?t) (?:\w+ ){0,2}leak\w*/g, " "));
+    if (!a2.leak) delete a2.leak;
+    const g2 = it.Asset.Group.Name;
+    if (!a2.cockmilk && a2.pump && /^(?:ItemVulva|ItemPenis|ItemPelvis)$/.test(g2) && !/breast|nipple|boob|\btits?\b/.test(t) && hasPenis(P())) a2.cockmilk = true;
+    if (a2.cockmilk && a2.pump && !/breast|nipple|boob|\btits?\b/.test(t)) delete a2.pump;
+    if (!a2.inflate && !a2.squirt && !a2.vibe && !a2.thrust && !a2.arouse && !a2.pump && !a2.cockmilk && !a2.lactate && !a2.leak && !a2.climax) return null;
+    return {
+      key: g2,
+      group: g2,
+      hole: HOLE_OF_GROUP[g2] || "stomach",
+      label: String(it.Craft.Name || it.Asset.Description || it.Asset.Name).slice(0, 40),
+      crafter: Number(it.Craft.MemberNumber) || 0,
+      a: a2,
+      power: powerOf(t),
+      kind: kindOf(t),
+      jar: parseAmount((/(?:jar|tank|reservoir|bottle|holds?|collects?)\D{0,14}(\d[\d.,]*\s*(?:ml|l|lit\w*|oz|cups?))/.exec(t) || [])[1], 1e3),
+      ml: parseAmount(t, 250),
+      max: parseAmount((/up to ([^|,.]+)/.exec(t) || [])[1], Number(S.bellyCap) || 2e3)
+    };
+  }
+  function milkerToy(it) {
+    const g2 = it.Asset.Group.Name;
+    return { key: g2, group: g2, hole: HOLE_OF_GROUP[g2] || "vulva", label: "Cock milker", crafter: 0, a: { cockmilk: true }, power: 2, kind: "cum", jar: 1e3, ml: 250, max: Number(S.bellyCap) || 2e3 };
+  }
+  var toyCache = [];
+  var toyCacheAt = 0;
+  function myToys() {
+    if (now() - toyCacheAt < 3e3) return toyCache;
+    toyCacheAt = now();
+    toyCache = (P() && P().Appearance || []).filter((it) => it && it.Asset && it.Asset.Group && (it.Craft || it.Asset.Name === NAME)).map((it) => it.Asset.Name === NAME && !it.Craft ? milkerToy(it) : toyFromItem(it)).filter(Boolean);
+    return toyCache;
+  }
+  var toysLactate = () => myToys().some((t) => t.a.lactate);
+  var toyActs = (t) => [t.a.inflate && "inflate", t.a.inflate && "deflate", t.a.squirt && "squirt", t.a.vibe && "buzz", t.a.thrust && "thrust", t.a.pump && "pump", t.a.cockmilk && "milk", t.a.cockmilk && "empty", t.a.leak && "leak", t.a.climax && "climax"].filter(Boolean);
+  var jars = () => ST.jars && typeof ST.jars === "object" ? ST.jars : ST.jars = {};
+  var jarMl = (t) => Math.max(0, Math.min(t.jar || 1e3, Number(jars()[t.key]) || 0));
+  var jarState = (t) => ({ ml: jarMl(t), cap: t.jar || 1e3 });
+  function toyAct(t, act3, by) {
+    if (!t || !S.on) return false;
+    const byName = by && by !== me() ? nameOf(by) : "";
+    const tail = byName ? line("toy_by", me(), { by: byName }) : "";
+    const X = { toy: t.label };
+    switch (act3) {
+      case "inflate": {
+        if (!S.allowInflate || !t.a.inflate) return false;
+        const cur = ST.belly.air[t.key] || 0, step4 = Math.max(100, Math.round(t.ml * (0.6 + 0.4 * t.power)));
+        if (cur >= t.max) {
+          local("Your " + t.label + " is already pumped as far as it goes.");
+          return false;
+        }
+        ST.belly.air[t.key] = Math.min(t.max, cur + step4);
+        say(line("toy_inflate", me(), X) + tail);
+        addArousal(4 * t.power);
+        break;
+      }
+      case "deflate": {
+        if (!t.a.inflate || !ST.belly.air[t.key]) return false;
+        ST.belly.air[t.key] = Math.max(0, ST.belly.air[t.key] - Math.max(100, t.ml));
+        if (!ST.belly.air[t.key]) delete ST.belly.air[t.key];
+        say(line("toy_deflate", me(), X) + tail);
+        break;
+      }
+      case "squirt": {
+        if (!t.a.squirt) return false;
+        if (t.hole === "breast") {
+          ST.breast.milk += t.ml;
+          say(line("toy_squirt", me(), Object.assign(X, { ml: t.ml, kind: t.kind })) + tail);
+          break;
+        }
+        receiveInside(t.hole, t.ml, t.a.breed ? t.crafter || by || 0 : 0, t.kind, { quiet: true, potent: !!t.a.breed, sireName: t.a.breed ? nameOf(t.crafter) || "the toy" : "" });
+        say(line("toy_squirt", me(), Object.assign(X, { ml: t.ml, kind: t.kind })) + tail);
+        addArousal(6 * t.power);
+        break;
+      }
+      case "leak": {
+        if (!t.a.leak) return false;
+        say(line("toy_leak", me(), Object.assign(X, { kind: t.kind })) + tail, { ambient: !by });
+        leakMess(MESS_KIND(t.kind), ["thighs"], clamp(0.5 * t.power, 0.5, 2));
+        addArousal(2);
+        break;
+      }
+      case "climax": {
+        if (!t.a.climax) return false;
+        say(line("toy_climax", me(), X) + tail);
+        addArousal(100);
+        break;
+      }
+      case "buzz":
+        if (!t.a.vibe && !t.a.arouse) return false;
+        say(line("toy_buzz", me(), X) + tail, { ambient: !by });
+        addArousal(8 * t.power);
+        break;
+      case "thrust":
+        if (!t.a.thrust) return false;
+        say(line("toy_thrust", me(), X) + tail, { ambient: !by });
+        addArousal(12 * t.power);
+        break;
+      case "pump": {
+        if (!t.a.pump) return false;
+        const took = Math.min(ST.breast.milk, 60 * t.power + rnd(0, 60));
+        ST.breast.milk -= took;
+        ST.stats.milked += took;
+        if (!lactating() && Math.random() < 0.15) ST.breast.lactUntil = Math.max(ST.breast.lactUntil, now() + 6 * HOUR);
+        say(line("toy_pump", me(), X) + tail + (took > 5 ? " (" + amountSay(took) + ")" : ""), { ambient: !by });
+        addArousal(3 * t.power);
+        break;
+      }
+      case "milk": {
+        if (!t.a.cockmilk) return false;
+        const C2 = P(), cap2 = t.jar || 1e3, have2 = jarMl(t);
+        if (!hasPenis(C2)) {
+          local("Your " + t.label + " has nothing to milk.");
+          return false;
+        }
+        if (chastity(C2).cage) {
+          local("Your cage is in the way of your " + t.label + ".");
+          return false;
+        }
+        if (have2 >= cap2) {
+          say(line("toy_milk_full", me(), X) + tail, { ambient: !by });
+          return false;
+        }
+        const lvl2 = ballsLevel();
+        if (S.ballsOn && lvl2 < 0.08) {
+          say(line("toy_milk_dry", me(), X) + tail);
+          addArousal(4 + 3 * t.power);
+          break;
+        }
+        const ml = Math.min(cap2 - have2, Math.max(5, Math.round((Number(S.loadMl) || 120) * loadFactor(lvl2) * (0.25 + 0.2 * t.power))));
+        jars()[t.key] = have2 + ml;
+        if (S.ballsOn) ST.balls = clamp(lvl2 - (0.07 + 0.05 * t.power), 0, 1);
+        ST.stats.milkedCum = (Number(ST.stats.milkedCum) || 0) + ml;
+        ST.stats.milkedCumTimes = (Number(ST.stats.milkedCumTimes) || 0) + 1;
+        say(line("toy_milk", me(), Object.assign(X, { ml })) + tail, { ambient: !by });
+        addArousal(8 + 5 * t.power);
+        if (jarMl(t) >= cap2) say(line("toy_milk_full", me(), X));
+        break;
+      }
+      case "empty": {
+        if (!t.a.cockmilk) return false;
+        const have2 = jarMl(t);
+        if (have2 < 1) {
+          local("The jar on your " + t.label + " is already empty.");
+          return false;
+        }
+        delete jars()[t.key];
+        say(line("toy_empty", me(), Object.assign(X, { ml: have2 })) + tail, { ambient: !by });
+        break;
+      }
+      default:
+        return false;
+    }
+    save();
+    bridgeNudge();
+    helloSoon();
+    try {
+      irlFromToy(act3, t, by, me());
+    } catch (e) {
+    }
+    return true;
+  }
+
+  // src/physical/05-body.js
+  var HOLES = ["vulva", "butt", "stomach"];
+  var STRETCH_RATE = { slow: 0.05, normal: 0.15, fast: 0.4 };
+  var RECOVER = { none: 0, slow: 0.01, normal: 0.04 };
+  var airTotal = () => Object.values(ST.belly.air).reduce((a2, b) => a2 + (Number(b) || 0), 0);
+  var liquidTotal = () => HOLES.reduce((a2, h) => a2 + (ST.belly[h].ml || 0), 0);
+  var bellyCap = () => Math.max(100, Number(S.bellyCap) || 2e3) + (S.stretchOn ? ST.stretch : 0);
+  var bellyFrac = () => (liquidTotal() + airTotal()) / bellyCap();
+  function fillStage() {
+    const f = bellyFrac();
+    return f >= 1 ? 4 : f >= 0.7 ? 3 : f >= 0.4 ? 2 : f >= 0.15 ? 1 : 0;
+  }
+  function pregProgress() {
+    const p = ST.preg;
+    return p ? clamp((now() - p.at) / Math.max(1, p.due - p.at), 0, 1) : 0;
+  }
+  function pregStage() {
+    if (!ST.preg) return 0;
+    const p = pregProgress();
+    return p >= 0.85 ? 4 : p >= 0.6 ? 3 : p >= 0.35 ? 2 : p >= 0.15 ? 1 : 0;
+  }
+  function ourBellyStage() {
+    if (!S.on || !S.growBelly) return 0;
+    const f = fillStage(), g2 = pregStage();
+    let s = Math.max(f, g2);
+    if (f >= 2 && g2 >= 2) s++;
+    if (S.stretchShow && S.stretchOn && ST.stretch >= Number(S.bellyCap) * 1) s = Math.max(s, 1);
+    return clamp(s, 0, 4);
+  }
+  var milkCap = () => Math.max(50, Number(S.milkCap) || 800) * (1 + 0.25 * ST.breast.stretchCups);
+  var lactating = () => S.lactation === "always" || ST.breast.lactUntil > now() || S.lactation === "pregnancy" && ST.preg && pregProgress() >= 0.4 || toysLactate();
+  function ourCups() {
+    if (!S.on || !S.growChest) return 0;
+    const milk = Math.round(clamp(ST.breast.milk / milkCap(), 0, 1.25) * Number(S.maxMilkCups));
+    const preg = ST.preg ? Math.round(pregProgress() * 2) : 0;
+    return clamp(milk + Math.floor(ST.breast.stretchCups) + preg, 0, 8);
+  }
+  function addToHole(h, ml, by, kind2) {
+    if (!(ml > 0)) return;
+    const x = ST.belly[h];
+    x.ml += ml;
+    x.by[by] = (x.by[by] || 0) + ml;
+    x.kind[kind2 || "cum"] = (x.kind[kind2 || "cum"] || 0) + ml;
+  }
+  function scaleHole(h, ml) {
+    const x = ST.belly[h];
+    ml = Math.max(0, ml);
+    if (ml < 0.5) {
+      x.ml = 0;
+      x.by = {};
+      x.kind = {};
+      return;
+    }
+    const f = x.ml > 0 ? ml / x.ml : 0;
+    for (const k of Object.keys(x.by)) x.by[k] *= f;
+    for (const k of Object.keys(x.kind)) x.kind[k] *= f;
+    x.ml = ml;
+  }
+  var mainKind = (h) => {
+    const k = ST.belly[h].kind;
+    let best = "cum", n = 0;
+    for (const [a2, b] of Object.entries(k)) if (b > n) {
+      n = b;
+      best = a2;
+    }
+    return best;
+  };
+  function leakMess(mess, areas, amount) {
+    try {
+      W.dispatchEvent(new CustomEvent("farmhand-dispensary", { detail: { type: "leak", mess, areas, amount } }));
+    } catch (e) {
+    }
+  }
+  var MESS_KIND = (k) => ["cum", "milk", "slime", "honey", "piss"].includes(k) ? k : k === "water" ? "slime" : "cum";
+  function coverOf(C2, h) {
+    if (plugged(C2, h)) return "plug";
+    if (chastity(C2).belt) return "belt";
+    if (inv(C2, "Panties") || inv(C2, "ClothLower")) return "clothed";
+    return "bare";
+  }
+  var fluidSwap = (text, kind2) => !kind2 || kind2 === "cum" ? text : text.replace(/\bcum\b/g, kind2).replace(/\bCum\b/g, kind2.charAt(0).toUpperCase() + kind2.slice(1));
+  function lineKey(base, variants) {
+    for (const v of variants || []) if (v && LINES[base + "_" + v]) return base + "_" + v;
+    return LINES[base] ? base : "";
+  }
+  function leakLine(h, base, ml) {
+    const C2 = P(), cov = coverOf(C2, h);
+    if (cov === "plug") return "";
+    const caged = hasPenis(C2) && chastity(C2).cage, kind2 = mainKind(h);
+    const key = lineKey(base, cov === "bare" ? [caged ? "cage" : null] : [cov]);
+    if (!key) return "";
+    say(fluidSwap(line(key, me(), { hole: h, kind: kind2 }), kind2), { ambient: true });
+    leakMess(MESS_KIND(kind2), ["thighs"], clamp((ml || 40) / 150, 0.5, 1.5));
+    return key;
+  }
+  var afterLeakT = {};
+  function leakSoon(h) {
+    if (h !== "vulva" && h !== "butt") return;
+    clearTimeout(afterLeakT[h]);
+    afterLeakT[h] = setTimeout(() => {
+      try {
+        const x = ST.belly[h];
+        if (!S.on || !(x.ml > 20) || plugged(P(), h)) return;
+        const out = x.ml * 0.08;
+        scaleHole(h, x.ml - out);
+        if (leakLine(h, "leak_after", out)) {
+          save();
+          bridgeNudge();
+        }
+      } catch (e) {
+        oops("leak", e);
+      }
+    }, rnd(20, 60) * 1e3);
+  }
+
+  // src/physical/10-washing.js
+  var SPLAT_GROUPS = ["Mask", "FaceMarkings", "BodyMarkings"];
+  var WRITE_GROUPS = ["BodyMarkings", "ClothAccessory"];
+  var STAIN_SLOT = /^(?:Mask|FaceMarkings\w*|BodyMarkings\w*|Fluids)$/;
+  var STAIN_NAME = /splatter|semen|\bcum|fluid|drip|goo\b|slime|mess|sticky/i;
+  var MESS_KEY = "farmhand-messes";
+  function stainItems(C2, ink) {
+    return (C2 && C2.Appearance || []).filter((it) => {
+      const g2 = it && it.Asset && it.Asset.Group && it.Asset.Group.Name;
+      if (!g2) return false;
+      const nm = String(it.Asset.Name || "") + " " + String(it.Asset.Description || "");
+      return it.Asset.Name === "Splatters" && SPLAT_GROUPS.includes(g2) || STAIN_SLOT.test(g2) && STAIN_NAME.test(nm) || ink && it.Asset.Name === "BodyWritings" && WRITE_GROUPS.includes(g2);
+    });
+  }
+  var lockedItem = (it) => !!(it && it.Property && it.Property.LockedBy);
+  var messKeys = () => [MESS_KEY + "@" + me(), MESS_KEY];
+  var messLen = (k) => {
+    try {
+      const v = JSON.parse(localStorage.getItem(k) || "[]");
+      return Array.isArray(v) ? v.length : 0;
+    } catch (e) {
+      return 0;
+    }
+  };
+  function drawnMessCount() {
+    return messKeys().reduce((a2, k) => a2 + messLen(k), 0);
+  }
+  var BNB_BOT = 260239;
+  var FARM_MSG = "FarmhandMsg";
+  function bnbLocalWash(rinse) {
+    if (!S.washBnb || !companionHere() || typeof W.ChatRoomMessage !== "function") return false;
+    try {
+      W.ChatRoomMessage({ Type: "Hidden", Content: FARM_MSG, Sender: BNB_BOT, Dictionary: rinse ? { type: "mark", rinse: true } : { type: "mark", wash: true } });
+      return true;
+    } catch (e) {
+      oops("BnB wash", e);
+      return false;
+    }
+  }
+  function washCompanionMesses(rinse) {
+    try {
+      const F = W.FarmhandCompanion;
+      if (F && typeof F[rinse ? "rinse" : "wash"] === "function") {
+        F[rinse ? "rinse" : "wash"]();
+        return "live";
+      }
+    } catch (e) {
+    }
+    if (bnbLocalWash(rinse)) return "bnb";
+    if (rinse) return "";
+    try {
+      if (!drawnMessCount()) return "";
+      for (const k of messKeys()) if (messLen(k)) localStorage.setItem(k, "[]");
+      return "saved";
+    } catch (e) {
+      return "";
+    }
+  }
+  function washBody(mode, by) {
+    const C2 = P();
+    if (!C2) return null;
+    const rinse = mode === "rinse";
+    const freeBefore = stainItems(C2, S.washInk && !rinse).filter((it) => !lockedItem(it)).length, drawnBefore = drawnMessCount();
+    const drawn = S.washMesses ? washCompanionMesses(rinse) : "";
+    const all = stainItems(C2, S.washInk && !rinse), stuck = all.filter(lockedItem);
+    let off = all.filter((it) => !lockedItem(it));
+    let removed = drawn === "bnb" ? Math.max(0, freeBefore - off.length) : 0;
+    if (rinse) off = removed ? [] : off.filter((it) => it.Asset.Name === "Splatters").slice(0, 1);
+    for (const it of off) {
+      try {
+        if (typeof W.InventoryRemove === "function") {
+          W.InventoryRemove(C2, it.Asset.Group.Name, false);
+          removed++;
+        }
+      } catch (e) {
+        warn("wash:", e);
+      }
+    }
+    if (removed) {
+      try {
+        if (inRoom() && typeof W.ChatRoomCharacterUpdate === "function") W.ChatRoomCharacterUpdate(C2);
+        else if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C2);
+      } catch (e) {
+        warn("wash update:", e);
+      }
+    }
+    const someone = by && by !== me();
+    const drawnGone = drawn === "bnb" ? Math.max(0, drawnBefore - drawnMessCount()) : 0;
+    if (removed || drawn) {
+      ST.stats.washes++;
+      if (someone) {
+        ST.stats.washedBy++;
+        partnerHit(by, "washed you");
+      }
+      statLog(someone ? nameOf(by) + " washed you" : rinse ? "You rinsed off" : "You washed up");
+      save();
+    }
+    if (removed || drawn) say(line((rinse ? "rinse" : "wash") + (someone ? "_by" : "_self"), me(), { t: someone ? by : 0 }));
+    const notes = [];
+    if (removed) notes.push(removed + " game splatter" + (removed > 1 ? "s" : "") + " washed off");
+    if (stuck.length) notes.push(stuck.length + " locked one" + (stuck.length > 1 ? "s" : "") + " left on (" + stuck.map((it) => it.Asset.Group.Name).join(", ") + ")");
+    if (drawn === "saved") notes.push("the Companion's drawn messes are cleared from its save and vanish on your next reload (the Companion has no live wash; BnB's ?wash at the farm clears them now)");
+    if (drawn === "live") notes.push("the Companion's drawn messes washed off");
+    if (drawn === "bnb") notes.push(rinse ? "BnB rinsed one drawn mess off" : "BnB's drawn messes washed off" + (drawnGone ? " (" + drawnGone + ")" : ""));
+    if (!notes.length) notes.push(rinse ? "nothing to rinse off" : "you're already clean" + (S.washInk ? "" : ' (body writing is kept: turn on "Wash off body writing" to remove it)'));
+    local((someone ? nameOf(by) + " washed you: " : rinse ? "Rinse: " : "Wash: ") + notes.join("; ") + ".");
+    refreshPage();
+    return { removed, stuck: stuck.length, drawn };
+  }
+  function washHtml() {
+    const C2 = P(), sp = stainItems(C2, false), ink = stainItems(C2, true).filter((it) => it.Asset.Name === "BodyWritings");
+    const list = (a2) => a2.map((it) => esc(it.Asset.Group.Name) + (lockedItem(it) ? " (locked)" : "")).join(", ") || "none";
+    return `<div class="pm-card"><h3>Stains on you now</h3>
+    <div class="pm-row"><div class="pm-l"><b>Game splatters</b><small>The game's "Splatters" item BnB puts on you: ${list(sp)}</small></div><span>${sp.length}</span></div>
+    <div class="pm-row"><div class="pm-l"><b>Body writing</b><small>BnB's "BodyWritings": ${list(ink)}</small></div><span>${ink.length}</span></div>
+    <div class="pm-row"><div class="pm-l"><b>Companion's drawn messes</b><small>Drawn by the Companion. ${S.washBnb ? "Wash runs BnB's own wash, so they come off right away." : `Wash clears the save; they leave on the next reload (turn on "Use BnB's own wash" to take them off at once).`}</small></div><span>${drawnMessCount()}</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="pm-b" data-do="wash">Wash everything off</button><button class="pm-b" data-do="rinse">Rinse (one splatter)</button></div></div>`;
+  }
+
   // src/advanced/16-moods-actions.js
   var MOODS = ["sweet", "dirty", "rough"];
   var MOOD_NAME = { sweet: "Sweet", dirty: "Dirty", rough: "Rough" };
   function moodWith(mn) {
-    const mine2 = MOODS.includes(S.mood) ? S.mood : "dirty";
+    const mine = MOODS.includes(S.mood) ? S.mood : "dirty";
     const p = mn && mn !== me() ? peers.get(mn) : null;
     if (p && MOODS.includes(p.mood) && (Number(p.moodAt) || 0) > (Number(S.moodAt) || 0)) return p.mood;
-    return mine2;
+    return mine;
   }
   var mkey = (key, mood) => mood && mood !== "dirty" && LINES[key + "_" + mood] ? key + "_" + mood : key;
   function setMood(m, quiet) {
@@ -4773,70 +5572,6 @@
     helloSoon();
     local("Safeword: belly emptied, toys deflated, milk and pregnancy cleared. (Stretch and stats are kept; reset them on the page.)");
     refreshPage();
-  }
-
-  // src/ui/28-milker-art.js
-  function milkerSvg(frac, running) {
-    const f = Math.min(1, Math.max(0, Number(frac) || 0)), h = Math.round(68 * f), y = 204 - h, pct = Math.round(f * 100);
-    const liquid = h > 0 ? `<g clip-path="url(#mk-jar)"><rect x="26" y="${y}" width="52" height="${h}" fill="url(#mk-milk)"/><rect x="26" y="${y}" width="52" height="2.6" fill="#fff" opacity=".85"/></g>` : "";
-    return `<svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Milking machine, jar ${pct}% full">
-<defs>
-<linearGradient id="mk-glass" x1="0" x2="1"><stop offset="0" stop-color="#cfe6f7" stop-opacity=".55"/><stop offset=".45" stop-color="#eaf5fc" stop-opacity=".16"/><stop offset="1" stop-color="#9ec4e0" stop-opacity=".5"/></linearGradient>
-<linearGradient id="mk-sleeve" x1="0" x2="1"><stop offset="0" stop-color="#d3a983"/><stop offset=".5" stop-color="#f3d8bc"/><stop offset="1" stop-color="#c49a76"/></linearGradient>
-<linearGradient id="mk-case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d2d34"/><stop offset="1" stop-color="#121216"/></linearGradient>
-<linearGradient id="mk-milk" x1="0" x2="1"><stop offset="0" stop-color="#eadfc8"/><stop offset=".5" stop-color="#fffaf0"/><stop offset="1" stop-color="#ded1b4"/></linearGradient>
-<clipPath id="mk-jar"><rect x="26" y="136" width="52" height="68" rx="9"/></clipPath>
-</defs>
-<ellipse cx="160" cy="230" rx="142" ry="8" fill="#000" opacity=".3"/>
-<path d="M152 214 C 160 238, 200 238, 208 192" stroke="#0b0b0e" stroke-width="9" fill="none" stroke-linecap="round"/>
-<path d="M152 214 C 160 238, 200 238, 208 192" stroke="#3d3d48" stroke-width="2" fill="none" stroke-linecap="round" transform="translate(-1.8 -1.8)"/>
-<path d="M82 216 C 30 240, 4 172, 46 126" stroke="#0b0b0e" stroke-width="8" fill="none" stroke-linecap="round"/>
-<path d="M82 216 C 30 240, 4 172, 46 126" stroke="#3d3d48" stroke-width="2" fill="none" stroke-linecap="round" transform="translate(-1.6 -1.6)"/>
-<path d="M214 102 q0 -28 28 -28 q28 0 28 28" stroke="#2a2a31" stroke-width="7" fill="none" stroke-linecap="round"/>
-<rect x="190" y="102" width="104" height="104" rx="9" fill="url(#mk-case)" stroke="#9c9caa" stroke-width="2.5"/>
-<rect x="190" y="130" width="104" height="3.5" fill="#9c9caa" opacity=".45"/>
-<rect x="205" y="118" width="15" height="9" rx="2" fill="#b9b9c6"/><rect x="264" y="118" width="15" height="9" rx="2" fill="#b9b9c6"/>
-<circle cx="224" cy="168" r="13" fill="#202026" stroke="#b9b9c6" stroke-width="2"/><path d="M224 158 v8" stroke="#e8c86a" stroke-width="2.4" stroke-linecap="round"/>
-<circle cx="268" cy="162" r="4.6" fill="${running ? "#7bd88f" : "#e8c86a"}"/><rect x="252" y="176" width="32" height="6" rx="3" fill="#2d2d36"/>
-<text x="242" y="198" font-size="8" text-anchor="middle" fill="#b9b9c6" font-family="'Hanken Grotesk',system-ui,sans-serif" letter-spacing="1.6">MILKER</text>
-<rect x="76" y="44" width="68" height="168" rx="26" fill="url(#mk-glass)" stroke="#9ec4e0" stroke-width="2"/>
-<path d="M90 62 H130 C130 94 120 104 120 126 C120 148 130 160 130 190 H90 C90 160 100 148 100 126 C100 104 90 94 90 62 Z" fill="url(#mk-sleeve)"/>
-<path d="M92 76 H128 M94 90 H126 M99 104 H121 M99 148 H121 M94 162 H126 M92 176 H128" stroke="#b88a66" stroke-width="1.4" opacity=".55" fill="none"/>
-<ellipse cx="110" cy="62" rx="20" ry="5" fill="#b98f6b"/>
-<rect x="84" y="56" width="6" height="140" rx="3" fill="#fff" opacity=".42"/>
-<rect x="70" y="30" width="80" height="22" rx="9" fill="#15151a" stroke="#4a4a56"/>
-<rect x="70" y="204" width="80" height="20" rx="9" fill="#15151a" stroke="#4a4a56"/>
-<rect x="146" y="209" width="14" height="9" rx="3" fill="#b9b9c6"/>
-<rect x="26" y="136" width="52" height="68" rx="9" fill="#d9eaf7" fill-opacity=".14"/>
-${liquid}
-<rect x="26" y="136" width="52" height="68" rx="9" fill="none" stroke="#9ec4e0" stroke-width="2"/>
-<path d="M66 187 h8 M66 170 h8 M66 153 h8" stroke="#9ec4e0" stroke-width="1.6" opacity=".7"/>
-<rect x="31" y="142" width="4" height="56" rx="2" fill="#fff" opacity=".45"/>
-<rect x="22" y="126" width="60" height="14" rx="5" fill="#15151a" stroke="#4a4a56"/>
-</svg>`;
-  }
-  function wornMilkerSvg() {
-    return `<svg width="260" height="290" viewBox="0 0 260 290" xmlns="http://www.w3.org/2000/svg">
-<defs>
-<linearGradient id="wk-glass" x1="0" x2="1"><stop offset="0" stop-color="#cfe6f7" stop-opacity=".6"/><stop offset=".45" stop-color="#eaf5fc" stop-opacity=".16"/><stop offset="1" stop-color="#9ec4e0" stop-opacity=".55"/></linearGradient>
-<linearGradient id="wk-sleeve" x1="0" x2="1"><stop offset="0" stop-color="#d3a983"/><stop offset=".5" stop-color="#f3d8bc"/><stop offset="1" stop-color="#c49a76"/></linearGradient>
-<linearGradient id="wk-belt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34343c"/><stop offset="1" stop-color="#17171c"/></linearGradient>
-</defs>
-<path d="M44 82 C 44 124, 112 98, 124 112" stroke="#0b0b0e" stroke-width="8" fill="none" stroke-linecap="round"/>
-<path d="M44 82 C 44 124, 112 98, 124 112" stroke="#3d3d48" stroke-width="2" fill="none" stroke-linecap="round" transform="translate(-1.5 -1.5)"/>
-<rect x="2" y="8" width="256" height="28" rx="9" fill="url(#wk-belt)" stroke="#4a4a56" stroke-width="2"/>
-<path d="M12 22 H248" stroke="#6a6a78" stroke-width="1.4" stroke-dasharray="5 4" opacity=".7"/>
-<rect x="110" y="5" width="40" height="34" rx="7" fill="none" stroke="#b9b9c6" stroke-width="3.2"/><rect x="127" y="5" width="6" height="34" fill="#b9b9c6"/>
-<rect x="16" y="34" width="60" height="46" rx="9" fill="#17171c" stroke="#9c9caa" stroke-width="2.2"/>
-<circle cx="36" cy="58" r="9" fill="#202026" stroke="#b9b9c6" stroke-width="1.8"/><path d="M36 51 v6" stroke="#e8c86a" stroke-width="2.2" stroke-linecap="round"/>
-<circle cx="62" cy="48" r="4.4" fill="#e8c86a"/><rect x="50" y="64" width="20" height="5" rx="2.5" fill="#2d2d36"/>
-<rect x="96" y="92" width="68" height="20" rx="8" fill="#15151a" stroke="#4a4a56"/>
-<rect x="100" y="106" width="60" height="152" rx="22" fill="url(#wk-glass)" stroke="#9ec4e0" stroke-width="2"/>
-<path d="M109 118 H151 C151 150 140 160 140 183 C140 206 151 216 151 246 H109 C109 216 120 206 120 183 C120 160 109 150 109 118 Z" fill="url(#wk-sleeve)"/>
-<path d="M111 132 H149 M113 146 H147 M119 160 H141 M119 206 H141 M113 220 H147 M111 234 H149" stroke="#b88a66" stroke-width="1.4" opacity=".55" fill="none"/>
-<rect x="106" y="112" width="5" height="140" rx="2.5" fill="#fff" opacity=".42"/>
-<rect x="96" y="252" width="68" height="20" rx="8" fill="#15151a" stroke="#4a4a56"/>
-</svg>`;
   }
 
   // src/advanced/20-overview.js
@@ -5904,7 +6639,7 @@ ${liquid}
       warn("unequip:", e);
     }
   }
-  var worn = (L) => {
+  var worn2 = (L) => {
     const C2 = P(), it = C2 && L && L.group && typeof W.InventoryGet === "function" ? W.InventoryGet(C2, L.group) : null;
     return !!(it && it.Asset && it.Asset.Name === L.asset);
   };
@@ -6302,7 +7037,7 @@ ${liquid}
     if (KL.dep && t - KL.dep.at > 3 * MIN) KL.dep = null;
     if (L) {
       if (L.end && t >= L.end) release("timer");
-      else if (!worn(L)) {
+      else if (!worn2(L)) {
         if (!L.out && t - L.start > 3e4) {
           L.out = true;
           L.tamper = (L.tamper || 0) + 1;
@@ -6328,7 +7063,7 @@ ${liquid}
       h.pendAt = t;
       kSend(Number(mn), h.pend.t, { id: h.id, ms: h.pend.ms || 0 });
     }
-    const sig = (L ? Math.floor(((L.end || 0) - t) / MIN) + "|" + worn(L) + "|" + (L.log || []).length + "|" + !!L.hide + "|" + (L.deps || []).length + "|" + Math.floor(((L.pinLock || 0) - t) / 3e4) : "-") + "|" + Object.keys(ST.kreqs).length + "|" + Object.values(ST.kholds).map((h) => Math.floor(((h.end || 0) - t) / MIN) + String(!!h.pend) + (h.log || []).length + !!h.hide + (h.deps || []).length).join(",") + "|" + !!KL.asking;
+    const sig = (L ? Math.floor(((L.end || 0) - t) / MIN) + "|" + worn2(L) + "|" + (L.log || []).length + "|" + !!L.hide + "|" + (L.deps || []).length + "|" + Math.floor(((L.pinLock || 0) - t) / 3e4) : "-") + "|" + Object.keys(ST.kreqs).length + "|" + Object.values(ST.kholds).map((h) => Math.floor(((h.end || 0) - t) / MIN) + String(!!h.pend) + (h.log || []).length + !!h.hide + (h.deps || []).length).join(",") + "|" + !!KL.asking;
     const ch = sig !== KL.sig;
     KL.sig = sig;
     return ch;
@@ -6450,7 +7185,7 @@ ${liquid}
       return `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${tm}${main ? "" : ", you can open it too"}${h.pend ? ", waiting for it to arrive" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${subs}<button class="dim" data-kl="more" data-mn="${mn}">${more2 ? "Less" : "More"}</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div>${detail}</div>`;
     }).join("")}</div>`);
     if (L) {
-      const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn(L), names2 = [L.holderName].concat((L.deps || []).map((d) => d.name));
+      const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn2(L), names2 = [L.holderName].concat((L.deps || []).map((d) => d.name));
       const timeLine = L.end ? L.hide ? `<div class="ky-note">The time is hidden by ${esc(L.holderName)}. It opens when the time is up, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i style="width:${Math.round(frac * 100)}%"></i></div><div class="ky-note">${esc(left(L))} left, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-note">No time set. Only ${esc(L.holderName)} can open it.</div>`;
       const pinBox = L.pin ? `<div class="ky-note" style="margin-top:6px">${t < (L.pinLock || 0) ? "Locked out of the code for " + esc(dur3(L.pinLock - t)) + "." : "It also opens with the six-digit code " + esc(L.holderName) + " holds."}</div><div><input id="pm-kl-pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Code" aria-label="Six-digit code"><button data-kl="code">Open</button></div>` : "";
       out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(L.asset ? assetLabel(L.group, L.asset) : gname(L.gear))}</div>${timeLine}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(names2.length > 1 ? names2.join(", ") + " hold the key" : L.holderName + " holds the key")}.${L.pen ? " A removal or wrong code adds " + L.pen + " min" + (L.penAdded || 0 ? " (+" + Math.round(L.penAdded / MIN) + " so far)" : "") + "." : ""}</div><div class="ky-note" style="margin-top:4px">${esc(L.holderName)} picks your chastity. Your own toys: ${L.rules && L.rules.toys ? "allowed" : "not allowed"}. Key, remote and real-toy settings: ${L.rules && L.rules.set ? "open" : "locked"}.</div>${pinBox}${KL.info ? `<div class="ky-info" role="status">${esc(KL.info)}</div>` : ""}${logHtml(L.log, 5)}<button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
@@ -6488,7 +7223,7 @@ ${liquid}
   var ART_ROLE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAABnXElEQVR42u29d5Rd13Ue/u1z6+vz3pteMcAMeiEAFoANrCJFkeqgamRZomTLlmzHttKcGKKTOL80p1qOZdlqViNUKfYOgkQHiToDTO8zr/d3321n//54Q4ZyYsd2bJJSeNfCwpqZt2buPee7++zy7W8DP78X7d+/Xzlw4ID6l31AVVUws8LMJjOrqvqXfpQO7Dug7t+/X/m5W6Sftwc6AIgtDzxA9957r//K9x544AElOz09tJRKbarUalt8z9tg216743pRx/VCQlF0InJY+hVd1zOmGZiJRltm2hOJ8YG16y5+4Bc+MOv7r/467Nu3Tz106JAPgN8CwJtm4w+ILQ9seXXjf2HfPjPc33+b0I23NxqNfXXbWc9MmgTB930oigrfl1AUARIKFEWF50t4rgvHaUBKCVVVoCpKLRgInG1pSTyRbIs/9nu//3vHXwHD/v37lQcOPiAJxG8B4A18hgce2C/uvfegDwCf+fCH1wpN+8WG591br9vrPQbMQBCdHZ2yr6fLi0Vb2AgGkUgkSFU1EqSSBKHRsGA7Lmp1i0ulEufzORSLRUpn0mqlXCLbqoMISCZajiXj8e9s27jjW5/89U9mXgHCwYMH/bcA8Dpfr134X/jAB9a0J1p+u1qz/kG5akV1M4Ch4WF365bNcmj9ehGPxykQClA4EoXTcKlUqrAnPSoVKigUS1AUDZ7vgRmQEgiHQ2g0GqhUq5zL5eXy8rK8ePGcsrK8qLL0EA2Hlns6u//onjtv+uLt731vDgAdOHCA7r//fvkWAF4Pk79vn3r/oUMeAOMffeaXftNxvc8XK1Y81hLn62+4ztm2Y7syNDwkFMOAXbexOL/EC4tLlCsUMDczx8VSGeVKharVOjzfQ8A0YRgGiBS0trWis6OdW+IJRMIR6untQigUxOLSMiYnZuXFkYvy/NmXdceuIhww5+MtsX/zlW997Y+klD9z1oB+Rr17cfDgQf+XPnzvdfGW5H8pVeu7NcPgO952u3vN9dcryc5OAKCV5RSOHjuFhdlFSOlhfmERU1NTaNgNBkuyrAZ7noNAMNRcBwY0XYNpBiFIoKUlwV3dPTQw0I/+/j4Mr1+PtrY4GlYDp0+f5xMnjnsnThwzapU8Aqb+0IahDb/1B3/4B2OrTqL3FgD+Hu6XmUFE/OkPfeg3FU37t64P9Zqrdtl3vuMutXdomKSUWFlc5iMvnMBLZ85TOpPidDqFUMCkcqWMYqmIhmVBSh+SJYQgEInVxSDohgFFqHA9D7FYDN3d3XBcHwyB/r5BXHnVVdi5cxuGhrpRKNRw7txl+eBDD8sLZ0/qnm3lky2RXzz44A8f3I/9ykG8+S3BzxIAaDXsEr/1y/d90ba9XwoEI/773/8euXvvXkUxTKwsrmDs0mU899wLPDUzQyupFdgNi22nQbqqIJ1Js+04YGaAJem6Dk1VYNsOWEqoqgqfGUJREQoGoes6O66LgBlCOBIjwzRhGBG0d3bi7rvfjiuu2IrOtjhGLs/goYef8o4deV5PLU2jJRL+/CNPPfYfgP0K3uQgoJ+dNx94+9vv1Df29nynZjXevX542P7oxz6idg4Okeu4uHxxDC8cfpEvjp6niclpOI6NbC4Hy6oxwGToKmrVGqKhACdjYURDATJ1DUHTAIHREgkhYJrwfB+pbAG5qoWVbIkrdQuKpiMQCJCmGVA1A4FgCLFYK3buvhpve9st2LVzPVLpIp595ph87PFHMDNxURXE/+LZw8/+qzf7caD8TIR5+/eLrfeO0DtuvOH7Ddt51/atW+z7fuk+LdHTT9VyBYcPHcUDD3yfL12+iMnpaZQrJRRKRapVKyw9BwFNodZYGLGQCVUhuK6LTKHEi+msnJhb5LmVLK/kiphaWOKVbK55/odD6O9qo/72BAQRKrUaOY4LgMEs4XkOMuk0j41Nw/WIdu7YiOGhfjIDUWSLdTe9snD72v411UOHD724b98+dXZ2Vr4FgL+Nt3/ggPrZL37R//xnPv3Htut/aPuWTfZ9v/xLWiDRhnw6i0ceegqPPv44T02Po25ZSKfTsCwLtVqFNAUImzoCho5MochLmZzfsD2uO76QTGo4HFFa29oV3TAUkCocHyJftcVipuCPTs/543MLyJUrFAoG0NmWpEjQRLVW54bdINdz0WhYVKsUMD09B8sBbdiwDuuHBghkCsf1vZWl+bd3d3VdfOHICxf279+vjIyM8FsA+BvG+V/84hf9z33so7/teN4/2TC8zvn4fZ/QAol2ZBZX8N1vfQ8vHD/GiwtzsO0G0uk0qrUq7EYNEVOHpigoVavsuL4MBINaf0+v0t7aqkSjUREMBRc1TRuXvj8lJc8KoSyHgsFaMh432ltbA13t7WogEFRKlZqcWliUhVKJoqEg1vV1QVE0clwHnu/B9TwAEnNz85TJ1bBp0zA2bhggyQYclzE1NXZXT1vXd5969qn8ARwQh3DoTQUC9c2e5Pnwe++5zgf+bTKecD/wwfcrobYulLJ5/OCHD+HkmTNYWVlEtVZBuVxGpVKG5zmImBrZjs2elP5AT4/eEk+ibjWKxVLxieVM5ul0Nnvadd0JAKW/8Gd1AJ3xaHRTe1vbta3J5F1r1wxcCQZmF+a94+cucnsiLjatW8u9rXFayRdhOTbqtQoA8NEXD1MwGMBHPnQPrr12hygWi77vWJHnDz/11d27d986cnpEvsaZfQsAf9W5v3nzZt69e3dwTU/PHzM08Qu/8BG/fc0wauUKHv7JY3jp7Flkc2mUSiXU6lWUyyWAfSTCARQrVdmWTHJ/d7debdj5samZL16aGPsTAHOv/gFq+r9SylcdYSGEw8xzhXJ5rlAuP355cvILsVho31D/2s9tGhp672BfL0bGx+2TFy6qm9etxdq+XmSLZarZLheLORARTp88imgkiL3XXIG+3jalXtnk5PMrN0xNTn7+IA7+/pstUSTepG+/uP/+++VNO7f9M8uyt1y39xpn3ZZtCkjDqaOn8OLxk0inllGr17hSq6BcLpHnOmgJmbBsR24YXi8GBwa12eWVrzz5/PNXXJoY+xcA5lbLuSoAwcyv5hRe+cfMtLomyr59+1Qi4lKp9tzp8+ff98KJEzfVLOv4ldu2G8l4XF6cnObp+QUe6uvmrkQMoWAAlXKBC5kVfvyxJzAxtYhbbtmL/sG1yq5dezzDNP/5VTuu2nLw4EF54MAB8ZYP8FdU9f5w5Is8/t67BkKG+XUzFFU++OEPkBGO0cL0LP35d3+ApeVF1Ot1VCplqtVr5NgNdCVj5Hq+3LRxk+o4Xv3UhXP3jU9N/UsA5VUvHCMjIxKA/D+YYAbAr/Half3794tTL700Pbe49K1Q0EwOr1lzjZRSTi/Mw3M96u7soGqthlAoDMd1kE6nYDUkNmzYQL29HbS4VPRVIc2z58+1FYq5g/v27aNDh94cvsCbDgC/ur9dbB0Zkbfu3ft7VsO54dZb9rk7rt2nWPUGPfqTx3H67Mso5PMol0uoVCsol0tY29sJAfZ7+teotZpVOnbi1DvyxfxDr2z87Ozs/03tnle9d4WInKVU+mHflyvr1wy8U9M0f3JhAYai0vqBPjAJpLJZ0jQd2WwWtkd0043XoFCsEHxfzs/Nbqo17B8/8shPVlbXnt8CwF84+w+OjMjf+uWPtlt1+48jsaT5oQ/tJzMSE6ePn8bDjz7J6Uwatm1RPp9DtV5DazyGWECXibZOqtSs+qGjL7yj4TRe3I3d2tHZo97f4SIzANq9e7d2fmTkBIPTQ31976xblreUydJgXx8FAwFyfYm69UqY6KCtvRtbt66nyYk5LxzS9fHx8UChmPvx/v37xZshLBRvsgqfAgC+Qx+oN9zkpg1rvWRXD5ULJTz79CFUrBpc10GlUmVmhkJAb3srEsl29pjUy+OXfsXzvBd3796tncZp9+/hFvn06dPu7t27tdGJqT+aXV7+z1uGh/SAofunL1zktpYIhnq7IIgQMA1KrSzR08+9SNFIFLFkq9rV1Sf7envfEwwGu1YdQXoLAK+5vvDccz4AqlVrHyISuGLbZkA3aXFhEcuZDKqVGnzfh+M65LgOutrbWQjhKZquTc1M//niysqf7969Wzt9+u9l81+9Tp8+7T2wf79y/My5365bjePr16zRM/mCnF1awvBgP7raW8HSR71WxtT4ZZw8dQ7r16+lWkN6a/rWxFpbO+4CgH2rgH8LAAAOHIAgIv7oPfesq9nOrp7uDjmwbp3i2S5ePn0OmXwetVoZ5UqZfN+DqigY7O/lcCikzC8tlS9eGvnnAOj06dOvR4jFB5uvr39u7NI/U1Uh4y0xGpucRjgaxo5Nw5C+z7qmoJDP4PkXjsEwAtCDIQRCEYTMwLsB4NChQ/ItAKxezz23TwCAbmp7aw3b6GxLepFoC9VqDczMLqLRsGE1LLiOw3ajgTV9vUjEotL2fGV+YfHrAGb3N5/ndVnUgwcP+u/fv1+Zmlt8plKrPtKVTKi5QtmbX1jAzh1bEIuECSy5Xivz9NQESqUKorGYYrvgWDS2NxwOt63eK70FgNd6gYL2gAmxllbogTCmp6axsLIEx7Hgui65nkue52Lntm3s+b4yv7jkWnXnjwHQwdfbqz54EAAomyn8F01V2DB0MTm7CJWADesGoCgKqQrRwvwMJiYn0d3VTkIonqbryXg8vvPNsAdvGgCs0qxhO852EgLRSJhcyViYn0OlWoZtN+A4DmzbRiKRhKFpslKtKY4nT6cKqQvMjNfr7X91/wFJRHxqdPR5X/pT0WhEnZmdk64vsW3zRihEkL6PerXCExMTiERikGBWVQ0KKTtX/YC3LMAr+fF3v/vWpOt6w+FgCN3dnaSoCqanZlAoFCF9CUUI2LaNbZs3IdkSkYViEbbdOAQAN9100xvhUPH73/9+BYDDLE6ZuoZK3ZK1Wg0bNm1ASzQCVVXZ911MT03BajQQiYSJCBAkNgNA+6F2/n8eAAcOHCAAaGG9Oxg0k9Fw0DMMgzzHQa1ahSDAdV1u2DarqobdO3eirS1JqUwWpNDZN/Le0+k0AYDjWqfBDKEoXK3XEY2E0d6aQCQUBkuJeq3K9bqFQCgEz/OgG/pg04oclP/PA2BkZIQAIFevttUtW+3qbJeRcAiNho1KtQrXdVlKCQIoFAgiHo2gXCkrlm1DADOrR8gb8ia1tzffYFXVL2qqCpZS1C0L0ZaWVSITIxwOoVgqIpPJIBgwSEoGMdo3b96sv5JgessJBGDqoZhtO6jUG6j7IOl5sKwGhBDwfA+SmSVLHhjoYwBC07QaaVrqNZm61/3avHkzA4BpaMuapkrX90StWkMwGOBkayuseh3xWAyqALLZDAMEKSUYHCuXy2G8VQ7+n2ZUESIkFQXSc3HsyDHu7pii1pYWaJpKBGIiQiQSQTAcRrlcJs/1GyFN1N5IAAD3AwB8z20oiuYppCjMYCmZdEMHA5xKp9De2YVquUyaKphZMgEGEZlv5QFec0npCc9zUS2XsOfqXWBV40a9xJoQUFSVFEUhU9dhBAKoVmswdZUtId7YfHpz/2GonkOAB7BQVRW6YTRry4oC13PJshrE0kO9bkERCvmSBdeY3mhy7psKAMwkHNeD47mIRMK0ZetWqlk2+nq6EA5HYFkNRCNhsOeBQWCAhajzm2D/IX1FMiANwyRNNyBUDWBmQc029FKpDNtxYVkWNF1jIYhzVu6tWsBrL89xyDAMhEJh1CwLkD4atoeF5RQ629sQj8ehaRppqoJINApFURgIvynu3ddUyb7HvvShKApcy0LANIgAajQa0HUNjuNACEGO4wDMZJrmWwD4qUVkELOE5zrsWA0OhUMIR0PIFwqYmJpEe3sbAoYBMxCE4ziQLNEWCNCb4d4dx2HdNJmYUa/XICBBQsD3fWiaxp7nwWpYiERCkJLJ8z0/Eol4b6z/8mZLBUvJnuejYTVIVTUQCdTqFglFYd+XPDU1zW3tbXB9hlWz4HseZyzrTcGsCTRby1jTNHiOA8kg3dBZUcTqW9+AYzfg+8yKIBiaDkVR3ioG/VQ6kMBghmYYMAMmbMeBgICu65C+D8dxUK7WeXlxCa7jwJcswm+Se3dcTwAQjuMAioKG66NWq8N13VVPj+D7HmzHIQKgaLpYWVl5qxz8UzGprrKiKvB8D07DIjDD9V0QEXlNU4p6pQpdU9j2XJB4E92+CXieBxKCDUMHAbCqNTJNE1JK9n0fLCUIjEg0Ct/zOBgM4i0A/FQUICUANBoOqpYNQQRmCTBDVRQiIhRLBURjMYrGYvB9j5uO4Bt/KYpgEsRCEAkS8J0GhKqws9qMSgB0w+BAMMCNhgXHsfEWAP7iESCFIABEghVB7LouPNeDZJ9JCPY8j3QjQIBgXVWgCIUc1xVvDidQsKZqDCLU6zVAUSFIQBAhFApDKAo816VarQbLakBRlLf6Av53FFWWElL6AEuoigpVVUEkoCoqCUEIBAOoWzYq1RpY+lLXtDdF06Vi20wApOeBQGjUa7AbdSKhAMzQFBW6roElyJcSkiVMNt/wRJD65rIAJDzJADM8z4fr+0Czzk8AQ1VVOK4L3/fJcdymtMubJAz0NFU6rsuO60LXdeiaCkXVUKvXicGIxWJwPI+ZffZ9CWJSJPNbeYCfigKJGARI9kkyA+yDiOB5HjMA35eQkgEhULdtEIisN94HYADQNU0yWJKiApDgVTk6Q9dhGCayuSw814fVsAGWzCwhDSneAsBfCAMFAFVR4UuG9Jrdt0RELCVYSkAA2UwGYAaDgGr1zRHBKBF2PJ+pmRSC5zrQVBWOY3Mun4eiqpAs4bguPN9nn5l8338LAADQ3t4uAJCmKVAVBQQgZOik6TrC4TALEszMMAMmrLrFhmGy1WhAMst4Swu/Ihz1Rtz7KrWbPFlTA7qhsJSsKgo0VYXvSxaKhmDARMOy4DguGYZJoVAIiqKQCRMAaN++feL/6c6gkZERHwCCmnZlqVJ7p+d53mBvu/CYcfjwcaSyaVi2jWKxAEVRKBKJ8tGjL4pUOlMbn5/7b7ZtN96oLptXegg1eFHXlZ8rVutGPBzggb4eeu7F45hdXEapXEG1WiUhBKrVCsbHRpR6veaWrfIfNhqN4hupHkJvbNzPysc//nFtQ0fL7wvCDelsoU0V1LdpyybuGVgDu2bh7NmLVHF8lKp15HIFhMIhhENhCE1FMZ9zK6X8+YAZpFAw9OCffOMr/+rAgQP4i2KNqy3Z8v/wvPxXUdbuv/9+fu1nDhw4IB566CHlnTde/W/teuPGquspgLK1PR4VV+y+glvicUyNT+LcyBSKNQtQdZDQEAqFSFEEUqlFaVVrlwRkpSUa+o/d69b9GADuv/9+7/8JADywf79y72qf/IfvvjO1nEq1rx1ch+0bh+Stt1yHLXtvxqnDh/CjnzyBiYUU0ukVSCbkiyXs3rkbt9xyC7797W/R8uI0La2soL2tbe7CpdGB15JM9+3bp950003yL1PvfK1SA/0FFBBRMwIhwirj+LUi0a98VLvnlhtTi6lMHBDYvH693LFhEPs/fC939Azgm3/2VTxy6DhKlRqqloVwKIb1G7bQe9/zTnzj61/Fy6ePi4ZTRyQU/rOXzp/95Gtl8H6uAfDAAw8o9957r//NP/3T6+vVwr4Xjxz5dc9x45FQiDvakkqytQXd3b3ILC1gaiGHXKkKBmA7DuoNF6phIGAGUamWYdWqUlUFF3I5L5GI/3lbT/dvqerZRlfX3f4rG//pD77nfibtZtvjmus6AEMhIriuyywEm4ZGzKyxBBGRVFRVAfsKIHyhCIU9d9JItH7qS1/6kvuKSmm+tzcoFflfUun0BxOxiAJSYJgBpasjyb09HdDMKI4cOUl1T8KyXbYcF5pqoCWRQCzWQtPTUygX855l1RVFKC+/7z3v+uJnf/FjP6BEonTgwAHxeknOqm/U5n/xP//nu9uC6vfHl4r64uKKXL9ukOMtMTHY14l73vtuxNv68P1vfw8zWQea7aPhuCjXylBUFZlMBi0tSehGgB3HF1u3befvfvcbgeV0+pOtk/nfPjFx2gVOY//db//w/Pzi1cNDw79ueQpS6QwURUAoCiJBEw3Xhe8xVE2H43qo16rQDQNCVeE4LmzbhWkYCBj69c88/4z5kfe976G+9vaH7/+jPypcMTRkRFqiH284Ng+vXStXijVqiyV499Yt2HnlLvrBT56GzQrq9TokBMLhKDQtQLfecjv6+vrwla9+DbbdUKu1OrK59JXPHz7yZ1MT05889eyz777y5puzrxcI1NeZ/i3uvfde/ztf/vKNsaD6nWK+oIaDoUZne5uWSmWoWCxjZXEB5y6MYu++26CHIsiXylhZSaNatyAUgXI2C6vRAAkd9foyfOkzXThLyURcEqS9ddPa39p+9eD0xNTk1bqmf0ZKH7feuNeNtfehWiytqkMQVCHg+k07brkS5UodiiLg+h7shscMIqE0OYiZ9DI/8uQTH8iXah8Ynz75yKc++MHvB0y179ylsYbK0GeXUrScK8KqWdTX2YbuNSXUGi4qtTpyxRKYBHGpjI6OXhw/dhIPP/gDZDIZVOp12HaD4/GkV7Vsd3Ju4bqvfut733/yySff+cILL1ReDz0h9fVz+EDA/Tw29qFW3y49wGoo1NbV4RqKr1+5azOMQAiqqiASDvBsqkG/9NnfwHvuuQut8QRncnkKmJIlA8FAkACAZbO0qsHBro1rsNQShes6JkH93XrDRtA08PZb9jkhQ0H/+g2KasZJj8QhhALfdeH7DFIVkBDwbBdx24ERMEEs0LAsCFVA1zUO6jqWW8IUMIPeNVdfJ59+9om7phZX7urr6UEy2ckB0+REvAXTiysoVSpouD5sx0EgaML3fJhmgG3HJQgFkhlHDj+GP/j930Uw2oXJqVnOFwpUKBaRzWX1YqFoOY3GjT/+5nf+v//+1T/9zCvW8ucCAF8g0P2AvO8jwnz0iaeC5VqDk7GICIWCCIdDaImGYWoqdmwZpBvuuhe3vu0u/PHXvo4P7f8AQsEQW5YF35fwfZ+ZmRzHRiazgk+85w78yqc/gZnFLIjACshbSGX46POP47ob96mz83Nczi7TM8/+GDMrBaiKCqHpYN+DL31Ua3UoioqG47CuayR9hm7oUITCrueDpI8rt29Bb1enuOmWW8SlsYvupg0b5Z233kp2o6EwmGItMVS++Mc4evxFLGVymJ6ZR6Neh+c3+xmYJcejSXr5peP4yN37sHP3NfgfX/oqXjo/QrbdQKlSokKxyA2rrqiqIiOBQB8AHGz2Hv58HAH3r5oy9stuIBB0ITQiRcXMwgoEGA3bRm9PD1zX5e1XLdIH3/N2Hhkdxfd+9APcdsvbYHR1IZvPA2Dous7VWoUUYr791hvJjERhButgEpCuq6iazqqm07lzFzByeZxmL1/G6fMjWClUIaWEoihgKdn1PGIQNE2F5/kAwI7rQlM1SN+DWE1KxSIBzhZy9OjjT0LXdaHqhvAkQw0E4UufzWAI1+7ZS4eOHMbI2ASv6e6EANCWTMKXoFrN4pHLF7FloA3vec+9OPbyJZy/PI7ldJrnZqcIIKiaSkSCVBICIB/4nz0HP1dOYMNWhSY8YslwXQ//4EPvwy233c6PPPYMfe1b30F/Z4JKxSoWl5bo3XfeBl3X8OLRFxAJBVEoV8GSoSiCS9UyQ/p09sIoTp+fxEsXLsNdHfhQKBaJnQoqNRvzSyso1RwUajYUVYWQPqRkuJ6PYCgMIQSCAZNzuQJcz4OqalBVhTwCEzOqtRrypTKsRoOPH38RllWm0y+/jGPHjrInJTRFRW9PD1RNg2M3+PjpU5RJLze5DJIhFAXZQgkb+nvxq5/6JRw5O4WWRALVmgXXKtHv/uPPI9nRhx/86CAffvEoExnw5c95NVBRVdiug5Cu8B2330xmop0UNYBYsgMXxiahCILPwJmLF3HDNVdi75U7m/KvDQe2YyOfz9Pc7Axm52Zw+uwFpPNlTM0vQBCBiGBZFoKmBglCtVZhVnTyPQ8N24WqqtCbBRpyXAe6ULiYW4HvEZlmiCV7cF0XdsMGETU3EoIajQbPzU2SUARKxSJsu0YsGYogzM9Noq21DQRQd1cf1q/fhJ1bNyIcNFBpeLCqddo0NIjnX7oMMxpHZ08XxsYv84fedTvdevutmF7I4oodu3D4hRdIFQpUhX7+AHAAoPsBVlRVgCA0VUW6UMZXvvJ1LhQr9PBzx2E7DSQjATg+IKWE7zNevnARjuOgbjUAIpZSIp/LoVopolSt0OzCInYO96I7JCEUAdf1ULVsjM6uIKa6KEgfrueBmaCoChS1mf32fQ+hQADFXIruuGkvHj18Go5rN4tMkqFpGjFzk+ZFgC99CgkHlgts6I6jpyMJIQSk5yEajeDSYhG5Qh6KomJ2fh6t8Rg6k3GMzy5CgnBpZh5C0XHN1T0ol8qoVis4c+4Cxn7nd3BxYg79PV1k6DpAgK6rKjPTF77whZ8/C2DV61CDBhmGjoCn46vf/SF6O1o5oHo0NjGLjTdeB0HNTJwZCMD2PFTrDYSCQYB9zM3PIpfLolypwPVcvHzxEkrFPDzfB0Bcb9jk+xKu62F+JYeaZcO26iBFIGioECS4brmk6xrS2RRu3L0NgIbuzi7MzM1AUQxYDQuhUBABw0TDtuE5TWAUKnVWdZMmljKYyxRZCEGqIhAOBTG/koHrunAdC+nUIo+NCUS2b0cyHqWVXIk91yNTNVCrWdB1A9FoDE+9cBQ7NwzAYB+ZlTkOBAJs6Drge0RE/OlPf1plZv77zAy+7k6grutS01TZsG0EDAPBgInxmVkUy1V0d3Sgt7NttX3agON50DSdezvbcWn0PM6PjmA5nYaqatA0bZVp6+PcxCyvOnE/ZTtX8kV0tycpEonA0DRUKmVWhUQoHIUnCaYZwtPPH+Hbb7kFoyPnqVxroLevH4mWKAyVsZzJgkiFpmkIBExMz5aIUYT/Pw/pVzt7VaU5ei6VzXGuUMDUzAxOvPQS3Xbj9Rga2khVG6jWHTiOjXAogGAwRIqq49zlSZiGAVcKqtZr1GjY3J5MJv79gQPtn7///vSXvvQl/H0mhd6QI8CXTLbjIR6L0LYNG2h0chqdHYQrtm5GPBwEpA+rbiFomtyoFvH884dx7tJlMswg1g4OQ9U0FkRwHJvr9Tosq4qbrtoNy5UoVqpNJ891cO7SKHRNY9txyXFsGEYQlXIWt++7Dg8+dZhLNRsBPQAhCEI34FZdqlVL2H31brxw4hQkK9BV8aqusOf76OzoRDyeZCGafP/21jaMT4xhObXCoXAEoVAYhqaDBKFULPAPHn0S69dcwm033YK2ZDcFgwHYjg1FCGzcsAnzC/Ps2DYVSmmEgmHlnW9/hxwe6Loyk1q58Bv33feDq2+55sCHP/yp1N+XxvDrfgRUKmka6OplTdPhui5ChoG9u3ZAqCpcx4VQCLoq0NnagkY5Sw8+9gjPLWeoo6MLfb39CAbD0FQVruuiUilBSgnHrtONe/fg/PgMa4ESCRKoVUqsqk1aluc0QABa2xIo18o4cvwEBnq7aX5xCdfu2IbpmXl0dXahNeGgvSWKMxcuciZfpHVrh1Gv16CpKuTqWx8NR9CWbIPjujBNE4PdvZidmYKm64i3JNCabIOu6VBVBQM9fVhcXsTk/AwqD/0Yd99xJ7Zt2Qw92Mx91Ot17uvtw+LCHBqNBjat34i+ziRdv3uDv2nn3tZzF6Z+6fEnnrjjd37z1/7Bv/6D//rC3wcIXncAxIMhxfecmO+4nIzHuaujHS2RMLmehC2JwxpTtCWOL3/9u/jGd7+LuuvT4Jq1SCZb0dbWjmgkyrn0MlLLcyiUSqhaFqmCUGnYKFQtIqGw7TgAKdA1A77vQ1VVxFti8H2PgoEgpufncOfwMLra2hAKB4FMDqYq0dvRjkajwblCkaLRGHg1C9toNF5RsAIzUCyVyAyYqFsWylYdjuvBcz2USgVy7To2Dm/g/t4+VGp1BIIBaJqGufk5PPDDH4JZ4t5/cB8MI8DS98g0TVy8WGBd1ymdWuCvfvOb9OTTHdptNxzF7/yL37Hau7vXfOtrX3vsvg+86+1f/u7Bw3/Xx8HrRgg51PxPDMWS9tjKSs+FscmdL50f8U+dPU9nRi4hm89ROBSkdQPd+MmDD+MPv/5d2L6PoXXD6O9fg3g8wS2RCC0tzuLo6VPIlS3Ek50UDEVgqCr27tqOasOD9H2YZgABQ8PE9DSi4RDuvGUfXZpe4HyhCEVRqVKtoVYtYW5xCZcmxlGpVjibz2Fufo6KpSI8z6eWeBKe78P3PAz09GBiahLpXB5dnV0IBENoicUhFMFtiQRWMhmqWQ0Kx1pRbbgYn5yA71rYMDxEtbpN4UiUwsEgZYtljE+Mo5xaRG9PDxVLJYyNjWJpZZkEAbW6Bd0ISNf3Hjk/OqGNnH2p/YMfel+jb+224IVzIzcF8pNf++qPH2/c/3dYxX3dGUEjCwve/HLqx9s3bzIsq7GvajW8ar0hJmbm8cLxU3j2hWN4+fwIWa6PDes3oru7F6YZ4PZkK86cOYljL53BFTuvxg3X7EHdakBRdbLqFezdvQPFmoVCsQRV0wEpcXlyHG2JOK6/ajcmZlfQaDTQEg2jZlnUGo9haHANwuEIhyMRBINh0vUgAsEAuY6LQDAEq9GAIEJXZwemZmY4lclQW7IVsWgcrucCALXEojS3MI9KvQFND2Drxo0YHl6Pi+NTWJgZx+6dO8myXYTDEYSDIRQrFZ6dm6ELIyM4O3KRy9UKbMchz5c+iNSOtraj03MLb+vpb/nzy+PLVzql9Pr3feADlhFKtE3OL9TfPzZx6MCBA+rflcjk630E8KqUqxdQlbPtySQ62lox0N0c9FgolSB9l6/cthkNT2CpaIGJoKo6ZqYnMDY1iyv33ALXKqG3NUDb1t+Mb/3wJyx9H/29XVSru7DqFrW0xNgql2AaBhm6DkUh9lkikYhBVxUygyEUigXMLy7B9SV5vg/H9V8lSITCkSbbQ9XYtm1oQpAQggzdQNDUsXZNH4rFEoLBAHo626FpKqSUuO26Pbhyx2b+4UM/RmtrF0qlHM5fOINdu/ZgbHIaLfEkX9fWganZSVyenEAynoRt2wAYQwNrRKIl4Ru6sukX733XHf/83/2Xx7u7N37gkWeOnnrXyyf7BtaslZs2X/GL+Mmj//H3fu/36n9XlcLX3QKsX79ezM7Oyqt3bLtKAu8slEp+rlgS7fEYdm7firZ4HL9038fJh4qxqTkoqgaFQC8eO4JgSyeCoRhsn3D02IuUiJgIBELI5dLQfIsWFufgNGrIZ1NUyqdpKZ2BrqvYt/dqzCykICUjV6pAVRTyoIFUHbGWJMLhFkRicZiBEDTdRFtbByzLYmbANHRKxlswPjWFXD6HeEhnIR3UKgU49TLZ1QKm5pfQEktg28ZhfuCH38P5yRWEwnEEwzHMz89Qf0cSgXALGrZNa/r7qb+7B7lCgRVFRaGYx+3XXUef/ORnKBaL+6deOhGZmJkf+NQv//LXHnro+3XPl96mocG7E23dzvzCUpLr6cemFlJzf1dDqF53J/CmVX+gNdGimKYhIuEwYpEwLSwtwRm9zLdcfw1ZjgfFCEDTTUTCQUyNjaLuMl23eTPecdMe5HJ5fuAnec7ki9TbO4CXfMYXv/MgtNUUqutL6KrKtutB0zRIX1I0HMZiKgspmT3PWx0Nb6BhWYhGIyhXqvB9CUPXkM8XWDc0tLbGkc/nAaGgZtXRsC2MTs7i3OVJrDLGWFNV+Kzgql07kS3kKV+u492334Q9V17F58dn8dDjK/zy+Qt0875b2bJtYhKwHQeKIrC8soR33n4LfuXTn0Gm4vEPfvwfsZxKQVWNy6uOHqVyuUdGLl2uXXntTXrVsglkbAXwwiu6SvhZo4Xf3+TU0ejU/DOTMzMvrWTShqEJvnHPVdzV1UUvnT2HQDAAWu0E8uwajrz0Ejo7e7B7Qzdsq4iAwvS2m2+Gx4LZ95GIt2D7ps0IRpJQ9CA0zQBIgEjA93woQkBRBKSUUIUCTWsmkhRVbfL1/SbtT0oJX0oEAiYSLS3I5wuQvs9BXYHneryqYkOqppOiGlB1E5FYEmsH1yISDCCdyfEtN9yAfVddgUJ+kboTGq0d6MXsSo5npy8jGonAcVyoikAmm6FI0KCPvO+ddMXe63H8+PO8sDijKor63Pr+3t8FmuLZAFK2661UymUtk07D9dGCn/G+AAZATx4+PG3X7NunZ+cXfvDYU2JhaYn3bN+MzrYOfOVrf45cJou2eAzPHX4egWgHBgaH8M3v/xi//YV/hW8c/A5U8ikabaFSpUyDvb2UjEU5GgqhPdmKYDCMSKSFTDOIcChEbckW9HS2IxKJsIQEM7Om6ew6DsKhMDzfJyLBmqZxS6wFwWCAUuk0PN+n/r4+BHSVTUOHUDQEAmEWis6GGURrsh2GrmGwrxuSGbphwDAD/PSRF/Gv/+C/4v/7L/8NtVqVugc24ujpMzBV5kQiwZOzU5wt5DHQ04Vtu3djfm6Rxy6NkGTw+rUbf/Xw6dPLmzdvVqWUAujlcDCg1qoVXlxcAMN1fx56AyUAOjYykn/7TTdkLk1O937t+w/ySibLv/Urn6JyrY6nnz6ExWwBUwsp3nPjO1C3QeGODdi77gqen7qE2ZkJCkVbQdCQyWT51ltvwfW2z+cvXEShlMPoxBTpRoBIUfCd730Pre2d2DI0QFMLKZSqFTSaYk2Qvs+KQsTso729HYV8gV3PpUQiQW2JODy7Ss8dfpYtqwpdDwAkMLSmD9u3bINhBNHX042Tp07ClS7iLTGy6xa/cOI0+oZ3wjACsCTQ296DQnYZZ8+cQH//EGYXV6izvROqQvB9RiadQ7VWh1AUGQolfIAwOjriEBGiwNaB3r7uxZWcW6uVdd/x5n/mG0NeqXT1RIwPnTt34SOpXEHv6+7GzMIyTUxO0K/96i9jejGDL/7ZV3nzjr1QjRDWdobp2iu2YH5hiaRiQPFq6GhNUrFSw6ZNGyioa1Sr12h0/DLyuTRK5RLpZggN2+WXR8ZoeXkJpiaxft0aJGJxOK4PyQyhEBEIuq5RLl9AMBjCQF8PdSSimJkcxYvHjmF0ag7lugvDDIJ9nyKmQKFYhKFrCAUDCAYj5LMk3/fhOhbNruQRjbZgzxWbccXmIZ5bXEAs0UGXRi9gTU83du2+BidPHSVNUbBr03o0PAW5bEqOXBpVWsLKyV9cWr5wLLz2uo3XfOi/ic6dn7vz2o0tLxw9iXRq3rOq7v3LuXR2dnYWP5NRAAC6//77ORotB2bHFh9KRILtmzcM+67nC8e2MTY1i7nZaUzOLpCtxGn9pu1k1euYnzxDd958LW687nocO36UIkGDWlpicHyJtkQCqeV5PHv4EM6MjlPdBUXjbVAUjV3PQ7VuUa5YxnIqjXRqCabwMTTYx/F4AvW6Tb7vQ6gq2luT1NOeRDmfwuEXn6eXL15CqlBGw3ZIUQ0ioZJuBlCquzS3tIR0ehmGcCkSiyEYjqFWq0BVVcwvLeEf/con8fZb9uEHP/kBZueXsG79diiKDpINFPPLOHtxhIgIm9etQaVuk6GbOPzyOIn2vbc+HrvmI17H1f842rN9w+YNG1oeeeYF181e1FzHeu74hfP/6cCBA+LvKg+gvFHdSI/f95v89SNHPpUtVZOKovDm4XW096rdUEjg8LHTtJxOY9eV16JasxEIBGg5V8ahZx5Hb1sCZjAEkg6g6Ojt7uHZqVF8/9EnKFvxsW5wLYglmm66h3jYxJU7ttLb9t0AEiqfvzRG03PzqFVKiIcMrOvvofb2dkSDJhr1Mk6ePIqjp07TfCqDWLwVO3deg02bt0FVFTAzFEWBoWvoau+AB40ujk+iUS1gTU8XAqEYCsUiBnu7eHhggL70lS/jiRdPY3jTTvg+o7Oji06dPoqXz53BpqFhuJ5PhkpYXJxDMN5GrutyJbQjcP3Nd7UXRIdM53JeyFtBo1Gi0tIlAchfXcn8ylR7+wj9XbXCKW+QOri4+bOflT1tyeRyJrOPJWQ4HCaGxC17r8DNN1xHJ8+MYnT0HDq6etj3BYLBIPLFPAJkEQkdjudj09pBTIyew/eeeBptXYPU2t6D9d0x/P4/+TXsvfJKvPcdd9I9d9xGOzZvRDq1xBfHLqNQ8UiqMUzMr9DMzDg5VgntIQUvHD+B544cxeT8EuqeQiAVuirQ29mGDes34IZrr8dNN96IHVu34ba9V6MjZtDpkXEMbdiOqdl5Ti1OY/26QRKaAQFGrlyhw8dPoKN3iJKtXTANE0cOPwqVbfz2Z34JQig4OzqKbC6LbcP9WMkWyCoXaDxry01D6+TIqaeosnJZFJbGZJgL2my6/F8X5kb+O3CIR0ZGfrZ9gEOHmpWBibmFQz2d3R8Yn5npWFpe9OOxOJmGgXe+8+00sHYYp8+OoFopUlt3HyqVCtXqNfS2xUCKCsM0UC6k6ZsPPoqu3mF0dffDsi00akXcefN1ND49g8effRaPPvU0fvDIk3x6ZJoiiTW4cs8dZBvdWMo3kKs6mF1cwcTUBEan51GoSfhKlPRQBw+sv5pa4p08PT1FZ86e4JGLZ2hyfBTFfAadyQROXhjFzFIKydYOJJLttJDKUWZlDpvWr0el3iCrXuelXImC4TjMQBCL8+MwZA1/8C/vhxFpxYOPPQYiiVQuB9t2YJJP2XwWK0WHPKtClewcGsVlyMocs10UlezCJbTu9mMdW/rt4uTUz3oUwM1ZvYShNWsqVsOCIgSOnDpN0YAK1/Whqxpu2HstHnvmGdQrBQKAcCSGar2BjkgC9UYdP3jkUd685QooiopyqQgiIl8yV6oWHnnqEI6OprB3z83YOpCgtUPDWKkadPz8DHKOjvDgdfDrWdRy85gqjoPRBrUlCdIicFQTswUf3W3tNLRrCDp5KBXSmJmbRL44gfXr1iJfLEEhQr1uoV4pYcuG9ZidncKp0yexfsNm1Ko2FEVh3WjKwJTyGXz4HTcjVbSQKZShKoRcPg8igQvjM8gWa35QY+HVfGpUVkC1eXBuGh50xW0ZkhuvuerjFiU/vrI4Xol0XzVYWTqZ+7tIB7/hEjHN8evAhqF1ICJ8/5EnccdddyGdSqNWK6NWLcK2LAQCUZTLOYpG4lAVgUsTk/j1X/llfucdt+KhJ17A6MQUTpwfYderAZDo7OhAZzEEo2sPj2fqOHWkgELVgmEGSDWD8FwJByGEW7rxmx+6At99bhSj8w60QBiqESUPGqaW8phayiESjVJQCyIcbUNPPIZoNAbXseFLcNjU6H2338Fru9ohgi30p1//GrKZFPf3DwKjE/BclwWBBAGlmoPFVAGK8DAxNYlwpIXL5YIfCJi6r4QenVic3S1Vr2th6rLv+1Ua3nUTNmzYBlbDWEiXvfn5jAsjGrGrtc82SVb7FOCQ97MKAGIGCxJSVRQ4jo0NawdRLq3Hww8/iquu2guhKPClhCclhOeBPQ/JeAuWswXs3LoF2wZ7aGFxgV2njmS8Bb3tcUxPF+C4LsLBIGxrgSdmV1CwAMMMIpFMULlah2/X2WeBgGD6wod2oDOm4NaaC18sYLJgQpMO2GvAMAIgIeDYFiplG8K0oWkq2PebrB5F4MZd6zlkqE1Cab2CdeuGMTc7BVURCJgGSd9nTTNYCIJkJkVRMDJyFrrZLClXq2XBIOn5yhXS6IiHo23ct/U2Guhuh8ISl8YuYaEeJEUzwE7O8NLnqwY5DzkAAf/3kYD6xuvrKauCj4Rq3eKeri5ybAvs+wiYBjRVg0IEx3NhaAonI0Gs5ArU19GB7/3kJ3js8HFqiURww7XXQbDkaq2KQrGIZLwFYA+GBigOQUMJ2aIGVTOhkkcCHvqjVVy1IYmRuSJ8t4G+UAUTKQ+uboIUle1amUxTY1J06LpGUvoIGCGAJdcsByFDgVWt4PjkGD175BiS8Thu2HMNEvEE2bbFiVgEK8U6+dLnZos5wXEs5PN5hEIhFooCVVHJ9cC+1tPbf+UuDoQ7OCRXcOL4cZS1buhqFMKahDN7hgy/LLvb1gZy3LeZSnOnGfsFcPBnVyJmdVEkmuNgYAZDUFUVyXgcuqGDiEAEltJnYmJVSGKAAoEA54pZfuT54zBCSc7VJNKpJajCg+MxcvkiWpNxkGcBbonqLrA2sIxP7srAKJxiv5aGYZg4v8z43T/8ART2MLuwhKdPTkA1wzB0DZpXxk1b4vyubSqoXoQGF4biIxoOIl8qU92qw3FdBAwNJ8+NMhktvJSr8sVLl9ESi8BxfQrqKqTvwXcbRAAZZgC6pkMIAV3XydANAhEUweTXcn617vFyJo3zy4CMDyHCGdTPfw208DR8q4q66MHQ+i3U0dr7R+HBd68HDkrg/24UvXijZ4UJRRCvWoJKtUau11TYkr4Pz/UZzJDMTdVtRYHjeQiaJo2OTUAzY9w7MIy1Q5vQEotiZm4Bqh6g6bl5tLcmEQ5qELIGTfXpyEiGBuMKHvrX76CdrTnU6mVoZpRLXgQEhuOBEehmKSV0N4/feNcwXb8pgcOnzsJyHWiCoSlAa7wFhXwetm2T4zGdHR1FW1sH2jr6sHZoM5bzFbZqFTDzKlWdm+pmzABL+J4D13VBIEjJkJKhCuagQWw16l4ooLLuLKI28h1URr+D3/n1+/DIw8/gN375kyBIGp2veldt7glJof0BAQyM0M8sAF5ZBADQDQ2GroGEwpIB1/Xgex4RESmKQpqmoFKtodGkfyNXqpEejFAyEkA4FMTZqQy0aBcSiVaeXljkoKkhHDSIGwVWBEAta/Anj5yH77vob9Xh5y+hRbHoA/u2IFOqYaC3A1sG4+RXMljXpqJhO3jy8BFaqgZImCEyVOKIzhwOBpDOZeF4Hto6+jC6UKR0oUadbUkKGDoMI0y+6yIcDnG1WmEGIIQCZslEBCkBEsSv8P2JQK7rQvq2Kiuzemn0RxTMPAe3IXnz5p24c9+VOHT4ECuQaI+btJL1VKthu5vXdr1D7bnno4SDPvbvV34mfYBmZo18TVVRr1tIJolr1QooGYaUEkJVIBSFXdemoBmhum1zpZgnLRCFYRjYPBjH9qFePPDEixgc2gzpNiiXTfPswgpqtSp6uzoxnc7B1B32AxGaTel47PkTuG3vDly53UZAUWFZVcxlyqhWLdy8exC37iJ4voNsLo/ZVBki2AcCISA8amsJsa7pWF5ZgaoFEQgEEU+0om5ZcGt5fs/tN9N3f/I4Wlvb4Hou1a0GiMJoNBpMYBARFFUDSyZFUdj3PTCzzxBagCo/qqy8tBxMDn1mz96b/EeOTdNSbgb/4T//Z2SKFgSB6/UaKZEojoxm6V3XDfHlmfTvbt6z//vHDm62/7Yh4RsuE+fYNkgQGg0bvuchnkzAcRyomgaCgOt5pApip1aAIxVaWElDUxW0JpPYtWUTT88vkud5YOkDEBwKRZGvWLS4uICdWzahVlyisMyBXZdlsBfPvTSFSFDDNVvWwjQU5GsN9HR3Qjd0yucLqFp1FMo1FEtFpCpgEYjB1AWEW0J/dyuVq1WkcnnohglF1SCE4Ea9wp7rolIqYF1fNwfDUc7lC7yQKUJVCKbiETMRmOG5TZ1g2TQIICIphApN4ZF1/z7zD0XrlW44khSRRDtn3QSOX5xFoZChly7PUUXpgWEGkCtLsZyrubs29Q8fm3A/Srhf4m85iVy88bOCBVzHhRkw2bYdSN8nRdHg+xKqIGiqjkIug7ft3c63XHc1RibnOZ/PoKOtFcvpNAWDAZB0ARCMQJhUTYOqh3Dk5Gn0drZyOGiy6edB0oJQdFzK6vzy+RH84JEn8eSLJzA+NY2TL53i+dlpnp+bxuTEOKxyBpdnM4xgJ6TXQDxIiAYJa/t6MTYxyYVKDZFonNWmQ0eqqqElGkYmX+JYNIJCoYCLY2Nob03ivnvvYRU2qtUKhCJAAIQQYJZQRJPCJARBVQMtE1+/UjZcPw2hUUtQYxHfiKx5FUYrfbATN0JrGYTPAnq4DacmCmLLmhiHIvo/verqj0SxSrT5mQOAlFIQETRFpUDApFQqDVVTARIQqgoisON6GB09h327NuC+j32MVnJlVEsF6JoGTTPQ1ppEpVxEvVoChEAkluST58e4Xkrhuqt2wC7PIWHUIZnQ0LrowvgiovEkenp6EY4mIaWCeLIVifYuhFsScCSwUnRJGC1kqCoCXh5Dva1QNZ0vT06CFB26YdKq0BQaVpU2DPZD1w2YhokTL72MfXuvxe/+w8/x+NhlXJ6c4lgsCmIJKWVTe0CIV+cdMDNIKAKnT7sk3XTDU9DV1QaoQRjRHpjtO6GGOwA1DFJNaDqQqSgina96Ozf1DZ6YzH+46RD+za3AG28BiKA0E0EsfZ81VWUVktl3IVdNe7K1DcfOjeGJJx/D4tIChoY2wmWBTCYNoSjYvnkDCrkUmCWbhknRSIw8JYDDR49j+1AfQgaQFBmY5HKtWmbdUEBeBenlWSzPX0axkEIhl0K9lOFKPgXXqoBUE75VQX+rjkSAsXvrRpx++QwWVtIUT3TANEy4tsWZbAZ9bTH09/ZRuW5hYmYat918EyXjMfzksYfx3JHDULQgFNGsJgqhAqCfkosXQoDBKgBIFlN5J4CBtqiUtgMIHUI1oagmFCFApEG6DlRN4PDFPG3qi7ARDnz2d/cdUIFD/s9gIkgwA2jYDgQ1W7h934MCH0IRLISA49iIJ7tw9OwY93dkaWhwCD1dXSBVg92wYDKwa/M6Pj0yia7ObgQMFYmWBJ4+cQHD69bhrttuxcGfPIZ1bUGcd1rw3YsBfPPwBODXAXgM3QQqZYBdgqoD8IFAN/q6IlCtJb7+mk2o1i2cPHcWHmmIxyLQdR3ZXBZRA/zu22/C1PwCurs6aHjtWswvLmFufo4ujFxgj3R098aRTy9AMkP6LoQQAFHzOCCx6rsJAgDSjMuZsoON7QqIABIafM9tRhLSB8MDCQU6fKxkaqJWt/wtQ11b7j915B4CfsjYrwB//faxN9wC+L4nwQyx2nYlJZOqGaTpBtymsDI0TUcgFMVA/xr62Ic+hJ1bt6BQLMJzbTYMg5mZN65bg2uv2IJMNo1yMYtbr94GaEE88fwRJEyJ3Tu2kp2fpK1dkgLBCNqGdiK6Zhe3DN2ARNcG6G2DMDuHEWhdA0QHubc9yAmliO1ru6i7vY2ee/F5TC8s47ord/Pa7gQmpyawpjNBn7j3Xcg2m1HIbjSwuLQIRQC7tu3AHbfdRfFEOwXMAIgImqqCCZDMYF9CCAGhiFc2ggFA88vjS+k8ggEDobAB17EAAiQIJBQQN/MkEAQRCOH0TJ23DcShhLR/Kh/Yr+BvOIz6jVerZiIhCLphwHZd+L63quLlQSgqhBBQFAWFfBrvvO1aNlSVz0+Mc61SwLmzpzF68Qzq1QJSmQxt37CW7tp3DYR00BINU39XO0bnMnj8qcdw7bY1vH3LMJzUWayP5lArptBwffLcOrmuS9KukvQZVsPG2jadEmqJNvbF+ertm/DcsaM4f3kKkWgcm9f2YmFpha8Y7uVPvOc2jM/M0MzCIo2PX8bp08cxMXkZ+cwi23aVk4kYooEmK0nTNPZ9Ccd24Pveq32HtOq3KQp5AJAIWBdrDduzrIbaHhbwWIAgANmksEFoIPbALKFrCsYXigqk663pil+lfq50Y9Oc/PXzAm/8wAhiIhIQiiBBgELEkkEsGcyymVFzXWiqQGZlmebmF/C9Bx/kYqUOVdNIFYJjYZO2rB9m9hoUjiZ50/ohmpxfRk9nOxXKdX7x3BRC5mO4du9NUEjg3MgodnT0YbKiI2cp0Jnh+cwmPNrYacD0U9ixvh9XbByiw8eP4PkTp+AiiK3Da5ErVdDV1oobrtpFh0+fRy6f5cvj41hYXiHbk817lj7t2ZFF/8AwW40aVGpOPfMkQ0dTOwjMTdISGMwMZvYAYGvnzOXHpzoXq44YWNsZ9adWMiQ0jSUzgQTgO02lQxKAbIAZODtTlJsG4phcLHxOAM/Kn5VqIABWFNWWLOF7PkvJIEUlX/Lq2BgmImJFEbAaNk3OzmMulUXJkrRuaDObAROVShX5fI6fPvoSupNRvmrHNiTae1GoNAWl2Hepq7sPjxy5wOVKjd/x9rupu6MNzx87hT7KIhFpw3KREWvR0R7xERR53LJ3J2JBE4888zROn7/AUEOIh6KkQHKlZmHz+mE6e2kMU9OTODc6Sg5rSCbb0ZVIsqIIKhaLePnSNLo7uylfyKMj0MK8WglUNQWqqkKupogBWq15CA8AnnjsRJk2XHd5seANrGk3JSAVsA/BzWPdh8LSd0lTfDATzICJscWKumug02+Lh+6pqndeZS0cPIW/pi/whlsAz/PZW+UEGIaBcrnEUvrkc3N4FDGj0bAQjUQxNrfCqsLo7elFLNaCUrmCSCiIO264GhuHh+jIidM8OztFwUAQsUgSmXQGHW1xbN0wzOVyBccvzSNffQBvu+F6vOuWa3H07EXML82hJRllu1bEuq4O7N25F5lMCj964hAujE/ChYmdW9ZRvCWOTGqZ+ro7OVeuYWp2moOhCD7z8U9RMBTE0TPnML/UjEpCoTDa42HMLy5AQoWu6WCWENQcFuJ5HgggoSgsiMDUHCn/ClNGldaFqaXy23b1J1nXCJIlwXfArEAoGkU0H5miBTMYgkIStbqLqZWqv30wqT99uvI5AXxM/gxYAF4dFacozTAIjutCMqPesNGcCeRDgklVVI61xFFkSZlMCm1t7WjYDm7YvQXvf8etuDg+i7HJaXR1dJIRjGB5fhL9wTBUw8BAWxLLyytwPJc6egb5wvQEz6/8iG7bswt7tmzH1g3DWFxZQVfrBggpcfzkcT55/hyWMkUYwSgUH2DfQTBgIhQJQ1UUzC9OY9uWbdSRSHClVmOJAO65/TYsLqfw2DPPIBQKQUBiNpNCd3cvvxLuEgmomgpFUSCoGeG8okHP3AwDGUAkrBxJFa3f9FyX2qIa0mUHhqrCkQqE38Bv7N+MJ4/P4MilPHwhsHdrG6ZXcsq1W7tkJBx4t6be2ZtfPLi46uPJN7UFIEFgBoQQ5LoO8WpEJIQCTVGgCIW9Zs6cw+EICUVl13WptzWMW6/aimIug5Mnj/LE7AKikTAG+wco0daJcrWCjvZW5LNZLCwt056d2zmgGzBVgVQmg288/Bw2XRjFtTu3YfOmLXTy3ChfGL2Isdl5SDKRTHZgsLcHPb19NDM9jkIhj66OThRKJYpFo6yrGl46exrFcgmqqmHHli1obe3C0OAAJucWEYnEuLe7H47bDPuIiBkg35cEgEk0s4JSSqD5/K/m8bvCtROXUoFytuJG13aG/MVchVTNgGeXsabHxFBPC/ytMRy9MAuhh7B3OIwvTy5Tvup7O9a1R144t/g5Av7xX4cvoL7xs3Y0IiI4tgNCU8JdCAHPl/RKv17T49VQX/2ZZdW5pTdOl6cm8T+++T1eyRWgGwGw9DA2MY6brrseDWoydyr1Ou+55hq0x0IYG7sEq16mWDjEu265iVyfcejlyzg/Po35VI6gBrFl21VUKJa5VqshHtKQDAoY6zdicWkJuqahWK4gEYng1OljeHn0MhTVBLPEi6fP4NZrdqOrdx03rBp8XyIaiUAIQGmG/ZBSwnVd8KpMnZQSRNTslVOEBJozCZ479NUFZeNvTM0V/CvWtGp8LihJ1Sx4CrCwVMQPnzyFbevaoekKWNMgCAhoAqfHUsrdV3XLYxf5E2vX7/v3Y2MH/4+8wTcaAOR6DpFoMn586SMQMEgwQ0qfPZZgMKSU8DwXnu/C0HW4notUNsee51C2YmPduk3NOFvXkEqnceTESVx3zTUoVCowdJ3chsVfffRhWs5VcOM1V+K+999NuZrNK5kM2ltCmJiZpg1rB9DR0YNEaw/MYIAuXrqEQ8dPMh87iRuu2onWZDtb9TppmoaJmXGcGZtGW+caRMIRECRVqlUen19GNBZDsVRCb28LAIKuG3CcpnLJKzvBsjlGFgAUIcj3PbDvKwCwuBhQCPBU1F+aXFau2NkblFGtJn7xjk340ZFZnDtbR1l2IxIO4L47N8A0A2g1XRhkYy5N5Liet7E/2XphzP04Af+BsU/9q3iDbzQA2GsKQDc7eWVT369arYJZQm1O3obnumg0GjB0E7ZjozXZitnlReSLBXR3dlFLS4IJDMmEjnaF0ytzZDfqaGtrhbOcwuEjL1KDTdx50w58ev87cPT8BDK5DB0+8gLPL6eazqYgxELjtGfnFYgkurFz2xaoQsHpC6N8eXqONoEo1JJEOKhjanYBkUgSXZ3d5PseTN2AEBpaowZGx8ehqBp0TYeuN4Ww/OZmE5GAlD4cx21OQmxOqAAB8KX0XlvMCer2k8s5/gQQJp8VPHZiBu/d04Odw224amMnvEYVHREV8yvLOL+cgpQuiHScGsuKnevbeWQm+8vv27PnDw8eO9T4q6zAG5UIogMHDhAzG4GA2W3bDgxdJ1UonM0XYJgBeJKJpYT05atZNNexoWsaCEBLop2yVZ+FUNmy6pAsEDIIb7tuN9rbOrjWcKAKweVyiQt1lzvaknzf++/EyfOXkckX+Onnn+PJhRU4PmB7Pjccj1OFCj/+/IusoIG5hUUM9vdRX2c7ap6KlWwGoYAOq+Ggbvt0183XUU88AMuyuFq3WNNULOdKsCmEro4uUHMGLjzPY1VVV3kNHhzXRyKRRK1WW60NNLdAU0Q/AI7FMhIAepTMUZZUnc866u51CT5xPoPlfBV710cxNjaB509exLOnx7FS9tDb04PN/XGQaWI66wtdYW9NV3zdj6ajH8T/oUikvFEjYz772c9KK7PyifnFxV9YXEk7pq4J23UpGDDwuft+AePzK5zP5zE9Pw9NN0msFk0ECXi+h0bDxhUbN2DPrm1Y09+LSq2OmflFQDoIhcJojbcQSGB07DKkCODabevQ1tZKl+fTyKXn6dT5S69yDml1NKkiBLu+RMhQae3AAKoNF7pKNLe4BE3XuT1qUsMHfGb0dCTwzJFjiMVa6cbdm2nH5g0IBSNkNRyQEE095EaDdd2A1WhQqZjBtg3DaHigrZu20NLyIhWKRbiuI0rlkgyY5vpdu699/ujRw1P79u1TTx57qvj7XVff4TSsNdv7w/7ZBUvMrBSQSy/ChYbujlZ0JCKwbAcnLizgwnwDQtXh2A5MnbG+J0YXF8prD+zu/vKh2ed84P43Ryr41akhf/Znu7o72v9NSNf8wb4eYTUatJJOoactgQsjoxi9NAIQsG7tEEIBg+v1GsqVMqT0qVqvY013G9YPdOHC6EUcPfYCIpoL3TBgNVwi9qi3uwfj45eoWKmToalY09dDI5OLaKpxNcBN8UdmZjTzcnhlyjcXyzVuiYa5UqnA0AyEgwGu2RJTcwscNTWORCJ8aWKaNTOCvtYQ0itz+PHDP4Zn1zDY2wnP95qUNmaks1mogrFpeB3iLVFaSa/g0AvPwXVsNBp1CpgmOts7WdU0tVrMffmd7/xg96FDN0kCOKg6Ty0WPAQCOrcnDGSKDnp6+9AS1vH86cv4k0dG8Z1DKYymTXhqDCRUqIaOC9NVETOl3xaPbP93M5G7AWJgn/pm8AHoCwAmP/rRUKOU/urmoTXJKzaudRVVVYxAGFbDwvLyIuaWs6hVajQ7t8gLqTRioSD27bkGC+kCzo+M8jVXbEJrLIoT5y9idGwCjk9YSuUgIbBjuA+Dg2sxPzuFi2PjSHatY/ZsUlmyrulwfCZVD6ymYumnDkYSJFmCOtvbIUggXyjypsEeIvahGyEs5IpoiS5geGAI6XyRynUXL128zIpukue5uDQ2iq3bd9GWdT1YWFrhfNnCu265DtnsCk6dv4Ann30e4WAAQ2uHcdcdd6BhuSjXanAblpiYnnKmZiaG5qcv/Scc2PAh3A8EyHqm7AZ/bzZdUTZ0KFjOBPDA87No2D5IC0PXdYRNwHfr8KUPCYIKH3UbmFqq8O51cTx2svbrgvAjyTfJV8X63qgjgAGiQ4f4F269VT1x/syBh595ITA1t4i5xWUqV8uIhkzccMM1uO6W22GoJvrWrEV7PIF8uYpTZ85gqL8b64eHMXLpMoKGjpptYzlbwJZNm2jjurW49YZr0ZpoobHLI3j26DEY4ST39A7AcRy8eOxFDA10wwzHYJoBGh0fg9sknf40S5EhPvG+uyhTrMMwNJw6dYzmUhnq6OxDIBzD5PQ0yK2iv7cXw+vWUmtrGyWiYXiskkISyZYwzo+Oo6uzk+66/io+ceoEXh69TDddu4f23XgTNm3ejjVr16MlGsNyaonPnDuDucU5LCwtcjqbFrbTyFceeugrAKgzEiiWlI4P64oSv3o4KU+MF0hpqpRAV3VIpwHp2av0eoaimWC/WV+oOiyu25z0Ly+V11Cw95BX/spMMz38013Fyuv99n96cTH48GMP/9uzF0avW05nkM7msJhK09jEDM/MLaItkaDe3j4cOfYSxmfnoAgF1+zcSRcuj+HYS2fQmYhQX/9aujQ+TqogsqVCDOZyIYOp6Wk89+IxmlpMIRDr4NbWDtQbDeiajrrt4vLYKHrb49TZ1Y3evkFMzUzDdZ0mKaVZmqVP3XuP2LVtO12cmKHzF87gwuQCdfUOgkHQdRNCNbGcLWBiagKzc7Ng36aVVIolaQgaKnzPJSlUXLtrG77/yCN4+fI0futTH6c1a4YwOrtCuUIJiWQrXjp9ih97+gmspFNYXlmmbC5Djm0zJOIbhjcvpDMr5/L5Rdto3725Und3XzMc8cYWS6LmayCW8D3vlaBylT1lgKUPKT0Ypo5S2UJvUpdBw1BnVqx2URv/FmM/AYfeGAA88MADytaDB2VvRP8311254zeu3r7Fv2rXTjE0OECRoAlNVVGq1nDu3AWcOHaMWCgcCEaxuLyCUrWKoGkgUyhhYSVNAcXnwcFhqlarsFwXTCpVajbCwSCi0RaQYmLDujWULxapN9mCWqOBaCyBcr2By5cvoiMRo/WDg8hk0lhOp0kRAr6U1BIOiU/sfydOnB+nF44fw+j0IvoGhhAwQ+hKhFEuFdHZmkA4FCKhBdDT1o5suQaPDAgitCdbEAwEsXvrRnzvwQdR9VQM9XTQzh3b6cSFcdJ1DYah8QvPP4fxyQloZpA629upo60da/vW0ob1G5BIJoPVSuk9yZbOB7P51Epr33YtX6EPrOtQWUiXZtMOdE1l9mwITSGhGk1yifQgWUIQQ4Dg+T4qdVvctL1TnpvOrwsnN/y4UfzSyl+0Aq+nBRAjIyMcEPTLJ8+eX7+4ssK+L5VkogWbhgZxw54r6d1vu5He/a67iANJ/OEff5kUkkgk2lAslzG0ZpBm52dJCA3pfIF04fP64Q3EAJaWlvC+t11Pt+zdjWSylSLhMLUENXS3teD6a66kC5dG0XAkhYIh8j2Pbrx6F5ZWlunZFw7D9Xm1vEqwbAe6olAs0UEvXbwMVQ9Sa2sHGvUq9t+5j+LxFgR1gbZElHZv2YRNgwO0bfNGjFy6TLFYjDavH6K2eAwPPvY4lGALGg2L7rnpWoISQLZUhqoIPPP047j7tmvxa7/6GWqJJBCJxRAMBNBo1LG4tEjpTNYrlUtKqVb+nmXVpnr7kulsLfxRIZ3YlrVJeX46TyoBTKtTRlkwIAnwXikTs+c6UDWNCqUGNvW3+K7ra3MrZUNYUw8ytog3BABbtmwRIyMjvHXj8LtIqNsLpao/M79IL50fweWpWYxNzuDC6GWKh3XcfvttCAVb8cNHHiHpNSieaKVCsYQdW7fi/MhFxOOtvJLLI5teokQ8hk1re9CRTPIzR09TvlhAJBhAtd6ApgqUqlVMTU+j7vjkS0Z/ZwK3XHcNXr4wipHxqVcL09RkbaOzLUHDwxsoky9zsVRGtKUVdqOC9pYQlWs2Vaw6YpEwUqkUZhcXqVAsYe26dTAVUDGXwXNHT5AZScJq2NizZYiu27ULL4/PIhIN49HHHsIH7nkb/fZv/yN66omn8c3vfQ+j4+M8cvkSpTJp2K4L13Ph+z5J5q9YVm0muzRtqYmdV1Qb/o7d60LeXNYWVZtJEEF6NoQC8j0HQtEA9qHqAQIkCaHCW9Us2jnUhvMzpY2t8Z4H6uVHcs12suZR8LqHgb7nCc91oWkaDMPAlvWDUISglUwW+ZqLYy9f5qnxMbhODZ/79GewnCnipZdPQRJztVrl9959N8rlIgKBMCyp4vDx01hcWsb4zAIdPXWKXz5/DufOvwTHKrPrMadTac7mC4iEI/BcFxsHe+E4HpaWl1i+Egm8Ziz0xMwcE/s80NsDZh9CNOP+mblZtp0GFADnL5zH2YsX8OLJE7ywOI96uYRDR4/xsbMj3NrRw67rYueGfnzk3e/AiZEJkKrg0Ucfxn33vhv33HUP/vTPf4xHnz/OHgRYSiSiUXR2dEFVVKiqCiEEeZ5HryQGoxH1mbKtwLJ9bOyLwbVtCAKEokH6PsASzUyoAsuqw/OblUddA8bnchQJCG+wJxnMWuIXm7/xOfGG5QFUVRXMQLlSxf67b8OXvv1N/OPf+jxc1qhWrXDNcohJw8T0DGamx/FPfv3X0NnZi5MnTyCVzcKxHXzgXe8iQxWwGxYPDg7xfLqAdHqZe3v70PBVnlws8OjEFGqVArmeCwgVmqaygI+ezjYspTJIZ7M/zUtarU6ncgUu5NNoTbZC1zW4rg0iFZbjQyOJ8xfPY2x2Efmaj1CsDWu62nHh4nmEonEMDg4jnUrRrXu202c+9iF64ugZpEplPPfMk/iVj74fe/Zejy9960fwwRwIBalYKPDQYB99+6tfxZf+x5exc8dOOLYNTdVhquqrqAxi+UlIv3RxrqqtaVVZiFdKyD5AzfKy5/loDQtcPRxDUJOo10pwbAcehfDyRF7Z0W8wQ/0Hm/btD6+yh+kNAYAQpPqrMuxmIEhjp0/Qjx55EmYowvMrKXieC9d1YZgBLOeLeObZp3DvPXfzVbuvxplzL2Nk/DIWFxb5rltvxZaNGymfz5CEypNLWSqVS+iIR+l3Pvcpetc77kG1bgMMSsTjqFsWQqbgzq4ezC0uIVsoroam/MpkUwgisl2fMpkMRUImxaIxKpdKUFUVHW1tKFXruOXGG+mf/fqv09b1QzB1DS+PTaFoeVAUDaVCBp/72Ptw41VX4idPH+f5dBbnXzqOf/n5X8XOK3bhT779I/ggeK4Hz3VRqVWpp60FR48exje//edQBLPPEkIQfPKbbJ7dn9YWzj68aBjq4+OLVUpEdBkPK3CcBhRFB8gHKc0BGtdsiOKqdUF+7542+dFbBnDF+g6YAQ0nR5cpEiCvtS3aN3a58rFV3qB4Q4pBUjJrugbFVvDdHz6Ehx57EtOLKcwtLiEYDJOmaSChwPN8hpSUtxp48LGHceuN+7Cmrx/f/v4DaDQaKFSrGBocwLrBtXj2+eep5NhMSoAGupI4eeoozl6ewpb166HoAUhvHpbtYduaDvJcnzO5LOq28z9HxP/0PHlKZTLoX+OivTWJybklKMRg6aOjLcFTk2N06qXTvK5/AIsk4JIOwMO2dT3Yf9dttLCUxhNHX8bk9Ay8Rhn//d8cQK3u4L997SDHEwn40ke9bpHnuqwIQc++cBSjYxPIFcrsSQYYrAgB9ZWtKc0JABQy6ZFCCfemSw7WdZg4MVEHSZdJaLAbDepOGljXGcafPXpBkBqmrQNR/+p1EXn9hqgYnTVJVTXa2GXyC5nSrx7Yv//L9x886DZHYLze5T/f813PQygYxPzyMi8tLyAgHBQKBWpLxCGEaNbKmREMBTkSjnAgGMGho0ehC8bnf/XXWPqSRscvY3R8Arlslu++423Ys+MKEEs+OzbDj734Ei/lSjhy+iUm6YAEUb1Wp+G1AyhXa1haXnmFi8cgWu3SJdAqP29+JQ3fc9Db3c3Sd2DbDQQCQVwYvYznT1/g6ZU8jpw5h3yxiERIwz/9lY/i/XfdRsfOXsJzL1/CqTMvo689Sl/+j/8SM4tZfOuhZ5Fsa4fv+3BdhzzPY8d20Jps5bnlFBfzK1DhULVWha41R8e57Db3ZsLyAXAi0HiaQKWR6Zy6tissBTF83wbLZgPNdZuTuDCdRcFSa+VK7tzzZ5eULz82oT14fFkJhqJ+OKBgU1/YD4WMzf/qucLNrxSJXncLIIjY930ZCgUQCkYwPjeLmmVj3eBaDPT1wLFt+K6HQMBEoVLF1NQEfL9JibYdB2t6crjvwx/G6Qsj9PCTjyPTmkQun+fN69djzZo+/PCRRxEIxRCJhLG8vIxMLgfp+wgYKpKxGHL5Ai2spHiViUuvpaf5q18vp7Lsuw3SNZVMXeOG48Cql7GQzmFgcD3CwSAyuSzec90VeNt1V2NiKYcjZ17C1OwsqqU8PvmBd/Ndt9+Cr337R3RpIYVyuYz5xXm0t3cikUhA15rDK03TREdHF0am52EaOnQ9iHg8As91WVXN1Vs7xMABMXni/gVt8CMvTaadm2+7Ki5bI1mRq0iw61JPu4m1HSH/T85kNQXut9+zcugzjySGb3ap/WPzab5rLlVPmqaKjb1BKxYJkeXSrxDwOKOdXzcA7EeTnBQM6CKZaBGWK2VHYp2yprcblu3AMAyoioJoKATXsVGpVmllYRKf/eQH4UmDv/eTx7CSXobnerScTuH6K3fjin/4m/jad7+LC5cvoVKv0br+XratKiQ1a/GJeBymriNXLPH6Nf0UDARwbmwad995F/X393PINBDUdKrWSmQEAmw7HnzJsGoVsqt5BM0Q2ltb6cLlccwvpzgZj8ORDN/z4Ls24Ht09PwkXnzpPBfyaWzfsBa//YXfQLFYp3/1n/6UXQguZZaxacMw1Vyi8xfOQ9c0CEFkGibbto2WWJzCoQhodfRcU0SCqFQtVF5dvH0QfAjSMPgnZUu7OVeoYqg7xplLObDvYt+2fj4zmVfyJctqVcv//iDIR378KWD8qUAg0M3RHR/x/MgnzszwRlU1oWniTm3g7o3V2YOXXrc8wMGRppJFNKKPzy0sv21hJd2WzeddhVis6+9GLBKB43qIhANYt3aIHnr8ab73HTfTRz/7eTh1izZt24WHH3kIuq4hFIrS+UuXwL7L73zH3dSabKWz58+jWqnQUjqFYCgCXTNQq9coky/AkSrdcf1u6HoA86ksulpbMNTXSSuZHF0en8DAQC/OX7yEcq1Oa7pbMbucpkzJgu8z2loTmJyZB4RBpUqZSKhQNQ1WowZmoFStkGdX8Zuf+gX64HvuwTPPH8djL5wGVA1zs5P4jU9+iD7/u1/Alg3b2AwE6cmnH8fGjVuwklqmUqlM0UgEYVPnarmIdDbl5fJZ3bZq/zqVzX1n1SuRmD0EANy7Ye9SIW99Qlfc4JY1cX7p/CL6ehO4YXOL/5NTRdX17G/UFp/5SrPyN0vAfuF5Z8tebeFId2Xqz5xA5KIQFGOow75E2C+P/Vh5nVnAYnYpuxw01YcUUt9RqtbaphcW3fHpWaWrLY7enh6Egya1d/bgwcefRGvEhFtM03/7k6/jmUOHKJvNQPoeotEodN2glXQGc/NztHPzZty870Y8+tQT3LAd6LqJ/u42xMJBCoVj8DwbLQGBoGkg0daBlVwJx08ch+/78KWPsGlgfG6JulvDOHfuAhZzJWqJxhAJaMhllrCwkkZXZxc629rQFo/A831qNBrkuTa2b1yHP/y3v0eL80v45o+e5KmlHAzDgGM7mJudwB0334CJyRn6yje+g0q5jEvjl6mvpw+NhgUSBNuq4cLIeSxnMq4vfZOIvpjOF377tUdT83+m4vw7S2p8y9tqDTm4c23YH1koinffMIjx+Rydv5xxY1ruk1Z5IQPMriqyj6wOttynljHreLXlC1556huAOCIUc6ORWH/q9SaE8P79UF44Ws+1xoM/iobDd8Si0S7Pk87FsUnB7OOGa65ENBzFc0dPYWJqklKpFJZWlpDPLHE6m6FwNE7xWEvTMQsGIQGaW1xErVriMxdGSDJTWzJOa7o70BKLIhw0YWoqjr58HqfOnCHPsRANGBCKQEs8iUqlCs/zUKxUWREKzS2nAN9BrVai548c5ZdHLqO9vRPr+nrQ2Z6EqesIBQwqlytsWRbW9XeCJegHT77ItsfQDR2+56HhNJDJpjE3PYFzF0doanaKFhdmkSsUac2aIYRMg2dnJ3B5YhykqF44FDA1Rfnv2ULhs6sZ2p+mcO17TsXsLIe6dsVLpdqdvUnhr++Pi9aQ4v/oyJLms/MNa+nQn6zm+v8CFXy22YGC/QpwEWx/btKvTv/ELRnO6z81bAS8H1AOFapF8vFgOGjcFg2He0zTdKfnF0Umm8OV27diJVPE5MwsFQtpCEjMr2QBodFA/wBURZBpmAiFQgCDGrYNkKDLE2NwvWZRpFy1MLecQjqXR8OxKRQOw4OC2YVlmpyZ4q5EGEHThOX4MAydSpUaXLtObqOCS5PTuDgxC8cH2tu7oGs60tks5haXsJxKo1ipUKVWRaNRR0skQon2XuSKFUjZ7G3wIcESqNVqmJmfo2RYg9OwkMrlSahB7N21E2OXz9G50UsIhcKuaeimbTe+nsrlPr2am+H/BQCzHwdwiBMda0s1W3xaV0m9fXsbP38+KyYW642EUvxYvTKfb3pbh/4SFvAIN5lBTSAAn/XfEErYSPPhlIpllSqN/PdbgpEbW6KRAU033Om5BTFy8TzdeO01RHqIVzJFWsqVEYm00NrBtQgFgvB9yYapk6aqZK0OddRVDWOTE0gmkuhq70BrMk4dyQTFoxEKmSZM06TWljj5kuGxwNjMIkqlAiKhIJLJJDL5PJaW5mlkch41F2hvbcPmDRsoEY9TLBah1mSCOtrbqCUWo1g4jKBhEMDUkWxBf+8AVrJ5aLoKIRQ4tksgIBQKw3Y9TC6kKFuqAYqB6/dci+mJEZy+cIGjsZinKsJsNKxvrGQyv/CaN/9/s4GHGAC9PXMpP5bY+g7HQ+9Au2k/9nJW993qV2orh77a3Ngv/jWagl4BwhvLCvYBKNUqMqcvTb796i3rfxQwAzd2tLXac6m8+vCTT+HO226joK6jUCpDNtPIsB0HAd2A63uo1qrsuh6oeYGEwOYNG3HF5i2IR0PwJcN1XShKszBSrdXR3tGJcxcvQNd0ZMtVmKkUhvt7USsXMJ/Kwxc6Brs6cePVVyHe1gFN08BSQlNVqKoGwGfpeqjW6/TYM0/DdVx4nst2owHN1GHbza8FEQUCAQwMrEVXZw8cz+ehwUGkl2bozKVLHIlEXUFkWvXat5dSqV98TRfPXy70tO+AcvDQ/V5Q13/c8Onqh46n1Lpl1cJ6/d+VAQIO8s+aQIS/ivrCiYtj91y5efiRaCRynYxF7bmFJe2hRx/B3XfchdmVAIqlIsrVGqKRCHzfg2M57DguSAhEQiGomgYpJWbn5+DYDiQzFFWFrhvwfY9t2yEAHIvGsO+6GzA6dgmXxycwn8ojm1nG1PwiStU69u3Zg107dyOdzWHm3PmmkukquKTvNxmEEvCkh1yxiI0DXc3Zf9IHexJSeqsDrxR4ngdFEIgED6/pRW5lDqfOneOWaMyVvm+Wa9UHl1Opj/60s4e/avyqbDKI+fFGw/3deRuGrokvlueOTOJvKAzxhrKC/3fRAYDGUib/vUQ0fE0oYA7rmu6sZHKiWMhh33V7qFS1oSoq4vEWlmCYug4zEETANGHoOumagQuXRrFl0wYM9PYgkWhBe2ui6QQaOtpa49TZ0U6KIFpJZai7owN9vd0olks4NzYB3TDx3rvupIH+QcwtLKGtNYH2tlaKhIIImQY6WxPc1taK1mQC4VAAnW1JpFZWEI2EsGnDRlhuc+S9YRjQNA2hUIhIKAAUrBnop3xqno69/DKCoahnaIpZr1UfWVhZef/qS/DXlHhrnu32lkRGKwU/qLAXJa7f65WnqsDI32qEDOHNc71iAkPXbN3w40AgcGvD9e1SqaRtGV6DvVdfg2yhglrdYqEqcJ3mW84AgrpGmqbii3/+AHraE4iFwqvKGwzJTcq3Yejk+T6ioSD39AyQ7QtWFAW6piKdWUZnMgkmlSzH40hAx/jEZaSyWdJUBbra7Nv0pIQiBEkpWRDh4sQU3nHTDbj2mitxYXSMmBT40odpBpvj6lQFiWgYhWIeDz39PIKhsCsAo1ypHJpbWnwHgNpfp4HzL6TUFOCgHxh8/1fBvmfN/PA+7N+v4G85VfzNBIDVTHGzDLB709BD8ZbYzflyzRYs1bZYkCYX02w7LlzPaxZyqKm0I6VEb3sSIzOL3Gg0yDQMKELA9X2oitI0wyC4vsdSMjpbE7hqxxaKtLRzqVRDW1sC2UIJqiBUq2WcuXAOy+lsM2WrqSAIyCZl/FVBB8+XqFoNunrzENuui2yx8grP/NVmUCGI+toS8FkgW3PcUDBo1KqVo+MzM7f/7TYfaJI57pf6mnduEE6j3lh6YuGvdXz8jAAAq2pJkoHoVVvWfz8YDN4mmW0FrE7ML0MQrRaMfKwKcFPAMBA0NXlufIbDwQA0VW0KTikCiqIwM5Pvy2aqlcBWw4bdaGCgp5P27NyB9vZ2zC+nce7iRYxNz7KiaggFAtA1BUJRAObVJtXVDhLJcD0PpWoNnck4tSdbRDpfIjDwijK4oihwXA/RUIA62trdbLlu+K59amVu7u4akPrbbf7f0wCnNyMIVhcnvGf7pie7WhN7soViYz6dE77nv/KGQRBgux66ki20lM1r5WodrfFYU41bVaFpKjzPh64pqy3ozcd1HBe+ZFTrdcSCOnZuGMTxi5Mo1RuIR/9nXt40jabQs5QQq46g63pN3QLpo96wUa5Z2DE84M6m8ixWq4qSmwABA7FwQCbjicBCKncxu7hwcxXI/B1tPv3fvPlvdgCsHgckmTn+tmu2P0zgvalC5dVJ3SybdC5DU+D5EucmF85GA8aSpikqCQWqqggBYoAlEQmWPjORVEgozD6DhFAVQbbjwbZtglBk0NCboz0AjwhEpICYpdvkZggiVhkgKdkDg5glUvlKfNu63t2RUAD5Ug3KK73g3NzfWCgA25WXT4/N3G43GvPcdLz9N8siv5kB8FpLENvQ3/k2v7kRTID0/GbSRNOEkq/Wqy2FylMTgP1G3GRvW/yOWDiwznXl6lhUH6oQgog8lch3fOfhy/O5JbzJNv9nAQD4G6pg/40ILgfwl7VMNn/22g/d/5rv3f+/jsH9m4D5TXX9/4QEQxv+L0ZMAAAAAElFTkSuQmCC";
 
   // src/game/41-lock-items.js
-  var FAM = "Female3DCG";
+  var FAM2 = "Female3DCG";
   var GROUP = "ItemMisc";
   var ITEMS = [
     { tier: "cipher", name: "BnbCipherPadlock", desc: "Cipher Padlock", art: ART_CIPHER },
@@ -6496,7 +7231,7 @@ ${liquid}
   ];
   var LI = { done: false, why: "", ok: {}, seeded: 0, panelOn: false, key: "", conf: 0, shown: 0 };
   var ours = (n) => ITEMS.some((x) => x.name === n);
-  var reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM, GROUP, n);
+  var reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM2, GROUP, n);
   function lockItemsInit() {
     try {
       for (const it of ITEMS) EXTRA_ART[it.name] = it.art;
@@ -6504,7 +7239,7 @@ ${liquid}
         LI.why = "the game's asset functions aren't there";
         return;
       }
-      const G = W.AssetGroupGet(FAM, GROUP);
+      const G = W.AssetGroupGet(FAM2, GROUP);
       if (!G) {
         LI.why = "there's no " + GROUP + " group";
         return;
@@ -6520,7 +7255,7 @@ ${liquid}
           } catch (e) {
             warn("lock item:", e);
           }
-          const a2 = reg(it.name) ? W.AssetGet(FAM, GROUP, it.name) : null;
+          const a2 = reg(it.name) ? W.AssetGet(FAM2, GROUP, it.name) : null;
           if (a2) a2.Description = it.desc;
         }
         LI.ok[it.name] = reg(it.name);
@@ -6530,7 +7265,14 @@ ${liquid}
         LI.panelOn = true;
         setInterval(() => {
           try {
-            panelTick();
+            plockTick();
+          } catch (e) {
+            warn("plock:", e);
+          }
+        }, 2e3);
+        setInterval(() => {
+          try {
+            panelTick2();
           } catch (e) {
             warn("lock panel:", e);
           }
@@ -6577,69 +7319,135 @@ ${liquid}
     const it = ITEMS.find((x) => x.tier === tierId);
     return it && LI.ok[it.name] && reg(it.name) ? it.name : null;
   };
-  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures in the game's cache, lock panel shown " + LI.shown + " time(s)" : "lock items not available: " + (LI.why || "not started");
-  var CSS6 = `#pm-lockbox{position:fixed;left:270px;bottom:12px;z-index:2147483000;width:260px;padding:10px 12px;border-radius:16px;background:#1d0e15f2;border:1px solid #c8566f88;box-shadow:0 8px 26px #000a;color:#f7e9ec;font:13px/1.4 'Hanken Grotesk',system-ui,sans-serif}
-#pm-lockbox b{font-size:15px;color:#fff}#pm-lockbox .lb-s{color:#d9bcc3;font-size:12px;margin:4px 0}
-#pm-lockbox button{font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f7e9ec;background:#2e1520;border:1px solid #4a2430;border-radius:999px;padding:5px 12px;cursor:pointer;margin-top:4px}
+  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures in the game's cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen" : "lock items not available: " + (LI.why || "not started");
+  var CSS6 = `#pm-lockbox{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#0009;font:14px/1.45 'Hanken Grotesk',system-ui,sans-serif;color:#f7e9ec}
+#pm-lockbox .lb-card{width:min(560px,94vw);max-height:92vh;overflow:auto;padding:20px 22px;border-radius:22px;background:#1d0e15;border:1px solid #c8566f88;box-shadow:0 20px 60px #000c}
+#pm-lockbox .lb-top{display:flex;gap:16px;align-items:center}#pm-lockbox .lb-img{width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 4px 10px #000a)}
+#pm-lockbox h2{margin:0;font-size:22px;color:#fff}#pm-lockbox .lb-sub{color:#d9bcc3;font-size:13px}
+#pm-lockbox .lb-box{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:#2a1520;border:1px solid #4a2430}
+#pm-lockbox .lb-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#d9bcc3;margin-bottom:4px}
+#pm-lockbox label{display:block;font-size:12px;color:#d9bcc3;margin-top:8px}
+#pm-lockbox input,#pm-lockbox select{width:100%;box-sizing:border-box;margin-top:3px;padding:7px 10px;border-radius:10px;background:#140a0f;color:#f7e9ec;border:1px solid #4a2430;font:14px 'Hanken Grotesk',system-ui,sans-serif}
+#pm-lockbox input[type=checkbox]{width:auto;margin-right:8px}
+#pm-lockbox .lb-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#pm-lockbox button{font:600 13px 'Hanken Grotesk',system-ui,sans-serif;color:#f7e9ec;background:#2e1520;border:1px solid #4a2430;border-radius:999px;padding:8px 16px;cursor:pointer}
 #pm-lockbox button:hover:not(:disabled){border-color:#f2b5c4}#pm-lockbox button:disabled{opacity:.45;cursor:default}#pm-lockbox button.red{background:#7a2236;border-color:#c8566f}`;
+  var HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [168, "7 days"]];
+  var pkey = (mn, g2) => mn + ":" + g2;
+  var cleanS = (x) => {
+    x = x && typeof x === "object" ? x : {};
+    const e = Number(x.end) || 0;
+    return { note: String(x.note || "").slice(0, 140), end: e > 0 && e < now() + 31 * 864e5 ? e : 0, hide: !!x.hide, open: x.open === "anyone" ? "anyone" : "placer" };
+  };
+  var PLS = /* @__PURE__ */ new Map();
+  var getS = (mn, g2) => cleanS(PLS.get(pkey(mn, g2)) || ST.plocks && ST.plocks[pkey(mn, g2)] || null);
   function focus() {
     const C2 = W.CurrentCharacter;
     if (!C2) return null;
     let it = W.DialogFocusItem && W.DialogFocusItem.Property ? W.DialogFocusItem : null;
+    if (!it && W.DialogFocusSourceItem && W.DialogFocusSourceItem.Property) it = W.DialogFocusSourceItem;
     if (!it && C2.FocusGroup && typeof W.InventoryGet === "function") it = W.InventoryGet(C2, C2.FocusGroup.Name);
     if (!it || !it.Property || !ours(it.Property.LockedBy)) return null;
     const g2 = it.Asset && it.Asset.Group && it.Asset.Group.Name || C2.FocusGroup && C2.FocusGroup.Name || "";
-    return { C: C2, it, g: g2, lock: ITEMS.find((x) => x.name === it.Property.LockedBy) };
+    return { C: C2, it, g: g2, lock: ITEMS.find((x) => x.name === it.Property.LockedBy), mn: mineC(C2) ? P() && P().MemberNumber : C2.MemberNumber };
   }
-  var mine = (C2) => C2 === P() || C2.ID === 0;
+  var mineC = (C2) => C2 === P() || C2.ID === 0;
   function who(f) {
-    const placer = Number(f.it.Property.LockMemberNumber) || 0, self = mine(f.C), me0 = P() && P().MemberNumber;
-    const yours = !!placer && placer === me0, own = self && placer === me0;
+    const placer = Number(f.it.Property.LockMemberNumber) || 0, self = mineC(f.C), me0 = P() && P().MemberNumber, s = getS(f.mn, f.g);
     const viaKey = !self && klockHeld(f.C.MemberNumber);
-    return { placer, self, viaKey, can: yours || viaKey };
+    const isPlacer = !!placer && placer === me0;
+    return { placer, self, viaKey, isPlacer, s, can: isPlacer || viaKey || s.open === "anyone" && !self };
   }
-  function panelHtml(f) {
-    const w = who(f), L = ST.klock, mineKey = w.self && L, nm = f.C.Name || nameOf(f.C.MemberNumber);
-    const who1 = w.placer ? w.placer === (P() && P().MemberNumber) ? "you" : nameOf(w.placer) + " (#" + w.placer + ")" : "unknown";
-    const rows = [`<div class="lb-s">${esc(f.lock.desc)} on ${w.self ? "you" : esc(nm)}. Placed by ${esc(who1)}.</div>`];
-    if (mineKey) rows.push(`<div class="lb-s">${esc(klockLine())}. ${esc(L.holderName || "Your keyholder")} holds the key. It opens in the Key app, and the safeword always opens it.</div>`);
-    else if (w.self && !w.can) rows.push(`<div class="lb-s">You can't open this yourself. The one who placed it can. The safeword (/pm safeword) always frees you.</div>`);
-    else if (w.viaKey) rows.push('<div class="lb-s">You hold their key through the Key app. Unlocking gives them the key.</div>');
-    else if (w.can) rows.push('<div class="lb-s">You placed it, so you hold the key.</div>');
-    else rows.push(`<div class="lb-s">You don't hold the key to this one.</div>`);
+  var left2 = (ms) => {
+    const m = Math.ceil(ms / 6e4);
+    return m >= 1440 ? Math.floor(m / 1440) + "d " + Math.floor(m % 1440 / 60) + "h" : m >= 60 ? Math.floor(m / 60) + "h " + m % 60 + "m" : m + " min";
+  };
+  function panelHtml2(f, edit) {
+    const w = who(f), L = ST.klock, nm = f.C.Name || nameOf(f.C.MemberNumber), s = w.s, me0 = P() && P().MemberNumber;
+    const placerName = w.placer ? w.placer === me0 ? "you" : nameOf(w.placer) + " (#" + w.placer + ")" : "unknown";
+    const timer3 = w.self && L && !w.viaKey ? klockLine() : s.end ? s.hide && !w.isPlacer ? "Time hidden" : left2(Math.max(0, s.end - now())) + " left" : "No timer";
     const sure = now() < LI.conf;
-    rows.push(`<button data-lb="open"${w.can ? "" : " disabled"} class="${sure ? "red" : ""}">${sure ? "Tap again to unlock" : "Unlock"}</button>`);
-    return `<b>${esc(f.lock.desc)}</b>${rows.join("")}`;
+    let h = `<div class="lb-card"><div class="lb-top"><img class="lb-img" src="${esc(f.lock.art)}" alt=""><div><h2>${esc(f.lock.desc)}</h2><div class="lb-sub">On <b>${w.self ? "you" : esc(nm)}</b> · placed by <b>${esc(placerName)}</b></div></div></div>`;
+    h += `<div class="lb-box"><div class="lb-k">Status</div>🔒 Locked · ${esc(timer3)}${w.self && L && !w.viaKey ? "<br>" + esc(L.holderName || "Your keyholder") + " holds the key (Key app)." : ""}</div>`;
+    if (s.note) h += `<div class="lb-box"><div class="lb-k">Note</div>“${esc(s.note)}”</div>`;
+    h += `<div class="lb-box"><div class="lb-k">Who can open it</div>${s.open === "anyone" ? "Anyone in the room who runs Playmates" : "Only " + esc(placerName === "you" ? "you" : placerName)}. The wearer's safeword always opens it.</div>`;
+    if (w.isPlacer) {
+      const hrs = s.end ? Math.max(0, Math.round((s.end - now()) / 36e5)) : 0, pick2 = HRS.some((x) => x[0] === hrs) ? hrs : 0;
+      h += `<div class="lb-box"><div class="lb-k">Settings (only you see these)</div>
+      <label>Note, shown to anyone who looks at the lock<input id="lb-note" maxlength="140" value="${esc(s.note)}"></label>
+      <label>Timer, counted from when you save<select id="lb-hrs">${HRS.map((x) => `<option value="${x[0]}"${x[0] === pick2 && s.end ? " selected" : x[0] === 0 && !s.end ? " selected" : ""}>${x[1]}</option>`).join("")}</select></label>
+      <label><input type="checkbox" id="lb-hide"${s.hide ? " checked" : ""}>Hide the time left from the wearer</label>
+      <label>Who may open it<select id="lb-open"><option value="placer"${s.open === "placer" ? " selected" : ""}>Only me</option><option value="anyone"${s.open === "anyone" ? " selected" : ""}>Anyone in the room</option></select></label>
+      <div class="lb-row"><button data-lb="save">Save settings</button></div></div>`;
+    }
+    const canOpen = w.can || w.self && w.isPlacer;
+    h += `<div class="lb-row"><button data-lb="open"${canOpen ? "" : " disabled"} class="${sure ? "red" : ""}">${sure ? "Tap again to unlock" : "Unlock"}</button><button data-lb="close">Close</button></div>`;
+    if (!canOpen) h += `<div class="lb-sub" style="margin-top:8px">${w.self ? "You can't open this yourself. " + esc(placerName) + " can, and the safeword (/pm safeword) always frees you." : "You don't hold the key to this one."}</div>`;
+    return h + "</div>";
   }
-  function unlockNow(f) {
+  function saveSettings(f, el) {
+    const w = who(f);
+    if (!w.isPlacer) return;
+    const hrs = Number(el.querySelector("#lb-hrs").value) || 0, prev = w.s;
+    const sNew = cleanS({ note: el.querySelector("#lb-note").value, hide: el.querySelector("#lb-hide").checked, open: el.querySelector("#lb-open").value, end: hrs ? now() + hrs * 36e5 : 0 });
+    if (!hrs && prev.end) sNew.end = 0;
+    const k = pkey(f.mn, f.g);
+    PLS.set(k, sNew);
+    if (w.self) {
+      ST.plocks[k] = Object.assign({ by: w.placer }, sNew);
+      save();
+      plockSend(true);
+    } else send("plset", { mn: f.mn, g: f.g, s: sNew }, f.C.MemberNumber);
+    local("🔒 Saved the settings on the " + f.lock.desc + ".");
+  }
+  function unlockSelf(g2, byName) {
+    const C2 = P();
+    if (!C2 || !Array.isArray(C2.Appearance) || typeof W.InventoryUnlock !== "function") return false;
+    const it = C2.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g2 && i.Property && ours(i.Property.LockedBy));
+    if (!it) return false;
+    const nm = ITEMS.find((x) => x.name === it.Property.LockedBy);
     try {
-      if (who(f).viaKey) {
-        klockGiveKey(f.C.MemberNumber);
-        local("🔑 You gave " + (f.C.Name || "them") + " the key. It opens when their game answers.");
-        return;
-      }
-      if (typeof W.InventoryUnlock !== "function") {
-        local("The game can't unlock it from here.");
-        return;
-      }
-      W.InventoryUnlock(f.C, f.it);
-      if (mine(f.C)) {
-        if (ST.klock) {
-        }
-        if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(f.C);
-      } else if (typeof W.ChatRoomCharacterItemUpdate === "function") W.ChatRoomCharacterItemUpdate(f.C, f.g);
-      local("🔓 You unlocked the " + f.lock.desc + (mine(f.C) ? "." : " on " + (f.C.Name || "them") + "."));
+      W.InventoryUnlock(C2, it);
+      delete ST.plocks[pkey(C2.MemberNumber, g2)];
+      PLS.delete(pkey(C2.MemberNumber, g2));
+      save();
+      if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C2, true, false);
+      if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
+      plockSend(true);
+      local("🔓 " + (byName ? byName + " opened" : "Opened") + " your " + (nm ? nm.desc : "lock") + ".");
+      return true;
     } catch (e) {
-      warn("unlock:", e);
-      local("Couldn't unlock it: " + String(e && e.message || e).slice(0, 80));
+      warn("unlock self:", e);
+      return false;
     }
   }
-  function panelTick() {
+  function unlockNow(f) {
+    const w = who(f);
+    if (w.viaKey) {
+      klockGiveKey(f.C.MemberNumber);
+      local("🔑 You gave " + (f.C.Name || "them") + " the key. It opens when their game answers.");
+      return;
+    }
+    if (w.self) {
+      if (!unlockSelf(f.g, "")) local("Couldn't open it.");
+      return;
+    }
+    send("plopen", { g: f.g }, f.C.MemberNumber);
+    local("🔓 Asked " + (f.C.Name || "them") + "'s game to open the " + f.lock.desc + ".");
+  }
+  var dis = "";
+  function panelTick2() {
     const doc = W.document, f = focus();
     let el = doc.getElementById("pm-lockbox");
     if (!f) {
       if (el) el.remove();
       LI.key = "";
+      dis = "";
+      LI.conf = 0;
+      return;
+    }
+    if (dis === f.mn + ":" + f.g) {
+      if (el) el.remove();
       return;
     }
     if (!el) {
@@ -6655,23 +7463,134 @@ ${liquid}
         const b = e.target.closest ? e.target.closest("button") : null;
         if (!b || b.disabled) return;
         const g2 = focus();
-        if (!g2 || !who(g2).can) return;
-        if (now() < LI.conf) {
-          LI.conf = 0;
-          unlockNow(g2);
-        } else LI.conf = now() + 5e3;
-        LI.key = "";
-        panelTick();
+        if (!g2) return;
+        const a2 = b.dataset.lb;
+        if (a2 === "close") {
+          dis = g2.mn + ":" + g2.g;
+          el.remove();
+          return;
+        }
+        if (a2 === "save") {
+          saveSettings(g2, el);
+          LI.key = "";
+          return;
+        }
+        if (a2 === "open") {
+          const w = who(g2);
+          if (!(w.can || w.self && w.isPlacer)) return;
+          if (now() < LI.conf) {
+            LI.conf = 0;
+            unlockNow(g2);
+          } else LI.conf = now() + 5e3;
+          LI.key = "";
+          panelTick2();
+        }
       });
-      for (const ev of ["keydown", "keyup", "wheel"]) el.addEventListener(ev, (x) => x.stopPropagation());
+      for (const ev of ["keydown", "keyup", "keypress", "wheel", "mousedown", "pointerdown"]) el.addEventListener(ev, (x) => x.stopPropagation());
       doc.body.appendChild(el);
       LI.key = "";
       LI.shown++;
     }
-    const html = panelHtml(f);
+    const ae = doc.activeElement;
+    if (ae && el.contains(ae) && /INPUT|SELECT/.test(ae.tagName)) return;
+    const html = panelHtml2(f);
     if (html !== LI.key) {
       el.innerHTML = html;
       LI.key = html;
+    }
+  }
+  var PL = /* @__PURE__ */ new Map();
+  var PLOCK_TTL = 5 * 6e4;
+  var mySig = "";
+  var myAt = 0;
+  function myLocks() {
+    const C2 = P(), out = [];
+    if (!C2 || !Array.isArray(C2.Appearance)) return out;
+    for (const it of C2.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group) out.push({ g: it.Asset.Group.Name, n: it.Property.LockedBy, by: Number(it.Property.LockMemberNumber) || 0, s: getS(C2.MemberNumber, it.Asset.Group.Name) });
+    return out.slice(0, 12);
+  }
+  function plockSend(force) {
+    if (!inRoom()) return;
+    const l = myLocks(), sig = JSON.stringify(l);
+    if (!force && sig === mySig && now() - myAt < 6e4) return;
+    if (!l.length && !mySig && !force) return;
+    mySig = sig;
+    myAt = now();
+    send("plock", { l });
+  }
+  function plockMsg(m, from) {
+    const l = (Array.isArray(m.l) ? m.l : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
+    for (const x of l) PLS.set(pkey(from, x.g), x.s);
+    const old = PL.get(from);
+    PL.set(from, { l, at: now(), applied: old ? old.applied : /* @__PURE__ */ new Set() });
+    applyPl(from);
+  }
+  function applyPl(mn) {
+    const e = PL.get(mn), C2 = charOf(mn);
+    if (!e || !C2 || !Array.isArray(C2.Appearance) || typeof W.InventoryGet !== "function") return;
+    let ch = false;
+    for (const x of e.l) {
+      const it = W.InventoryGet(C2, x.g);
+      if (it && (!it.Property || it.Property.LockedBy !== x.n)) {
+        it.Property = Object.assign(it.Property || {}, { LockedBy: x.n, LockMemberNumber: x.by });
+        ch = true;
+      }
+      if (it) e.applied.add(x.g);
+    }
+    for (const g2 of [...e.applied]) {
+      if (e.l.some((x) => x.g === g2)) continue;
+      e.applied.delete(g2);
+      const it = W.InventoryGet(C2, g2);
+      if (it && it.Property && ours(it.Property.LockedBy)) {
+        delete it.Property.LockedBy;
+        delete it.Property.LockMemberNumber;
+        ch = true;
+      }
+    }
+    if (ch && typeof W.CharacterRefresh === "function") {
+      try {
+        W.CharacterRefresh(C2, false, false);
+      } catch (x) {
+        warn("plock refresh:", x);
+      }
+    }
+  }
+  function plsetMsg(m, from) {
+    const C2 = P(), g2 = String(m.g || "");
+    if (!C2 || !Array.isArray(C2.Appearance) || !/^Item[A-Za-z]{2,40}$/.test(g2)) return;
+    const it = C2.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g2 && i.Property && ours(i.Property.LockedBy));
+    if (!it || Number(it.Property.LockMemberNumber) !== from) return;
+    const s = cleanS(m.s), k = pkey(C2.MemberNumber, g2);
+    ST.plocks[k] = Object.assign({ by: from }, s);
+    PLS.set(k, s);
+    save();
+    plockSend(true);
+    local("🔒 " + nameOf(from) + " changed the settings on your lock.");
+  }
+  function plopenMsg(m, from) {
+    const C2 = P(), g2 = String(m.g || "");
+    if (!C2 || !Array.isArray(C2.Appearance)) return;
+    const it = C2.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g2 && i.Property && ours(i.Property.LockedBy));
+    if (!it) return;
+    if (Number(it.Property.LockMemberNumber) === from || getS(C2.MemberNumber, g2).open === "anyone") unlockSelf(g2, nameOf(from));
+  }
+  function plockTick() {
+    const C0 = P();
+    if (C0 && Array.isArray(C0.Appearance)) for (const it of C0.Appearance) {
+      if (!(it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group)) continue;
+      const s = getS(C0.MemberNumber, it.Asset.Group.Name);
+      if (s.end && now() >= s.end) {
+        local("⏳ The timer ran out.");
+        unlockSelf(it.Asset.Group.Name, "");
+      }
+    }
+    plockSend();
+    for (const [mn, e] of PL) {
+      if (now() - e.at > PLOCK_TTL) {
+        e.l = [];
+        applyPl(mn);
+        PL.delete(mn);
+      } else applyPl(mn);
     }
   }
   function lockItemsSafeword() {
@@ -6689,6 +7608,9 @@ ${liquid}
       }
     }
     if (n) {
+      for (const k of Object.keys(ST.plocks || {})) delete ST.plocks[k];
+      PLS.clear();
+      save();
       try {
         if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C2, true, false);
         if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
@@ -6697,741 +7619,6 @@ ${liquid}
       local("🔓 Safeword: " + n + " Playmates lock" + (n === 1 ? "" : "s") + " opened.");
     }
     return n;
-  }
-
-  // src/game/29-items.js
-  var NAME = "BnbMilker";
-  var FAM2 = "Female3DCG";
-  var GROUPS = ["ItemPenis", "ItemVulva"];
-  var DESC = "Cock Milker";
-  var TOP = 60;
-  var IT = { hits: 0, hitsPrev: 0, seen: [], mode: "", blobs: [], panelKey: "", panelOn: false, base: void 0, hooked: false, asset: false, group: "", why: "", png: "", prev: "", busy: false, again: false, steps: [] };
-  var num = (v, d) => Number.isFinite(Number(v)) ? Number(v) : d;
-  var pos = () => ({ x: clamp(num(S.itemX, 250), 0, 500), y: clamp(num(S.itemY, 470), 0, 1e3), z: clamp(num(S.itemSize, 100), 40, 250) });
-  var step2 = (ok, txt) => {
-    IT.steps.push((ok ? "ok: " : "FAILED: ") + txt);
-    if (IT.steps.length > 14) IT.steps.shift();
-    return ok;
-  };
-  var fail = (why2) => {
-    IT.why = why2;
-    return step2(false, why2);
-  };
-  var EXTRA_ART = {};
-  var BLANK = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-  var MATCH = /(?:^|\/)(Preview\/)?BnbMilker(?:_[^/]*)?\.png(?:\?.*)?$/;
-  var MATCH2 = /(?:^|\/)(Preview\/)?(Bnb(?:CipherPadlock|RoleLatch))(?:_[^/]*)?\.png(?:\?.*)?$/;
-  function rewrite(v) {
-    if (typeof v === "string" && v.indexOf("Bnb") >= 0 && v.slice(0, 5) !== "data:" && v.slice(0, 5) !== "blob:") {
-      const x = MATCH2.exec(v);
-      if (x) return x[1] ? EXTRA_ART[x[2]] || v : BLANK;
-    }
-    if (typeof v !== "string" || v.indexOf(NAME) < 0 || v.slice(0, 5) === "data:" || v.slice(0, 5) === "blob:") return v;
-    if (IT.seen.indexOf(v) < 0 && IT.seen.length < 8) IT.seen.push(v);
-    const m = MATCH.exec(v);
-    if (!m) return v;
-    const out = (m[1] ? IT.prev : IT.png) || v;
-    if (out !== v) {
-      if (m[1]) IT.hitsPrev++;
-      else IT.hits++;
-    }
-    return out;
-  }
-  function installSrcHook() {
-    const proto = W.HTMLImageElement && W.HTMLImageElement.prototype, d = proto && Object.getOwnPropertyDescriptor(proto, "src");
-    if (!d || typeof d.set !== "function") return false;
-    if (d.set.__bnbPlaymates) return true;
-    const set2 = function(v) {
-      d.set.call(this, rewrite(v));
-    };
-    set2.__bnbPlaymates = true;
-    Object.defineProperty(proto, "src", { configurable: true, enumerable: d.enumerable, get: d.get, set: set2 });
-    return true;
-  }
-  function loadSvg(svg) {
-    return new Promise((resolve, reject) => {
-      const img = new W.Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("the picture didn't render"));
-      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    });
-  }
-  async function renderWorn() {
-    const img = await loadSvg(wornMilkerSvg()), p = pos(), k = 0.7 * p.z / 100, w = 260 * k, h = 290 * k;
-    const c = W.document.createElement("canvas");
-    c.width = 500;
-    c.height = 1e3;
-    c.getContext("2d").drawImage(img, p.x - w / 2, p.y, w, h);
-    return c;
-  }
-  async function renderPreview() {
-    const img = await loadSvg(milkerSvg(0.5, false).replace("<svg ", '<svg width="320" height="240" ')), c = W.document.createElement("canvas");
-    c.width = 100;
-    c.height = 100;
-    c.getContext("2d").drawImage(img, 0, 12.5, 100, 75);
-    return c;
-  }
-  var probe = (url) => new Promise((res) => {
-    const i = new W.Image();
-    i.onload = () => res(true);
-    i.onerror = () => res(false);
-    setTimeout(() => res(false), 4e3);
-    i.src = url;
-  });
-  async function usable(c) {
-    const data2 = c.toDataURL("image/png");
-    if (await probe(data2)) return { url: data2, mode: "data" };
-    const blob = await new Promise((r) => c.toBlob(r, "image/png"));
-    if (blob && W.URL && W.URL.createObjectURL) {
-      const u = W.URL.createObjectURL(blob);
-      IT.blobs.push(u);
-      if (await probe(u)) return { url: u, mode: "blob" };
-    }
-    throw new Error("this page won't load generated pictures (data: and blob: both failed)");
-  }
-  function forgetPictures() {
-    for (const n of ["DrawCacheImage", "GLDrawImageCache"]) {
-      const m = W[n];
-      if (m && typeof m.keys === "function" && typeof m.delete === "function") {
-        for (const k of [...m.keys()]) if (String(k).indexOf(NAME) >= 0) m.delete(k);
-      }
-    }
-  }
-  function redrawWearers() {
-    const all = [P()].concat(Array.isArray(W.ChatRoomCharacter) ? W.ChatRoomCharacter : []).filter((c, i, a2) => c && a2.indexOf(c) === i);
-    for (const c of all) {
-      try {
-        if (c.Appearance && c.Appearance.some((i) => i.Asset && i.Asset.Name === NAME) && typeof W.CharacterRefresh === "function") W.CharacterRefresh(c, false, false);
-      } catch (e) {
-      }
-    }
-  }
-  async function buildArt() {
-    if (IT.busy) {
-      IT.again = true;
-      return;
-    }
-    IT.busy = true;
-    try {
-      const old = IT.blobs.splice(0);
-      const a2 = await usable(await renderWorn()), b = await usable(await renderPreview());
-      IT.png = a2.url;
-      IT.prev = b.url;
-      IT.mode = a2.mode;
-      for (const u of old) {
-        try {
-          W.URL.revokeObjectURL(u);
-        } catch (e) {
-        }
-      }
-      forgetPictures();
-      redrawWearers();
-      step2(true, "pictures drawn as " + a2.mode + " addresses (" + pos().x + ", " + pos().y + ", " + pos().z + "%)");
-    } catch (e) {
-      fail("pictures: " + (e && e.message || e));
-    }
-    IT.busy = false;
-    if (IT.again) {
-      IT.again = false;
-      buildArt();
-    }
-  }
-  function addAsset() {
-    if (typeof W.AssetGet !== "function" || typeof W.AssetGroupGet !== "function") return fail("the game's asset functions aren't there");
-    const G = GROUPS.find((g2) => W.AssetGroupGet(FAM2, g2));
-    if (!G) return fail("there's no " + GROUPS.join(" or ") + " group");
-    if (W.AssetGet(FAM2, G, NAME)) {
-      IT.group = G;
-      IT.asset = true;
-      ensureInventory();
-      return step2(true, "item was already registered");
-    }
-    if (typeof W.AssetAdd !== "function") return fail("this game version has no AssetAdd (send me Scripts/Asset.js and I'll adapt it)");
-    W.AssetAdd(W.AssetGroupGet(FAM2, G), { Name: NAME, Value: -1, Random: false, Difficulty: 0, Time: 5, RemoveTime: 5 }, W.AssetFemale3DCGExtended || {});
-    const a2 = W.AssetGet(FAM2, G, NAME);
-    if (!a2) return fail("AssetAdd ran, but the item isn't there afterwards");
-    a2.Description = DESC;
-    IT.group = G;
-    IT.asset = true;
-    IT.base = a2.Priority;
-    applyPriority();
-    ensureInventory();
-    return step2(true, "registered " + NAME + " in " + G);
-  }
-  function ensureInventory() {
-    const C2 = P();
-    if (!C2 || !IT.asset || typeof W.InventoryAdd !== "function") return;
-    if (Array.isArray(C2.Inventory) && C2.Inventory.some((i) => i && i.Name === NAME && i.Group === IT.group)) return;
-    try {
-      W.InventoryAdd(C2, NAME, IT.group, false);
-      step2(true, "added to your item menu (" + IT.group + ")");
-    } catch (e) {
-      step2(false, "couldn't add it to your item menu: " + (e && e.message || e));
-    }
-  }
-  function applyPriority() {
-    const a2 = typeof W.AssetGet === "function" && IT.group ? W.AssetGet(FAM2, IT.group, NAME) : null;
-    if (!a2) return;
-    const p = S.itemOnTop === false ? IT.base : TOP;
-    a2.Priority = p;
-    if (Array.isArray(a2.Layer)) {
-      for (const l of a2.Layer) if (l) l.Priority = p;
-    }
-    step2(true, S.itemOnTop === false ? "draws in the game's usual order (under clothes)" : "draws over clothes (priority " + TOP + ")");
-    redrawWearers();
-  }
-  async function itemsInit() {
-    if (S.itemsOn === false) {
-      step2(false, "switched off (Items page)");
-      return;
-    }
-    try {
-      if (!step2(installSrcHook(), "image hook")) {
-        fail("couldn't hook image loading");
-        return;
-      }
-      IT.hooked = true;
-      await buildArt();
-      if (!addAsset()) return;
-      if (!IT.panelOn) {
-        IT.panelOn = true;
-        setInterval(() => {
-          try {
-            panelTick2();
-          } catch (e) {
-            warn("item panel:", e);
-          }
-        }, 600);
-      }
-    } catch (e) {
-      warn("items:", e);
-      fail("error: " + (e && e.message || e));
-    }
-  }
-  var worn2 = () => {
-    const C2 = P(), it = C2 && IT.group && typeof W.InventoryGet === "function" ? W.InventoryGet(C2, IT.group) : null;
-    return !!(it && it.Asset && it.Asset.Name === NAME);
-  };
-  function wearMilker() {
-    if (!IT.asset) {
-      local("The cock milker isn't available: " + (IT.why || "not set up") + ".");
-      return false;
-    }
-    const C2 = P();
-    if (!C2 || typeof W.InventoryWear !== "function") {
-      local("The game can't put it on right now.");
-      return false;
-    }
-    try {
-      if (typeof W.InventoryGroupIsBlocked === "function" && W.InventoryGroupIsBlocked(C2, IT.group)) {
-        local("Something is blocking that spot (a chastity belt?).");
-        return false;
-      }
-      const old = typeof W.InventoryGet === "function" ? W.InventoryGet(C2, IT.group) : null;
-      if (old && typeof W.InventoryItemHasEffect === "function" && W.InventoryItemHasEffect(old, "Lock", true)) {
-        local("What you're wearing there is locked.");
-        return false;
-      }
-      W.InventoryWear(C2, NAME, IT.group);
-      if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
-    } catch (e) {
-      warn("wear:", e);
-      local("Couldn't put it on: " + (e && e.message || e));
-      return false;
-    }
-    local("You put on the cock milker. Milk and Empty jar are on the Toys page.");
-    return true;
-  }
-  function removeMilker() {
-    const C2 = P();
-    if (!C2 || !worn2()) {
-      local("You aren't wearing the cock milker.");
-      return false;
-    }
-    try {
-      W.InventoryRemove(C2, IT.group);
-      if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
-    } catch (e) {
-      warn("remove:", e);
-      local("Couldn't take it off: " + (e && e.message || e));
-      return false;
-    }
-    local("You take off the cock milker.");
-    return true;
-  }
-  var PANEL_CSS = `#pm-itembox{position:fixed;left:12px;bottom:12px;z-index:2147483000;width:244px;padding:10px 12px;border-radius:16px;background:#1d0e15f2;border:1px solid #c8566f88;box-shadow:0 8px 26px #000a;color:#f7e9ec;font:13px/1.4 'Hanken Grotesk',system-ui,sans-serif}
-#pm-itembox .ib-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}#pm-itembox .ib-h b{font-size:15px;color:#fff}#pm-itembox .ib-h span{color:#d9bcc3;font-size:12px}
-#pm-itembox .ib-t{margin:8px 0 3px;color:#a98893;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
-#pm-itembox .ib-r{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-#pm-itembox button{font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f7e9ec;background:#2e1520;border:1px solid #4a2430;border-radius:999px;padding:4px 10px;cursor:pointer}
-#pm-itembox button:hover:not(:disabled){border-color:#f2b5c4}#pm-itembox button:disabled{opacity:.45;cursor:default}
-#pm-itembox .ib-j{color:#d9bcc3;font-size:12px;margin-left:4px}`;
-  function panelHtml2() {
-    const w = worn2(), t = myToys().find((x) => x.a && x.a.cockmilk), j = t ? jarState(t) : null, p = pos();
-    const b = (act3, label3, attrs, off) => `<button data-item="${act3}"${attrs || ""}${off ? " disabled" : ""}>${label3}</button>`;
-    const mv = (t2, dx, dy, l) => b("move", t2, ` data-dx="${dx}" data-dy="${dy}" aria-label="${l}"`);
-    return `<div class="ib-h"><b>Cock Milker</b><span>${w ? "worn" : "not worn"}</span></div>
-    <div class="ib-r">${b("wear", "Wear it", "", w)}${b("remove", "Take it off", "", !w)}</div>
-    <div class="ib-t">Milking</div>
-    <div class="ib-r">${b("milk", "Milk", "", !t)}${b("empty", "Empty jar", "", !t)}<span class="ib-j">${j ? esc(amountSay(j.ml)) + " / " + esc(amountSay(j.cap)) : "wear it first"}</span></div>
-    <div class="ib-t">Line it up (${p.x}, ${p.y}, ${p.z}%)</div>
-    <div class="ib-r">${mv("◀", -5, 0, "left")}${mv("▲", 0, -5, "up")}${mv("▼", 0, 5, "down")}${mv("▶", 5, 0, "right")}${b("size", "−", ' data-d="-5" aria-label="smaller"')}${b("size", "+", ' data-d="5" aria-label="bigger"')}${b("reset", "Reset")}</div>
-    <div class="ib-r" style="margin-top:6px">${b("top", "Over clothes: " + (S.itemOnTop === false ? "off" : "on"))}</div>`;
-  }
-  function panelClick(e) {
-    const el = e.target.closest ? e.target.closest("button") : null;
-    if (!el || el.disabled) return;
-    const a2 = el.dataset.item;
-    if ((a2 === "milk" || a2 === "empty") && keyBlocks("toys")) local("Your keyholder doesn't let you play with your own toys while you're locked in.");
-    else if (a2 === "milk" || a2 === "empty") {
-      const t = myToys().find((x) => x.a && x.a.cockmilk);
-      if (t) toyAct(t, a2, me());
-    } else itemDo(el.dataset);
-    IT.panelKey = "";
-    panelTick2();
-  }
-  function panelTick2() {
-    const C2 = P(), fg = C2 && C2.FocusGroup && C2.FocusGroup.Name, doc = W.document;
-    const show = IT.asset && S.itemsOn !== false && S.itemPanel !== false && fg === IT.group;
-    let el = doc.getElementById("pm-itembox");
-    if (!show) {
-      if (el) el.remove();
-      IT.panelKey = "";
-      return;
-    }
-    if (!el) {
-      if (!doc.getElementById("pm-itembox-style")) {
-        const st = doc.createElement("style");
-        st.id = "pm-itembox-style";
-        st.textContent = PANEL_CSS;
-        doc.head.appendChild(st);
-      }
-      el = doc.createElement("div");
-      el.id = "pm-itembox";
-      el.addEventListener("click", panelClick);
-      for (const ev of ["keydown", "keyup", "wheel"]) el.addEventListener(ev, (x) => x.stopPropagation());
-      doc.body.appendChild(el);
-      IT.panelKey = "";
-    }
-    const html = panelHtml2();
-    if (html !== IT.panelKey) {
-      el.innerHTML = html;
-      IT.panelKey = html;
-    }
-  }
-  function nudge(dx, dy, dz) {
-    S.itemX = clamp(pos().x + num(dx, 0), 0, 500);
-    S.itemY = clamp(pos().y + num(dy, 0), 0, 1e3);
-    S.itemSize = clamp(pos().z + num(dz, 0), 40, 250);
-    save();
-    if (IT.asset) buildArt();
-  }
-  function itemDo(ds) {
-    switch (ds.item) {
-      case "wear":
-        wearMilker();
-        break;
-      case "remove":
-        removeMilker();
-        break;
-      case "move":
-        nudge(ds.dx, ds.dy, 0);
-        break;
-      case "size":
-        nudge(0, 0, ds.d);
-        break;
-      case "reset":
-        S.itemX = 250;
-        S.itemY = 470;
-        S.itemSize = 100;
-        save();
-        if (IT.asset) buildArt();
-        break;
-      case "top":
-        S.itemOnTop = S.itemOnTop === false;
-        save();
-        if (IT.asset) applyPriority();
-        break;
-      case "retry":
-        IT.steps = [];
-        IT.why = "";
-        itemsInit();
-        break;
-    }
-  }
-  function itemCmd(arg) {
-    const a2 = String(arg || "").trim().toLowerCase(), n = a2.split(/\s+/).slice(1).map(Number);
-    if (!a2 || a2 === "status") {
-      local("Items: " + itemsStatus() + "; " + lockItemsStatus() + (IT.steps.length ? " (" + IT.steps.join("; ") + ")" : ""));
-      return;
-    }
-    if (/^(wear|on)$/.test(a2)) {
-      wearMilker();
-      return;
-    }
-    if (/^(remove|off|take off)$/.test(a2)) {
-      removeMilker();
-      return;
-    }
-    if (/^move\b/.test(a2) && n.length >= 2 && n.every(Number.isFinite)) {
-      nudge(n[0], n[1], 0);
-      local("Moved. Now at " + pos().x + ", " + pos().y + ".");
-      return;
-    }
-    if (/^size\b/.test(a2) && Number.isFinite(n[0])) {
-      S.itemSize = clamp(n[0], 40, 250);
-      save();
-      if (IT.asset) buildArt();
-      local("Size " + pos().z + "%.");
-      return;
-    }
-    if (/^top\b/.test(a2)) {
-      S.itemOnTop = !/\boff\b/.test(a2);
-      save();
-      if (IT.asset) applyPriority();
-      local("The milker now draws " + (S.itemOnTop ? "over" : "under") + " clothes.");
-      return;
-    }
-    if (a2 === "reset") {
-      itemDo({ item: "reset" });
-      local("Position and size reset.");
-      return;
-    }
-    if (a2 === "retry") {
-      itemDo({ item: "retry" });
-      local("Items: " + itemsStatus());
-      return;
-    }
-    local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry]");
-  }
-  var itemsStatus = () => IT.asset ? "the cock milker is ready" + (worn2() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") + "; its menu icon " + IT.hitsPrev + " time" + (IT.hitsPrev === 1 ? "" : "s") : "not available: " + (IT.why || "not started");
-  function itemsHtml() {
-    const ok = IT.asset, w = worn2(), p = pos(), nb = (t, dx, dy, label3) => `<button class="pm-b" data-item="move" data-dx="${dx}" data-dy="${dy}" aria-label="${label3}">${t}</button>`;
-    return `<div class="pm-card"><h3>Cock milker</h3>
-    <div class="pm-art">${milkerSvg(0.4, false)}<div>A clear cylinder with a soft sleeve, a hose to a control pod and a collection jar. Wear it and you get <b>Milk</b> and <b>Empty jar</b> on the Toys page.<br><span class="pm-muted">Only people running Playmates can see this item. To everyone else it isn't there.</span></div></div>
-    <div class="pm-row"><div class="pm-l"><b>Status</b><small>${esc(itemsStatus())}</small></div>${ok ? "<span class='pm-ok'>ready</span>" : "<span class='pm-warn'>not available</span>"}</div>
-    <div class="pm-btns"><button class="pm-b" data-item="wear"${ok && !w ? "" : " disabled"}>Wear it</button><button class="pm-b" data-item="remove"${w ? "" : " disabled"}>Take it off</button>${ok ? "" : '<button class="pm-b" data-item="retry">Try again</button>'}</div></div>
-  <div class="pm-card"><h3>Line it up</h3>
-    <p class="pm-muted">If the item sits in the wrong place on the body, nudge it until it fits. Big steps are 25, small steps are 5. Now at ${p.x}, ${p.y}, size ${p.z}%.</p>
-    <div class="pm-btns">${nb("◀◀", -25, 0, "left a lot")}${nb("◀", -5, 0, "left a little")}${nb("▶", 5, 0, "right a little")}${nb("▶▶", 25, 0, "right a lot")}</div>
-    <div class="pm-btns">${nb("▲▲", 0, -25, "up a lot")}${nb("▲", 0, -5, "up a little")}${nb("▼", 0, 5, "down a little")}${nb("▼▼", 0, 25, "down a lot")}</div>
-    <div class="pm-btns"><button class="pm-b" data-item="size" data-d="-5">Smaller</button><button class="pm-b" data-item="size" data-d="5">Bigger</button><button class="pm-b" data-item="reset">Reset</button></div>
-    <div class="pm-btns"><button class="pm-b" data-item="top">Draw over clothes: ${S.itemOnTop === false ? "off" : "on"}</button></div>
-    <small class="pm-muted">If you can't see it, make sure this is on. Things in this slot are normally drawn under underwear and clothes.</small>
-    <small class="pm-muted">If you tell me where it ended up (the numbers above), I can make that the default for everyone.</small></div>
-  <div class="pm-card"><h3>Details</h3>
-    <div class="pm-btns"><span class="pm-muted">Menu icon</span>${IT.prev ? `<img src="${IT.prev}" width="50" height="50" alt="">` : '<span class="pm-warn">not drawn</span>'}<span class="pm-muted">Worn picture</span>${IT.png ? `<img src="${IT.png}" width="40" height="80" alt="" style="background:#2a1a22">` : '<span class="pm-warn">not drawn</span>'}</div>
-    <p class="pm-muted">${IT.steps.length ? IT.steps.map(esc).join("<br>") : "Nothing has run yet."}</p>
-    <p class="pm-muted">Pictures the game has asked for:<br>${IT.seen.length ? IT.seen.map((u) => esc(u) + (MATCH.test(u) ? "" : " (not matched!)")).join("<br>") : "none yet"}</p></div>`;
-  }
-  var itemsSync = () => {
-    if (IT.asset) ensureInventory();
-  };
-
-  // src/physical/06-toys.js
-  var TOY_WORDS = {
-    inflate: /inflat|expand|swell|balloon|pump(?:s|ing)? up|grow(?:s|ing)? inside/,
-    squirt: /squirt|(?<!auto )inject(?!or)|spray|ejaculat|flood|cum(?:s|ming)? inside|pump(?:s|ing)? (?:cum|milk|slime|water|honey)|fill(?:s|ing)? (?:you|her|him|them)/,
-    vibe: /vibrat|buzz|\bvibe/,
-    thrust: /thrust|\bmov(?:e|es|ing)\b|wriggl|squirm|piston|fuck(?:ing)? machine|grind|writh/,
-    arouse: /aphrodis|arous|tease|teasing|edging/,
-    pump: /milker|milking|breast pump|nipple pump|suction|suck(?:s|ing)? (?:milk|nipples?)/,
-    cockmilk: /(?:cock|penis|dick|prostate|cum|semen|sperm|balls?)[ -]?milk(?:er|ing)?|milk(?:s|ing)? (?:the |his |her |your |their )?(?:cock|penis|dick|balls)|\bstroker\b|milking sleeve/,
-    // a cock milker (a plain "milking machine" worn down there by someone with a cock counts too, see toyFromItem)
-    lactate: /lactat|let ?down|milk ?inducing|hucow/,
-    breed: /breed|impregnat|fertil|virile|potent/,
-    auto: /\bauto\b(?! ?inject)|automatic|random|possessed|timer|on its own|by itself/,
-    leak: /leaky|leaking|\bleaks?\b|drool|dribbl|ooz(?:e|es|ing)|dripping|\bdrips\b/,
-    // bare "drip" is Dispensary gear (an IV drip), not a leak
-    climax: /forced orgasm|force orgasm|forces? (?:an? )?(?:orgasm|climax)|makes? (?:you|her|him|them) (?:cum|climax)|orgasm trigger/
-  };
-  var KIND_WORDS = [["milk", /\bmilk/], ["slime", /\bslime|\bgoo(?:ey|y)?\b|\booze\b|\booz(?:es|ing)\b/], ["honey", /\bhoney|\bsyrup/], ["water", /\bwater|\benema/], ["piss", /\bpiss|\bpee(?:s|ing)?\b|\burine\b/], ["cum", /\bcum|\bseed|\bsemen|\bspunk|\bloads?\b/]];
-  var kindOf = (t) => {
-    for (const [k, re] of KIND_WORDS) if (re.test(t)) return k;
-    return "cum";
-  };
-  var powerOf = (t) => /\b(?:brutal|cruel|max|maximum|extreme|relentless)\b/.test(t) ? 3 : /\b(?:strong|hard|rough|intense)\b/.test(t) ? 2 : 1;
-  var HOLE_OF_GROUP = { ItemVulva: "vulva", ItemButt: "butt", ItemMouth: "stomach", ItemMouth2: "stomach", ItemMouth3: "stomach", ItemNipples: "breast", ItemBreast: "breast", ItemPelvis: "vulva", ItemTorso: "stomach", ItemVulvaPiercings: "vulva", ItemPenis: "vulva" };
-  function toyFromItem(it) {
-    const t = craftText(it);
-    if (!t) return null;
-    const a2 = {};
-    for (const [k, re] of Object.entries(TOY_WORDS)) if (re.test(t)) a2[k] = true;
-    a2.leak = TOY_WORDS.leak.test(t.replace(/(?:stop(?:s|ping)?|prevent(?:s|ing)?|no|never|without|won'?t) (?:\w+ ){0,2}leak\w*/g, " "));
-    if (!a2.leak) delete a2.leak;
-    const g2 = it.Asset.Group.Name;
-    if (!a2.cockmilk && a2.pump && /^(?:ItemVulva|ItemPenis|ItemPelvis)$/.test(g2) && !/breast|nipple|boob|\btits?\b/.test(t) && hasPenis(P())) a2.cockmilk = true;
-    if (a2.cockmilk && a2.pump && !/breast|nipple|boob|\btits?\b/.test(t)) delete a2.pump;
-    if (!a2.inflate && !a2.squirt && !a2.vibe && !a2.thrust && !a2.arouse && !a2.pump && !a2.cockmilk && !a2.lactate && !a2.leak && !a2.climax) return null;
-    return {
-      key: g2,
-      group: g2,
-      hole: HOLE_OF_GROUP[g2] || "stomach",
-      label: String(it.Craft.Name || it.Asset.Description || it.Asset.Name).slice(0, 40),
-      crafter: Number(it.Craft.MemberNumber) || 0,
-      a: a2,
-      power: powerOf(t),
-      kind: kindOf(t),
-      jar: parseAmount((/(?:jar|tank|reservoir|bottle|holds?|collects?)\D{0,14}(\d[\d.,]*\s*(?:ml|l|lit\w*|oz|cups?))/.exec(t) || [])[1], 1e3),
-      ml: parseAmount(t, 250),
-      max: parseAmount((/up to ([^|,.]+)/.exec(t) || [])[1], Number(S.bellyCap) || 2e3)
-    };
-  }
-  function milkerToy(it) {
-    const g2 = it.Asset.Group.Name;
-    return { key: g2, group: g2, hole: HOLE_OF_GROUP[g2] || "vulva", label: "Cock milker", crafter: 0, a: { cockmilk: true }, power: 2, kind: "cum", jar: 1e3, ml: 250, max: Number(S.bellyCap) || 2e3 };
-  }
-  var toyCache = [];
-  var toyCacheAt = 0;
-  function myToys() {
-    if (now() - toyCacheAt < 3e3) return toyCache;
-    toyCacheAt = now();
-    toyCache = (P() && P().Appearance || []).filter((it) => it && it.Asset && it.Asset.Group && (it.Craft || it.Asset.Name === NAME)).map((it) => it.Asset.Name === NAME && !it.Craft ? milkerToy(it) : toyFromItem(it)).filter(Boolean);
-    return toyCache;
-  }
-  var toysLactate = () => myToys().some((t) => t.a.lactate);
-  var toyActs = (t) => [t.a.inflate && "inflate", t.a.inflate && "deflate", t.a.squirt && "squirt", t.a.vibe && "buzz", t.a.thrust && "thrust", t.a.pump && "pump", t.a.cockmilk && "milk", t.a.cockmilk && "empty", t.a.leak && "leak", t.a.climax && "climax"].filter(Boolean);
-  var jars = () => ST.jars && typeof ST.jars === "object" ? ST.jars : ST.jars = {};
-  var jarMl = (t) => Math.max(0, Math.min(t.jar || 1e3, Number(jars()[t.key]) || 0));
-  var jarState = (t) => ({ ml: jarMl(t), cap: t.jar || 1e3 });
-  function toyAct(t, act3, by) {
-    if (!t || !S.on) return false;
-    const byName = by && by !== me() ? nameOf(by) : "";
-    const tail = byName ? line("toy_by", me(), { by: byName }) : "";
-    const X = { toy: t.label };
-    switch (act3) {
-      case "inflate": {
-        if (!S.allowInflate || !t.a.inflate) return false;
-        const cur = ST.belly.air[t.key] || 0, step4 = Math.max(100, Math.round(t.ml * (0.6 + 0.4 * t.power)));
-        if (cur >= t.max) {
-          local("Your " + t.label + " is already pumped as far as it goes.");
-          return false;
-        }
-        ST.belly.air[t.key] = Math.min(t.max, cur + step4);
-        say(line("toy_inflate", me(), X) + tail);
-        addArousal(4 * t.power);
-        break;
-      }
-      case "deflate": {
-        if (!t.a.inflate || !ST.belly.air[t.key]) return false;
-        ST.belly.air[t.key] = Math.max(0, ST.belly.air[t.key] - Math.max(100, t.ml));
-        if (!ST.belly.air[t.key]) delete ST.belly.air[t.key];
-        say(line("toy_deflate", me(), X) + tail);
-        break;
-      }
-      case "squirt": {
-        if (!t.a.squirt) return false;
-        if (t.hole === "breast") {
-          ST.breast.milk += t.ml;
-          say(line("toy_squirt", me(), Object.assign(X, { ml: t.ml, kind: t.kind })) + tail);
-          break;
-        }
-        receiveInside(t.hole, t.ml, t.a.breed ? t.crafter || by || 0 : 0, t.kind, { quiet: true, potent: !!t.a.breed, sireName: t.a.breed ? nameOf(t.crafter) || "the toy" : "" });
-        say(line("toy_squirt", me(), Object.assign(X, { ml: t.ml, kind: t.kind })) + tail);
-        addArousal(6 * t.power);
-        break;
-      }
-      case "leak": {
-        if (!t.a.leak) return false;
-        say(line("toy_leak", me(), Object.assign(X, { kind: t.kind })) + tail, { ambient: !by });
-        leakMess(MESS_KIND(t.kind), ["thighs"], clamp(0.5 * t.power, 0.5, 2));
-        addArousal(2);
-        break;
-      }
-      case "climax": {
-        if (!t.a.climax) return false;
-        say(line("toy_climax", me(), X) + tail);
-        addArousal(100);
-        break;
-      }
-      case "buzz":
-        if (!t.a.vibe && !t.a.arouse) return false;
-        say(line("toy_buzz", me(), X) + tail, { ambient: !by });
-        addArousal(8 * t.power);
-        break;
-      case "thrust":
-        if (!t.a.thrust) return false;
-        say(line("toy_thrust", me(), X) + tail, { ambient: !by });
-        addArousal(12 * t.power);
-        break;
-      case "pump": {
-        if (!t.a.pump) return false;
-        const took = Math.min(ST.breast.milk, 60 * t.power + rnd(0, 60));
-        ST.breast.milk -= took;
-        ST.stats.milked += took;
-        if (!lactating() && Math.random() < 0.15) ST.breast.lactUntil = Math.max(ST.breast.lactUntil, now() + 6 * HOUR);
-        say(line("toy_pump", me(), X) + tail + (took > 5 ? " (" + amountSay(took) + ")" : ""), { ambient: !by });
-        addArousal(3 * t.power);
-        break;
-      }
-      case "milk": {
-        if (!t.a.cockmilk) return false;
-        const C2 = P(), cap2 = t.jar || 1e3, have2 = jarMl(t);
-        if (!hasPenis(C2)) {
-          local("Your " + t.label + " has nothing to milk.");
-          return false;
-        }
-        if (chastity(C2).cage) {
-          local("Your cage is in the way of your " + t.label + ".");
-          return false;
-        }
-        if (have2 >= cap2) {
-          say(line("toy_milk_full", me(), X) + tail, { ambient: !by });
-          return false;
-        }
-        const lvl2 = ballsLevel();
-        if (S.ballsOn && lvl2 < 0.08) {
-          say(line("toy_milk_dry", me(), X) + tail);
-          addArousal(4 + 3 * t.power);
-          break;
-        }
-        const ml = Math.min(cap2 - have2, Math.max(5, Math.round((Number(S.loadMl) || 120) * loadFactor(lvl2) * (0.25 + 0.2 * t.power))));
-        jars()[t.key] = have2 + ml;
-        if (S.ballsOn) ST.balls = clamp(lvl2 - (0.07 + 0.05 * t.power), 0, 1);
-        ST.stats.milkedCum = (Number(ST.stats.milkedCum) || 0) + ml;
-        ST.stats.milkedCumTimes = (Number(ST.stats.milkedCumTimes) || 0) + 1;
-        say(line("toy_milk", me(), Object.assign(X, { ml })) + tail, { ambient: !by });
-        addArousal(8 + 5 * t.power);
-        if (jarMl(t) >= cap2) say(line("toy_milk_full", me(), X));
-        break;
-      }
-      case "empty": {
-        if (!t.a.cockmilk) return false;
-        const have2 = jarMl(t);
-        if (have2 < 1) {
-          local("The jar on your " + t.label + " is already empty.");
-          return false;
-        }
-        delete jars()[t.key];
-        say(line("toy_empty", me(), Object.assign(X, { ml: have2 })) + tail, { ambient: !by });
-        break;
-      }
-      default:
-        return false;
-    }
-    save();
-    bridgeNudge();
-    helloSoon();
-    try {
-      irlFromToy(act3, t, by, me());
-    } catch (e) {
-    }
-    return true;
-  }
-
-  // src/physical/05-body.js
-  var HOLES = ["vulva", "butt", "stomach"];
-  var STRETCH_RATE = { slow: 0.05, normal: 0.15, fast: 0.4 };
-  var RECOVER = { none: 0, slow: 0.01, normal: 0.04 };
-  var airTotal = () => Object.values(ST.belly.air).reduce((a2, b) => a2 + (Number(b) || 0), 0);
-  var liquidTotal = () => HOLES.reduce((a2, h) => a2 + (ST.belly[h].ml || 0), 0);
-  var bellyCap = () => Math.max(100, Number(S.bellyCap) || 2e3) + (S.stretchOn ? ST.stretch : 0);
-  var bellyFrac = () => (liquidTotal() + airTotal()) / bellyCap();
-  function fillStage() {
-    const f = bellyFrac();
-    return f >= 1 ? 4 : f >= 0.7 ? 3 : f >= 0.4 ? 2 : f >= 0.15 ? 1 : 0;
-  }
-  function pregProgress() {
-    const p = ST.preg;
-    return p ? clamp((now() - p.at) / Math.max(1, p.due - p.at), 0, 1) : 0;
-  }
-  function pregStage() {
-    if (!ST.preg) return 0;
-    const p = pregProgress();
-    return p >= 0.85 ? 4 : p >= 0.6 ? 3 : p >= 0.35 ? 2 : p >= 0.15 ? 1 : 0;
-  }
-  function ourBellyStage() {
-    if (!S.on || !S.growBelly) return 0;
-    const f = fillStage(), g2 = pregStage();
-    let s = Math.max(f, g2);
-    if (f >= 2 && g2 >= 2) s++;
-    if (S.stretchShow && S.stretchOn && ST.stretch >= Number(S.bellyCap) * 1) s = Math.max(s, 1);
-    return clamp(s, 0, 4);
-  }
-  var milkCap = () => Math.max(50, Number(S.milkCap) || 800) * (1 + 0.25 * ST.breast.stretchCups);
-  var lactating = () => S.lactation === "always" || ST.breast.lactUntil > now() || S.lactation === "pregnancy" && ST.preg && pregProgress() >= 0.4 || toysLactate();
-  function ourCups() {
-    if (!S.on || !S.growChest) return 0;
-    const milk = Math.round(clamp(ST.breast.milk / milkCap(), 0, 1.25) * Number(S.maxMilkCups));
-    const preg = ST.preg ? Math.round(pregProgress() * 2) : 0;
-    return clamp(milk + Math.floor(ST.breast.stretchCups) + preg, 0, 8);
-  }
-  function addToHole(h, ml, by, kind2) {
-    if (!(ml > 0)) return;
-    const x = ST.belly[h];
-    x.ml += ml;
-    x.by[by] = (x.by[by] || 0) + ml;
-    x.kind[kind2 || "cum"] = (x.kind[kind2 || "cum"] || 0) + ml;
-  }
-  function scaleHole(h, ml) {
-    const x = ST.belly[h];
-    ml = Math.max(0, ml);
-    if (ml < 0.5) {
-      x.ml = 0;
-      x.by = {};
-      x.kind = {};
-      return;
-    }
-    const f = x.ml > 0 ? ml / x.ml : 0;
-    for (const k of Object.keys(x.by)) x.by[k] *= f;
-    for (const k of Object.keys(x.kind)) x.kind[k] *= f;
-    x.ml = ml;
-  }
-  var mainKind = (h) => {
-    const k = ST.belly[h].kind;
-    let best = "cum", n = 0;
-    for (const [a2, b] of Object.entries(k)) if (b > n) {
-      n = b;
-      best = a2;
-    }
-    return best;
-  };
-  function leakMess(mess, areas, amount) {
-    try {
-      W.dispatchEvent(new CustomEvent("farmhand-dispensary", { detail: { type: "leak", mess, areas, amount } }));
-    } catch (e) {
-    }
-  }
-  var MESS_KIND = (k) => ["cum", "milk", "slime", "honey", "piss"].includes(k) ? k : k === "water" ? "slime" : "cum";
-  function coverOf(C2, h) {
-    if (plugged(C2, h)) return "plug";
-    if (chastity(C2).belt) return "belt";
-    if (inv(C2, "Panties") || inv(C2, "ClothLower")) return "clothed";
-    return "bare";
-  }
-  var fluidSwap = (text, kind2) => !kind2 || kind2 === "cum" ? text : text.replace(/\bcum\b/g, kind2).replace(/\bCum\b/g, kind2.charAt(0).toUpperCase() + kind2.slice(1));
-  function lineKey(base, variants) {
-    for (const v of variants || []) if (v && LINES[base + "_" + v]) return base + "_" + v;
-    return LINES[base] ? base : "";
-  }
-  function leakLine(h, base, ml) {
-    const C2 = P(), cov = coverOf(C2, h);
-    if (cov === "plug") return "";
-    const caged = hasPenis(C2) && chastity(C2).cage, kind2 = mainKind(h);
-    const key = lineKey(base, cov === "bare" ? [caged ? "cage" : null] : [cov]);
-    if (!key) return "";
-    say(fluidSwap(line(key, me(), { hole: h, kind: kind2 }), kind2), { ambient: true });
-    leakMess(MESS_KIND(kind2), ["thighs"], clamp((ml || 40) / 150, 0.5, 1.5));
-    return key;
-  }
-  var afterLeakT = {};
-  function leakSoon(h) {
-    if (h !== "vulva" && h !== "butt") return;
-    clearTimeout(afterLeakT[h]);
-    afterLeakT[h] = setTimeout(() => {
-      try {
-        const x = ST.belly[h];
-        if (!S.on || !(x.ml > 20) || plugged(P(), h)) return;
-        const out = x.ml * 0.08;
-        scaleHole(h, x.ml - out);
-        if (leakLine(h, "leak_after", out)) {
-          save();
-          bridgeNudge();
-        }
-      } catch (e) {
-        oops("leak", e);
-      }
-    }, rnd(20, 60) * 1e3);
   }
 
   // src/physical/09-room.js
@@ -7850,6 +8037,15 @@ ${liquid}
       case "kState":
         klockMsg(m, from);
         break;
+      case "plset":
+        if (rateOk(from, "plset", 600)) plsetMsg(m, from);
+        break;
+      case "plopen":
+        if (rateOk(from, "plopen", 600)) plopenMsg(m, from);
+        break;
+      case "plock":
+        if (rateOk(from, "plock", 800)) plockMsg(m, from);
+        break;
       case "msgRead":
         if (rateOk(from, "msgRead", 300)) gotRead(from, Number(m.id) || 0);
         break;
@@ -7892,6 +8088,10 @@ ${liquid}
       tet: tetSummary(),
       toys: myToys().map((t) => ({ key: t.key, label: t.label, acts: toyActs(t) }))
     });
+    try {
+      plockSend(true);
+    } catch (e) {
+    }
   }
   function setLastOut(v) {
     lastOut = v;
@@ -9008,6 +9208,8 @@ ${liquid}
     // last 25 events: [time, text]
     pet: null,
     // 0.14: the phone pet (see 25-pet.js)
+    plocks: {},
+    // 0.32: settings of the Playmates padlocks on me / placed by me (41-lock-items.js)
     klock: null,
     kholds: {},
     kreqs: {},
