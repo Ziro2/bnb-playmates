@@ -410,4 +410,4 @@ function klockBody() {
 }
 // tells my keyholders something happened (a pause, a missed check-in); returns how many were told
 function klockAlert(e) { const L = ST.klock; if (!L || !EVT[e]) return 0; logE(L, "I " + EVT[e]); save(); tell(L, "kEvt", { e }); return targets(L).length; }
-export { klockHeld, klockGiveKey, gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };
+export { cyrb, klockHeld, klockGiveKey, gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };

@@ -18,6 +18,22 @@ import { lockItemFor } from "../game/41-lock-items.js";
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 const ROLES = ["friend", "whitelist", "family", "lover", "owner"];   // low to high: a role holds the key when the placer is at least that close
 const SETUP_MS = 5 * 60000;
+// how close someone is to you, judged by YOUR game (the wearer's): 0 anyone, then friend, whitelist, family, lover, owner. "Family" is approximated: someone who
+// has the same owner as you, or who is owned by you.
+const ROLE_RANK = { anyone: 0, friend: 1, whitelist: 2, family: 3, lover: 4, owner: 5 };
+const ROLE_NAME = { anyone: "Anyone running Playmates", friend: "Friends", whitelist: "Whitelisted people", family: "Family", lover: "Lovers", owner: "Owner" };
+function roleRankOf(mn) {
+  const me = W.Player; mn = Number(mn); if (!me || !mn) return 0;
+  const has = (l) => Array.isArray(l) && l.some((x) => Number(x && typeof x === "object" ? x.MemberNumber : x) === mn);
+  let r = 0;
+  if (has(me.FriendList)) r = Math.max(r, 1);
+  if (has(me.WhiteList)) r = Math.max(r, 2);
+  const them = (Array.isArray(W.ChatRoomCharacter) ? W.ChatRoomCharacter : []).find((c) => c && c.MemberNumber === mn);
+  if (them && them.Ownership && ((me.Ownership && them.Ownership.MemberNumber === me.Ownership.MemberNumber) || them.Ownership.MemberNumber === me.MemberNumber)) r = Math.max(r, 3);
+  if (has(me.Lovership)) r = Math.max(r, 4);
+  if (me.Ownership && Number(me.Ownership.MemberNumber) === mn) r = 5;
+  return r;
+}
 const OPT_LABEL = {
   roles: "Role keyholders (friend, whitelist, family, lover, owner)", holders: "Keyholders by member number", code: "6-digit PIN or a long password",
   timer: "Countdown timer", retime: "Keyholders can extend, shorten or hide the timer", pen: "Penalty time for failed attempts", note: "Inspectable note",
@@ -45,4 +61,4 @@ const have = (id) => Number((S.locksOwned || {})[id]) || 0;
 const owned = (id) => !id || !tierOf(id) || have(id) > 0;
 // the real game padlock that goes on the item (the Metal Padlock if this game version has no such one)
 const padAsset = (id) => { const own = lockItemFor(id); if (own) return own; const t = tierOf(id), n = t && t.bc; return n && Array.isArray(W.Asset) && W.Asset.some((a) => a && a.Name === n) ? n : "MetalPadlock"; };
-export { ROLES, SETUP_MS, OPT_LABEL, TIERS, TIER_IDS, tierOf, tierName, tierHas, have, owned, padAsset };
+export { ROLE_RANK, ROLE_NAME, roleRankOf, ROLES, SETUP_MS, OPT_LABEL, TIERS, TIER_IDS, tierOf, tierName, tierHas, have, owned, padAsset };

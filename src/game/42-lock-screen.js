@@ -1,0 +1,176 @@
+import { W, now, warn } from "../core/00-core.js";
+import { ST } from "../core/01-settings.js";
+import { ROLE_NAME, tierHas } from "../physical/40-lock-tiers.js";
+import { nameOf } from "./02-game-helpers.js";
+import { esc } from "../ui/14-page.js";
+import { ITEMS, LI, focusNow, getS, left, pkey, saveFor, unlockNow, who } from "./41-lock-items.js";
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+//  THE LOCK SCREEN (0.33): the big window for one of our locks, in the spirit of the Divine Padlock mod's lock editor (our own code).
+//  It opens from the game's "Inspect the lock" button (41-lock-items.js hooks it). A header with the lock and where it is, a menu down the side, and one
+//  page at a time: Overview (status, who can open it, Unlock), and for the lock's own options only: Access (roles, member numbers), Code (PIN or password,
+//  penalty), Timer, Note. The one who placed the lock edits; everyone else reads. Edits are kept in a draft and saved together with "Save changes".
+//  Which pages a lock has comes from its tier (tierHas in 40-lock-tiers.js), so a Role Latch never shows a code and a Cipher Padlock never shows roles.
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+const LS = { f: null, tab: "overview", draft: null, conf: 0, key: "", dis: "" };
+const ROLE_OPTS = [["", "Nobody by role"], ["anyone", "Anyone running Playmates"], ["friend", "Friends and closer"], ["whitelist", "Whitelisted people and closer"], ["family", "Family and closer"], ["lover", "Lovers and closer"], ["owner", "Only my owner"]];
+const PEN_OPTS = [[0, "No penalty"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]];
+const HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [168, "7 days"]];
+// [id, label, icon colour, icon]: the menu down the side
+const TABS = [["overview", "Overview", "#8a5a2b", "🔒"], ["access", "Keyholders", "#2f7fe0", "👥"], ["code", "Code", "#7d4fd0", "🔢"], ["timer", "Lock & timer", "#f09a1a", "⏳"], ["note", "Note", "#e6b800", "📝"]];
+const TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", note: "Note" };
+// the look: a parchment page with a menu on the left and cards of label/value rows, like a settings app
+const CSS = `#pm-lockbox{position:fixed;inset:0;z-index:2147483000;color:#3a2a14;font:15px/1.4 'Hanken Grotesk',system-ui,sans-serif;background:linear-gradient(160deg,#e3d6b8,#d6c7a3);display:flex}
+#pm-lockbox *{box-sizing:border-box}
+#pm-lockbox .ls-side{width:250px;flex:none;border-right:1px solid #c4b48d;padding:14px 12px;overflow:auto}
+#pm-lockbox .ls-who{display:flex;gap:10px;align-items:center;padding:4px 6px 16px}#pm-lockbox .ls-img{width:44px;height:44px;object-fit:contain}
+#pm-lockbox .ls-who b{display:block;font:700 18px Georgia,'Times New Roman',serif;color:#5b4116}#pm-lockbox .ls-who small{color:#7a6338;font-size:12px}
+#pm-lockbox .ls-nav button{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 3px;padding:7px 9px;border:0;border-radius:11px;background:none;color:#3a2a14;font:600 15px 'Hanken Grotesk',system-ui,sans-serif;text-align:left;cursor:pointer}
+#pm-lockbox .ls-nav button.on{background:#ecdfc6;box-shadow:inset 0 0 0 1px #d4c4a0}#pm-lockbox .ls-nav button:hover{background:#e6d9be}
+#pm-lockbox .ls-ic{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:13px;color:#fff;flex:none}
+#pm-lockbox .ls-main{flex:1;min-width:0;overflow:auto;padding:22px 28px 40px;position:relative}
+#pm-lockbox .ls-in{max-width:880px;margin:0 auto}
+#pm-lockbox h1{margin:0 0 18px;font:700 24px Georgia,'Times New Roman',serif;color:#4a3513}
+#pm-lockbox .ls-x{position:absolute;top:14px;right:16px;width:34px;height:34px;border-radius:50%;border:0;background:#e9dcc1;color:#5b4116;font-size:16px;cursor:pointer}#pm-lockbox .ls-x:hover{background:#dccca9}
+#pm-lockbox .lb-h{margin:20px 0 7px 4px;font:700 11px 'Hanken Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#7a6338}
+#pm-lockbox .lb-c{background:#eadfc7;border:1px solid #d4c4a0;border-radius:16px;overflow:hidden}
+#pm-lockbox .lb-r{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:12px 14px;border-top:1px solid #d9cba9;min-height:44px}#pm-lockbox .lb-r:first-child{border-top:0}
+#pm-lockbox .lb-r .k{color:#3a2a14}#pm-lockbox .lb-r .v{color:#3a2a14;text-align:right;min-width:0}#pm-lockbox .lb-r.dim .k{color:#9a8a68}
+#pm-lockbox .lb-r.col{display:block}#pm-lockbox .lb-sub{color:#7a6338;font-size:13px;margin-top:3px}
+#pm-lockbox .yes{color:#2f8f3f;font-weight:700}#pm-lockbox .no{color:#8a7a58}
+#pm-lockbox input,#pm-lockbox select{max-width:60%;min-width:140px;padding:7px 10px;border-radius:10px;background:#f6efdc;color:#3a2a14;border:1px solid #cdbd95;font:15px 'Hanken Grotesk',system-ui,sans-serif}
+#pm-lockbox .lb-r.col input{max-width:100%;width:100%;margin-top:6px}#pm-lockbox input[type=checkbox]{min-width:0;width:20px;height:20px}
+#pm-lockbox .lb-btn{display:block;width:100%;padding:13px 14px;border:0;border-top:1px solid #d9cba9;background:none;color:#5b4116;font:700 15px 'Hanken Grotesk',system-ui,sans-serif;text-align:left;cursor:pointer}
+#pm-lockbox .lb-btn:first-child{border-top:0}#pm-lockbox .lb-btn:hover:not(:disabled){background:#e3d5b8}#pm-lockbox .lb-btn:disabled{opacity:.5;cursor:default}#pm-lockbox .lb-btn.red{color:#a3202f}#pm-lockbox .lb-btn.save{color:#2f6f3a}
+#pm-lockbox .lb-toast{margin:0 0 14px;padding:11px 14px;border-radius:14px;background:#f3e3b6;border:1px solid #d9b95e;color:#5b4116}
+#pm-lockbox .lb-code{font:700 17px ui-monospace,monospace;letter-spacing:.12em}
+@media (max-width:700px){#pm-lockbox{flex-direction:column}#pm-lockbox .ls-side{width:auto;border-right:0;border-bottom:1px solid #c4b48d;padding:8px}#pm-lockbox .ls-nav{display:flex;gap:4px;overflow-x:auto}#pm-lockbox .ls-nav button{white-space:nowrap;width:auto}#pm-lockbox .ls-who{padding-bottom:6px}#pm-lockbox .ls-main{padding:14px 14px 40px}}`;
+const fkey = (f) => f.mn + ":" + f.g;
+const itemName = (f) => (f.it.Asset && (f.it.Asset.Description || f.it.Asset.Name)) || "item";
+
+function openLockScreen(f) {
+  LS.f = f; LS.tab = "overview"; LS.draft = null; LS.conf = 0; LS.key = ""; LS.dis = ""; LI.msg = ""; LI.shown++;
+  const doc = W.document; if (!doc.getElementById("pm-lockbox-style")) { const st = doc.createElement("style"); st.id = "pm-lockbox-style"; st.textContent = CSS; doc.head.appendChild(st); }
+  let el = doc.getElementById("pm-lockbox");
+  if (!el) {
+    el = doc.createElement("div"); el.id = "pm-lockbox"; wire(el); doc.body.appendChild(el);
+  }
+  render();
+}
+function closeLockScreen(fromFallback) {
+  const f = LS.f; LS.f = null; LS.draft = null; if (f && fromFallback) LS.dis = fkey(f);
+  const el = W.document.getElementById("pm-lockbox"); if (el) el.remove();
+  // the game's own (blank) screen for our lock, if it was the one that was up
+  if (f && focusNow() && typeof W.DialogLeaveFocusItem === "function") { LS.dis = fkey(f); try { W.DialogLeaveFocusItem(); } catch (e) { warn("leave focus:", e); } }
+}
+const tabsFor = (t) => TABS.filter(([id]) => id === "overview" || (id === "access" && (tierHas(t, "roles") || tierHas(t, "holders"))) || (id === "code" && tierHas(t, "code")) || (id === "timer" && tierHas(t, "timer")) || (id === "note" && tierHas(t, "note")));
+function draftOf(f, w) {
+  if (!LS.draft) { const s = w.s; LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide }; }
+  return LS.draft;
+}
+// card pieces
+const card = (rows) => `<div class="lb-c">${rows}</div>`;
+const head = (t) => `<div class="lb-h">${t}</div>`;
+const kv = (k, v, cls) => `<div class="lb-r${cls ? " " + cls : ""}"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+const ctl = (k, control, hint) => `<div class="lb-r"><span class="k">${k}${hint ? `<div class="lb-sub">${hint}</div>` : ""}</span><span class="v">${control}</span></div>`;
+const roleText = (w) => w.s.roleMin ? esc(ROLE_NAME[w.s.roleMin] || w.s.roleMin) + (w.s.roleMin === "anyone" ? "" : " and closer") : "Only the placer";
+const nm = (n) => esc(nameOf(n) || "#" + n);
+function overview(f, w) {
+  const sure = now() < LS.conf, name = f.C.Name || nameOf(f.C.MemberNumber), L = ST.klock, t = w.tier, s = w.s;
+  const hasTimer = tierHas(t, "timer"), hasCode = tierHas(t, "code");
+  let rows = kv("Placed by", w.placer ? nm(w.placer) + " (" + w.placer + ")" : "Unknown") + kv("Lock", esc(f.lock.desc));
+  if (tierHas(t, "roles")) rows += kv("Role with the key", roleText(w));
+  if (tierHas(t, "holders") && s.nums.length) rows += kv("Keyholders", s.nums.map((n) => "#" + n).join(", "));
+  if (hasTimer) rows += kv("Unlock time", s.end ? (s.hide && !w.isPlacer ? "Hidden" : left(Math.max(0, s.end - now())) + " left") : "No timer");
+  if (hasCode) rows += kv("Combination", s.hasCode ? (s.ctype === "pw" ? "Password" : "6-digit PIN") : "None") + (s.hasCode && s.pen ? kv("Penalty", "A wrong try locks them out for " + s.pen + " min") : "");
+  if (w.self && L && !w.viaKey) rows += kv("Key held by", esc(L.holderName || "Your keyholder") + " (Key app)");
+  let h = head("Status") + card(rows);
+  let ways = kv("With the key", w.key || w.byRole ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', w.key || w.byRole ? "" : "dim");
+  if (hasTimer) ways += kv("When the timer ends", s.end ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', s.end ? "" : "dim");
+  if (hasCode) ways += kv("With the combination", s.hasCode ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', s.hasCode ? "" : "dim");
+  h += head("Ways to unlock") + card(ways);
+  if (s.note) h += head("Note") + card(`<div class="lb-r col">“${esc(s.note)}”</div>`);
+  let act = "";
+  if (w.key) act += `<button class="lb-btn ${sure ? "red" : ""}" data-lb="open">${sure ? "Tap again to unlock" : "Unlock"}</button>`;
+  else if (w.byRole) act += `<button class="lb-btn ${sure ? "red" : ""}" data-lb="open">${sure ? "Tap again to ask" : "Ask to unlock"}</button><div class="lb-r col"><span class="lb-sub">${esc(name)}'s game checks whether you're close enough.</span></div>`;
+  if (w.byCode && !w.isPlacer) act += `<div class="lb-r col"><span class="k">${s.ctype === "pw" ? "Password" : "6-digit PIN"}</span><input id="lb-code" autocomplete="off" maxlength="32" placeholder="${s.ctype === "pw" ? "the password" : "000000"}"></div><button class="lb-btn" data-lb="opencode">Unlock with the code</button>`;
+  if (!act) act = `<div class="lb-r col">${w.self ? "You can't open this yourself. " + (w.placer ? nm(w.placer) : "Whoever placed it") + " can, and the safeword (/pm safeword) always frees you." : "You don't hold the key to this one."}</div>`;
+  return h + head("Unlock") + card(act);
+}
+function editable(f, w, what) {
+  const d = draftOf(f, w), t = w.tier, k = pkey(f.mn, f.g), pl = (ST.plcodes && ST.plcodes[k]) || "";
+  const sel = (key, opts, cur) => `<select data-d="${key}">${opts.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${n}</option>`).join("")}</select>`;
+  let h = "";
+  if (what === "access") {
+    if (tierHas(t, "roles")) h += head("Role with the key") + card(ctl("Who may open it", sel("roleMin", ROLE_OPTS, d.roleMin))) + `<div class="lb-sub" style="margin:6px 4px 0">The wearer's game checks how close they are to the wearer: friend, whitelist, family, lover, then owner.</div>`;
+    if (tierHas(t, "holders")) h += head("Keyholders") + card(`<div class="lb-r col"><span class="k">Member numbers who also hold the key (commas, up to 10)</span><input data-d="nums" value="${esc(d.nums)}" placeholder="12345, 67890"></div>`);
+  } else if (what === "code") {
+    h += head("Combination") + card(ctl("Kind of code", sel("ctype", [["pin", "6-digit PIN"], ["pw", "Password (6 to 32 characters)"]], d.ctype)) +
+      `<div class="lb-r col"><span class="k">${w.s.hasCode ? "A new code (leave empty to keep the current one)" : "The code"}</span><input data-d="newCode" autocomplete="off" maxlength="32" value="${esc(d.newCode)}"></div>` +
+      (w.s.hasCode ? `<div class="lb-r col">Current code: ${pl ? `<span class="lb-code">${esc(pl)}</span>` : "set earlier (only you can see it, on the game where you set it)"}</div>` + ctl("Remove the code", `<input type="checkbox" data-d="clearCode"${d.clearCode ? " checked" : ""}>`) : ""));
+    h += head("Penalty") + card(ctl("A wrong try locks that person out for", sel("pen", PEN_OPTS, d.pen)));
+  } else if (what === "timer") {
+    h += head("Timer") + card(ctl("Counted from when you save", sel("hrs", [["", "Keep it as it is" + (w.s.end ? " (" + left(Math.max(0, w.s.end - now())) + " left)" : "")]].concat(HRS), d.hrs === null ? "" : d.hrs)) +
+      (tierHas(t, "retime") || tierHas(t, "hidden") ? ctl("Hide the time left from the wearer", `<input type="checkbox" data-d="hide"${d.hide ? " checked" : ""}>`) : ""));
+  } else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
+  return h + head("") + card(`<button class="lb-btn save" data-lb="save">Save changes</button>`);
+}
+function readonly(w, what) {
+  const s = w.s;
+  if (what === "access") return head("Role with the key") + card(kv("Who may open it", roleText(w))) + (s.nums.length ? head("Keyholders") + card(kv("Member numbers", s.nums.map((n) => "#" + n).join(", "))) : "");
+  if (what === "code") return head("Combination") + card(kv("Code", s.hasCode ? (s.ctype === "pw" ? "Password" : "6-digit PIN") : "None") + (s.hasCode ? kv("Penalty", s.pen ? "A wrong try locks them out for " + s.pen + " min" : "None") : ""));
+  if (what === "timer") return head("Timer") + card(kv("Unlock time", s.end ? (s.hide ? "Hidden" : left(Math.max(0, s.end - now())) + " left") : "No timer"));
+  return head("Note") + card(`<div class="lb-r col">${s.note ? "“" + esc(s.note) + "”" : "No note."}</div>`);
+}
+function html() {
+  const f = LS.f, w = who(f), tabs = tabsFor(w.tier), name = f.C.Name || nameOf(f.C.MemberNumber);
+  if (!tabs.some(([id]) => id === LS.tab)) LS.tab = "overview";
+  const body = LS.tab === "overview" ? overview(f, w) : w.isPlacer ? editable(f, w, LS.tab) : readonly(w, LS.tab);
+  const msg = LI.msg && now() - LI.msgAt < 15000 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
+  const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
+  return `<aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>
+    <nav class="ls-nav" aria-label="Lock pages">${tabs.map(([id, n, col, ic]) => `<button data-lb="tab" data-t="${id}" class="${LS.tab === id ? "on" : ""}"><span class="ls-ic" style="background:${col}">${ic}</span>${n}</button>`).join("")}</nav></aside>
+    <main class="ls-main"><button class="ls-x" data-lb="close" aria-label="Close">✕</button><div class="ls-in"><h1>${TITLE[LS.tab]}</h1>${msg}${body}</div></main>`;
+}
+function render() {
+  const el = W.document.getElementById("pm-lockbox"); if (!el || !LS.f) return;
+  const h = html(); if (h === LS.key) return; el.innerHTML = h; LS.key = h;
+}
+function wire(el) {
+  el.addEventListener("click", (e) => {
+    if (e.target === el) { closeLockScreen(); return; }
+    const b = e.target.closest ? e.target.closest("button") : null; if (!b || b.disabled || !LS.f) return;
+    const f = LS.f, a = b.dataset.lb, w = who(f);
+    if (a === "close") closeLockScreen();
+    else if (a === "tab") { LS.tab = String(b.dataset.t); LS.key = ""; render(); }
+    else if (a === "save") { const bad = saveFor(f, draftOf(f, w)); if (bad) { LI.msg = bad; LI.msgAt = now(); } else LS.draft = null; LS.key = ""; render(); }
+    else if (a === "open") { if (now() < LS.conf) { LS.conf = 0; unlockNow(f, ""); } else LS.conf = now() + 5000; LS.key = ""; render(); }
+    else if (a === "opencode") { const c = el.querySelector("#lb-code"); unlockNow(f, c ? c.value : ""); LS.key = ""; render(); }
+  });
+  const upd = (e) => {
+    const t = e.target, k = t && t.dataset && t.dataset.d; if (!k || !LS.f) return;
+    const d = draftOf(LS.f, who(LS.f));
+    d[k] = t.type === "checkbox" ? t.checked : k === "hrs" ? (t.value === "" ? null : Number(t.value)) : k === "pen" ? Number(t.value) : t.value;
+    if (k === "clearCode" || k === "ctype") { LS.key = ""; render(); }
+  };
+  el.addEventListener("input", upd); el.addEventListener("change", upd);
+  el.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" && e.target && e.target.id === "lb-code") { e.preventDefault(); const b = el.querySelector('[data-lb="opencode"]'); if (b) b.click(); } else if (e.key === "Escape") closeLockScreen(); });
+  for (const ev of ["keyup", "keypress", "wheel", "mousedown", "pointerdown"]) el.addEventListener(ev, (x) => x.stopPropagation());
+}
+// every 0.6 s: keep the screen true to the game (the lock may have been opened), and open it as a fallback if the game's own screen for our lock is up
+function lockScreenTick() {
+  const doc = W.document;
+  if (LS.f) {
+    const f = LS.f, C = f.C, it = typeof W.InventoryGet === "function" ? W.InventoryGet(C, f.g) : f.it;
+    if (!it || !it.Property || !ITEMS.some((x) => x.name === it.Property.LockedBy)) { LS.f = null; LS.draft = null; const el = doc.getElementById("pm-lockbox"); if (el) el.remove(); return; }
+    f.it = it; f.lock = ITEMS.find((x) => x.name === it.Property.LockedBy) || f.lock;
+    const el = doc.getElementById("pm-lockbox"), ae = doc.activeElement;
+    if (el && !(ae && el.contains(ae) && /INPUT|SELECT/.test(ae.tagName))) render();
+    return;
+  }
+  const f = focusNow();
+  if (!f || !f.lock) { LS.dis = ""; return; }
+  if (LS.dis === fkey(f)) return;
+  openLockScreen(f);
+}
+export { lockScreenTick, openLockScreen };

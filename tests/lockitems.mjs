@@ -14,29 +14,63 @@ try {
   const worn = await z(() => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(-1); i.src = "Assets/Female3DCG/ItemMisc/BnbRoleLatch_Chain.png"; }));
   check(worn === 1, "any other picture the game asks for is a clear 1×1, so nothing breaks", worn);
 
-  // the lock screen: a panel next to the item, with Unlock for whoever placed it
+  // the lock screen opens from the game's "Inspect the lock" button (DialogExtendItem), with only the pages the lock's tier has
   await z(() => {
     window.__UN = []; window.InventoryUnlock = (C, it) => { window.__UN.push(it.Asset.Group.Name); it.Property.LockedBy = null; };
-    window.__it = { Asset: { Group: { Name: "ItemPenis" } }, Property: { LockedBy: "BnbRoleLatch", LockMemberNumber: 2 } };
-    Player.FocusGroup = { Name: "ItemPenis" }; window.CurrentCharacter = Player; window.DialogFocusItem = window.__it;
+    window.__it = { Asset: { Group: { Name: "ItemPenis" }, Name: "X", Description: "Chastity Cage" }, Property: { LockedBy: "BnbRoleLatch", LockMemberNumber: 2 } };
+    Player.Appearance = [window.__it]; Player.FocusGroup = { Name: "ItemPenis" }; window.CurrentCharacter = Player;
+    window.EXT_LAST = null; window.DialogExtendItem({ Asset: { Name: "BnbRoleLatch", IsLock: true } }, window.__it);
   });
-  await A.pg.waitForTimeout(900);
-  const open = () => z(() => { const b = document.querySelector('#pm-lockbox [data-lb="open"]'); return b ? { off: b.disabled, t: document.getElementById("pm-lockbox").innerText } : null; });
-  let box = await open();
-  check(!!box && /Role Latch/.test(box.t) && /placed by/i.test(box.t) && /Status/i.test(box.t), "looking at a Role Latch opens our big lock screen", box);
-  check(box && box.off && /can't open this yourself/.test(box.t), "someone else placed it, so there's no Unlock for you", box);
-  check(await z(() => !document.getElementById("lb-note")), "and no settings either");
-  await z(() => { window.__it.Property.LockMemberNumber = 1; }); await A.pg.waitForTimeout(900);
-  check(await z(() => !!document.getElementById("lb-note") && !!document.getElementById("lb-hrs")), "you placed it: the settings are there (note, timer, hide, who may open)");
-  await z(() => { document.getElementById("lb-note").value = "Be good"; document.getElementById("lb-hrs").value = "2"; document.getElementById("lb-hide").checked = true; document.querySelector('#pm-lockbox [data-lb="save"]').click(); });
-  await A.pg.waitForTimeout(300);
-  await A.pg.waitForTimeout(900);
-  check(await z(() => /Be good/.test(document.getElementById("pm-lockbox").innerText)), "the note shows on the lock screen after saving");
-  await z(() => document.querySelector('#pm-lockbox [data-lb="open"]').click());
-  check(await z(() => __UN.length === 0 && /Tap again/.test(document.getElementById("pm-lockbox").innerText)), "Unlock asks you to tap again");
-  await z(() => document.querySelector('#pm-lockbox [data-lb="open"]').click());
-  await z(() => document.querySelector('#pm-lockbox [data-lb="close"]').click());
+  const txt = () => z(() => (document.getElementById("pm-lockbox") || { innerText: "" }).innerText);
+  const btn = (q) => z((x) => { const b = document.querySelector("#pm-lockbox " + x); if (b) b.click(); return !!b; }, q);
+  let t = await txt();
+  check(/Role Latch/.test(t) && /placed by/i.test(t) && /Status/i.test(t) && /Chastity Cage/.test(t), "the Inspect-the-lock button opens our big lock screen", t);
+  check(await z(() => window.EXT_LAST === null), "and the game's own (blank) screen for the lock is not used");
+  check(/Keyholders/.test(t) && /Note/.test(t) && !/Code/.test(t) && !/Timer/.test(t), "a Role Latch has Keyholders and Note pages, no Code or Timer", t);
+  check(await z(() => document.querySelector('#pm-lockbox [data-lb="open"]') === null) && /can't open this yourself/.test(t), "someone else placed it, so there's no Unlock for you", t);
+  await btn('[data-lb="tab"][data-t="access"]');
+  check(await z(() => !document.querySelector('#pm-lockbox [data-d="roleMin"]')), "and no settings to change");
+  await btn('[data-lb="close"]');
   check(await z(() => !document.getElementById("pm-lockbox")), "Close hides the lock screen");
+  await z(() => { window.EXT_LAST = null; window.DialogExtendItem({ Asset: { Name: "MetalPadlock" } }, { Asset: { Group: { Name: "ItemPelvis" } }, Property: { LockedBy: "MetalPadlock" } }); });
+  check(await z(() => !!window.EXT_LAST && !document.getElementById("pm-lockbox")), "other padlocks still get the game's own screen");
+
+  // you placed it: the settings are there, and saving keeps them
+  await z(() => { window.__it.Property.LockMemberNumber = 1; window.DialogExtendItem({ Asset: { Name: "BnbRoleLatch", IsLock: true } }, window.__it); });
+  await btn('[data-lb="tab"][data-t="access"]');
+  check(await z(() => !!document.querySelector('#pm-lockbox [data-d="roleMin"]') && !!document.querySelector('#pm-lockbox [data-d="nums"]')), "you placed it: the roles and member numbers are there");
+  await z(() => { const r = document.querySelector('#pm-lockbox [data-d="roleMin"]'); r.value = "friend"; r.dispatchEvent(new Event("change", { bubbles: true })); const n = document.querySelector('#pm-lockbox [data-d="nums"]'); n.value = "55, 66, 55"; n.dispatchEvent(new Event("input", { bubbles: true })); });
+  await btn('[data-lb="tab"][data-t="note"]');
+  await z(() => { const n = document.querySelector('#pm-lockbox [data-d="note"]'); n.value = "Be good"; n.dispatchEvent(new Event("input", { bubbles: true })); });
+  await btn('[data-lb="save"]'); await btn('[data-lb="tab"][data-t="overview"]');
+  t = await txt();
+  check(/Be good/.test(t) && /friends/i.test(t) && /#55, #66/.test(t), "saved: the note, the role and the member numbers (no duplicates) show", t);
+  await btn('[data-lb="open"]');
+  check(await z(() => __UN.length === 0) && /Tap again/.test(await txt()), "Unlock asks you to tap again");
+  await btn('[data-lb="open"]');
+  check(await z(() => __UN.length === 1 && __UN[0] === "ItemPenis"), "and then opens your own lock");
+  await btn('[data-lb="close"]');
+
+  // a Cipher Padlock: Access (member numbers only), Code and Note, no roles and no timer
+  await z(() => { window.__UN = []; window.__it = { Asset: { Group: { Name: "ItemPelvis" }, Name: "X", Description: "Chastity Belt" }, Property: { LockedBy: "BnbCipherPadlock", LockMemberNumber: 1 } }; Player.Appearance = [window.__it]; Player.FocusGroup = { Name: "ItemPelvis" }; window.DialogExtendItem({ Asset: { Name: "BnbCipherPadlock", IsLock: true } }, window.__it); });
+  t = await txt();
+  check(/Keyholders/.test(t) && /Code/.test(t) && /Note/.test(t) && !/Timer/.test(t), "a Cipher Padlock has Keyholders, Code and Note pages, no Timer", t);
+  await btn('[data-lb="tab"][data-t="access"]');
+  check(await z(() => !document.querySelector('#pm-lockbox [data-d="roleMin"]') && !!document.querySelector('#pm-lockbox [data-d="nums"]')), "its Access page has member numbers but no roles");
+  await btn('[data-lb="tab"][data-t="code"]');
+  await z(() => { const n = document.querySelector('#pm-lockbox [data-d="newCode"]'); n.value = "12345"; n.dispatchEvent(new Event("input", { bubbles: true })); });
+  await btn('[data-lb="save"]');
+  check(/exactly 6 digits/.test(await txt()), "a PIN that isn't 6 digits is refused");
+  await z(() => { const n = document.querySelector('#pm-lockbox [data-d="newCode"]'); n.value = "482913"; n.dispatchEvent(new Event("input", { bubbles: true })); const p = document.querySelector('#pm-lockbox [data-d="pen"]'); p.value = "15"; p.dispatchEvent(new Event("change", { bubbles: true })); });
+  await btn('[data-lb="save"]');
+  t = await txt();
+  check(/Current code:\s*482913/.test(t), "a 6-digit PIN is accepted and you can see it", t);
+  await btn('[data-lb="close"]');
+  // the fallback: the game's own screen for our lock is up
+  await z(() => { window.DialogFocusItem = window.__it; });
+  await A.pg.waitForTimeout(1000);
+  check(await z(() => !!document.getElementById("pm-lockbox")), "if the game's own screen is the one up, our lock screen opens over it");
+  await btn('[data-lb="close"]');
   await z(() => { window.DialogFocusItem = null; });
   // the safeword frees you from a lock you can't open
   await z(() => { window.__UN = []; Player.Appearance = [{ Asset: { Group: { Name: "ItemPelvis" } }, Property: { LockedBy: "BnbCipherPadlock", LockMemberNumber: 2 } }]; window.DialogFocusItem = null; window.CurrentCharacter = null; BnBPlaymates.safeword(); });

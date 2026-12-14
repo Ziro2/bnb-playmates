@@ -41,4 +41,6 @@ import "./management/37-selftest.js";
 import "./communication/38-store.js";
 import "./communication/39-locks.js";
 import "./physical/40-lock-tiers.js";
+import "./game/41-lock-items.js";
+import "./game/42-lock-screen.js";
 import "./core/99-start.js";

@@ -45,6 +45,7 @@ if (!__T.p.noAssets) {
 const hooks = {};
 window.ChatRoomMessage = function (d) { window.LASTGAME = d; };
 window.ActivityOrgasmStart = function () {};
+window.DialogExtendItem = function (item, source) { window.EXT_LAST = [item, source]; };   // the game's "Inspect the lock" button ends up here
 function rebuild(fn) { const base = window["__orig_" + fn] || (window["__orig_" + fn] = window[fn]); const hs = (hooks[fn] || []).slice().sort((a, b) => b.p - a.p);
   window[fn] = function (...args) { const run = (i, a) => i < hs.length ? hs[i].cb(a, (x) => run(i + 1, x)) : base.apply(this, a); return run(0, args); }; }
 window.bcModSdk = { registerMod: () => ({ hookFunction(fn, p, cb) { (hooks[fn] = hooks[fn] || []).push({ p, cb }); rebuild(fn); return () => {}; } }) };
