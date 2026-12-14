@@ -2,6 +2,53 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.32.0 — 2026-12-14
+
+A big lock screen for our padlocks, like Divine Padlock's.
+
+- **Opens when you look at the lock.** Inspect an item locked with a Cipher Padlock or Role Latch and a full lock screen opens: the lock and its picture, who it's on, who placed it, its status and time left, the note and who may open it. **Close** hides it.
+- **Settings for whoever placed it:** a note shown to anyone who looks, a timer (1 hour to 7 days, counted from when you save), hide the time left from the wearer, and who may open it (only you, or anyone in the room running Playmates). It works the same whether the lock is on you or on someone else.
+- **Unlock** (tap twice). On someone else's lock it asks the wearer's own game to open it, and the wearer's game checks that you may. When the timer ends, the wearer's game opens the lock by itself. The safeword still opens everything.
+- Settings are saved with the wearer and sent to the room with the lock list, so everyone sees the same note and timer.
+- Tests: `tests/lockitems.mjs` and `tests/plocksync.mjs` cover the screen, the settings, asking for the lock to be opened, and an outsider being refused.
+- Still to do: a code for the Cipher Padlock, roles for the Role Latch, the other three locks and their pictures.
+
+**NOTES 0.32.0**
+
+- `41-lock-items.js`: the lock screen (`#pm-lockbox`, HTML overlay), settings `{ note, end, hide, open }` in `ST.plocks["wearer:group"]` (wearer's copy) and `PLS` (seen from others); `plset` (placer → wearer, checked against the item's `LockMemberNumber`), `plopen` (anyone → wearer, wearer decides), the timer runs in `plockTick`. `plock` entries now carry `s`.
+- `01-settings.js`: `ST.plocks`.
+- Not verified in the real game: which dialog state the game is in when you inspect (the screen opens when the item in focus is locked by one of ours, so it may also open from the lock menu).
+
+## 0.31.2 — 2026-12-14
+
+Other Playmates players now see your padlock.
+
+- **Sync.** When a Cipher Padlock or Role Latch is on you (put on from the game's menu or by the Key app), Playmates tells the room: which item, which lock, who placed it. It is sent when it changes, once a minute, and when someone joins. Players running Playmates put the lock back on their own copy of your item, so they see it locked and can look at it, and the lock panel works for them too. It goes away on their screen when you open it.
+- This is on their screen only and sends nothing to the game's server. Players without Playmates still see what the game itself shows.
+- Test: `tests/plocksync.mjs`.
+- Still to do: the settings menu on the lock (keyholders by role, timer, code, note), the other three locks and their pictures.
+
+**NOTES 0.31.2**
+
+- `41-lock-items.js`: `plockSend` (wearer side, called every 2 s and from `hello()`), `plockMsg` / `applyPl` (receiver: sets `Property.LockedBy` and `LockMemberNumber` on the copy of the item and calls `CharacterRefresh(C, false, false)`; clears what it set when the list shrinks or after 5 minutes of silence). New message type `plock { l: [{ g, n, by }] }`, handled in `09-room.js`.
+
+## 0.31.1 — 2026-12-13
+
+Fix: a Cipher Padlock or Role Latch put on from the game's own lock menu now has a lock screen and can be opened.
+
+- **Lock screen.** While you look at an item locked by one of our padlocks (the Inspect the lock screen, or the lock menu), a small panel shows next to it: what lock it is, who placed it, who wears it, and an **Unlock** button (tap twice) for whoever may open it. Before this the game's own screen was blank, because it doesn't know our locks.
+- **Who can open it.** The one who placed it (and you, on a lock you put on yourself). A lock from the Key app is opened by its keyholder through the Key app, so both players stay in step.
+- **The safeword opens every Playmates lock on you**, including one someone placed by hand from the game's menu.
+- **Icons.** The two pictures are now also put straight into the game's picture cache, so the item menu shows them even if the game doesn't go through our image hook. `/pm item status` now reports the lock items (how many pictures were cached and how many times the panel showed).
+- Still to do: the options screens for a hand-placed lock (keyholders by role, timer, code, note), the other three locks and their pictures.
+- Test: `tests/lockitems.mjs` now covers the panel, Unlock and the safeword.
+
+**NOTES 0.31.1**
+
+- `41-lock-items.js`: `focus()` finds the item in the dialog (`DialogFocusItem`, else the focused group's item) whose `Property.LockedBy` is one of ours; the panel (`#pm-lockbox`) is an HTML overlay like the milker's, because we don't know the game's lock-screen function names. The placer is `Property.LockMemberNumber` (what `InventoryLock` records). `seedPictures()` fills `DrawCacheImage`. `lockItemsSafeword()` is called from `klockSafeword()`.
+- `31-chastity.js`: `klockHeld(mn)` / `klockGiveKey(mn)` let the panel hand over a Key-app key.
+- Not verified in the real game: that the game accepts our `InventoryUnlock` on someone else's item (the other player's game decides), and which screen the icons are shown on.
+
 ## 0.31.0 — 2026-12-13
 
 The Cipher Padlock and the Role Latch are now real items in the game.
