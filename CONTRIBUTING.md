@@ -76,6 +76,8 @@ npx playwright install chromium  # once
 | `management/37-selftest.js` | `/pm selftest`: checks which game functions each feature needs |
 | `communication/38-store.js` | the Store app: which apps are installed (per player) and the app catalog |
 | `communication/39-locks.js` | the Playmate Locks app: Lockshop (buy tiers with game money) and Keyring (what you own, wear and hold) |
+| `game/41-lock-items.js` | our real lock items (Role Latch, Cipher Padlock): adding them to the game, putting them on, their settings, who may open them |
+| `game/42-lock-screen.js` | the lock screen: the full page that opens from "Inspect the lock", with the pages each lock tier has |
 | `loader.user.js` | the auto-updating loader, copied to `dist/` as it is (not part of the bundle) |
 
 **Modules.** Every file is an ES module: it imports what it uses from other files and exports what it defines.

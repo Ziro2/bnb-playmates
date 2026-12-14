@@ -2,6 +2,25 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.33.0 — 2026-12-14
+
+The lock screen is now a full page, opened from the game's own "Inspect the lock" button, and the Role Latch and Cipher Padlock get their real options.
+
+- **Press the padlock-with-a-magnifier button** on a locked item and the lock opens on its own page: a parchment screen with a menu down the left and cards of label/value rows (Status, Ways to unlock, Unlock), in the style of the Divine Padlock mod. It replaces the game's blank screen for our locks, and no longer pops up just because you selected the item. Other padlocks still get the game's own screen.
+- **Each lock shows only the pages of its tier.** The **Role Latch** has Overview, Keyholders (who may open it by role, and member numbers) and Note. The **Cipher Padlock** has Overview, Keyholders (member numbers), Code and Note. Timers belong to the tiers that have them, so these two no longer have one.
+- **Roles.** The placer picks who may open a Role Latch: anyone running Playmates, or friends, whitelisted people, family, lovers or only the owner (each also includes everyone closer). The **wearer's own game** judges how close someone is, so it can't be faked from the other side.
+- **Code and penalty.** A Cipher Padlock can have a 6-digit PIN or a password (6 to 32 characters) and a penalty: a wrong try locks that person out for 5, 15, 30 or 60 minutes. The wearer's game only ever receives a salted hash of the code, and the room never sees it. Only the placer can see the code, and only on the game where they set it.
+- **Unlocking.** The placer and the listed member numbers open the lock with the key. Anyone else types the code, or taps "Ask to unlock" on a Role Latch. If the wearer's game says no, you're told why, and a wrong code shows how long you're locked out.
+- Locks from 0.32 keep their note. A lock that was set to "anyone in the room can open it" becomes "Anyone running Playmates". A timer set on a Role Latch or Cipher Padlock is ignored from now on.
+- Tests: `tests/lockitems.mjs` (the screen, its pages per tier, saving, the PIN rules, the fallback) and `tests/plocksync.mjs` (two players: sync, who may open it, codes, lockouts, roles).
+
+**NOTES 0.33.0**
+
+- `42-lock-screen.js` is the screen (`openLockScreen`, `lockScreenTick`); `41-lock-items.js` keeps the settings (`cleanS`, `getS`, `saveFor`), the rules (`mayOpen`) and the messages (`plset`, `plopen`, and the new `plno` that carries a refusal back). It hooks `DialogExtendItem` at priority 5; the old "the game's own screen is up" check is kept as a fallback only.
+- Settings on a lock: `{ note, end, hide, roleMin, nums[], code { salt, h, type }, hasCode, ctype, pen }`. The wearer keeps the full copy in `ST.plocks`; the room gets `pubS()` (no code). The placer's own copy of a code is `ST.plcodes["wearer:group"]`.
+- `40-lock-tiers.js` has the role ladder (`ROLE_RANK`, `roleRankOf`). "Family" is approximated: the same owner as the wearer, or owned by the wearer.
+- Not checked in the real game: the item-menu button's arguments (the hook accepts the lock or the item in either order and the group of the focused item), and whether the screen should also hide the game's chat while open.
+
 ## 0.32.0 — 2026-12-14
 
 A big lock screen for our padlocks, like Divine Padlock's.
