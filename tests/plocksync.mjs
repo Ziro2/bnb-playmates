@@ -16,8 +16,8 @@ try {
   await B.pg.evaluate((b) => { const z = ChatRoomCharacter.find((c) => c.MemberNumber === 1); z.Appearance = [b]; window.REFRESHED = 0; }, belt());
   await A.pg.evaluate((b) => { b.Property = { LockedBy: "BnbRoleLatch", LockMemberNumber: 1 }; Player.Appearance.push(b); }, belt());
   await A.pg.waitForTimeout(4500);
-  let got = await B.pg.evaluate(() => { const it = ChatRoomCharacter.find((c) => c.MemberNumber === 1).Appearance[0]; return { by: it.Property && it.Property.LockedBy, mn: it.Property && it.Property.LockMemberNumber, r: window.REFRESHED }; });
-  check(got.by === "BnbRoleLatch" && got.mn === 1 && got.r >= 1, "Bob sees Zoe's item locked with the Role Latch, placed by her", got);
+  let got = await B.pg.evaluate(() => { const it = ChatRoomCharacter.find((c) => c.MemberNumber === 1).Appearance[0]; return { by: it.Property && it.Property.LockedBy, mn: it.Property && it.Property.LockMemberNumber, r: window.REFRESHED, eff: !!(it.Property && Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")) }; });
+  check(got.by === "BnbRoleLatch" && got.mn === 1 && got.r >= 1 && got.eff, "Bob sees Zoe's item locked with the Role Latch, placed by her", got);
   await A.pg.evaluate(() => { Player.Appearance = Player.Appearance.filter((i) => !(i.Property && i.Property.LockedBy)); });
   await A.pg.waitForTimeout(4500);
   got = await B.pg.evaluate(() => { const it = ChatRoomCharacter.find((c) => c.MemberNumber === 1).Appearance[0]; return it.Property && it.Property.LockedBy; });

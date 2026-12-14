@@ -23,7 +23,7 @@ const ITEMS = [
   { tier: "chrono", name: "BnbChronoPadlock", desc: "Chrono Padlock", art: ART_CHRONO },
   { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE },
 ];
-const LI = { imgHooked: false, imgAsked: 0, imgLast: "", done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
+const LI = { plSent: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
 const ours = (n) => ITEMS.some((x) => x.name === n);
 const reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM, GROUP, n);
 
@@ -43,6 +43,7 @@ function lockItemsInit() {
       LI.ok[it.name] = reg(it.name);
     }
     seedPictures();
+    if (!LI.prevHooked) LI.prevHooked = !!hook("DrawAssetPreview", 5, (args, next) => { const r = next(args); try { previewOverlay(args); } catch (e) { /* drawing only */ } return r; });
     if (!LI.imgHooked) LI.imgHooked = !!hook("DrawGetImage", 5, (args, next) => { const a = artFor(args[0]); if (a) { LI.imgAsked++; LI.imgLast = String(args[0]).slice(-70); if (a.ready) return a.img; } return next(args); });
     if (!LI.panelOn) { LI.panelOn = true; setInterval(() => { try { plockTick(); } catch (e) { warn("plock:", e); } }, 2000);
     setInterval(() => { try { lockScreenTick(); } catch (e) { warn("lock screen:", e); } }, 600); }
@@ -62,6 +63,14 @@ function artFor(src) {
   let a = ART.get(it.name);
   if (!a) { const img = new W.Image(); a = { img, ready: false }; img.onload = () => { a.ready = img.naturalWidth > 0; }; img.src = it.art; ART.set(it.name, a); }
   return a;
+}
+// Fallback for the item menu: if the game never asked its picture loader for our pictures (so the square above stays empty), draw our picture into the
+// preview square ourselves, on top of what the game drew. It only does this while the game hasn't asked for any of our pictures.
+function previewOverlay(args) {
+  if (LI.imgAsked > 0) return;
+  const A = args[2], it = A && ITEMS.find((x) => x.name === A.Name); if (!it || typeof W.DrawImageResize !== "function") return;
+  const o = args[3] || {}, w = Number(o.Width) || 225, h = Number(o.Height) || 275, side = Math.min(w - 4, h - (o.Description === false ? 4 : 54));
+  W.DrawImageResize(it.art, args[0] + 2 + (w - 4 - side) / 2, args[1] + 2, side, side); LI.prevDrew++;
 }
 function seedPictures() {
   const cache = W.DrawCacheImage; if (!cache || typeof cache.set !== "function") return;
@@ -83,7 +92,7 @@ function lockItemsSync() {
 }
 // the game padlock that goes on for a tier: its own item if it's registered, else null
 const lockItemFor = (tierId) => { const it = ITEMS.find((x) => x.tier === tierId); return it && LI.ok[it.name] && reg(it.name) ? it.name : null; };
-const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen" : "lock items not available: " + (LI.why || "not started"));
+const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot : "lock items not available: " + (LI.why || "not started"));
 export { LI, ITEMS, ours, getS, pkey, who, left, saveFor, unlockNow, focusNow, lockFrom, plnoMsg, plsetMsg, plopenMsg, plockMsg, plockSend, lockItemsSafeword, lockItemsInit, lockItemsSync, lockItemFor, lockItemsStatus };
 
 
@@ -219,9 +228,10 @@ function plockSend(force) {
   const l = myLocks(), sig = JSON.stringify(l);
   if (!force && sig === mySig && now() - myAt < 60000) return;
   if (!l.length && !mySig && !force) return;
-  mySig = sig; myAt = now(); send("plock", { l });
+  mySig = sig; myAt = now(); if (send("plock", { l })) LI.plSent++;
 }
 function plockMsg(m, from) {
+  LI.plGot++;
   const l = (Array.isArray(m.l) ? m.l : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
   for (const x of l) PLS.set(pkey(from, x.g), x.s);
   const old = PL.get(from);
@@ -233,14 +243,20 @@ function applyPl(mn) {
   let ch = false;
   for (const x of e.l) {
     const it = W.InventoryGet(C, x.g);
-    if (it && (!it.Property || it.Property.LockedBy !== x.n)) { it.Property = Object.assign(it.Property || {}, { LockedBy: x.n, LockMemberNumber: x.by }); ch = true; }
+    // the game treats an item as locked when its Effect list has "Lock" (that is what the game's own lock function adds), so add that too
+    if (it && (!it.Property || it.Property.LockedBy !== x.n || !(Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")))) {
+      it.Property = Object.assign(it.Property || {}, { LockedBy: x.n, LockMemberNumber: x.by });
+      if (!Array.isArray(it.Property.Effect)) it.Property.Effect = [];
+      if (!it.Property.Effect.includes("Lock")) it.Property.Effect.push("Lock");
+      ch = true;
+    }
     if (it) e.applied.add(x.g);
   }
   for (const g of [...e.applied]) {
     if (e.l.some((x) => x.g === g)) continue;
     e.applied.delete(g);
     const it = W.InventoryGet(C, g);
-    if (it && it.Property && ours(it.Property.LockedBy)) { delete it.Property.LockedBy; delete it.Property.LockMemberNumber; ch = true; }
+    if (it && it.Property && ours(it.Property.LockedBy)) { delete it.Property.LockedBy; delete it.Property.LockMemberNumber; if (Array.isArray(it.Property.Effect)) it.Property.Effect = it.Property.Effect.filter((x) => x !== "Lock"); ch = true; }
   }
   if (ch && typeof W.CharacterRefresh === "function") { try { W.CharacterRefresh(C, false, false); } catch (x) { warn("plock refresh:", x); } }
 }

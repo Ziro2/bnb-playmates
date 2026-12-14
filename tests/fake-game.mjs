@@ -38,6 +38,7 @@ if (!__T.p.noAssets) {
   window.AssetGet = (f, g, n) => (window.__groups[g] ? window.__groups[g].Asset.find((a) => a.Name === n) || null : null);
   window.AssetAdd = (grp, def) => { const a = Object.assign({ Group: grp, Description: def.Name }, def); grp.Asset.push(a); window.Asset.push(a); window.__ADDED.push(def); };
   window.InventoryWear = (C, n, g) => { C.Appearance = C.Appearance.filter((i) => i.Asset.Group.Name !== g); C.Appearance.push({ Asset: window.AssetGet("Female3DCG", g, n) }); };
+  window.__DRAWN = []; window.DrawAssetPreview = () => {}; window.DrawImageResize = (src, x, y, w, h) => { window.__DRAWN.push([String(src).slice(0, 10), x, y, w, h]); };
   window.DrawGetImage = (src) => { const i = new Image(); i.src = src; return i; };
   window.CharacterRefresh = () => { window.REFRESHED = (window.REFRESHED || 0) + 1; };
   window.DrawCacheImage = new Map();

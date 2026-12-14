@@ -12,6 +12,8 @@ try {
   check(await z(() => __INV.every(([n, g, push]) => push === false || !/^Bnb(Cipher|Role)/.test(n))), "and it's added locally, never pushed to your account");
   const pic = await z(() => new Promise((res) => { const i = new Image(); i.onload = () => res([i.src.slice(0, 22), i.naturalWidth]); i.onerror = () => res(["err", 0]); i.src = "Assets/Female3DCG/ItemMisc/Preview/BnbCipherPadlock.png"; }));
   check(pic[0] === "data:image/png;base64," && pic[1] === 128, "the menu icon is our picture", pic);
+  const drawn = await z(() => { __DRAWN.length = 0; DrawAssetPreview(100, 200, { Name: "BnbChronoPadlock" }); DrawAssetPreview(400, 200, { Name: "PlainThing" }); return __DRAWN.slice(); });
+  check(drawn.length === 1 && drawn[0][0] === "data:image" && drawn[0][3] > 150, "if the game never asks for our picture, we draw it into the item square ourselves (only for our items)", drawn);
   const viaGame = await z(() => new Promise((res) => { DrawGetImage("Assets/Female3DCG/ItemMisc/Preview/BnbSolePadlock.png"); setTimeout(() => { const i = DrawGetImage("Assets/Female3DCG/ItemMisc/Preview/BnbSolePadlock.png"); res([i.src.slice(0, 22), i.naturalWidth]); }, 400); }));
   check(viaGame[0] === "data:image/png;base64," && viaGame[1] === 128, "the game's own picture loader gets our picture too, with the background cut out", viaGame);
   const worn = await z(() => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(-1); i.src = "Assets/Female3DCG/ItemMisc/BnbRoleLatch_Chain.png"; }));

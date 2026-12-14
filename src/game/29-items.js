@@ -45,7 +45,12 @@ function rewrite(v) {
   if (out !== v) { if (m[1]) IT.hitsPrev++; else IT.hits++; }   // the game is drawing it / showing its menu icon
   return out;
 }
+function installAttrHook() {
+  const el = W.Element && W.Element.prototype; if (!el || typeof el.setAttribute !== "function" || el.setAttribute.__bnbPlaymates) return;
+  const orig = el.setAttribute; const f = function (n, v) { return orig.call(this, n, this && this.tagName === "IMG" && String(n).toLowerCase() === "src" ? rewrite(v) : v); }; f.__bnbPlaymates = true; el.setAttribute = f;
+}
 function installSrcHook() {
+  try { installAttrHook(); } catch (e) { /* the src setter below is the main route */ }
   const proto = W.HTMLImageElement && W.HTMLImageElement.prototype, d = proto && Object.getOwnPropertyDescriptor(proto, "src");
   if (!d || typeof d.set !== "function") return false;
   if (d.set.__bnbPlaymates) return true;

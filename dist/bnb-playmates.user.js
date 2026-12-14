@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.0
+// @version      0.34.1
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.0";
+  var VERSION = "0.34.1";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1307,7 +1307,21 @@ ${liquid}
     }
     return out;
   }
+  function installAttrHook() {
+    const el = W.Element && W.Element.prototype;
+    if (!el || typeof el.setAttribute !== "function" || el.setAttribute.__bnbPlaymates) return;
+    const orig = el.setAttribute;
+    const f = function(n, v) {
+      return orig.call(this, n, this && this.tagName === "IMG" && String(n).toLowerCase() === "src" ? rewrite(v) : v);
+    };
+    f.__bnbPlaymates = true;
+    el.setAttribute = f;
+  }
   function installSrcHook() {
+    try {
+      installAttrHook();
+    } catch (e) {
+    }
     const proto = W.HTMLImageElement && W.HTMLImageElement.prototype, d = proto && Object.getOwnPropertyDescriptor(proto, "src");
     if (!d || typeof d.set !== "function") return false;
     if (d.set.__bnbPlaymates) return true;
@@ -7488,7 +7502,7 @@ ${liquid}
     { tier: "chrono", name: "BnbChronoPadlock", desc: "Chrono Padlock", art: ART_CHRONO },
     { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE }
   ];
-  var LI = { imgHooked: false, imgAsked: 0, imgLast: "", done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
+  var LI = { plSent: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
   var ours = (n) => ITEMS.some((x) => x.name === n);
   var reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM2, GROUP, n);
   function lockItemsInit() {
@@ -7520,6 +7534,14 @@ ${liquid}
         LI.ok[it.name] = reg(it.name);
       }
       seedPictures();
+      if (!LI.prevHooked) LI.prevHooked = !!hook("DrawAssetPreview", 5, (args, next2) => {
+        const r = next2(args);
+        try {
+          previewOverlay(args);
+        } catch (e) {
+        }
+        return r;
+      });
       if (!LI.imgHooked) LI.imgHooked = !!hook("DrawGetImage", 5, (args, next2) => {
         const a2 = artFor(args[0]);
         if (a2) {
@@ -7586,6 +7608,14 @@ ${liquid}
     }
     return a2;
   }
+  function previewOverlay(args) {
+    if (LI.imgAsked > 0) return;
+    const A = args[2], it = A && ITEMS.find((x) => x.name === A.Name);
+    if (!it || typeof W.DrawImageResize !== "function") return;
+    const o = args[3] || {}, w = Number(o.Width) || 225, h = Number(o.Height) || 275, side = Math.min(w - 4, h - (o.Description === false ? 4 : 54));
+    W.DrawImageResize(it.art, args[0] + 2 + (w - 4 - side) / 2, args[1] + 2, side, side);
+    LI.prevDrew++;
+  }
   function seedPictures() {
     const cache = W.DrawCacheImage;
     if (!cache || typeof cache.set !== "function") return;
@@ -7620,7 +7650,7 @@ ${liquid}
     const it = ITEMS.find((x) => x.tier === tierId);
     return it && LI.ok[it.name] && reg(it.name) ? it.name : null;
   };
-  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen" : "lock items not available: " + (LI.why || "not started");
+  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot : "lock items not available: " + (LI.why || "not started");
   var ROLEKEYS = ["", "anyone", "friend", "whitelist", "family", "lover", "owner"];
   var PENS2 = [0, 5, 15, 30, 60];
   var pkey = (mn, g2) => mn + ":" + g2;
@@ -7800,9 +7830,10 @@ ${liquid}
     if (!l.length && !mySig && !force) return;
     mySig = sig;
     myAt = now();
-    send("plock", { l });
+    if (send("plock", { l })) LI.plSent++;
   }
   function plockMsg(m, from) {
+    LI.plGot++;
     const l = (Array.isArray(m.l) ? m.l : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
     for (const x of l) PLS.set(pkey(from, x.g), x.s);
     const old = PL.get(from);
@@ -7815,8 +7846,10 @@ ${liquid}
     let ch = false;
     for (const x of e.l) {
       const it = W.InventoryGet(C2, x.g);
-      if (it && (!it.Property || it.Property.LockedBy !== x.n)) {
+      if (it && (!it.Property || it.Property.LockedBy !== x.n || !(Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")))) {
         it.Property = Object.assign(it.Property || {}, { LockedBy: x.n, LockMemberNumber: x.by });
+        if (!Array.isArray(it.Property.Effect)) it.Property.Effect = [];
+        if (!it.Property.Effect.includes("Lock")) it.Property.Effect.push("Lock");
         ch = true;
       }
       if (it) e.applied.add(x.g);
@@ -7828,6 +7861,7 @@ ${liquid}
       if (it && it.Property && ours(it.Property.LockedBy)) {
         delete it.Property.LockedBy;
         delete it.Property.LockMemberNumber;
+        if (Array.isArray(it.Property.Effect)) it.Property.Effect = it.Property.Effect.filter((x) => x !== "Lock");
         ch = true;
       }
     }
