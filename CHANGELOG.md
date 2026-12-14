@@ -2,6 +2,22 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.0 — 2026-12-15
+
+The Chrono Padlock and the Sole-Key Padlock are real items too, and the item icon fix.
+
+- **Two more padlocks as game items**, with your artwork (the final images, already transparent, so the shackle gap and keyholes show through): the **Chrono Padlock** and the **Sole-Key Padlock**. Like the first two they sit in the game's item menu once you own one, go on the chastity, sync to other Playmates players, open the big lock screen on Inspect, and the safeword opens them.
+- **Their pages come from their tier.** Chrono: Keyholders, Lock & timer (with hide the time), Note. Sole-Key: Overview and Note only. Nobody else holds a key; the wearer's owner can open it as a safety (the wearer's game checks).
+- **Item icon in the menu.** The picture is now also handed out when the game's own picture loader asks for it (before it only worked through the image hook), so the square in the item list shows the lock instead of staying empty. `/pm item status` now says how many times the game asked for our pictures and what the last request looked like, so if an icon is still blank we can see why.
+- The Sovereign Vault is the only lock without its own item and picture left; it keeps the game's High Security Padlock until its art is made.
+- Tests: `tests/lockitems.mjs` covers the four items, the picture loader and the pages of the Chrono and Sole-Key locks.
+
+**NOTES 0.34.0**
+
+- `41-lock-items.js`: `ITEMS` now has four rows; `artFor(src)` + a `DrawGetImage` hook (priority 5) answer `.../Preview/<name>.png` with the already-loaded picture; `mayOpen` has the sole-key owner safety. `29-items.js`: the image-hook pattern accepts any `Bnb…` name that has an entry in `EXTRA_ART`, so a new lock needs no regex change. `lock-art.js`: new `ART_CHRONO`, `ART_SOLE` (128 px, made by keying out near-black).
+- Not done: the Sole-Key's "a placer who isn't whitelisted needs the wearer to accept" and the Chrono "keyholders can extend or shorten" (only the placer edits for now).
+- Not checked in the real game: whether `DrawGetImage` is the function the item menu uses for the icon. If the icon is still blank, send the `/pm item status` line.
+
 ## 0.33.0 — 2026-12-14
 
 The lock screen is now a full page, opened from the game's own "Inspect the lock" button, and the Role Latch and Cipher Padlock get their real options.
