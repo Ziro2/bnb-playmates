@@ -7,10 +7,13 @@ try {
   await A.pg.waitForTimeout(7000);
   const z = (f, a) => A.pg.evaluate(f, a);
   check(await z(() => { const a = AssetGet("Female3DCG", "ItemMisc", "BnbCipherPadlock"), b = AssetGet("Female3DCG", "ItemMisc", "BnbRoleLatch"); return !!a && !!b && a.IsLock === true && a.Description === "Cipher Padlock" && b.Description === "Role Latch"; }), "both are registered as padlocks in the Misc group, with names");
+  check(await z(() => ["BnbChronoPadlock", "BnbSolePadlock"].every((n) => { const a = AssetGet("Female3DCG", "ItemMisc", n); return !!a && a.IsLock === true; }) && AssetGet("Female3DCG", "ItemMisc", "BnbSolePadlock").Description === "Sole-Key Padlock"), "the Chrono and Sole-Key padlocks are items too");
   check(await z(() => Player.Inventory.some((i) => i.Name === "BnbCipherPadlock") && !Player.Inventory.some((i) => i.Name === "BnbRoleLatch")), "only the one you own is in your item menu");
   check(await z(() => __INV.every(([n, g, push]) => push === false || !/^Bnb(Cipher|Role)/.test(n))), "and it's added locally, never pushed to your account");
   const pic = await z(() => new Promise((res) => { const i = new Image(); i.onload = () => res([i.src.slice(0, 22), i.naturalWidth]); i.onerror = () => res(["err", 0]); i.src = "Assets/Female3DCG/ItemMisc/Preview/BnbCipherPadlock.png"; }));
   check(pic[0] === "data:image/png;base64," && pic[1] === 128, "the menu icon is our picture", pic);
+  const viaGame = await z(() => new Promise((res) => { DrawGetImage("Assets/Female3DCG/ItemMisc/Preview/BnbSolePadlock.png"); setTimeout(() => { const i = DrawGetImage("Assets/Female3DCG/ItemMisc/Preview/BnbSolePadlock.png"); res([i.src.slice(0, 22), i.naturalWidth]); }, 400); }));
+  check(viaGame[0] === "data:image/png;base64," && viaGame[1] === 128, "the game's own picture loader gets our picture too, with the background cut out", viaGame);
   const worn = await z(() => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(-1); i.src = "Assets/Female3DCG/ItemMisc/BnbRoleLatch_Chain.png"; }));
   check(worn === 1, "any other picture the game asks for is a clear 1×1, so nothing breaks", worn);
 
@@ -72,6 +75,14 @@ try {
   check(await z(() => !!document.getElementById("pm-lockbox")), "if the game's own screen is the one up, our lock screen opens over it");
   await btn('[data-lb="close"]');
   await z(() => { window.DialogFocusItem = null; });
+  // the Chrono and Sole-Key padlocks get the pages of their own tier
+  const pages = (name) => z((n) => { window.__it = { Asset: { Group: { Name: "ItemPelvis" }, Name: "X", Description: "Chastity Belt" }, Property: { LockedBy: n, LockMemberNumber: 1 } }; Player.Appearance = [window.__it]; Player.FocusGroup = { Name: "ItemPelvis" }; window.CurrentCharacter = Player; window.DialogFocusItem = null; window.DialogExtendItem({ Asset: { Name: n, IsLock: true } }, window.__it); return new Promise((r) => setTimeout(() => r([...document.querySelectorAll("#pm-lockbox .ls-nav button")].map((b) => b.innerText.trim())), 900)); }, name);
+  let pg = await pages("BnbChronoPadlock");
+  check(pg.some((t) => /timer/i.test(t)) && pg.some((t) => /Keyholders/.test(t)) && pg.some((t) => /Note/.test(t)) && !pg.some((t) => /Code/.test(t)), "a Chrono Padlock has Keyholders, Lock & timer and Note pages, no Code", pg);
+  await z(() => document.querySelector('#pm-lockbox [data-lb="close"]').click());
+  pg = await pages("BnbSolePadlock");
+  check(pg.length === 2 && /Overview/.test(pg[0]) && /Note/.test(pg[1]), "a Sole-Key Padlock has only Overview and Note: nobody else holds a key", pg);
+  await z(() => document.querySelector('#pm-lockbox [data-lb="close"]').click());
   // the safeword frees you from a lock you can't open
   await z(() => { window.__UN = []; Player.Appearance = [{ Asset: { Group: { Name: "ItemPelvis" } }, Property: { LockedBy: "BnbCipherPadlock", LockMemberNumber: 2 } }]; window.DialogFocusItem = null; window.CurrentCharacter = null; BnBPlaymates.safeword(); });
   await A.pg.waitForTimeout(500);

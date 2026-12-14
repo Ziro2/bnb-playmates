@@ -7,7 +7,7 @@ import { local, send } from "../interaction/03-talking.js";
 import { cyrb, klockGiveKey, klockHeld } from "../physical/31-chastity.js";
 import { lockScreenTick, openLockScreen } from "./42-lock-screen.js";
 import { EXTRA_ART } from "./29-items.js";
-import { ART_CIPHER, ART_ROLE } from "./lock-art.js";
+import { ART_CIPHER, ART_ROLE, ART_CHRONO, ART_SOLE } from "./lock-art.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  PLAYMATE LOCK ITEMS (0.31): the padlocks are real items in the game's own item menu (the Misc group, next to the game's padlocks), with their own pictures.
@@ -20,8 +20,10 @@ const FAM = "Female3DCG", GROUP = "ItemMisc";
 const ITEMS = [
   { tier: "cipher", name: "BnbCipherPadlock", desc: "Cipher Padlock", art: ART_CIPHER },
   { tier: "role", name: "BnbRoleLatch", desc: "Role Latch", art: ART_ROLE },
+  { tier: "chrono", name: "BnbChronoPadlock", desc: "Chrono Padlock", art: ART_CHRONO },
+  { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE },
 ];
-const LI = { done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
+const LI = { imgHooked: false, imgAsked: 0, imgLast: "", done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
 const ours = (n) => ITEMS.some((x) => x.name === n);
 const reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM, GROUP, n);
 
@@ -41,6 +43,7 @@ function lockItemsInit() {
       LI.ok[it.name] = reg(it.name);
     }
     seedPictures();
+    if (!LI.imgHooked) LI.imgHooked = !!hook("DrawGetImage", 5, (args, next) => { const a = artFor(args[0]); if (a) { LI.imgAsked++; LI.imgLast = String(args[0]).slice(-70); if (a.ready) return a.img; } return next(args); });
     if (!LI.panelOn) { LI.panelOn = true; setInterval(() => { try { plockTick(); } catch (e) { warn("plock:", e); } }, 2000);
     setInterval(() => { try { lockScreenTick(); } catch (e) { warn("lock screen:", e); } }, 600); }
     // "Inspect the lock" (the padlock with the magnifier in the item menu) asks the game to extend the item: our locks get our own screen instead of the game's blank one
@@ -50,6 +53,16 @@ function lockItemsInit() {
 }
 // Put our icons straight into the game's picture cache, under the address the game asks for, so the menu shows them even if the game never goes
 // through the image hook (29-items.js). Harmless when the cache isn't there.
+// the game's own picture loader (DrawGetImage) is asked for "Assets/Female3DCG/ItemMisc/Preview/<name>.png": answer it with our picture, already loaded
+const ART = new Map();
+function artFor(src) {
+  if (typeof src !== "string" || src.indexOf("Bnb") < 0) return null;
+  const m = /(?:^|\/)Preview\/(Bnb[A-Za-z0-9]+)\.png(?:\?.*)?$/.exec(src); if (!m) return null;
+  const it = ITEMS.find((x) => x.name === m[1]); if (!it) return null;
+  let a = ART.get(it.name);
+  if (!a) { const img = new W.Image(); a = { img, ready: false }; img.onload = () => { a.ready = img.naturalWidth > 0; }; img.src = it.art; ART.set(it.name, a); }
+  return a;
+}
 function seedPictures() {
   const cache = W.DrawCacheImage; if (!cache || typeof cache.set !== "function") return;
   for (const it of ITEMS) {
@@ -70,7 +83,7 @@ function lockItemsSync() {
 }
 // the game padlock that goes on for a tier: its own item if it's registered, else null
 const lockItemFor = (tierId) => { const it = ITEMS.find((x) => x.tier === tierId); return it && LI.ok[it.name] && reg(it.name) ? it.name : null; };
-const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures in the game's cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen" : "lock items not available: " + (LI.why || "not started"));
+const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen" : "lock items not available: " + (LI.why || "not started"));
 export { LI, ITEMS, ours, getS, pkey, who, left, saveFor, unlockNow, focusNow, lockFrom, plnoMsg, plsetMsg, plopenMsg, plockMsg, plockSend, lockItemsSafeword, lockItemsInit, lockItemsSync, lockItemFor, lockItemsStatus };
 
 
@@ -115,7 +128,7 @@ function who(f) {
   const placer = Number(f.it.Property.LockMemberNumber) || 0, self = mineC(f.C), me0 = P() && P().MemberNumber, s = getS(f.mn, f.g), tier = f.lock.tier;
   const viaKey = !self && klockHeld(f.C.MemberNumber);   // a lock from the Key app: its keyholder opens it through the Key app, so both sides stay in step
   const isPlacer = !!placer && placer === me0, listed = !self && tierHas(tier, "holders") && s.nums.includes(me0);
-  return { placer, self, me0, viaKey, isPlacer, s, tier, listed, key: isPlacer || viaKey || listed, byRole: !self && tierHas(tier, "roles") && !!s.roleMin, byCode: tierHas(tier, "code") && s.hasCode };
+  return { placer, self, me0, viaKey, isPlacer, s, tier, listed, key: isPlacer || viaKey || listed, byRole: !self && ((tierHas(tier, "roles") && !!s.roleMin) || tierHas(tier, "sole")), byCode: tierHas(tier, "code") && s.hasCode };
 }
 const left = (ms) => { const m = Math.ceil(ms / 60000); return m >= 1440 ? Math.floor(m / 1440) + "d " + Math.floor((m % 1440) / 60) + "h" : m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + " min"; };
 const say = (t) => { LI.msg = t; LI.msgAt = now(); local(t); };
@@ -128,6 +141,7 @@ const LOCKED_OUT = new Map();   // "group:opener" -> until
 function mayOpen(it, s, tier, from, code, g) {
   if (Number(it.Property.LockMemberNumber) === from) return { ok: true };
   if (tierHas(tier, "holders") && s.nums.includes(from)) return { ok: true };
+  if (tierHas(tier, "sole") && roleRankOf(from) >= ROLE_RANK.owner) return { ok: true };   // the Sole-Key Padlock: only the placer, and the wearer's owner as a safety
   if (tierHas(tier, "roles") && s.roleMin && (s.roleMin === "anyone" || roleRankOf(from) >= ROLE_RANK[s.roleMin])) return { ok: true };
   if (tierHas(tier, "code") && s.code && code) {
     const k = g + ":" + from, until = LOCKED_OUT.get(k) || 0;

@@ -35,9 +35,9 @@ const fail = (why) => { IT.why = why; return step(false, why); };
 const EXTRA_ART = {};   // other Playmates items (41-lock-items.js): asset name -> its menu icon
 const BLANK = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";   // 1x1 clear, for pictures the game asks for that a padlock doesn't have
 const MATCH = /(?:^|\/)(Preview\/)?BnbMilker(?:_[^/]*)?\.png(?:\?.*)?$/;
-const MATCH2 = /(?:^|\/)(Preview\/)?(Bnb(?:CipherPadlock|RoleLatch))(?:_[^/]*)?\.png(?:\?.*)?$/;
+const MATCH2 = /(?:^|\/)(Preview\/)?(Bnb[A-Za-z0-9]+?)(?:_[^/]*)?\.png(?:\?.*)?$/;   // any Playmates item that has a picture in EXTRA_ART
 function rewrite(v) {
-  if (typeof v === "string" && v.indexOf("Bnb") >= 0 && v.slice(0, 5) !== "data:" && v.slice(0, 5) !== "blob:") { const x = MATCH2.exec(v); if (x) return x[1] ? EXTRA_ART[x[2]] || v : BLANK; }
+  if (typeof v === "string" && v.indexOf("Bnb") >= 0 && v.slice(0, 5) !== "data:" && v.slice(0, 5) !== "blob:") { const x = MATCH2.exec(v); if (x && EXTRA_ART[x[2]]) return x[1] ? EXTRA_ART[x[2]] : BLANK; }
   if (typeof v !== "string" || v.indexOf(NAME) < 0 || v.slice(0, 5) === "data:" || v.slice(0, 5) === "blob:") return v;
   if (IT.seen.indexOf(v) < 0 && IT.seen.length < 8) IT.seen.push(v);   // what the game really asks for (shown on the Items page)
   const m = MATCH.exec(v); if (!m) return v;
