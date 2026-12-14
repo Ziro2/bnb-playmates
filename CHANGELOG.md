@@ -2,6 +2,20 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.1 — 2026-12-15
+
+Two fixes for the new padlocks: other players didn't see the lock, and the icons were missing.
+
+- **Other accounts now see the lock as locked.** The game counts an item as locked when its effects include "Lock". We put the lock back on other players' copy of the item (0.31.2) but without that effect, so the game still showed it as unlocked. It's added now (and taken off again when the lock opens).
+- **Icons.** If the game never asks for our picture (so the square in the item menu stays empty), Playmates now draws the picture into that square itself. It switches itself off as soon as the game does ask for one, so you never get two. The picture is also given to the game if it sets the image with `setAttribute`.
+- `/pm item status` now also says how many lock lists were sent and received, and whether the preview was hooked and how often we drew into it.
+- Tests: `tests/plocksync.mjs` checks the effect; `tests/lockitems.mjs` the drawing fallback.
+- Not done: the small lock badge on a locked item in the list is drawn by the game from the same picture, so it needs the first fix to work; I can't tell yet whether it does.
+
+**NOTES 0.34.1**
+
+- `41-lock-items.js`: `applyPl` sets/removes `Property.Effect "Lock"`; `previewOverlay` is a `DrawAssetPreview` hook that calls `DrawImageResize(art, …)` only while `LI.imgAsked === 0` (guessing the game's 225×275 box). `29-items.js`: `installAttrHook`.
+
 ## 0.34.0 — 2026-12-15
 
 The Chrono Padlock and the Sole-Key Padlock are real items too, and the item icon fix.
