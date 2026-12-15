@@ -2,6 +2,13 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.9 — 2026-12-15
+
+Match the Playmates lock screen to Bondage Club's parchment UI theme.
+
+- Replace the dark overlay and sidebar with the game's warm beige-and-gold palette.
+- Keep the clearer lock navigation, settings layout, and narrow-screen support.
+
 ## 0.34.8 — 2026-12-15
 
 Redesign the Playmates lock settings screen.
