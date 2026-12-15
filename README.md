@@ -11,7 +11,7 @@ It works with [BnB Farms](https://github.com/Laynie667/BnBfarms)' **Farmhand Com
 ## Get started in 3 minutes
 
 1. Install [Violentmonkey for Firefox](https://addons.mozilla.org/en-US/firefox/addon/violentmonkey/) (or Tampermonkey) in your browser.
-2. Open the userscript manager's dashboard, choose **Install from URL**, and paste `https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.loader.user.js`. Confirm the install in the manager.
+2. Click **[Install BnB Playmates (auto-updating)](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.loader.user.js)** and confirm the install prompt.
 3. Open Bondage Club and log in. Chat says **"BnB Playmates vX is running"**.
 
 That's it. The auto-updating version loads the newest Playmates every time you open the game, so you never reinstall.
@@ -21,7 +21,7 @@ That's it. The auto-updating version loads the newest Playmates every time you o
 <details>
 <summary>Other ways to install, and if updates don't arrive</summary>
 
-- **The installer link opened source code in a tab?** That is only the raw script file; it has not been installed. Firefox may leave it open as text. Install it through your userscript manager's **Install from URL** option as described above.
+- **The installer link opened source code in a tab?** That is only the raw script file; it has not been installed. Check that Violentmonkey or Tampermonkey is installed and enabled. If it still doesn't intercept the link, open the manager's dashboard, choose **Install from URL**, paste `https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.loader.user.js`, and confirm.
 - **Fixed copy:** [install the regular script](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js) instead. Violentmonkey checks it about once a day.
 - **Install one, not both.** If both are installed, the regular copy starts first and the auto-updating one steps aside, so you'd stay on the old version. In Violentmonkey's dashboard, keep only *"BnB Playmates (auto-updating)"*.
 - **Pasted a copy in by hand once?** Remove it, or you'll run two.
