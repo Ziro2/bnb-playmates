@@ -21,6 +21,8 @@ That's it. The auto-updating version loads the newest Playmates every time you o
 <details>
 <summary>Other ways to install, and if updates don't arrive</summary>
 
+- **Firefox opened the installer as text or downloaded it?** Install and enable [Violentmonkey for Firefox](https://addons.mozilla.org/en-US/firefox/addon/violentmonkey/) first, then open the auto-updating script link again and confirm the install prompt. A `.user.js` link needs a userscript manager; Firefox does not install it by itself.
+- **No install prompt with Violentmonkey already installed?** Open the Violentmonkey menu and dashboard, choose **Install from URL**, and paste `https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.loader.user.js`. Confirm the script in Violentmonkey.
 - **Fixed copy:** [install the regular script](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js) instead. Violentmonkey checks it about once a day.
 - **Install one, not both.** If both are installed, the regular copy starts first and the auto-updating one steps aside, so you'd stay on the old version. In Violentmonkey's dashboard, keep only *"BnB Playmates (auto-updating)"*.
 - **Pasted a copy in by hand once?** Remove it, or you'll run two.
