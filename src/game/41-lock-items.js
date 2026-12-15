@@ -127,7 +127,7 @@ function lockItemsSync() {
 }
 // the game padlock that goes on for a tier: its own item if it's registered, else null
 const lockItemFor = (tierId) => { const it = ITEMS.find((x) => x.tier === tierId); return it && LI.ok[it.name] && reg(it.name) ? it.name : null; };
-const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot + (LI.plSendFailed ? " (" + LI.plSendFailed + " failed send attempt(s))" : "") : "lock items not available: " + (LI.why || "not started"));
+const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " wearer sync(s), " + PR.size + " remote-placement sync(s), lock messages sent " + LI.plSent + " / received " + LI.plGot + (LI.plSendFailed ? " (" + LI.plSendFailed + " failed send attempt(s))" : "") : "lock items not available: " + (LI.why || "not started"));
 export { LI, ITEMS, ours, getS, pkey, who, left, saveFor, unlockNow, focusNow, lockFrom, plnoMsg, plsetMsg, plopenMsg, plockMsg, plockSend, lockItemsSafeword, lockItemsInit, lockItemsSync, lockItemFor, lockItemsStatus };
 
 
@@ -367,7 +367,14 @@ function applyPlState(mn, e) {
     e.applied.delete(g);
     if (restorePlock(s)) ch = true;
   }
-  if (ch && typeof W.CharacterRefresh === "function") { try { W.CharacterRefresh(C, false, false); } catch (x) { warn("plock refresh:", x); } }
+  if (ch) {
+    if (typeof W.CharacterRefresh === "function") { try { W.CharacterRefresh(C, false, false); } catch (x) { warn("plock refresh:", x); } }
+    // When this copy is the wearer, publish the applied lock property back to the room so the
+    // game server and every non-Playmates client receive the same worn-item state.
+    if (C === P() && inRoom() && typeof W.ChatRoomCharacterUpdate === "function") {
+      try { W.ChatRoomCharacterUpdate(C); } catch (x) { warn("plock room update:", x); }
+    }
+  }
 }
 function applyPl(mn) { applyPlState(mn, PL.get(mn)); }
 // the placer changes settings on someone else's lock: the wearer's game checks it really is the placer, keeps them and tells the room
