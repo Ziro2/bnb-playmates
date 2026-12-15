@@ -17,8 +17,8 @@ const ROLE_OPTS = [["", "Nobody by role"], ["anyone", "Anyone running Playmates"
 const PEN_OPTS = [[0, "No penalty"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]];
 const HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [168, "7 days"]];
 // [id, label, icon colour, icon]: the menu down the side
-const TABS = [["overview", "Overview", "#8a5a2b", "🔒"], ["access", "Keyholders", "#2f7fe0", "👥"], ["code", "Code", "#7d4fd0", "🔢"], ["timer", "Lock & timer", "#f09a1a", "⏳"], ["note", "Note", "#e6b800", "📝"]];
-const TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", note: "Note" };
+const TABS = [["overview", "Overview", "#8a5a2b", "🔒"], ["access", "Keyholders", "#2f7fe0", "👥"], ["code", "Code", "#7d4fd0", "🔢"], ["timer", "Lock & timer", "#f09a1a", "⏳"], ["setup", "Setup", "#b66b36", "⌛"], ["history", "History", "#766c5c", "▤"], ["note", "Note", "#e6b800", "📝"]];
+const TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", setup: "Setup window", history: "Lock history", note: "Note" };
 // the look: a parchment page with a menu on the left and cards of label/value rows, like a settings app
 const CSS = `#pm-lockbox{position:fixed;inset:0;z-index:2147483000;color:#3a2a14;font:15px/1.4 'Hanken Grotesk',system-ui,sans-serif;background:linear-gradient(160deg,#e3d6b8,#d6c7a3);display:flex}
 #pm-lockbox *{box-sizing:border-box}
@@ -63,7 +63,7 @@ function closeLockScreen(fromFallback) {
   // the game's own (blank) screen for our lock, if it was the one that was up
   if (f && focusNow() && typeof W.DialogLeaveFocusItem === "function") { LS.dis = fkey(f); try { W.DialogLeaveFocusItem(); } catch (e) { warn("leave focus:", e); } }
 }
-const tabsFor = (t) => TABS.filter(([id]) => id === "overview" || (id === "access" && (tierHas(t, "roles") || tierHas(t, "holders"))) || (id === "code" && tierHas(t, "code")) || (id === "timer" && tierHas(t, "timer")) || (id === "note" && tierHas(t, "note")));
+const tabsFor = (t) => TABS.filter(([id]) => id === "overview" || (id === "access" && (tierHas(t, "roles") || tierHas(t, "holders") || tierHas(t, "sole"))) || (id === "code" && tierHas(t, "code")) || (id === "timer" && tierHas(t, "timer")) || (id === "setup" && tierHas(t, "setup")) || (id === "history" && tierHas(t, "log")) || (id === "note" && tierHas(t, "note")));
 function draftOf(f, w) {
   if (!LS.draft) { const s = w.s; LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide }; }
   return LS.draft;
@@ -102,6 +102,7 @@ function editable(f, w, what) {
   const sel = (key, opts, cur) => `<select data-d="${key}">${opts.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${n}</option>`).join("")}</select>`;
   let h = "";
   if (what === "access") {
+    if (tierHas(t, "sole")) h += head("Sole key") + card(ctl("Who may open it", "Only the person who placed it and the wearer's owner"));
     if (tierHas(t, "roles")) h += head("Role with the key") + card(ctl("Who may open it", sel("roleMin", ROLE_OPTS, d.roleMin))) + `<div class="lb-sub" style="margin:6px 4px 0">The wearer's game checks how close they are to the wearer: friend, whitelist, family, lover, then owner.</div>`;
     if (tierHas(t, "holders")) h += head("Keyholders") + card(`<div class="lb-r col"><span class="k">Member numbers who also hold the key (commas, up to 10)</span><input data-d="nums" value="${esc(d.nums)}" placeholder="12345, 67890"></div>`);
   } else if (what === "code") {
@@ -112,14 +113,18 @@ function editable(f, w, what) {
   } else if (what === "timer") {
     h += head("Timer") + card(ctl("Counted from when you save", sel("hrs", [["", "Keep it as it is" + (w.s.end ? " (" + left(Math.max(0, w.s.end - now())) + " left)" : "")]].concat(HRS), d.hrs === null ? "" : d.hrs)) +
       (tierHas(t, "retime") || tierHas(t, "hidden") ? ctl("Hide the time left from the wearer", `<input type="checkbox" data-d="hide"${d.hide ? " checked" : ""}>`) : ""));
-  } else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
+  } else if (what === "setup") h += head("Setup window") + card('<div class="lb-r col">When you place this lock on yourself, finish setup within five minutes.</div>');
+  else if (what === "history") h += head("Recent changes") + card('<div class="lb-r col">' + ((w.s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + '</div>');
+  else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
   return h + head("") + card(`<button class="lb-btn save" data-lb="save">Save changes</button>`);
 }
 function readonly(w, what) {
   const s = w.s;
-  if (what === "access") return head("Role with the key") + card(kv("Who may open it", roleText(w))) + (s.nums.length ? head("Keyholders") + card(kv("Member numbers", s.nums.map((n) => "#" + n).join(", "))) : "");
+  if (what === "access") return tierHas(w.tier, "sole") ? head("Sole key") + card(kv("Who may open it", "Only the person who placed it and the wearer's owner")) : head("Role with the key") + card(kv("Who may open it", roleText(w))) + (s.nums.length ? head("Keyholders") + card(kv("Member numbers", s.nums.map((n) => "#" + n).join(", "))) : "");
   if (what === "code") return head("Combination") + card(kv("Code", s.hasCode ? (s.ctype === "pw" ? "Password" : "6-digit PIN") : "None") + (s.hasCode ? kv("Penalty", s.pen ? "A wrong try locks them out for " + s.pen + " min" : "None") : ""));
   if (what === "timer") return head("Timer") + card(kv("Unlock time", s.end ? (s.hide ? "Hidden" : left(Math.max(0, s.end - now())) + " left") : "No timer"));
+  if (what === "setup") return head("Setup window") + card('<div class="lb-r col">' + (s.setupAt && now() < s.setupAt + 5 * 60000 ? "Setup is open." : "The 5-minute setup window is closed.") + '</div>');
+  if (what === "history") return head("Recent changes") + card('<div class="lb-r col">' + ((s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + '</div>');
   return head("Note") + card(`<div class="lb-r col">${s.note ? "“" + esc(s.note) + "”" : "No note."}</div>`);
 }
 function html() {

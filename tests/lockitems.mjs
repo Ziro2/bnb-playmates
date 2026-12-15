@@ -89,7 +89,9 @@ try {
   check(pg.some((t) => /timer/i.test(t)) && pg.some((t) => /Keyholders/.test(t)) && pg.some((t) => /Note/.test(t)) && !pg.some((t) => /Code/.test(t)), "a Chrono Padlock has Keyholders, Lock & timer and Note pages, no Code", pg);
   await z(() => document.querySelector('#pm-lockbox [data-lb="close"]').click());
   pg = await pages("BnbSolePadlock");
-  check(pg.length === 2 && /Overview/.test(pg[0]) && /Note/.test(pg[1]), "a Sole-Key Padlock has only Overview and Note: nobody else holds a key", pg);
+  check(pg.some((t) => /Overview/.test(t)) && pg.some((t) => /Keyholders/.test(t)) && pg.some((t) => /Note/.test(t)) && !pg.some((t) => /Code|Timer/.test(t)), "a Sole-Key Padlock has Overview, Keyholders and Note, with no Code or Timer", pg);
+  pg = await pages("BnbSovereignVault");
+  check(pg.some((t) => /Setup/.test(t)) && pg.some((t) => /History/.test(t)) && pg.some((t) => /Keyholders/.test(t)) && pg.some((t) => /Code/.test(t)) && pg.some((t) => /Lock/.test(t)), "a Sovereign Vault has the setup, history and all access/code/timer settings", pg);
   await z(() => document.querySelector('#pm-lockbox [data-lb="close"]').click());
   // the safeword frees you from a lock you can't open
   await z(() => { window.__UN = []; Player.Appearance = [{ Asset: { Group: { Name: "ItemPelvis" } }, Property: { LockedBy: "BnbCipherPadlock", LockMemberNumber: 2 } }]; window.DialogFocusItem = null; window.CurrentCharacter = null; BnBPlaymates.safeword(); });

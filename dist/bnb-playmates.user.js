@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.4
+// @version      0.34.5
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.4";
+  var VERSION = "0.34.5";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -81,8 +81,8 @@
     retime: "Keyholders can extend, shorten or hide the timer",
     pen: "Penalty time for failed attempts",
     note: "Inspectable note",
-    hidden: "Hidden settings (the wearer still sees who placed it)",
-    log: "Action log for this lock",
+    hidden: "Hide the timer from the wearer",
+    log: "Action history on the lock",
     setup: "5-minute setup window when you lock yourself",
     sole: "Only the placer opens it (the wearer's owner can as a safety)"
   };
@@ -120,7 +120,7 @@
       price: 60,
       bc: "ExclusivePadlock",
       opts: ["sole", "note"],
-      blurb: "Only whoever placed it can open it. Someone who isn't whitelisted has to be accepted by the wearer first.",
+      blurb: "Only whoever placed it and the wearer's owner can open it.",
       t: { ms: 0, pen: 0, hideOk: false, pin: false }
     },
     {
@@ -7320,8 +7320,8 @@ ${liquid}
   var ROLE_OPTS = [["", "Nobody by role"], ["anyone", "Anyone running Playmates"], ["friend", "Friends and closer"], ["whitelist", "Whitelisted people and closer"], ["family", "Family and closer"], ["lover", "Lovers and closer"], ["owner", "Only my owner"]];
   var PEN_OPTS = [[0, "No penalty"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]];
   var HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [168, "7 days"]];
-  var TABS2 = [["overview", "Overview", "#8a5a2b", "🔒"], ["access", "Keyholders", "#2f7fe0", "👥"], ["code", "Code", "#7d4fd0", "🔢"], ["timer", "Lock & timer", "#f09a1a", "⏳"], ["note", "Note", "#e6b800", "📝"]];
-  var TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", note: "Note" };
+  var TABS2 = [["overview", "Overview", "#8a5a2b", "🔒"], ["access", "Keyholders", "#2f7fe0", "👥"], ["code", "Code", "#7d4fd0", "🔢"], ["timer", "Lock & timer", "#f09a1a", "⏳"], ["setup", "Setup", "#b66b36", "⌛"], ["history", "History", "#766c5c", "▤"], ["note", "Note", "#e6b800", "📝"]];
+  var TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", setup: "Setup window", history: "Lock history", note: "Note" };
   var CSS6 = `#pm-lockbox{position:fixed;inset:0;z-index:2147483000;color:#3a2a14;font:15px/1.4 'Hanken Grotesk',system-ui,sans-serif;background:linear-gradient(160deg,#e3d6b8,#d6c7a3);display:flex}
 #pm-lockbox *{box-sizing:border-box}
 #pm-lockbox .ls-side{width:250px;flex:none;border-right:1px solid #c4b48d;padding:14px 12px;overflow:auto}
@@ -7390,7 +7390,7 @@ ${liquid}
       }
     }
   }
-  var tabsFor = (t) => TABS2.filter(([id]) => id === "overview" || id === "access" && (tierHas(t, "roles") || tierHas(t, "holders")) || id === "code" && tierHas(t, "code") || id === "timer" && tierHas(t, "timer") || id === "note" && tierHas(t, "note"));
+  var tabsFor = (t) => TABS2.filter(([id]) => id === "overview" || id === "access" && (tierHas(t, "roles") || tierHas(t, "holders") || tierHas(t, "sole")) || id === "code" && tierHas(t, "code") || id === "timer" && tierHas(t, "timer") || id === "setup" && tierHas(t, "setup") || id === "history" && tierHas(t, "log") || id === "note" && tierHas(t, "note"));
   function draftOf(f, w) {
     if (!LS.draft) {
       const s = w.s;
@@ -7431,6 +7431,7 @@ ${liquid}
     const sel2 = (key, opts, cur) => `<select data-d="${key}">${opts.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${n}</option>`).join("")}</select>`;
     let h = "";
     if (what === "access") {
+      if (tierHas(t, "sole")) h += head("Sole key") + card(ctl("Who may open it", "Only the person who placed it and the wearer's owner"));
       if (tierHas(t, "roles")) h += head("Role with the key") + card(ctl("Who may open it", sel2("roleMin", ROLE_OPTS, d.roleMin))) + `<div class="lb-sub" style="margin:6px 4px 0">The wearer's game checks how close they are to the wearer: friend, whitelist, family, lover, then owner.</div>`;
       if (tierHas(t, "holders")) h += head("Keyholders") + card(`<div class="lb-r col"><span class="k">Member numbers who also hold the key (commas, up to 10)</span><input data-d="nums" value="${esc(d.nums)}" placeholder="12345, 67890"></div>`);
     } else if (what === "code") {
@@ -7438,14 +7439,18 @@ ${liquid}
       h += head("Penalty") + card(ctl("A wrong try locks that person out for", sel2("pen", PEN_OPTS, d.pen)));
     } else if (what === "timer") {
       h += head("Timer") + card(ctl("Counted from when you save", sel2("hrs", [["", "Keep it as it is" + (w.s.end ? " (" + left2(Math.max(0, w.s.end - now())) + " left)" : "")]].concat(HRS), d.hrs === null ? "" : d.hrs)) + (tierHas(t, "retime") || tierHas(t, "hidden") ? ctl("Hide the time left from the wearer", `<input type="checkbox" data-d="hide"${d.hide ? " checked" : ""}>`) : ""));
-    } else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
+    } else if (what === "setup") h += head("Setup window") + card('<div class="lb-r col">When you place this lock on yourself, finish setup within five minutes.</div>');
+    else if (what === "history") h += head("Recent changes") + card('<div class="lb-r col">' + ((w.s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + "</div>");
+    else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
     return h + head("") + card(`<button class="lb-btn save" data-lb="save">Save changes</button>`);
   }
   function readonly(w, what) {
     const s = w.s;
-    if (what === "access") return head("Role with the key") + card(kv("Who may open it", roleText(w))) + (s.nums.length ? head("Keyholders") + card(kv("Member numbers", s.nums.map((n) => "#" + n).join(", "))) : "");
+    if (what === "access") return tierHas(w.tier, "sole") ? head("Sole key") + card(kv("Who may open it", "Only the person who placed it and the wearer's owner")) : head("Role with the key") + card(kv("Who may open it", roleText(w))) + (s.nums.length ? head("Keyholders") + card(kv("Member numbers", s.nums.map((n) => "#" + n).join(", "))) : "");
     if (what === "code") return head("Combination") + card(kv("Code", s.hasCode ? s.ctype === "pw" ? "Password" : "6-digit PIN" : "None") + (s.hasCode ? kv("Penalty", s.pen ? "A wrong try locks them out for " + s.pen + " min" : "None") : ""));
     if (what === "timer") return head("Timer") + card(kv("Unlock time", s.end ? s.hide ? "Hidden" : left2(Math.max(0, s.end - now())) + " left" : "No timer"));
+    if (what === "setup") return head("Setup window") + card('<div class="lb-r col">' + (s.setupAt && now() < s.setupAt + 5 * 6e4 ? "Setup is open." : "The 5-minute setup window is closed.") + "</div>");
+    if (what === "history") return head("Recent changes") + card('<div class="lb-r col">' + ((s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + "</div>");
     return head("Note") + card(`<div class="lb-r col">${s.note ? "“" + esc(s.note) + "”" : "No note."}</div>`);
   }
   function html() {
@@ -7563,7 +7568,8 @@ ${liquid}
     { tier: "cipher", name: "BnbCipherPadlock", desc: "Cipher Padlock", art: ART_CIPHER },
     { tier: "role", name: "BnbRoleLatch", desc: "Role Latch", art: ART_ROLE },
     { tier: "chrono", name: "BnbChronoPadlock", desc: "Chrono Padlock", art: ART_CHRONO },
-    { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE }
+    { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE },
+    { tier: "vault", name: "BnbSovereignVault", desc: "Sovereign Vault", art: ART_SOLE }
   ];
   var LI = { plSent: 0, plSendFailed: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
   var ours = (n) => ITEMS.some((x) => x.name === n);
@@ -7774,8 +7780,13 @@ ${liquid}
       code: c,
       hasCode: !!c || x.hasCode === true,
       ctype: c ? c.type : x.ctype === "pw" ? "pw" : x.ctype === "pin" ? "pin" : "",
-      pen: PENS2.includes(Number(x.pen)) ? Number(x.pen) : 0
+      pen: PENS2.includes(Number(x.pen)) ? Number(x.pen) : 0,
+      setupAt: Math.max(0, Number(x.setupAt) || 0),
+      log: (Array.isArray(x.log) ? x.log : []).slice(-20).map((e2) => ({ t: Number(e2.t) || 0, s: String(e2.s || "").slice(0, 100) }))
     };
+  }
+  function logLock(s, text) {
+    s.log = (s.log || []).concat({ t: now(), s: String(text).slice(0, 100) }).slice(-20);
   }
   var pubS = (s) => {
     const o = Object.assign({}, s);
@@ -7842,6 +7853,7 @@ ${liquid}
     const w = who(f);
     if (!w.isPlacer) return "";
     const t = w.tier, prev = w.s, k = pkey(f.mn, f.g), pub = { note: tierHas(t, "note") ? String(d.note || "").slice(0, 140) : "", roleMin: tierHas(t, "roles") && ROLEKEYS.includes(d.roleMin) ? d.roleMin : "" };
+    if (tierHas(t, "setup") && w.self && prev.setupAt && now() >= prev.setupAt + 5 * 6e4) return "The 5-minute setup window has ended.";
     const nums = String(d.nums || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     pub.nums = tierHas(t, "holders") ? nums : [];
     pub.end = tierHas(t, "timer") && d.hrs !== null && d.hrs !== void 0 ? Number(d.hrs) ? now() + Number(d.hrs) * 36e5 : 0 : tierHas(t, "timer") ? prev.end : 0;
@@ -7862,12 +7874,16 @@ ${liquid}
     }
     if (w.self) {
       const cur = Object.assign({}, ST.plocks[k] || {}), n = cleanS(Object.assign({}, cur, pub, { code: clear ? null : code || cur.code || null }));
+      if (tierHas(t, "setup") && !n.setupAt) n.setupAt = now();
+      if (tierHas(t, "log")) logLock(n, "Settings updated");
       ST.plocks[k] = Object.assign({ by: w.placer }, n);
       PLS.set(k, pubS(n));
       save();
       plockSend(true);
     } else {
-      PLS.set(k, cleanS(Object.assign({}, prev, pub, { hasCode: clear ? false : !!code || prev.hasCode, ctype: code ? code.type : prev.ctype })));
+      const n = cleanS(Object.assign({}, prev, pub, { hasCode: clear ? false : !!code || prev.hasCode, ctype: code ? code.type : prev.ctype }));
+      if (tierHas(t, "log")) logLock(n, "Settings updated");
+      PLS.set(k, n);
       save();
       send("plset", { mn: f.mn, g: f.g, s: pub, code: code || null, clearCode: clear }, f.C.MemberNumber);
     }
@@ -8047,8 +8063,14 @@ ${liquid}
     const C0 = P();
     if (C0 && Array.isArray(C0.Appearance)) for (const it of C0.Appearance) {
       if (!(it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group)) continue;
-      const s = getS(C0.MemberNumber, it.Asset.Group.Name);
-      if (tierHas(tierOfName(it.Property.LockedBy), "timer") && s.end && now() >= s.end) {
+      const k = pkey(C0.MemberNumber, it.Asset.Group.Name), tier = tierOfName(it.Property.LockedBy);
+      let s = getS(C0.MemberNumber, it.Asset.Group.Name);
+      if (tierHas(tier, "setup") && !s.setupAt) {
+        s.setupAt = now();
+        ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) || 0 }, s);
+        save();
+      }
+      if (tierHas(tier, "timer") && s.end && now() >= s.end) {
         local("⏳ The timer ran out.");
         unlockSelf(it.Asset.Group.Name, "");
       }

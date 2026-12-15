@@ -22,6 +22,7 @@ const ITEMS = [
   { tier: "role", name: "BnbRoleLatch", desc: "Role Latch", art: ART_ROLE },
   { tier: "chrono", name: "BnbChronoPadlock", desc: "Chrono Padlock", art: ART_CHRONO },
   { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE },
+  { tier: "vault", name: "BnbSovereignVault", desc: "Sovereign Vault", art: ART_SOLE },
 ];
 const LI = { plSent: 0, plSendFailed: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
 const ours = (n) => ITEMS.some((x) => x.name === n);
@@ -147,8 +148,10 @@ function cleanS(x) {
   const nums = (Array.isArray(x.nums) ? x.nums : []).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 1e9).filter((n, i, a) => a.indexOf(n) === i).slice(0, 10);
   const rm = ROLEKEYS.includes(x.roleMin) ? x.roleMin : x.open === "anyone" ? "anyone" : "";   // 0.32 locks said open: "anyone"
   return { note: String(x.note || "").slice(0, 140), end: e > 0 && e < now() + 31 * 86400000 ? e : 0, hide: !!x.hide, roleMin: rm, nums,
-    code: c, hasCode: !!c || x.hasCode === true, ctype: c ? c.type : x.ctype === "pw" ? "pw" : x.ctype === "pin" ? "pin" : "", pen: PENS.includes(Number(x.pen)) ? Number(x.pen) : 0 };
+    code: c, hasCode: !!c || x.hasCode === true, ctype: c ? c.type : x.ctype === "pw" ? "pw" : x.ctype === "pin" ? "pin" : "", pen: PENS.includes(Number(x.pen)) ? Number(x.pen) : 0,
+    setupAt: Math.max(0, Number(x.setupAt) || 0), log: (Array.isArray(x.log) ? x.log : []).slice(-20).map((e) => ({ t: Number(e.t) || 0, s: String(e.s || "").slice(0, 100) })) };
 }
+function logLock(s, text) { s.log = (s.log || []).concat({ t: now(), s: String(text).slice(0, 100) }).slice(-20); }
 const pubS = (s) => { const o = Object.assign({}, s); delete o.code; return o; };   // what the room sees: never the code's hash
 const PLS = new Map();   // "wearer:group" -> settings seen (mine are in ST.plocks too)
 // on my own locks the full settings (with the code's hash) are in ST.plocks; for everyone else's, what the room was told (never the code)
@@ -199,6 +202,7 @@ function mayOpen(it, s, tier, from, code, g) {
 function saveFor(f, d) {
   const w = who(f); if (!w.isPlacer) return "";
   const t = w.tier, prev = w.s, k = pkey(f.mn, f.g), pub = { note: tierHas(t, "note") ? String(d.note || "").slice(0, 140) : "", roleMin: tierHas(t, "roles") && ROLEKEYS.includes(d.roleMin) ? d.roleMin : "" };
+  if (tierHas(t, "setup") && w.self && prev.setupAt && now() >= prev.setupAt + 5 * 60000) return "The 5-minute setup window has ended.";
   const nums = String(d.nums || "").split(/[^0-9]+/).filter(Boolean).map(Number);
   pub.nums = tierHas(t, "holders") ? nums : [];
   pub.end = tierHas(t, "timer") && d.hrs !== null && d.hrs !== undefined ? (Number(d.hrs) ? now() + Number(d.hrs) * 3600000 : 0) : (tierHas(t, "timer") ? prev.end : 0);
@@ -214,9 +218,13 @@ function saveFor(f, d) {
   }
   if (w.self) {   // on myself: keep it here and tell the room
     const cur = Object.assign({}, ST.plocks[k] || {}), n = cleanS(Object.assign({}, cur, pub, { code: clear ? null : code || cur.code || null }));
+    if (tierHas(t, "setup") && !n.setupAt) n.setupAt = now();
+    if (tierHas(t, "log")) logLock(n, "Settings updated");
     ST.plocks[k] = Object.assign({ by: w.placer }, n); PLS.set(k, pubS(n)); save(); plockSend(true);
   } else {
-    PLS.set(k, cleanS(Object.assign({}, prev, pub, { hasCode: clear ? false : !!code || prev.hasCode, ctype: code ? code.type : prev.ctype })));
+    const n = cleanS(Object.assign({}, prev, pub, { hasCode: clear ? false : !!code || prev.hasCode, ctype: code ? code.type : prev.ctype }));
+    if (tierHas(t, "log")) logLock(n, "Settings updated");
+    PLS.set(k, n);
     save(); send("plset", { mn: f.mn, g: f.g, s: pub, code: code || null, clearCode: clear }, f.C.MemberNumber);
   }
   say("🔒 Saved the settings on the " + f.lock.desc + ".");
@@ -345,7 +353,9 @@ function plockTick() {
   const C0 = P();   // my own timers
   if (C0 && Array.isArray(C0.Appearance)) for (const it of C0.Appearance) {
     if (!(it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group)) continue;
-    const s = getS(C0.MemberNumber, it.Asset.Group.Name); if (tierHas(tierOfName(it.Property.LockedBy), "timer") && s.end && now() >= s.end) { local("⏳ The timer ran out."); unlockSelf(it.Asset.Group.Name, ""); }
+    const k = pkey(C0.MemberNumber, it.Asset.Group.Name), tier = tierOfName(it.Property.LockedBy); let s = getS(C0.MemberNumber, it.Asset.Group.Name);
+    if (tierHas(tier, "setup") && !s.setupAt) { s.setupAt = now(); ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) || 0 }, s); save(); }
+    if (tierHas(tier, "timer") && s.end && now() >= s.end) { local("⏳ The timer ran out."); unlockSelf(it.Asset.Group.Name, ""); }
   }
   plockSend();
   for (const [mn, e] of PL) { if (now() - e.at > PLOCK_TTL) { e.l = []; applyPl(mn); PL.delete(mn); } else applyPl(mn); }
