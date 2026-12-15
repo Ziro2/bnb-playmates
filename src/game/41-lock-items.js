@@ -271,35 +271,60 @@ function unlockNow(f, code) {
 
 // ── seeing the lock on someone else ──
 // The game doesn't always carry an item's lock to a player's screen for a lock it doesn't know, so Playmates tells the room itself: when a Playmates lock is
-// on you, a "plock" message lists them (group, lock, who placed it), sent when it changes, once a minute, and when someone joins. A Playmates player who
-// gets it puts the lock back on their own copy of your item (on their screen only), so they see it locked and can look at it like any other lock.
-const PL = new Map(), PLOCK_TTL = 5 * 60000;
+// on you, a "plock" message lists them (group, lock, who placed it), sent when it changes, once a minute, and when someone joins. Placers also announce
+// locks they put on another player, so the wearer sees the lock even if Bondage Club doesn't copy its custom lock property to their client.
+const PL = new Map(), PR = new Map(), PLOCK_TTL = 5 * 60000;
 let mySig = "", myAt = 0;
-function myLocks() {
-  const C = P(), out = []; if (!C || !Array.isArray(C.Appearance)) return out;
-  for (const it of C.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group) out.push({ g: it.Asset.Group.Name, n: it.Property.LockedBy, by: Number(it.Property.LockMemberNumber) || 0, s: pubS(getS(C.MemberNumber, it.Asset.Group.Name)) });
+const myRemote = new Set();
+function locksOn(C, placedBy) {
+  const out = []; if (!C || !Array.isArray(C.Appearance)) return out;
+  for (const it of C.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group &&
+    (placedBy === undefined || Number(it.Property.LockMemberNumber) === placedBy)) {
+    out.push({ g: it.Asset.Group.Name, n: it.Property.LockedBy, by: Number(it.Property.LockMemberNumber) || 0, s: pubS(getS(C.MemberNumber, it.Asset.Group.Name)) });
+  }
   return out.slice(0, 12);
+}
+function myLocks() {
+  return locksOn(P());
 }
 function plockSend(force) {
   if (!LI.panelOn) return;   // switched off, or the items never started
   if (!inRoom()) return;
-  const l = myLocks(), sig = JSON.stringify(l);
+  const me0 = P() && Number(P().MemberNumber), remote = [], active = new Set(); let roomLockCount = 0;
+  for (const C of (W.ChatRoomCharacter || [])) {
+    const mn = Number(C && C.MemberNumber); if (!mn || mn === me0) continue;
+    const l = locksOn(C, me0).slice(0, Math.max(0, 12 - roomLockCount));
+    if (l.length) { remote.push({ mn, l }); active.add(mn); roomLockCount += l.length; }
+  }
+  // Send an empty state once when a lock we placed on another player disappears.
+  for (const mn of myRemote) if (!active.has(mn)) remote.push({ mn, l: [] });
+  const l = myLocks(), payload = { l, r: remote }, sig = JSON.stringify(payload);
   if (!force && sig === mySig && now() - myAt < 60000) return;
-  if (!l.length && !mySig && !force) return;
+  if (!l.length && !remote.length && !mySig && !force) return;
   // Only remember a state after ServerSend accepted it. If sending throws, the next tick retries
   // the changed signature instead of believing the other players already received it.
-  if (send("plock", { l })) { mySig = sig; myAt = now(); LI.plSent++; }
+  if (send("plock", payload)) { mySig = sig; myAt = now(); LI.plSent++; myRemote.clear(); for (const mn of active) myRemote.add(mn); }
   else LI.plSendFailed++;
 }
 function plockMsg(m, from) {
   if (!LI.panelOn) return;
   LI.plGot++;
-  const l = (Array.isArray(m.l) ? m.l : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
+  const valid = (list) => (Array.isArray(list) ? list : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
+  const l = valid(m.l);
   const old = PL.get(from);
   if (old) for (const x of old.l) if (!l.some((y) => y.g === x.g)) PLS.delete(pkey(from, x.g));
   for (const x of l) PLS.set(pkey(from, x.g), x.s);
   PL.set(from, { l, at: now(), applied: old ? old.applied : new Map() });
   applyPl(from);
+  for (const state of (Array.isArray(m.r) ? m.r : []).slice(0, 12)) {
+    const mn = Number(state && state.mn); if (!mn || mn === from || !Array.isArray(state.l)) continue;
+    const remoteOld = PR.get(from + ":" + mn), remoteLocks = valid(state.l).filter((x) => x.by === from);
+    if (!remoteLocks.length && !(remoteOld && remoteOld.l.length)) continue;
+    if (remoteOld) for (const x of remoteOld.l) if (!remoteLocks.some((y) => y.g === x.g)) PLS.delete(pkey(mn, x.g));
+    for (const x of remoteLocks) PLS.set(pkey(mn, x.g), x.s);
+    const key = from + ":" + mn, entry = { mn, l: remoteLocks, at: now(), applied: remoteOld ? remoteOld.applied : new Map() };
+    PR.set(key, entry); applyPlState(mn, entry);
+  }
 }
 function plockSnapshot(it) {
   const p = it.Property, own = (k) => Object.prototype.hasOwnProperty.call(p, k);
@@ -319,8 +344,8 @@ function restorePlock(s) {
   if (!s.hadProperty && Object.keys(p).length === 0) delete s.item.Property;
   return true;
 }
-function applyPl(mn) {
-  const e = PL.get(mn), C = charOf(mn); if (!e || !C || !Array.isArray(C.Appearance) || typeof W.InventoryGet !== "function") return;
+function applyPlState(mn, e) {
+  const C = charOf(mn); if (!e || !C || !Array.isArray(C.Appearance) || typeof W.InventoryGet !== "function") return;
   let ch = false;
   for (const x of e.l) {
     const it = W.InventoryGet(C, x.g);
@@ -344,6 +369,7 @@ function applyPl(mn) {
   }
   if (ch && typeof W.CharacterRefresh === "function") { try { W.CharacterRefresh(C, false, false); } catch (x) { warn("plock refresh:", x); } }
 }
+function applyPl(mn) { applyPlState(mn, PL.get(mn)); }
 // the placer changes settings on someone else's lock: the wearer's game checks it really is the placer, keeps them and tells the room
 function plsetMsg(m, from) {
   const C = P(), g = String(m.g || ""); if (!C || !Array.isArray(C.Appearance) || !/^Item[A-Za-z]{2,40}$/.test(g)) return;
@@ -385,6 +411,7 @@ function plockTick() {
   }
   plockSend();
   for (const [mn, e] of PL) { if (now() - e.at > PLOCK_TTL) { e.l = []; applyPl(mn); PL.delete(mn); } else applyPl(mn); }
+  for (const [key, e] of PR) { if (now() - e.at > PLOCK_TTL) { e.l = []; applyPlState(e.mn, e); PR.delete(key); } else applyPlState(e.mn, e); }
 }
 // the safeword: every Playmates lock on you comes off, however it was put on
 function lockItemsSafeword() {
