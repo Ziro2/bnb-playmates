@@ -2,6 +2,14 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.8 — 2026-12-15
+
+Redesign the Playmates lock settings screen.
+
+- The lock panel now uses a compact, high-contrast layout with a persistent lock identity and clearer page navigation.
+- The lock screen adapts to narrow displays and keyboard focus.
+- Open a lock's settings by inspecting its padlock in the game, as with Divine Padlock.
+
 ## 0.34.7 — 2026-12-15
 
 Make the Sole-Key access page explain approval and remove its unused save button.
