@@ -13,15 +13,24 @@ try {
   pages[1] = A.pg; pages[2] = B.pg;
   await A.pg.waitForTimeout(7500);
   const belt = () => ({ Asset: { Group: { Name: "ItemPelvis" }, Name: "X" }, Property: {} });
-  await B.pg.evaluate((b) => { const z = ChatRoomCharacter.find((c) => c.MemberNumber === 1); z.Appearance = [b]; window.REFRESHED = 0; }, belt());
+  await B.pg.evaluate((b) => { const z = ChatRoomCharacter.find((c) => c.MemberNumber === 1); b.Property = { LockedBy: "MetalPadlock", LockMemberNumber: 77, Effect: ["Lock", "Sticky"] }; z.Appearance = [b]; window.REFRESHED = 0; }, belt());
+  await A.pg.evaluate(() => {
+    const original = ServerSend; window.__plockFail = true;
+    window.ServerSend = (type, data) => {
+      const m = data && data.Dictionary && data.Dictionary[0] && data.Dictionary[0].BnBPM;
+      if (window.__plockFail && m && m.t === "plock") { window.__plockFail = false; throw new Error("simulated one-time send failure"); }
+      return original(type, data);
+    };
+  });
   await A.pg.evaluate((b) => { b.Property = { LockedBy: "BnbRoleLatch", LockMemberNumber: 1 }; Player.Appearance.push(b); }, belt());
   await A.pg.waitForTimeout(4500);
   let got = await B.pg.evaluate(() => { const it = ChatRoomCharacter.find((c) => c.MemberNumber === 1).Appearance[0]; return { by: it.Property && it.Property.LockedBy, mn: it.Property && it.Property.LockMemberNumber, r: window.REFRESHED, eff: !!(it.Property && Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")) }; });
   check(got.by === "BnbRoleLatch" && got.mn === 1 && got.r >= 1 && got.eff, "Bob sees Zoe's item locked with the Role Latch, placed by her", got);
+  check(await A.pg.evaluate(() => !window.__plockFail), "a failed lock-list send is retried on the next sync tick");
   await A.pg.evaluate(() => { Player.Appearance = Player.Appearance.filter((i) => !(i.Property && i.Property.LockedBy)); });
   await A.pg.waitForTimeout(4500);
-  got = await B.pg.evaluate(() => { const it = ChatRoomCharacter.find((c) => c.MemberNumber === 1).Appearance[0]; return it.Property && it.Property.LockedBy; });
-  check(!got, "and when she opens it, it's gone from his screen too", got);
+  got = await B.pg.evaluate(() => { const it = ChatRoomCharacter.find((c) => c.MemberNumber === 1).Appearance[0]; return { by: it.Property && it.Property.LockedBy, mn: it.Property && it.Property.LockMemberNumber, eff: it.Property && it.Property.Effect }; });
+  check(got.by === "MetalPadlock" && got.mn === 77 && got.eff.includes("Lock") && got.eff.includes("Sticky"), "removing the room-side lock restores the prior game lock and effects", got);
   const txt = (pg) => pg.evaluate(() => (document.getElementById("pm-lockbox") || { innerText: "" }).innerText);
   const btn = (pg, q) => pg.evaluate((x) => { const b = document.querySelector("#pm-lockbox " + x); if (b) b.click(); return !!b; }, q);
   const setv = (pg, q, v, ev) => pg.evaluate(([x, val, e]) => { const n = document.querySelector("#pm-lockbox " + x); n.value = val; n.dispatchEvent(new Event(e || "input", { bubbles: true })); }, [q, v, ev]);

@@ -7,7 +7,15 @@ const browser = await chromium.launch();
 const pages = {};
 const deliver = async (mn, msg) => { try { await pages[mn].evaluate((m) => ChatRoomMessage(m), msg); } catch (e) { /* closing */ } };
 let lockId = 0;
-const wireFrom = (mn) => async (d) => { const b = d.Dictionary && d.Dictionary[0] && d.Dictionary[0].BnBPM; if (b && b.t === "kReq" && mn === 1) lockId = b.id; const msg = Object.assign({}, d, { Sender: mn }); if (d.Target) await deliver(d.Target, msg); else for (const k of Object.keys(pages)) await deliver(Number(k), msg); };
+let dropWearerState = false;
+const seenOps = new Set(); let repeatedCommand = false;
+const wireFrom = (mn) => async (d) => {
+  const b = d.Dictionary && d.Dictionary[0] && d.Dictionary[0].BnBPM;
+  if (b && b.t === "kReq" && mn === 1) lockId = b.id;
+  if (b && b.t === "kSub" && mn === 2 && b.op) { if (seenOps.has(b.op)) repeatedCommand = true; else seenOps.add(b.op); }
+  if (b && b.t === "kState" && b.state === "on" && mn === 1 && dropWearerState) { dropWearerState = false; return; }
+  const msg = Object.assign({}, d, { Sender: mn }); if (d.Target) await deliver(d.Target, msg); else for (const k of Object.keys(pages)) await deliver(Number(k), msg);
+};
 const NAMES = { 1: "Zoe", 2: "Bob", 3: "Amy" };
 const HOUR = 3600000;
 try {
@@ -81,7 +89,15 @@ try {
   await click(A.pg, '#pm-phone [data-app="key"]');
   check(/Show their time/.test(await body(B.pg)), "Bob can show it again");
   // 4. take time off
+  const endBeforeSub = mins(await holdRow());
+  dropWearerState = true;
   await click(B.pg, sel("ms", "sub", 3600000)); await wait(A.pg, 500);
+  const endAfterFirstSub = mins(await holdRow());
+  await bob(() => (SKEW += 31000)); await wait(B.pg, 6500);   // force the keyholder to retry the same operation id
+  const endAfterRetry = mins(await holdRow());
+  check(repeatedCommand && endBeforeSub === endAfterFirstSub && endBeforeSub - endAfterRetry >= 59 && endBeforeSub - endAfterRetry <= 61, "a retried time change reuses its operation id and is applied only once", [endBeforeSub, endAfterFirstSub, endAfterRetry, repeatedCommand]);
+  await bob(() => (SKEW -= 31000));
+  await wait(B.pg, 300);
   const m1 = mins(await holdRow());
   check(m0 && m1 && m0 - m1 >= 59 && m0 - m1 <= 61, "Bob takes an hour off", [m0, m1]);
 
@@ -102,7 +118,7 @@ try {
   check(/Locked out for 5 minutes/.test(await body(A.pg)), "three wrong codes lock the code box for 5 minutes");
   await codeIn(code ? code[1] : "123456");
   check((await belt()) !== null && /Locked out of the code/.test(await body(A.pg)), "even the right code waits out the lock-out");
-  check(/tried a wrong code/.test(await holdRow()), "Bob's log shows the wrong codes");
+  check(/tried a wrong code/.test(await holdRow()), "Bob's log shows the wrong codes", await holdRow());
   await zoe(() => (SKEW += 6 * 60000)); await bob(() => (SKEW += 6 * 60000)); await wait(A.pg, 3500);
   await codeIn("12345");
   check(/six digits/.test(await body(A.pg)), "a short code is refused without a penalty");

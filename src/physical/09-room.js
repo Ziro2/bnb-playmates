@@ -20,7 +20,7 @@ import { RC_WHY, cleanRc, rcSummary, remoteCan, remoteMsg } from "../communicati
 import { cleanPet, petMsg, petSummary } from "../advanced/25-pet.js";
 import { cleanTet, tetSummary } from "../advanced/26-tetris.js";
 import { msgReadIn } from "../communication/24-messages.js";
-import { klockMsg } from "./31-chastity.js";
+import { klockMsg, klockPeer } from "./31-chastity.js";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 //  HEARING THE ROOM: activities, orgasms, and other Playmates scripts
@@ -307,7 +307,7 @@ function onMsg(m) {
     case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg, pet: cleanPet(m.pet), tet: cleanTet(m.tet), rc: cleanRc(m.rc),
         ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
         sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
-        mood: MOODS.includes(m.mood) ? m.mood : p.mood, moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0 }); anaCache.delete(from); if (m.ask) helloSoon(true); refreshPage(); break;
+        mood: MOODS.includes(m.mood) ? m.mood : p.mood, moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0 }); anaCache.delete(from); try { klockPeer(from); } catch (e) { /* lock state resync is optional */ } if (m.ask) helloSoon(true); refreshPage(); break;
     case "load": handleLoad(from, m, false); break;
     case "mood": if (MOODS.includes(m.mood) && rateOk(from, "mood", 1000)) { p.mood = m.mood; p.moodAt = Math.min(now(), Number(m.at) || now()); if (scene && scene.who[from]) local(nameOf(from) + " set the mood: " + MOOD_NAME[m.mood] + "."); refreshPage(); } break;
     case "splash": if (allowed(from) && S.allowOn && rateOk(from, "splash", 1500)) { const ar = cleanAreas(m.areas); receiveOn(ar.length ? ar : ["face"], clamp(Number(m.ml) || 100, 1, Math.max(10, Number(S.maxLoadMl) || 5000)), typeof m.kind === "string" ? m.kind.slice(0, 12) : "cum"); } break;

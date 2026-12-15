@@ -142,6 +142,15 @@ const THEY_VERBS = { shakes: "shake", squirts: "squirt", cums: "cum", squirms: "
   pegs: "peg", was: "were", feels: "feel", shifts: "shift", is: "are", has: "have", moans: "moan", cries: "cry", arches: "arch", melts: "melt", leans: "lean", pushes: "push", slides: "slide", sighs: "sigh", purrs: "purr", giggles: "giggle", yelps: "yelp", tries: "try", wiggles: "wiggle", winces: "wince", blushes: "blush", grinds: "grind", sinks: "sink", rubs: "rub", relaxes: "relax", owns: "own", means: "mean", gushes: "gush", spurts: "spurt", sits: "sit"
 };
 const THEY_RE = new RegExp("\\bthey (" + Object.keys(THEY_VERBS).join("|") + ")\\b", "gi");
+const RECENT_LINE = new Map();
+function variedLine(key, arr) {
+  if (arr.length < 2) return arr[0] || "";
+  let i = Math.floor(Math.random() * arr.length), prev = RECENT_LINE.get(key);
+  if (i === prev) i = (i + 1 + Math.floor(Math.random() * (arr.length - 1))) % arr.length;
+  RECENT_LINE.delete(key); RECENT_LINE.set(key, i);
+  if (RECENT_LINE.size > 256) RECENT_LINE.delete(RECENT_LINE.keys().next().value);
+  return arr[i];
+}
 function fixThey(text, pr) {
   if (pr.he !== "they") return text;
   return text.replace(THEY_RE, (m, v) => m.slice(0, 5) + THEY_VERBS[v.toLowerCase()]);
@@ -151,7 +160,8 @@ function line(key, who, extra) {
   const C = charOf(who) || P(), pr = pronouns(C), x = extra || {};
   const T = x.t ? charOf(x.t) : null, tp = T ? pronouns(T) : { his: "their", him: "them" };
   const self = { he: "himself", she: "herself", they: "themself" }[pr.he] || "themself";
-  return fixThey(pick(arr)      .replace(/\{n\}/g, nameOfC(C)).replace(/\{himself\}/g, self)
+  const pairKey = key + ":" + (Number(C.MemberNumber) || 0) + ":" + (Number((T && T.MemberNumber) || x.t) || 0);
+  return fixThey(variedLine(pairKey, arr).replace(/\{n\}/g, nameOfC(C)).replace(/\{himself\}/g, self)
     .replace(/\{his_cap\}/g, pr.his.charAt(0).toUpperCase() + pr.his.slice(1))
     .replace(/\{his\}/g, pr.his).replace(/\{him\}/g, pr.him).replace(/\{he\}/g, pr.he)
     .replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him)

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.3
+// @version      0.34.4
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.3";
+  var VERSION = "0.34.4";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -459,6 +459,16 @@
     sits: "sit"
   };
   var THEY_RE = new RegExp("\\bthey (" + Object.keys(THEY_VERBS).join("|") + ")\\b", "gi");
+  var RECENT_LINE = /* @__PURE__ */ new Map();
+  function variedLine(key, arr) {
+    if (arr.length < 2) return arr[0] || "";
+    let i = Math.floor(Math.random() * arr.length), prev = RECENT_LINE.get(key);
+    if (i === prev) i = (i + 1 + Math.floor(Math.random() * (arr.length - 1))) % arr.length;
+    RECENT_LINE.delete(key);
+    RECENT_LINE.set(key, i);
+    if (RECENT_LINE.size > 256) RECENT_LINE.delete(RECENT_LINE.keys().next().value);
+    return arr[i];
+  }
   function fixThey(text, pr) {
     if (pr.he !== "they") return text;
     return text.replace(THEY_RE, (m, v) => m.slice(0, 5) + THEY_VERBS[v.toLowerCase()]);
@@ -469,7 +479,8 @@
     const C2 = charOf(who2) || P(), pr = pronouns(C2), x = extra || {};
     const T = x.t ? charOf(x.t) : null, tp = T ? pronouns(T) : { his: "their", him: "them" };
     const self = { he: "himself", she: "herself", they: "themself" }[pr.he] || "themself";
-    return fixThey(pick(arr).replace(/\{n\}/g, nameOfC(C2)).replace(/\{himself\}/g, self).replace(/\{his_cap\}/g, pr.his.charAt(0).toUpperCase() + pr.his.slice(1)).replace(/\{his\}/g, pr.his).replace(/\{him\}/g, pr.him).replace(/\{he\}/g, pr.he).replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him).replace(/\{hole\}/g, x.hole ? pick(HOLE_WORD[x.hole] || [x.hole]) : "hole").replace(/\{amt\}/g, x.ml ? amountSay(x.ml) : "a load").replace(/\{area\}/g, x.area || "body").replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone"), pr);
+    const pairKey = key + ":" + (Number(C2.MemberNumber) || 0) + ":" + (Number(T && T.MemberNumber || x.t) || 0);
+    return fixThey(variedLine(pairKey, arr).replace(/\{n\}/g, nameOfC(C2)).replace(/\{himself\}/g, self).replace(/\{his_cap\}/g, pr.his.charAt(0).toUpperCase() + pr.his.slice(1)).replace(/\{his\}/g, pr.his).replace(/\{him\}/g, pr.him).replace(/\{he\}/g, pr.he).replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him).replace(/\{hole\}/g, x.hole ? pick(HOLE_WORD[x.hole] || [x.hole]) : "hole").replace(/\{amt\}/g, x.ml ? amountSay(x.ml) : "a load").replace(/\{area\}/g, x.area || "body").replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone"), pr);
   }
 
   // src/advanced/17-sore-balls-finish.js
@@ -6726,8 +6737,13 @@ ${liquid}
   var tell = (L, t, data2) => {
     for (const mn of targets(L)) kSend(mn, t, Object.assign({ id: L.id }, data2 || {}));
   };
-  var stateMsg = (L) => ({ state: "on", end: L.end, gear: L.gear, asset: L.asset, tier: L.lockId || "", anat: myAnat(), rules: L.rules, hide: !!L.hide, hideOk: !!L.hideOk, pin: !!L.pin, pen: L.pen || 0, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
-  var tellState = (L) => tell(L, "kState", stateMsg(L));
+  var stateMsg = (L) => ({ state: "on", end: L.end, gear: L.gear, asset: L.asset, tier: L.lockId || "", anat: myAnat(), rules: L.rules, hide: !!L.hide, hideOk: !!L.hideOk, pin: !!L.pin, pen: L.pen || 0, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })), acks: L.cmds || {} });
+  var STATE_HEARTBEAT = 3e4;
+  var stateSentAt = /* @__PURE__ */ new Map();
+  var tellState = (L) => {
+    stateSentAt.set(L.id, now());
+    tell(L, "kState", stateMsg(L));
+  };
   var syncKey = (L) => {
     if (ST.key && ST.key.lock) {
       ST.key.end = L.end || ST.key.end;
@@ -6791,12 +6807,13 @@ ${liquid}
       KL.asking = null;
       return "That didn't send.";
     }
+    KL.asking.sentAt = now();
     return "";
   }
   function startLock(A, m) {
     m = m || {};
     const pin = A.pin && typeof m.salt === "string" && typeof m.ph === "string" && /^[a-z0-9]{1,16}$/.test(m.salt) && /^[a-z0-9]{1,16}$/.test(m.ph) ? { salt: m.salt, h: m.ph } : null;
-    const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0, deps: [], pen: A.pen || 0, penAdded: 0, hideOk: !!A.hideOk, hide: false, pin, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 0, rules: { toys: false, set: false }, choice: null };
+    const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0, deps: [], cmds: {}, pen: A.pen || 0, penAdded: 0, hideOk: !!A.hideOk, hide: false, pin, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 0, rules: { toys: false, set: false }, choice: null };
     L.lockId = kTier(A.pad) && owned(kTier(A.pad)) ? kTier(A.pad) : "";
     const why2 = equip(L);
     if (why2) {
@@ -6823,7 +6840,7 @@ ${liquid}
     ST.klock = null;
     if (ST.key && ST.key.lock) ST.key = null;
     save();
-    for (const mn of targets(L)) kSend(mn, "kState", { id: L.id, state: "off", why: why2 });
+    for (const mn of targets(L)) kSend(mn, "kState", { id: L.id, state: "off", why: why2, acks: L.cmds || {} });
     local(why2 === "timer" ? "🔓 Your time is up. The lock opens." : why2 === "key" ? "🔓 " + (who2 || "Your keyholder") + " gave you the key. You're free." : why2 === "code" ? "🔓 The code opened it. You're free." : why2 === "safeword" ? "🔓 Safeword: the lock is open." : "🔓 The lock is open.");
     try {
       drawPhone();
@@ -6845,10 +6862,39 @@ ${liquid}
     from = Number(from);
     if (!from || from === me() || (S.blacklist || []).includes(from)) return;
     const id = Number(m.id) || 0, L = ST.klock, ok = !!L && L.id === id, who2 = ok ? lvl(L, from) : 0;
+    if (["kOpen", "kAdd", "kSub"].includes(m.t)) {
+      if (!ok) {
+        kSend(from, "kState", { id, state: "off", why: "not active", acks: Number.isSafeInteger(Number(m.op)) ? { [from]: Number(m.op) } : {} });
+        return;
+      }
+      if (who2 < 1) return;
+      if (m.op != null) {
+        const op = Number(m.op);
+        if (!Number.isSafeInteger(op) || op < 1) return;
+        L.cmds = L.cmds && typeof L.cmds === "object" ? L.cmds : {};
+        if (op <= (Number(L.cmds[from]) || 0)) {
+          tellState(L);
+          return;
+        }
+        L.cmds[from] = op;
+        save();
+      }
+    }
     switch (m.t) {
       case "kReq": {
         if (S.keyHold === false) {
           kSend(from, "kAck", { id, ok: false });
+          return;
+        }
+        const active = ST.kholds[from];
+        if (active && active.id === id && active.role !== "dep") {
+          kSend(from, "kAck", { id, ok: true, salt: active.pinSalt, ph: active.pinHash });
+          return;
+        }
+        const pending = ST.kreqs[from];
+        if (pending && pending.id === id) {
+          pending.at = now();
+          save();
           return;
         }
         if (!rateOk(from, "kReq", 2e4) || Object.keys(ST.kreqs).length >= 5 && !ST.kreqs[from]) return;
@@ -6887,6 +6933,10 @@ ${liquid}
         if (who2 < 1) return;
         const ms = clamp(Number(m.ms) || 0, 0, 7 * DAY);
         if (!ms) return;
+        if (!ms) {
+          tellState(L);
+          return;
+        }
         if (m.t === "kAdd") L.end = L.end ? Math.min(L.end + ms, now() + 30 * DAY) : now() + ms;
         else if (L.end) L.end = Math.max(now() + MIN, L.end - ms);
         else return;
@@ -6973,7 +7023,7 @@ ${liquid}
       }
       case "kEvt": {
         const h = ST.kholds[from];
-        if (!h || h.id !== id || !EVT[m.e] || !rateOk(from, "kEvt", 1500)) return;
+        if (!h || h.id !== id || !EVT[m.e] || !rateOk(from, "kEvt:" + m.e, 1500)) return;
         const add = clamp(Number(m.add) || 0, 0, 24 * 60), s = EVT[m.e] + (add ? " (+" + add + " min)" : "");
         h.log = (h.log || []).concat([{ t: now(), s }]).slice(-20);
         save();
@@ -6988,7 +7038,11 @@ ${liquid}
           h.ok = true;
           h.end = Number(m.end) || 0;
           h.seen = now();
-          h.pend = null;
+          const ack = m.acks && typeof m.acks === "object" ? Number(m.acks[me()]) : NaN;
+          if (h.pend && (!h.pend.op || !m.acks || ack === Number(h.pend.op))) {
+            h.pend = null;
+            h.pendAt = 0;
+          }
           h.hide = !!m.hide;
           h.hideOk = !!m.hideOk;
           h.pinOn = !!m.pin;
@@ -7020,10 +7074,12 @@ ${liquid}
     delete ST.kreqs[mn];
     const ack = { id: r.id, ok: !!ok };
     if (ok) {
-      const E = { id: r.id, name: r.name, gear: r.gear, start: now(), end: r.ms ? now() + r.ms : 0, seen: now(), pend: null, ok: false, role: r.role, pen: r.pen, hideOk: r.hideOk, hide: false, pin: "", pinOn: false, log: [], deps: [] };
+      const E = { id: r.id, name: r.name, gear: r.gear, start: now(), end: r.ms ? now() + r.ms : 0, seen: now(), pend: null, ok: false, role: r.role, pen: r.pen, hideOk: r.hideOk, hide: false, pin: "", pinSalt: "", pinHash: "", pinOn: false, log: [], deps: [] };
       if (r.pin && r.role === "holder") {
         const p = mkPin();
         E.pin = p.pin;
+        E.pinSalt = p.salt;
+        E.pinHash = p.h;
         ack.salt = p.salt;
         ack.ph = p.h;
       }
@@ -7037,10 +7093,11 @@ ${liquid}
   function holdCmd(mn, t, ms) {
     const h = ST.kholds[mn];
     if (!h) return;
-    h.pend = { t, ms: ms || 0 };
+    h.opSeq = (Number(h.opSeq) || 0) + 1;
+    h.pend = { t, ms: ms || 0, op: h.opSeq };
     h.pendAt = now();
     save();
-    kSend(mn, t, { id: h.id, ms: ms || 0 });
+    kSend(mn, t, { id: h.id, ms: ms || 0, op: h.opSeq });
     KL.info = t === "kOpen" ? "Sent the key to " + h.name + "." : (t === "kAdd" ? "Sent +" : "Sent -") + dur3(ms) + " to " + h.name + ".";
   }
   var klockHeld = (mn) => !!(ST.kholds && ST.kholds[mn]);
@@ -7053,16 +7110,28 @@ ${liquid}
     const h = ST.kholds[mn];
     if (h && h.role !== "dep") kSend(mn, t, Object.assign({ id: h.id }, data2 || {}));
   }
+  function klockPeer(mn) {
+    mn = Number(mn);
+    if (!mn) return;
+    const L = ST.klock;
+    if (L && targets(L).includes(mn)) kSend(mn, "kState", Object.assign({ id: L.id }, stateMsg(L)));
+    const h = ST.kholds[mn];
+    if (h && h.pend) kSend(mn, h.pend.t, { id: h.id, ms: h.pend.ms || 0, op: h.pend.op });
+  }
   function klockTick() {
     const t = now(), L = ST.klock;
     for (const [mn, r] of Object.entries(ST.kreqs)) if (t - r.at > 15 * MIN) delete ST.kreqs[mn];
     if (KL.asking && t - KL.asking.at > 3 * MIN) {
       KL.asking = null;
       local("No answer from your keyholder, so nothing was locked.");
+    } else if (KL.asking && t - (KL.asking.sentAt || KL.asking.at) >= STATE_HEARTBEAT) {
+      const A = KL.asking;
+      if (kSend(A.mn, "kReq", Object.assign({ id: A.id }, A))) A.sentAt = t;
     }
     if (KL.dep && t - KL.dep.at > 3 * MIN) KL.dep = null;
     if (L) {
       if (L.end && t >= L.end) release("timer");
+      else if (t - (stateSentAt.get(L.id) || L.start) >= STATE_HEARTBEAT) tellState(L);
       else if (!worn2(L)) {
         if (!L.out && t - L.start > 3e4) {
           L.out = true;
@@ -7087,7 +7156,7 @@ ${liquid}
     for (const [mn, h] of Object.entries(ST.kholds)) if (!h.ok && t - h.start > 5 * MIN) delete ST.kholds[mn];
     for (const [mn, h] of Object.entries(ST.kholds)) if (h.pend && t - (h.pendAt || 0) > 3e4) {
       h.pendAt = t;
-      kSend(Number(mn), h.pend.t, { id: h.id, ms: h.pend.ms || 0 });
+      kSend(Number(mn), h.pend.t, { id: h.id, ms: h.pend.ms || 0, op: h.pend.op });
     }
     const sig = (L ? Math.floor(((L.end || 0) - t) / MIN) + "|" + worn2(L) + "|" + (L.log || []).length + "|" + !!L.hide + "|" + (L.deps || []).length + "|" + Math.floor(((L.pinLock || 0) - t) / 3e4) : "-") + "|" + Object.keys(ST.kreqs).length + "|" + Object.values(ST.kholds).map((h) => Math.floor(((h.end || 0) - t) / MIN) + String(!!h.pend) + (h.log || []).length + !!h.hide + (h.deps || []).length).join(",") + "|" + !!KL.asking;
     const ch = sig !== KL.sig;
@@ -7150,6 +7219,8 @@ ${liquid}
       if (h && h.pinOn && h.role !== "dep") {
         const p = mkPin();
         h.pin = p.pin;
+        h.pinSalt = p.salt;
+        h.pinHash = p.h;
         save();
         holdDo(Number(d.mn), "kPin", { salt: p.salt, h: p.h });
         KL.showPin = d.mn;
@@ -7494,7 +7565,7 @@ ${liquid}
     { tier: "chrono", name: "BnbChronoPadlock", desc: "Chrono Padlock", art: ART_CHRONO },
     { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE }
   ];
-  var LI = { plSent: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
+  var LI = { plSent: 0, plSendFailed: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
   var ours = (n) => ITEMS.some((x) => x.name === n);
   var reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM2, GROUP, n);
   function lockItemsInit() {
@@ -7683,7 +7754,7 @@ ${liquid}
     const it = ITEMS.find((x) => x.tier === tierId);
     return it && LI.ok[it.name] && reg(it.name) ? it.name : null;
   };
-  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot : "lock items not available: " + (LI.why || "not started");
+  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot + (LI.plSendFailed ? " (" + LI.plSendFailed + " failed send attempt(s))" : "") : "lock items not available: " + (LI.why || "not started");
   var ROLEKEYS = ["", "anyone", "friend", "whitelist", "family", "lover", "owner"];
   var PENS2 = [0, 5, 15, 30, 60];
   var pkey = (mn, g2) => mn + ":" + g2;
@@ -7862,18 +7933,52 @@ ${liquid}
     const l = myLocks(), sig = JSON.stringify(l);
     if (!force && sig === mySig && now() - myAt < 6e4) return;
     if (!l.length && !mySig && !force) return;
-    mySig = sig;
-    myAt = now();
-    if (send("plock", { l })) LI.plSent++;
+    if (send("plock", { l })) {
+      mySig = sig;
+      myAt = now();
+      LI.plSent++;
+    } else LI.plSendFailed++;
   }
   function plockMsg(m, from) {
     if (!LI.panelOn) return;
     LI.plGot++;
     const l = (Array.isArray(m.l) ? m.l : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
-    for (const x of l) PLS.set(pkey(from, x.g), x.s);
     const old = PL.get(from);
-    PL.set(from, { l, at: now(), applied: old ? old.applied : /* @__PURE__ */ new Set() });
+    if (old) {
+      for (const x of old.l) if (!l.some((y) => y.g === x.g)) PLS.delete(pkey(from, x.g));
+    }
+    for (const x of l) PLS.set(pkey(from, x.g), x.s);
+    PL.set(from, { l, at: now(), applied: old ? old.applied : /* @__PURE__ */ new Map() });
     applyPl(from);
+  }
+  function plockSnapshot(it) {
+    const p = it.Property, own = (k) => Object.prototype.hasOwnProperty.call(p, k);
+    return {
+      item: it,
+      hadProperty: !!p,
+      hadLockedBy: !!p && own("LockedBy"),
+      lockedBy: p && p.LockedBy,
+      hadMember: !!p && own("LockMemberNumber"),
+      member: p && p.LockMemberNumber,
+      hadLockEffect: !!(p && Array.isArray(p.Effect) && p.Effect.includes("Lock")),
+      appliedName: "",
+      appliedBy: 0
+    };
+  }
+  function restorePlock(s) {
+    const p = s.item && s.item.Property;
+    if (!p || p.LockedBy !== s.appliedName || (Number(p.LockMemberNumber) || 0) !== s.appliedBy) return false;
+    if (s.hadLockedBy) p.LockedBy = s.lockedBy;
+    else delete p.LockedBy;
+    if (s.hadMember) p.LockMemberNumber = s.member;
+    else delete p.LockMemberNumber;
+    if (!s.hadLockEffect && Array.isArray(p.Effect)) {
+      const i = p.Effect.indexOf("Lock");
+      if (i >= 0) p.Effect.splice(i, 1);
+      if (!p.Effect.length && !(s.hadProperty && Object.prototype.hasOwnProperty.call(p, "Effect"))) delete p.Effect;
+    }
+    if (!s.hadProperty && Object.keys(p).length === 0) delete s.item.Property;
+    return true;
   }
   function applyPl(mn) {
     const e = PL.get(mn), C2 = charOf(mn);
@@ -7881,24 +7986,26 @@ ${liquid}
     let ch = false;
     for (const x of e.l) {
       const it = W.InventoryGet(C2, x.g);
-      if (it && (!it.Property || it.Property.LockedBy !== x.n || !(Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")))) {
-        it.Property = Object.assign(it.Property || {}, { LockedBy: x.n, LockMemberNumber: x.by });
-        if (!Array.isArray(it.Property.Effect)) it.Property.Effect = [];
-        if (!it.Property.Effect.includes("Lock")) it.Property.Effect.push("Lock");
-        ch = true;
+      if (!it) continue;
+      let s = e.applied.get(x.g);
+      if (!s && it.Property && it.Property.LockedBy === x.n && Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")) continue;
+      if (!s || s.item !== it) {
+        s = plockSnapshot(it);
+        e.applied.set(x.g, s);
       }
-      if (it) e.applied.add(x.g);
+      const p = it.Property || (it.Property = {});
+      if (p.LockedBy !== x.n || (Number(p.LockMemberNumber) || 0) !== x.by || !Array.isArray(p.Effect) || !p.Effect.includes("Lock")) ch = true;
+      p.LockedBy = x.n;
+      p.LockMemberNumber = x.by;
+      if (!Array.isArray(p.Effect)) p.Effect = [];
+      if (!p.Effect.includes("Lock")) p.Effect.push("Lock");
+      s.appliedName = x.n;
+      s.appliedBy = x.by;
     }
-    for (const g2 of [...e.applied]) {
+    for (const [g2, s] of [...e.applied]) {
       if (e.l.some((x) => x.g === g2)) continue;
       e.applied.delete(g2);
-      const it = W.InventoryGet(C2, g2);
-      if (it && it.Property && ours(it.Property.LockedBy)) {
-        delete it.Property.LockedBy;
-        delete it.Property.LockMemberNumber;
-        if (Array.isArray(it.Property.Effect)) it.Property.Effect = it.Property.Effect.filter((x) => x !== "Lock");
-        ch = true;
-      }
+      if (restorePlock(s)) ch = true;
     }
     if (ch && typeof W.CharacterRefresh === "function") {
       try {
@@ -8334,6 +8441,10 @@ ${liquid}
           moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0
         });
         anaCache.delete(from);
+        try {
+          klockPeer(from);
+        } catch (e) {
+        }
         if (m.ask) helloSoon(true);
         refreshPage();
         break;
@@ -8955,7 +9066,7 @@ ${liquid}
         note3(p.name + " " + text + ". Phone → Pet.");
       }
     }
-    if (changed) helloSoon();
+    if (changed) helloSoon(true);
     if (changed || t - lastSaveAt > 5 * MIN) {
       lastSaveAt = t;
       save();
@@ -9330,7 +9441,7 @@ ${liquid}
   };
   var petSig = () => {
     const p = P2();
-    return p ? [p.stage, p.sleeping, p.sick, p.mess, Math.ceil(p.food / 20), Math.ceil(p.joy / 20), Math.ceil(p.energy / 20), Math.ceil(p.clean / 20), p.game ? p.game.r : -1, peers.size, ui.say].join("|") : "none";
+    return p ? [p.stage, p.sleeping, p.sick, p.mess, Math.ceil(p.food / 20), Math.ceil(p.joy / 20), Math.ceil(p.energy / 20), Math.ceil(p.clean / 20), p.game ? p.game.r : -1, JSON.stringify([...peers].map(([mn, q]) => [mn, q.pet])), ui.say].join("|") : "none";
   };
   function petTick() {
     try {
@@ -9631,6 +9742,13 @@ ${liquid}
   var kPen = (v) => [10, 30, 60].includes(Number(v)) ? Number(v) : 0;
   var kLog = (l, n) => (Array.isArray(l) ? l : []).filter((e) => e && Number.isFinite(Number(e.t))).slice(-n).map((e) => ({ t: Number(e.t), s: kClip(e.s, 80) }));
   var kDeps = (d) => (Array.isArray(d) ? d : []).slice(0, 3).filter((x) => x && Number.isInteger(Number(x.mn)) && Number(x.mn) > 0).map((x) => ({ mn: Number(x.mn), name: kClip(x.name, 40) }));
+  var kCmds = (c) => {
+    const out = {};
+    if (c && typeof c === "object" && !Array.isArray(c)) {
+      for (const [mn, op] of Object.entries(c).slice(0, 4)) if (Number.isInteger(Number(mn)) && Number(mn) > 0 && Number.isSafeInteger(Number(op)) && Number(op) > 0) out[mn] = Number(op);
+    }
+    return out;
+  };
   var kCode = (c) => c && typeof c === "object" && /^[a-z0-9]{1,16}$/.test(String(c.salt)) && /^[a-z0-9]{1,16}$/.test(String(c.h)) ? { salt: String(c.salt), h: String(c.h) } : null;
   function klockClean(k) {
     if (!k || typeof k !== "object") return null;
@@ -9645,6 +9763,7 @@ ${liquid}
       holderName: String(k.holderName || "").slice(0, 40),
       start: start2,
       end: end > 0 ? Math.min(end, Date.now() + 40 * 864e5) : 0,
+      cmds: kCmds(k.cmds),
       rules: kRules(k.rules),
       choice: kChoice(k.choice),
       lockId: kTier(k.lockId),
@@ -9673,7 +9792,8 @@ ${liquid}
         start: Number(v.start) || Date.now(),
         end: Number(v.end) || 0,
         seen: Number(v.seen) || 0,
-        pend: v.pend && ["kOpen", "kAdd", "kSub"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0 } : null,
+        opSeq: Math.max(0, Math.floor(Number(v.opSeq) || 0)),
+        pend: v.pend && ["kOpen", "kAdd", "kSub"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0, op: Math.max(0, Math.floor(Number(v.pend.op) || 0)) } : null,
         pendAt: Number(v.pendAt) || 0,
         ok: v.ok !== false,
         role: v.role === "dep" ? "dep" : "holder",
@@ -9681,6 +9801,8 @@ ${liquid}
         hideOk: !!v.hideOk,
         hide: !!v.hide,
         pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "",
+        pinSalt: /^[a-z0-9]{1,16}$/.test(String(v.pinSalt)) ? String(v.pinSalt) : "",
+        pinHash: /^[a-z0-9]{1,16}$/.test(String(v.pinHash)) ? String(v.pinHash) : "",
         pinOn: !!v.pinOn,
         log: kLog(v.log, 20),
         deps: kDeps(v.deps),

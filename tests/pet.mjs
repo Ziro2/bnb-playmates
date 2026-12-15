@@ -94,7 +94,7 @@ try {
   await bob(() => { document.getElementById("pm-pet-name").value = "Biscuit"; });
   await click(B.pg, '#pm-phone [data-pet="adopt"]');
   await pass(B.pg, 4 * 60000);
-  await A.pg.waitForTimeout(3500);   // Bob's hello with his pet reaches Zoe
+  await A.pg.waitForTimeout(6500);   // Bob's hello reaches Zoe and the phone refreshes the nearby pet list
   await zoe(() => roomText()); await bob(() => roomText());
   t = await screen(zoe);
   check(/Pets nearby/.test(t) && /Biscuit/.test(t), "Zoe sees Bob's pet nearby", t.slice(-260));

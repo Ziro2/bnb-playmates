@@ -66,7 +66,7 @@ function petSync() {
     if (STAGES.indexOf(want) > STAGES.indexOf(p.stage)) { p.stage = want; p.forms[want] = formOf(p.care); changed = true; say(p.name + " grew into " + a(want) + "!"); note(p.name + " grew into " + a(want) + ".", true); }
   }
   if (S.petAlerts !== false) for (const [k, text] of p.stage === "egg" ? [] : needs(p)) if (t - (p.alerted[k] || 0) > 2 * HOUR) { p.alerted[k] = t; note(p.name + " " + text + ". Phone → Pet."); }
-  if (changed) helloSoon();   // other players see the new stage
+  if (changed) helloSoon(true);   // other players see the new stage promptly
   if (changed || t - lastSaveAt > 5 * MIN) { lastSaveAt = t; save(); }
 }
 const a = (x) => (x === "adult" ? "an adult" : "a " + x);
@@ -234,7 +234,7 @@ function petBody() {
     <div class="rc-s"><button class="red" data-pet="release">${ui.confirm && now() - ui.confirm < 8000 ? "Really say goodbye?" : "Say goodbye"}</button></div></div>`;
 }
 const petBadge = () => { const p = P(); return p && p.stage !== "egg" && S.petBadge !== false && needs(p).length ? 1 : 0; };
-const petSig = () => { const p = P(); return p ? [p.stage, p.sleeping, p.sick, p.mess, Math.ceil(p.food / 20), Math.ceil(p.joy / 20), Math.ceil(p.energy / 20), Math.ceil(p.clean / 20), p.game ? p.game.r : -1, peers.size, ui.say].join("|") : "none"; };
+const petSig = () => { const p = P(); return p ? [p.stage, p.sleeping, p.sick, p.mess, Math.ceil(p.food / 20), Math.ceil(p.joy / 20), Math.ceil(p.energy / 20), Math.ceil(p.clean / 20), p.game ? p.game.r : -1, JSON.stringify([...peers].map(([mn, q]) => [mn, q.pet])), ui.say].join("|") : "none"; };
 // the phone's clock calls this: live the time, and tell the phone if the Pet screen should redraw
 function petTick() { try { petSync(); } catch (e) { warn("pet:", e); } const s = petSig(); const ch = s !== sigLast; sigLast = s; return ch; }
 const petTitle = () => (P() ? P().name : "Pet");

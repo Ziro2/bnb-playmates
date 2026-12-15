@@ -20,9 +20,18 @@ try {
     return o;
   });
   const txt = (a) => (a || []).join(" | ");
+  const varied = await pg.evaluate(async () => {
+    const random = Math.random; Math.random = () => 0;
+    window.SKEW += 30000;
+    act(2, 1, "Pet", "ItemHead"); await wait(30); const first = roomText().join(" ");
+    window.SKEW += 30000;
+    act(2, 1, "Pet", "ItemHead"); await wait(30); const second = roomText().join(" ");
+    Math.random = random; return [first, second];
+  });
   check(/Bob/.test(txt(r.pat)) && /pat|head|hair/i.test(txt(r.pat)) && !/did so well|forehead/i.test(txt(r.pat)), "a headpat outside a scene gets a headpat line, not aftercare", r.pat);
   check(/Bob/.test(txt(r.kiss)) && /kiss/i.test(txt(r.kiss)), "a kiss gets a kiss line", r.kiss);
   check(/Bob/.test(txt(r.hug)) && /hug|cuddl|arms/i.test(txt(r.hug)), "a hug gets a hug line", r.hug);
+  check(varied[0] && varied[1] && varied[0] !== varied[1], "the same action from the same pair does not repeat its previous line", varied);
   check(/Desire\s*\n?\s*Calm/.test(r.calm) || /Desire[\s\S]{0,20}Calm/.test(r.calm), "Overview shows Desire: Calm at rest", r.calm.slice(0, 300));
   check(/Desire[\s\S]{0,20}Needy/.test(r.needy), "Overview shows Desire: Needy at 90% arousal", r.needy.slice(0, 300));
   check(/Desire lines/.test(r.rows) && /Reactions to touch/.test(r.rows), "Narration page has the desire settings", r.rows.slice(0, 200));

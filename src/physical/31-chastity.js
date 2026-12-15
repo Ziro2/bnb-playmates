@@ -118,8 +118,9 @@ function mkPin() { const pin = String(100000 + Math.floor(Math.random() * 900000
 const logE = (L, s) => { L.log = L.log || []; L.log.push({ t: now(), s: clip(s, 80) }); if (L.log.length > 30) L.log.shift(); };
 const targets = (L) => [L.holder].concat((L.deps || []).map((d) => d.mn));
 const tell = (L, t, data) => { for (const mn of targets(L)) kSend(mn, t, Object.assign({ id: L.id }, data || {})); };
-const stateMsg = (L) => ({ state: "on", end: L.end, gear: L.gear, asset: L.asset, tier: L.lockId || "", anat: myAnat(), rules: L.rules, hide: !!L.hide, hideOk: !!L.hideOk, pin: !!L.pin, pen: L.pen || 0, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
-const tellState = (L) => tell(L, "kState", stateMsg(L));
+const stateMsg = (L) => ({ state: "on", end: L.end, gear: L.gear, asset: L.asset, tier: L.lockId || "", anat: myAnat(), rules: L.rules, hide: !!L.hide, hideOk: !!L.hideOk, pin: !!L.pin, pen: L.pen || 0, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })), acks: L.cmds || {} });
+const STATE_HEARTBEAT = 30000, stateSentAt = new Map();
+const tellState = (L) => { stateSentAt.set(L.id, now()); tell(L, "kState", stateMsg(L)); };
 const syncKey = (L) => { if (ST.key && ST.key.lock) { ST.key.end = L.end || ST.key.end; ST.key.open = !L.end; ST.key.notified = false; } };
 // 2 = the main keyholder, 1 = a keyholder they added, 0 = nobody
 const lvl = (L, from) => (!L ? 0 : from === L.holder ? 2 : (L.deps || []).some((d) => d.mn === from) ? 1 : 0);
@@ -157,12 +158,13 @@ function askLock() {
   const id = 100000 + Math.floor(Math.random() * 899999), terms = { gear: s.gear, ms: s.ms, pen: s.pen || 0, hideOk: !!s.hideOk, pin: !!s.pin };
   KL.asking = Object.assign({ mn, id, at: now(), pad: pid }, terms);
   if (!kSend(mn, "kReq", Object.assign({ id }, terms))) { KL.asking = null; return "That didn't send."; }
+  KL.asking.sentAt = now();
   return "";
 }
 function startLock(A, m) {
   m = m || {};
   const pin = A.pin && typeof m.salt === "string" && typeof m.ph === "string" && /^[a-z0-9]{1,16}$/.test(m.salt) && /^[a-z0-9]{1,16}$/.test(m.ph) ? { salt: m.salt, h: m.ph } : null;
-  const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0, deps: [], pen: A.pen || 0, penAdded: 0, hideOk: !!A.hideOk, hide: false, pin, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 0, rules: { toys: false, set: false }, choice: null };
+  const L = { id: A.id, gear: A.gear, group: "", asset: "", holder: A.mn, holderName: nameOf(A.mn), start: now(), end: A.ms ? now() + A.ms : 0, deps: [], cmds: {}, pen: A.pen || 0, penAdded: 0, hideOk: !!A.hideOk, hide: false, pin, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 0, rules: { toys: false, set: false }, choice: null };
   L.lockId = kTier(A.pad) && owned(kTier(A.pad)) ? kTier(A.pad) : "";
   const why = equip(L);
   if (why) { local("Couldn't lock you in: " + why); kSend(A.mn, "kState", { id: A.id, state: "off", why: "it couldn't be put on" }); return false; }
@@ -179,7 +181,7 @@ function startLock(A, m) {
 function release(why, who) {
   const L = ST.klock; if (!L) return;
   unequip(L); ST.klock = null; if (ST.key && ST.key.lock) ST.key = null; save();
-  for (const mn of targets(L)) kSend(mn, "kState", { id: L.id, state: "off", why });
+  for (const mn of targets(L)) kSend(mn, "kState", { id: L.id, state: "off", why, acks: L.cmds || {} });
   local(why === "timer" ? "🔓 Your time is up. The lock opens." : why === "key" ? "🔓 " + (who || "Your keyholder") + " gave you the key. You're free." : why === "code" ? "🔓 The code opened it. You're free." : why === "safeword" ? "🔓 Safeword: the lock is open." : "🔓 The lock is open.");
   try { drawPhone(); } catch (e) { /* closed */ }
 }
@@ -189,9 +191,23 @@ const klockSafeword = () => { KL.asking = null; KL.confirm = false; KL.dep = nul
 function klockMsg(m, from) {
   from = Number(from); if (!from || from === me() || (S.blacklist || []).includes(from)) return;
   const id = Number(m.id) || 0, L = ST.klock, ok = !!L && L.id === id, who = ok ? lvl(L, from) : 0;
+  if (["kOpen", "kAdd", "kSub"].includes(m.t)) {
+    if (!ok) { kSend(from, "kState", { id, state: "off", why: "not active", acks: Number.isSafeInteger(Number(m.op)) ? { [from]: Number(m.op) } : {} }); return; }
+    if (who < 1) return;
+    if (m.op != null) {
+      const op = Number(m.op); if (!Number.isSafeInteger(op) || op < 1) return;
+      L.cmds = L.cmds && typeof L.cmds === "object" ? L.cmds : {};
+      if (op <= (Number(L.cmds[from]) || 0)) { tellState(L); return; }
+      L.cmds[from] = op; save();
+    }
+  }
   switch (m.t) {
     case "kReq": {   // someone asks me to hold their key (role "dep": the keyholder wants me to be able to open it too)
       if (S.keyHold === false) { kSend(from, "kAck", { id, ok: false }); return; }
+      const active = ST.kholds[from];
+      if (active && active.id === id && active.role !== "dep") { kSend(from, "kAck", { id, ok: true, salt: active.pinSalt, ph: active.pinHash }); return; }
+      const pending = ST.kreqs[from];
+      if (pending && pending.id === id) { pending.at = now(); save(); return; }
       if (!rateOk(from, "kReq", 20000) || (Object.keys(ST.kreqs).length >= 5 && !ST.kreqs[from])) return;
       const pen = PENS.some(([, v]) => v === Number(m.pen)) ? Number(m.pen) : 0;
       ST.kreqs[from] = { id, name: nameOf(from), gear: m.gear === "cage" ? "cage" : "belt", ms: clamp(Number(m.ms) || 0, 0, 30 * DAY), pen, hideOk: !!m.hideOk, pin: !!m.pin, role: m.role === "dep" ? "dep" : "holder", at: now() }; save();
@@ -212,6 +228,7 @@ function klockMsg(m, from) {
     case "kAdd": case "kSub": {
       if (who < 1) return;
       const ms = clamp(Number(m.ms) || 0, 0, 7 * DAY); if (!ms) return;
+      if (!ms) { tellState(L); return; }
       if (m.t === "kAdd") L.end = L.end ? Math.min(L.end + ms, now() + 30 * DAY) : now() + ms;
       else if (L.end) L.end = Math.max(now() + MIN, L.end - ms); else return;
       syncKey(L); logE(L, nameOf(from) + (m.t === "kAdd" ? " added " : " took off ") + dur(ms));
@@ -257,7 +274,7 @@ function klockMsg(m, from) {
       L.pin = { salt: String(m.salt), h: String(m.h) }; L.pinBad = 0; L.pinLock = 0; logE(L, "New code"); save(); local("🔑 " + nameOf(from) + " changed your code."); break;
     }
     case "kEvt": {   // the wearer tells her keyholders something happened
-      const h = ST.kholds[from]; if (!h || h.id !== id || !EVT[m.e] || !rateOk(from, "kEvt", 1500)) return;
+      const h = ST.kholds[from]; if (!h || h.id !== id || !EVT[m.e] || !rateOk(from, "kEvt:" + m.e, 1500)) return;
       const add = clamp(Number(m.add) || 0, 0, 24 * 60), s = EVT[m.e] + (add ? " (+" + add + " min)" : "");
       h.log = (h.log || []).concat([{ t: now(), s }]).slice(-20); save();
       local("🔑 " + h.name + " " + s + "."); break;
@@ -265,7 +282,9 @@ function klockMsg(m, from) {
     case "kState": {   // the wearer tells me how it stands
       const h = ST.kholds[from]; if (!h || h.id !== id) return;
       if (m.state === "on") {
-        const first = !h.ok; h.ok = true; h.end = Number(m.end) || 0; h.seen = now(); h.pend = null;
+        const first = !h.ok; h.ok = true; h.end = Number(m.end) || 0; h.seen = now();
+        const ack = m.acks && typeof m.acks === "object" ? Number(m.acks[me()]) : NaN;
+        if (h.pend && (!h.pend.op || !m.acks || ack === Number(h.pend.op))) { h.pend = null; h.pendAt = 0; }
         h.hide = !!m.hide; h.hideOk = !!m.hideOk; h.pinOn = !!m.pin; h.pen = PENS.some(([, v]) => v === Number(m.pen)) ? Number(m.pen) : 0;
         h.tier = kTier(m.tier); h.anat = m.anat && typeof m.anat === "object" ? { c: !!m.anat.c, p: !!m.anat.p } : null; h.asset = /^[A-Za-z0-9_]{1,60}$/.test(String(m.asset)) ? String(m.asset) : ""; h.rules = m.rules && typeof m.rules === "object" ? { toys: !!m.rules.toys, set: !!m.rules.set } : null;
         if (m.gear === "belt" || m.gear === "cage") h.gear = m.gear;
@@ -283,30 +302,42 @@ function holdAnswer(mn, ok) {
   const r = ST.kreqs[mn]; if (!r) return; delete ST.kreqs[mn];
   const ack = { id: r.id, ok: !!ok };
   if (ok) {
-    const E = { id: r.id, name: r.name, gear: r.gear, start: now(), end: r.ms ? now() + r.ms : 0, seen: now(), pend: null, ok: false, role: r.role, pen: r.pen, hideOk: r.hideOk, hide: false, pin: "", pinOn: false, log: [], deps: [] };
-    if (r.pin && r.role === "holder") { const p = mkPin(); E.pin = p.pin; ack.salt = p.salt; ack.ph = p.h; }
+    const E = { id: r.id, name: r.name, gear: r.gear, start: now(), end: r.ms ? now() + r.ms : 0, seen: now(), pend: null, ok: false, role: r.role, pen: r.pen, hideOk: r.hideOk, hide: false, pin: "", pinSalt: "", pinHash: "", pinOn: false, log: [], deps: [] };
+    if (r.pin && r.role === "holder") { const p = mkPin(); E.pin = p.pin; E.pinSalt = p.salt; E.pinHash = p.h; ack.salt = p.salt; ack.ph = p.h; }
     KL.more = null; KL.showPin = null; ST.kholds[mn] = E;   // confirmed when their first "on" arrives
   }
   kSend(mn, "kAck", ack); save();
 }
 function holdCmd(mn, t, ms) {
   const h = ST.kholds[mn]; if (!h) return;
-  h.pend = { t, ms: ms || 0 }; h.pendAt = now(); save(); kSend(mn, t, { id: h.id, ms: ms || 0 });
+  h.opSeq = (Number(h.opSeq) || 0) + 1;
+  h.pend = { t, ms: ms || 0, op: h.opSeq }; h.pendAt = now(); save(); kSend(mn, t, { id: h.id, ms: ms || 0, op: h.opSeq });
   KL.info = t === "kOpen" ? "Sent the key to " + h.name + "." : (t === "kAdd" ? "Sent +" : "Sent -") + dur(ms) + " to " + h.name + ".";
 }
 // the lock screen in the game (41-lock-items.js): am I holding this person's key through the Key app, and give it to them
 const klockHeld = (mn) => !!(ST.kholds && ST.kholds[mn]);
 function klockGiveKey(mn) { if (!klockHeld(mn)) return false; holdCmd(Number(mn), "kOpen", 0); return true; }
 function holdDo(mn, t, data) { const h = ST.kholds[mn]; if (h && h.role !== "dep") kSend(mn, t, Object.assign({ id: h.id }, data || {})); }
+function klockPeer(mn) {
+  mn = Number(mn); if (!mn) return;
+  const L = ST.klock;
+  if (L && targets(L).includes(mn)) kSend(mn, "kState", Object.assign({ id: L.id }, stateMsg(L)));
+  const h = ST.kholds[mn];
+  if (h && h.pend) kSend(mn, h.pend.t, { id: h.id, ms: h.pend.ms || 0, op: h.pend.op });
+}
 
 // ── the clock: called every few seconds ──
 function klockTick() {
   const t = now(), L = ST.klock;
   for (const [mn, r] of Object.entries(ST.kreqs)) if (t - r.at > 15 * MIN) delete ST.kreqs[mn];
   if (KL.asking && t - KL.asking.at > 3 * MIN) { KL.asking = null; local("No answer from your keyholder, so nothing was locked."); }
+  else if (KL.asking && t - (KL.asking.sentAt || KL.asking.at) >= STATE_HEARTBEAT) {
+    const A = KL.asking; if (kSend(A.mn, "kReq", Object.assign({ id: A.id }, A))) A.sentAt = t;
+  }
   if (KL.dep && t - KL.dep.at > 3 * MIN) KL.dep = null;
   if (L) {
     if (L.end && t >= L.end) release("timer");
+    else if (t - (stateSentAt.get(L.id) || L.start) >= STATE_HEARTBEAT) tellState(L);
     else if (!worn(L)) {
       if (!L.out && t - L.start > 30000) { L.out = true; L.tamper = (L.tamper || 0) + 1; const add = penalize(L, "tamper"); save(); local("🔒 It came off" + (add ? ": +" + add + " min." : ".")); }
       if (t - (L.fix || 0) > 8000) {
@@ -316,7 +347,7 @@ function klockTick() {
     } else if (L.out) { L.out = false; save(); }
   }
   for (const [mn, h] of Object.entries(ST.kholds)) if (!h.ok && t - h.start > 5 * MIN) delete ST.kholds[mn];   // they never finished locking
-  for (const [mn, h] of Object.entries(ST.kholds)) if (h.pend && t - (h.pendAt || 0) > 30000) { h.pendAt = t; kSend(Number(mn), h.pend.t, { id: h.id, ms: h.pend.ms || 0 }); }
+  for (const [mn, h] of Object.entries(ST.kholds)) if (h.pend && t - (h.pendAt || 0) > 30000) { h.pendAt = t; kSend(Number(mn), h.pend.t, { id: h.id, ms: h.pend.ms || 0, op: h.pend.op }); }
   const sig = (L ? Math.floor(((L.end || 0) - t) / MIN) + "|" + worn(L) + "|" + (L.log || []).length + "|" + !!L.hide + "|" + (L.deps || []).length + "|" + Math.floor(((L.pinLock || 0) - t) / 30000) : "-") + "|" + Object.keys(ST.kreqs).length + "|" + Object.values(ST.kholds).map((h) => Math.floor(((h.end || 0) - t) / MIN) + String(!!h.pend) + (h.log || []).length + !!h.hide + (h.deps || []).length).join(",") + "|" + !!KL.asking;
   const ch = sig !== KL.sig; KL.sig = sig; return ch;
 }
@@ -344,7 +375,7 @@ function klockClick(d) {
   else if (a === "hide") { const h = ST.kholds[Number(d.mn)]; if (h) { h.hide = !h.hide; save(); holdDo(Number(d.mn), "kHide", { on: h.hide }); } }
   else if (a === "more") KL.more = KL.more === d.mn ? null : d.mn;
   else if (a === "dep") holdDo(Number(d.mn), "kDeputy", { mn: Number(d.who), on: d.on === "1" });
-  else if (a === "newcode") { const h = ST.kholds[Number(d.mn)]; if (h && h.pinOn && h.role !== "dep") { const p = mkPin(); h.pin = p.pin; save(); holdDo(Number(d.mn), "kPin", { salt: p.salt, h: p.h }); KL.showPin = d.mn; } }
+  else if (a === "newcode") { const h = ST.kholds[Number(d.mn)]; if (h && h.pinOn && h.role !== "dep") { const p = mkPin(); h.pin = p.pin; h.pinSalt = p.salt; h.pinHash = p.h; save(); holdDo(Number(d.mn), "kPin", { salt: p.salt, h: p.h }); KL.showPin = d.mn; } }
   else if (a === "showpin") KL.showPin = KL.showPin === d.mn ? null : d.mn;
   else if (a === "gearpick") { const h = ST.kholds[Number(d.mn)]; if (h && h.role !== "dep") { KL.info = "Sent to " + h.name + "."; holdDo(Number(d.mn), "kGear", { group: String(d.g), asset: String(d.a) }); } }
   else if (a === "rule") { const h = ST.kholds[Number(d.mn)]; if (h && h.role !== "dep" && h.rules && (d.r === "toys" || d.r === "set")) { h.rules = Object.assign({}, h.rules, { [d.r]: !h.rules[d.r] }); save(); holdDo(Number(d.mn), "kRule", h.rules); } }
@@ -410,4 +441,4 @@ function klockBody() {
 }
 // tells my keyholders something happened (a pause, a missed check-in); returns how many were told
 function klockAlert(e) { const L = ST.klock; if (!L || !EVT[e]) return 0; logE(L, "I " + EVT[e]); save(); tell(L, "kEvt", { e }); return targets(L).length; }
-export { cyrb, klockHeld, klockGiveKey, gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };
+export { cyrb, klockHeld, klockGiveKey, gearOptions, kindsFor, klockAlert, klockBody, klockClick, klockTick, klockBadge, klockLine, klockMsg, klockPeer, klockBeep, klockSafeword, tryPin, findGear, KB as KEY_BEEP };

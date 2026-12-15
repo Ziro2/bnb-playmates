@@ -112,20 +112,21 @@ const kTier = (id) => { const t = TIER_LEGACY[String(id || "")] || String(id || 
 const kPen = (v) => ([10, 30, 60].includes(Number(v)) ? Number(v) : 0);
 const kLog = (l, n) => (Array.isArray(l) ? l : []).filter((e) => e && Number.isFinite(Number(e.t))).slice(-n).map((e) => ({ t: Number(e.t), s: kClip(e.s, 80) }));
 const kDeps = (d) => (Array.isArray(d) ? d : []).slice(0, 3).filter((x) => x && Number.isInteger(Number(x.mn)) && Number(x.mn) > 0).map((x) => ({ mn: Number(x.mn), name: kClip(x.name, 40) }));
+const kCmds = (c) => { const out = {}; if (c && typeof c === "object" && !Array.isArray(c)) for (const [mn, op] of Object.entries(c).slice(0, 4)) if (Number.isInteger(Number(mn)) && Number(mn) > 0 && Number.isSafeInteger(Number(op)) && Number(op) > 0) out[mn] = Number(op); return out; };
 const kCode = (c) => (c && typeof c === "object" && /^[a-z0-9]{1,16}$/.test(String(c.salt)) && /^[a-z0-9]{1,16}$/.test(String(c.h)) ? { salt: String(c.salt), h: String(c.h) } : null);
 // 0.18 key lock: mine (klock), the people whose key I hold (kholds) and requests waiting for me (kreqs). 0.23 adds penalties, a hideable timer, a code, more keyholders and a log.
 function klockClean(k) {
   if (!k || typeof k !== "object") return null;
   const holder = Number(k.holder), start = Number(k.start), end = Number(k.end) || 0;
   if (!Number.isInteger(holder) || holder <= 0 || !Number.isFinite(start) || !["belt", "cage"].includes(k.gear)) return null;
-  return { id: Number(k.id) || 0, gear: k.gear, group: String(k.group || "").slice(0, 40), asset: String(k.asset || "").slice(0, 60), holder, holderName: String(k.holderName || "").slice(0, 40), start, end: end > 0 ? Math.min(end, Date.now() + 40 * 86400000) : 0,
+  return { id: Number(k.id) || 0, gear: k.gear, group: String(k.group || "").slice(0, 40), asset: String(k.asset || "").slice(0, 60), holder, holderName: String(k.holderName || "").slice(0, 40), start, end: end > 0 ? Math.min(end, Date.now() + 40 * 86400000) : 0, cmds: kCmds(k.cmds),
     rules: kRules(k.rules), choice: kChoice(k.choice), lockId: kTier(k.lockId),
     deps: kDeps(k.deps), pen: kPen(k.pen), penAdded: Math.min(Math.max(0, Number(k.penAdded) || 0), 86400000), hideOk: !!k.hideOk, hide: !!k.hide && !!k.hideOk, pin: kCode(k.pin), pinBad: Math.min(3, Math.max(0, Number(k.pinBad) || 0)), pinLock: Number(k.pinLock) || 0, log: kLog(k.log, 30), out: !!k.out, tamper: Math.max(0, Number(k.tamper) || 0) };
 }
 function kholdsClean(h) {
   const out = {}; if (!h || typeof h !== "object" || Array.isArray(h)) return out;
-  for (const [mn, v] of Object.entries(h).slice(0, 30)) { if (!v || typeof v !== "object" || !Number(mn)) continue; out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", start: Number(v.start) || Date.now(), end: Number(v.end) || 0, seen: Number(v.seen) || 0, pend: v.pend && ["kOpen", "kAdd", "kSub"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0 } : null, pendAt: Number(v.pendAt) || 0, ok: v.ok !== false,
-    role: v.role === "dep" ? "dep" : "holder", pen: kPen(v.pen), hideOk: !!v.hideOk, hide: !!v.hide, pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "", pinOn: !!v.pinOn, log: kLog(v.log, 20), deps: kDeps(v.deps), tier: kTier(v.tier), anat: kAnat(v.anat), asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "", rules: v.rules ? kRules(v.rules) : null }; }
+  for (const [mn, v] of Object.entries(h).slice(0, 30)) { if (!v || typeof v !== "object" || !Number(mn)) continue; out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", start: Number(v.start) || Date.now(), end: Number(v.end) || 0, seen: Number(v.seen) || 0, opSeq: Math.max(0, Math.floor(Number(v.opSeq) || 0)), pend: v.pend && ["kOpen", "kAdd", "kSub"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0, op: Math.max(0, Math.floor(Number(v.pend.op) || 0)) } : null, pendAt: Number(v.pendAt) || 0, ok: v.ok !== false,
+    role: v.role === "dep" ? "dep" : "holder", pen: kPen(v.pen), hideOk: !!v.hideOk, hide: !!v.hide, pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "", pinSalt: /^[a-z0-9]{1,16}$/.test(String(v.pinSalt)) ? String(v.pinSalt) : "", pinHash: /^[a-z0-9]{1,16}$/.test(String(v.pinHash)) ? String(v.pinHash) : "", pinOn: !!v.pinOn, log: kLog(v.log, 20), deps: kDeps(v.deps), tier: kTier(v.tier), anat: kAnat(v.anat), asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "", rules: v.rules ? kRules(v.rules) : null }; }
   return out;
 }
 function kreqsClean(r) {

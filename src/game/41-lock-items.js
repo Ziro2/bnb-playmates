@@ -23,7 +23,7 @@ const ITEMS = [
   { tier: "chrono", name: "BnbChronoPadlock", desc: "Chrono Padlock", art: ART_CHRONO },
   { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE },
 ];
-const LI = { plSent: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
+const LI = { plSent: 0, plSendFailed: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
 const ours = (n) => ITEMS.some((x) => x.name === n);
 const reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM, GROUP, n);
 
@@ -126,7 +126,7 @@ function lockItemsSync() {
 }
 // the game padlock that goes on for a tier: its own item if it's registered, else null
 const lockItemFor = (tierId) => { const it = ITEMS.find((x) => x.tier === tierId); return it && LI.ok[it.name] && reg(it.name) ? it.name : null; };
-const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot : "lock items not available: " + (LI.why || "not started"));
+const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot + (LI.plSendFailed ? " (" + LI.plSendFailed + " failed send attempt(s))" : "") : "lock items not available: " + (LI.why || "not started"));
 export { LI, ITEMS, ours, getS, pkey, who, left, saveFor, unlockNow, focusNow, lockFrom, plnoMsg, plsetMsg, plopenMsg, plockMsg, plockSend, lockItemsSafeword, lockItemsInit, lockItemsSync, lockItemFor, lockItemsStatus };
 
 
@@ -263,36 +263,61 @@ function plockSend(force) {
   const l = myLocks(), sig = JSON.stringify(l);
   if (!force && sig === mySig && now() - myAt < 60000) return;
   if (!l.length && !mySig && !force) return;
-  mySig = sig; myAt = now(); if (send("plock", { l })) LI.plSent++;
+  // Only remember a state after ServerSend accepted it. If sending throws, the next tick retries
+  // the changed signature instead of believing the other players already received it.
+  if (send("plock", { l })) { mySig = sig; myAt = now(); LI.plSent++; }
+  else LI.plSendFailed++;
 }
 function plockMsg(m, from) {
   if (!LI.panelOn) return;
   LI.plGot++;
   const l = (Array.isArray(m.l) ? m.l : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
-  for (const x of l) PLS.set(pkey(from, x.g), x.s);
   const old = PL.get(from);
-  PL.set(from, { l, at: now(), applied: old ? old.applied : new Set() });
+  if (old) for (const x of old.l) if (!l.some((y) => y.g === x.g)) PLS.delete(pkey(from, x.g));
+  for (const x of l) PLS.set(pkey(from, x.g), x.s);
+  PL.set(from, { l, at: now(), applied: old ? old.applied : new Map() });
   applyPl(from);
+}
+function plockSnapshot(it) {
+  const p = it.Property, own = (k) => Object.prototype.hasOwnProperty.call(p, k);
+  return { item: it, hadProperty: !!p, hadLockedBy: !!p && own("LockedBy"), lockedBy: p && p.LockedBy,
+    hadMember: !!p && own("LockMemberNumber"), member: p && p.LockMemberNumber,
+    hadLockEffect: !!(p && Array.isArray(p.Effect) && p.Effect.includes("Lock")), appliedName: "", appliedBy: 0 };
+}
+function restorePlock(s) {
+  const p = s.item && s.item.Property;
+  if (!p || p.LockedBy !== s.appliedName || (Number(p.LockMemberNumber) || 0) !== s.appliedBy) return false;
+  if (s.hadLockedBy) p.LockedBy = s.lockedBy; else delete p.LockedBy;
+  if (s.hadMember) p.LockMemberNumber = s.member; else delete p.LockMemberNumber;
+  if (!s.hadLockEffect && Array.isArray(p.Effect)) {
+    const i = p.Effect.indexOf("Lock"); if (i >= 0) p.Effect.splice(i, 1);
+    if (!p.Effect.length && !(s.hadProperty && Object.prototype.hasOwnProperty.call(p, "Effect"))) delete p.Effect;
+  }
+  if (!s.hadProperty && Object.keys(p).length === 0) delete s.item.Property;
+  return true;
 }
 function applyPl(mn) {
   const e = PL.get(mn), C = charOf(mn); if (!e || !C || !Array.isArray(C.Appearance) || typeof W.InventoryGet !== "function") return;
   let ch = false;
   for (const x of e.l) {
     const it = W.InventoryGet(C, x.g);
-    // the game treats an item as locked when its Effect list has "Lock" (that is what the game's own lock function adds), so add that too
-    if (it && (!it.Property || it.Property.LockedBy !== x.n || !(Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")))) {
-      it.Property = Object.assign(it.Property || {}, { LockedBy: x.n, LockMemberNumber: x.by });
-      if (!Array.isArray(it.Property.Effect)) it.Property.Effect = [];
-      if (!it.Property.Effect.includes("Lock")) it.Property.Effect.push("Lock");
-      ch = true;
-    }
-    if (it) e.applied.add(x.g);
+    if (!it) continue;
+    let s = e.applied.get(x.g);
+    // If the game already supplied the exact lock, it owns that state; don't remove it when
+    // the room-side shadow expires. Otherwise remember the prior lock/effects so we can restore them.
+    if (!s && it.Property && it.Property.LockedBy === x.n && Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")) continue;
+    if (!s || s.item !== it) { s = plockSnapshot(it); e.applied.set(x.g, s); }
+    const p = it.Property || (it.Property = {});
+    if (p.LockedBy !== x.n || (Number(p.LockMemberNumber) || 0) !== x.by || !Array.isArray(p.Effect) || !p.Effect.includes("Lock")) ch = true;
+    p.LockedBy = x.n; p.LockMemberNumber = x.by;
+    if (!Array.isArray(p.Effect)) p.Effect = [];
+    if (!p.Effect.includes("Lock")) p.Effect.push("Lock");
+    s.appliedName = x.n; s.appliedBy = x.by;
   }
-  for (const g of [...e.applied]) {
+  for (const [g, s] of [...e.applied]) {
     if (e.l.some((x) => x.g === g)) continue;
     e.applied.delete(g);
-    const it = W.InventoryGet(C, g);
-    if (it && it.Property && ours(it.Property.LockedBy)) { delete it.Property.LockedBy; delete it.Property.LockMemberNumber; if (Array.isArray(it.Property.Effect)) it.Property.Effect = it.Property.Effect.filter((x) => x !== "Lock"); ch = true; }
+    if (restorePlock(s)) ch = true;
   }
   if (ch && typeof W.CharacterRefresh === "function") { try { W.CharacterRefresh(C, false, false); } catch (x) { warn("plock refresh:", x); } }
 }
