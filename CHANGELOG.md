@@ -2,6 +2,14 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.15 — 2026-12-15
+
+Add optional anti-removal protection and tamper consequences to Playmate locks.
+
+- Every lock can be configured to restore itself if removed; the wearer’s safeword still opens it.
+- Sole-Key and Sovereign Vault settings allow authorized keyholders to configure alerts and timer penalties (when the Vault has an active timer), and record tampering in lock history.
+- Update the Lockshop descriptions and README with the new options and client-side protection limits.
+
 ## 0.34.14 — 2026-12-15
 
 Relay visible Playmates locks across room clients even when lock placer metadata is missing from a room copy.
