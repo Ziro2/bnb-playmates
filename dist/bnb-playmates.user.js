@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.14
+// @version      0.34.15
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -84,6 +84,8 @@
     hidden: "Hide settings from the wearer (placer stays visible)",
     log: "Action history on the lock",
     setup: "5-minute setup window when you lock yourself",
+    guard: "Optional anti-removal relock",
+    punish: "Configurable tamper punishments for the Sole-Key and Vault",
     sole: "Only the placer opens it (the wearer's owner can as a safety)"
   };
   var TIERS = [
@@ -92,8 +94,8 @@
       name: "Role Latch",
       price: 20,
       bc: "MetalPadlock",
-      opts: ["roles", "holders", "note"],
-      blurb: "The key goes to whoever fits a role, or to member numbers you pick.",
+      opts: ["roles", "holders", "note", "guard"],
+      blurb: "The key goes to whoever fits a role, or to member numbers you pick. Optional: relock if removed.",
       t: { ms: 4 * 36e5, pen: 0, hideOk: false, pin: false }
     },
     {
@@ -101,8 +103,8 @@
       name: "Cipher Padlock",
       price: 40,
       bc: "IntricatePadlock",
-      opts: ["holders", "code", "pen", "note"],
-      blurb: "Opens with a code too. Wrong tries trigger the penalty time.",
+      opts: ["holders", "code", "pen", "note", "guard"],
+      blurb: "Opens with a code too. Wrong tries trigger the penalty time. Optional: relock if removed.",
       t: { ms: 4 * 36e5, pen: 10, hideOk: false, pin: true }
     },
     {
@@ -110,8 +112,8 @@
       name: "Chrono Padlock",
       price: 40,
       bc: "ExclusivePadlock",
-      opts: ["holders", "timer", "retime", "note"],
-      blurb: "A countdown the keyholders can stretch, cut or hide.",
+      opts: ["holders", "timer", "retime", "note", "guard"],
+      blurb: "A countdown the keyholders can stretch, cut or hide. Optional: relock if removed.",
       t: { ms: DAYS(1), pen: 0, hideOk: true, pin: false }
     },
     {
@@ -119,8 +121,8 @@
       name: "Sole-Key Padlock",
       price: 60,
       bc: "ExclusivePadlock",
-      opts: ["sole", "note"],
-      blurb: "Only the placer or the wearer's owner can open it. A placer who isn't whitelisted needs the wearer to accept.",
+      opts: ["sole", "note", "guard", "punish", "log"],
+      blurb: "Only the placer or the wearer's owner can open it. Optional relocking, tamper alerts, penalties and history. A placer who isn't whitelisted needs the wearer to accept.",
       t: { ms: 0, pen: 0, hideOk: false, pin: false }
     },
     {
@@ -128,8 +130,8 @@
       name: "Sovereign Vault",
       price: 150,
       bc: "HighSecurityPadlock",
-      opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup"],
-      blurb: "Roles, keyholders, code, timer, retiming, penalties, note, hidden settings and history. Self-locks have a 5-minute setup window.",
+      opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup", "guard", "punish"],
+      blurb: "Roles, keyholders, code, timer, retiming, penalties, note, hidden settings, history, optional relocking and configurable tamper punishments. Self-locks have a 5-minute setup window.",
       t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true }
     }
   ];
@@ -7320,8 +7322,8 @@ ${liquid}
   var ROLE_OPTS = [["", "Nobody by role"], ["anyone", "Anyone running Playmates"], ["friend", "Friends and closer"], ["whitelist", "Whitelisted people and closer"], ["family", "Family and closer"], ["lover", "Lovers and closer"], ["owner", "Only my owner"]];
   var PEN_OPTS = [[0, "No penalty"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]];
   var HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [168, "7 days"]];
-  var TABS2 = [["overview", "Overview", "🔒"], ["access", "Keyholders", "👥"], ["code", "Code", "🔢"], ["timer", "Lock & timer", "⏳"], ["setup", "Setup", "⌛"], ["history", "History", "▤"], ["note", "Note", "📝"]];
-  var TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", setup: "Setup window", history: "Lock history", note: "Note" };
+  var TABS2 = [["overview", "Overview", "🔒"], ["access", "Keyholders", "👥"], ["code", "Code", "🔢"], ["timer", "Lock & timer", "⏳"], ["protection", "Protection", "🛡️"], ["setup", "Setup", "⌛"], ["history", "History", "▤"], ["note", "Note", "📝"]];
+  var TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", protection: "Lock protection", setup: "Setup window", history: "Lock history", note: "Note" };
   var CSS6 = `#pm-lockbox{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;--pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;position:fixed;inset:0;z-index:2147483000;color:var(--ink);font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;background:#000b;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center}
 #pm-lockbox *{box-sizing:border-box}
 #pm-lockbox .ls-shell{position:relative;display:flex;width:min(1180px,96vw);height:min(760px,94vh);overflow:hidden;border:1px solid var(--line2);border-radius:22px;background:var(--bg);box-shadow:0 18px 60px #000c}
@@ -7396,11 +7398,11 @@ ${liquid}
       }
     }
   }
-  var tabsFor = (t) => TABS2.filter(([id]) => id === "overview" || id === "access" && (tierHas(t, "roles") || tierHas(t, "holders") || tierHas(t, "sole")) || id === "code" && tierHas(t, "code") || id === "timer" && tierHas(t, "timer") || id === "setup" && tierHas(t, "setup") || id === "history" && tierHas(t, "log") || id === "note" && tierHas(t, "note"));
+  var tabsFor = (t) => TABS2.filter(([id]) => id === "overview" || id === "access" && (tierHas(t, "roles") || tierHas(t, "holders") || tierHas(t, "sole")) || id === "code" && tierHas(t, "code") || id === "timer" && tierHas(t, "timer") || id === "protection" && tierHas(t, "guard") || id === "setup" && tierHas(t, "setup") || id === "history" && tierHas(t, "log") || id === "note" && tierHas(t, "note"));
   function draftOf(f, w) {
     if (!LS.draft) {
       const s = w.s;
-      LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings };
+      LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings, guard: s.guard, tamperPenalty: s.tamperPenalty, tamperAlert: s.tamperAlert };
     }
     return LS.draft;
   }
@@ -7447,6 +7449,9 @@ ${liquid}
       h += head("Penalty") + card(ctl("Penalty time after a wrong try", sel2("pen", PEN_OPTS, d.pen)));
     } else if (what === "timer") {
       h += head("Timer") + card(ctl("Counted from when you save", sel2("hrs", [["", "Keep it as it is" + (w.s.end ? " (" + left2(Math.max(0, w.s.end - now())) + " left)" : "")]].concat(HRS), d.hrs === null ? "" : d.hrs)) + (tierHas(t, "retime") ? ctl("Hide the timer from the wearer", `<input type="checkbox" data-d="hide"${d.hide ? " checked" : ""}>`) : "") + (tierHas(t, "hidden") ? ctl("Hide lock settings from the wearer", `<input type="checkbox" data-d="hideSettings"${d.hideSettings ? " checked" : ""}>`) : ""));
+    } else if (what === "protection") {
+      h += head("Anti-removal") + card((w.isPlacer ? ctl("Restore the lock if it is removed", `<input type="checkbox" data-d="guard"${d.guard ? " checked" : ""}>`) : kv("Restore if removed", d.guard ? "Enabled" : "Disabled")) + '<div class="lb-r col"><span class="lb-sub">The wearer’s Playmates client checks the lock and puts it back if it disappears. This is best-effort client-side protection; the safeword still opens it.</span></div>');
+      if (tierHas(t, "punish")) h += head("Tamper consequences") + card((w.canManageProtection ? (tierHas(t, "timer") ? ctl("Add to an active timer", sel2("tamperPenalty", PEN_OPTS, d.tamperPenalty)) : kv("Timer penalty", "This lock has no countdown timer")) + ctl("Alert keyholders when it is restored", `<input type="checkbox" data-d="tamperAlert"${d.tamperAlert ? " checked" : ""}>`) : kv("Timer penalty", d.tamperPenalty ? d.tamperPenalty + " minutes when an active timer is set" : "None") + kv("Keyholder alert", d.tamperAlert ? "On" : "Off")) + '<div class="lb-r col"><span class="lb-sub">Only authorized keyholders can change these consequences. Alerts go to the placer and keyholders currently in the room.</span></div>');
     } else if (what === "setup") h += head("Setup window") + card('<div class="lb-r col">When you place this lock on yourself, finish setup within five minutes.</div>');
     else if (what === "history") h += head("Recent changes") + card('<div class="lb-r col">' + ((w.s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + "</div>");
     else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
@@ -7460,12 +7465,13 @@ ${liquid}
     if (what === "timer") return head("Timer") + card(kv("Unlock time", s.end ? s.hide ? "Hidden" : left2(Math.max(0, s.end - now())) + " left" : "No timer"));
     if (what === "setup") return head("Setup window") + card('<div class="lb-r col">' + (s.setupAt && now() < s.setupAt + 5 * 6e4 ? "Setup is open." : "The 5-minute setup window is closed.") + "</div>");
     if (what === "history") return head("Recent changes") + card('<div class="lb-r col">' + ((s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + "</div>");
+    if (what === "protection") return head("Lock protection") + card(kv("Restore if removed", s.guard ? "Enabled" : "Disabled") + (tierHas(w.tier, "punish") ? kv("Timer penalty", s.tamperPenalty ? s.tamperPenalty + " minutes" : "None") + kv("Keyholder alert", s.tamperAlert ? "On" : "Off") : ""));
     return head("Note") + card(`<div class="lb-r col">${s.note ? "“" + esc(s.note) + "”" : "No note."}</div>`);
   }
   function html() {
     const f = LS.f, w = who(f), tabs = tierHas(w.tier, "hidden") && w.s.hideSettings && !w.isPlacer ? TABS2.filter(([id]) => id === "overview" || id === "note" && tierHas(w.tier, "note")) : tabsFor(w.tier), name = f.C.Name || nameOf(f.C.MemberNumber);
     if (!tabs.some(([id]) => id === LS.tab)) LS.tab = "overview";
-    const body = LS.tab === "overview" ? overview(f, w) : w.isPlacer || LS.tab === "timer" && w.canManageTimer ? editable(f, w, LS.tab) : readonly(w, LS.tab);
+    const body = LS.tab === "overview" ? overview(f, w) : w.isPlacer || LS.tab === "timer" && w.canManageTimer || LS.tab === "protection" && w.canManageProtection ? editable(f, w, LS.tab) : readonly(w, LS.tab);
     const msg = LI.msg && now() - LI.msgAt < 15e3 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
     const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
     return `<div class="ls-shell"><aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>
@@ -7791,6 +7797,12 @@ ${liquid}
       hasCode: !!c || x.hasCode === true,
       ctype: c ? c.type : x.ctype === "pw" ? "pw" : x.ctype === "pin" ? "pin" : "",
       pen: PENS2.includes(Number(x.pen)) ? Number(x.pen) : 0,
+      guard: !!x.guard,
+      guardName: ours(x.guardName) ? x.guardName : "",
+      guardBy: Math.max(0, Number(x.guardBy) || 0),
+      guardAsset: String(x.guardAsset || "").slice(0, 60),
+      tamperPenalty: PENS2.includes(Number(x.tamperPenalty)) ? Number(x.tamperPenalty) : 0,
+      tamperAlert: x.tamperAlert !== false,
       setupAt: Math.max(0, Number(x.setupAt) || 0),
       log: (Array.isArray(x.log) ? x.log : []).slice(-20).map((e2) => ({ t: Number(e2.t) || 0, s: String(e2.s || "").slice(0, 100) }))
     };
@@ -7827,7 +7839,9 @@ ${liquid}
     const viaKey = !self && klockHeld(f.C.MemberNumber);
     const isPlacer = !!placer && placer === me0, listed = !self && tierHas(tier, "holders") && s.nums.includes(me0);
     const byRole = !self && (tierHas(tier, "sole") || tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(me0) >= ROLE_RANK[s.roleMin]));
-    return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, canManageTimer: tierHas(tier, "retime") && (isPlacer || listed || byRole), key: isPlacer || viaKey || listed || byRole, byCode: tierHas(tier, "code") && s.hasCode };
+    const canManageTimer2 = tierHas(tier, "retime") && (isPlacer || listed || byRole);
+    const securityHolder = listed || tierHas(tier, "sole") && roleRankOf(me0) >= ROLE_RANK.owner || tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(me0) >= ROLE_RANK[s.roleMin]);
+    return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, canManageTimer: canManageTimer2, canManageProtection: isPlacer || tierHas(tier, "punish") && securityHolder, key: isPlacer || viaKey || listed || byRole, byCode: tierHas(tier, "code") && s.hasCode };
   }
   var left2 = (ms) => {
     const m = Math.ceil(ms / 6e4);
@@ -7877,8 +7891,24 @@ ${liquid}
   }
   function saveFor(f, d) {
     const w = who(f);
-    if (!w.isPlacer && !w.canManageTimer) return "";
-    const t = w.tier, prev = w.s, k = pkey(f.mn, f.g), pub = { note: w.isPlacer && tierHas(t, "note") ? String(d.note || "").slice(0, 140) : "", roleMin: w.isPlacer && tierHas(t, "roles") && ROLEKEYS.includes(d.roleMin) ? d.roleMin : "" };
+    if (!w.isPlacer && !w.canManageTimer && !w.canManageProtection) return "You don't have permission to change these settings.";
+    const t = w.tier, prev = w.s, k = pkey(f.mn, f.g), pub = {};
+    if (w.isPlacer && tierHas(t, "note")) pub.note = String(d.note || "").slice(0, 140);
+    if (w.isPlacer && tierHas(t, "roles")) pub.roleMin = ROLEKEYS.includes(d.roleMin) ? d.roleMin : "";
+    if (tierHas(t, "guard") && w.isPlacer) pub.guard = !!d.guard;
+    if (tierHas(t, "punish") && w.canManageProtection) {
+      pub.tamperPenalty = tierHas(t, "timer") && PENS2.includes(Number(d.tamperPenalty)) ? Number(d.tamperPenalty) : 0;
+      pub.tamperAlert = !!d.tamperAlert;
+    }
+    if (tierHas(t, "guard") && w.isPlacer && d.guard) {
+      pub.guardName = f.it.Property.LockedBy;
+      pub.guardBy = Number(f.it.Property.LockMemberNumber) || 0;
+      pub.guardAsset = String(f.it.Asset && f.it.Asset.Name || "").slice(0, 60);
+    } else if (w.isPlacer && !d.guard) {
+      pub.guardName = "";
+      pub.guardBy = 0;
+      pub.guardAsset = "";
+    }
     if (tierHas(t, "setup") && w.self && prev.setupAt && now() >= prev.setupAt + 5 * 6e4) return "The 5-minute setup window has ended.";
     const nums = String(d.nums || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     pub.nums = w.isPlacer && tierHas(t, "holders") ? nums : prev.nums;
@@ -7902,14 +7932,14 @@ ${liquid}
     if (w.self) {
       const cur = Object.assign({}, ST.plocks[k] || {}), n = cleanS(Object.assign({}, cur, pub, { code: clear ? null : code || cur.code || null }));
       if (tierHas(t, "setup") && !n.setupAt) n.setupAt = now();
-      if (tierHas(t, "log")) logLock(n, "Settings updated");
+      if (tierHas(t, "log") && (w.isPlacer || w.canManageProtection)) logLock(n, "Settings updated");
       ST.plocks[k] = Object.assign({ by: w.placer }, n);
       PLS.set(k, pubS(n));
       save();
       plockSend(true);
     } else {
       const n = cleanS(Object.assign({}, prev, pub, { hasCode: clear ? false : !!code || prev.hasCode, ctype: code ? code.type : prev.ctype }));
-      if (tierHas(t, "log")) logLock(n, "Settings updated");
+      if (tierHas(t, "log") && (w.isPlacer || w.canManageProtection)) logLock(n, "Settings updated");
       PLS.set(k, n);
       save();
       send("plset", { mn: f.mn, g: f.g, s: pub, code: code || null, clearCode: clear }, f.C.MemberNumber);
@@ -8111,14 +8141,26 @@ ${liquid}
     if (!C2 || !Array.isArray(C2.Appearance) || !/^Item[A-Za-z]{2,40}$/.test(g2)) return;
     const it = C2.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g2 && i.Property && ours(i.Property.LockedBy));
     if (!it) return;
-    const k = pkey(C2.MemberNumber, g2), cur = Object.assign({}, ST.plocks[k] || {}), t = tierOfName(it.Property.LockedBy), pub = cleanS(m.s);
-    if (!canManageTimer(it, cur, t, from)) return;
-    if (from !== Number(it.Property.LockMemberNumber)) {
-      const timerOnly = { end: tierHas(t, "timer") ? pub.end : cur.end, hide: tierHas(t, "retime") ? pub.hide : cur.hide };
-      const n0 = cleanS(Object.assign({}, cur, timerOnly));
-      if (tierHas(t, "log")) logLock(n0, "Timer updated by keyholder");
-      ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) }, n0);
-      PLS.set(k, pubS(n0));
+    const k = pkey(C2.MemberNumber, g2), cur = Object.assign({}, ST.plocks[k] || PLS.get(k) || {}), t = tierOfName(it.Property.LockedBy), raw = m.s && typeof m.s === "object" ? m.s : {}, pub = cleanS(raw);
+    const placer = Number(it.Property.LockMemberNumber) || 0;
+    const listed = tierHas(t, "holders") && cur.nums.includes(from);
+    const byRole = tierHas(t, "sole") && roleRankOf(from) >= ROLE_RANK.owner || tierHas(t, "roles") && cur.roleMin && (cur.roleMin === "anyone" || roleRankOf(from) >= ROLE_RANK[cur.roleMin]);
+    const canManageProtection = from === placer || tierHas(t, "punish") && (listed || byRole);
+    if (from !== placer && !canManageTimer(it, cur, t, from) && !canManageProtection) return;
+    if (from !== placer) {
+      const n0 = Object.assign({}, cur);
+      if (canManageTimer(it, cur, t, from)) {
+        n0.end = pub.end;
+        n0.hide = pub.hide;
+      }
+      if (canManageProtection) {
+        n0.tamperPenalty = pub.tamperPenalty;
+        n0.tamperAlert = pub.tamperAlert;
+      }
+      if (tierHas(t, "log")) logLock(n0, "Protection settings updated by keyholder");
+      const saved2 = cleanS(n0);
+      ST.plocks[k] = Object.assign({ by: placer }, saved2);
+      PLS.set(k, pubS(saved2));
       save();
       plockSend(true);
       return;
@@ -8151,6 +8193,64 @@ ${liquid}
   function plnoMsg(m, from) {
     say2("🔒 " + nameOf(from) + "'s lock: " + refusal({ why: String(m.why || "no"), wait: Math.min(1440, Number(m.wait) || 0) }));
   }
+  function plalertMsg(m, from) {
+    local("🛡️ " + nameOf(from) + " reports tampering with a protected " + String(m.lock || "Playmates lock").slice(0, 40) + ". It was restored.");
+  }
+  function guardTargets(C2, s, placer) {
+    const out = new Set([Number(placer), ...s.nums || []].filter((n) => n > 0 && n !== Number(C2.MemberNumber)));
+    for (const c of W.ChatRoomCharacter || []) {
+      const n = Number(c && c.MemberNumber);
+      if (!n || n === Number(C2.MemberNumber)) continue;
+      const role = roleRankOf(n);
+      if (s.roleMin && (s.roleMin === "anyone" || role >= ROLE_RANK[s.roleMin]) || tierHas(tierOfName(s.guardName), "sole") && role >= ROLE_RANK.owner) out.add(n);
+    }
+    return [...out].slice(0, 12);
+  }
+  function restoreGuardedLocks(C2) {
+    if (!C2 || C2 !== P() || !Array.isArray(C2.Appearance) || typeof W.InventoryLock !== "function") return;
+    let changed = false;
+    for (const [key, raw] of Object.entries(ST.plocks || {})) {
+      const cut = key.indexOf(":"), mn = Number(key.slice(0, cut)), g2 = key.slice(cut + 1);
+      if (cut < 1 || mn !== Number(C2.MemberNumber) || !/^Item[A-Za-z]{2,40}$/.test(g2)) continue;
+      const saved2 = raw && typeof raw === "object" ? raw : {}, s = cleanS(saved2), name = s.guardName, by = s.guardBy || Number(saved2.by) || 0;
+      if (!s.guard || !ours(name)) continue;
+      const it = C2.Appearance.find((x) => x && x.Asset && x.Asset.Group && x.Asset.Group.Name === g2);
+      if (!it || it.Property && it.Property.LockedBy === name && Number(it.Property.LockMemberNumber) === by && Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")) continue;
+      try {
+        W.InventoryLock(C2, it, name, by || Number(C2.MemberNumber), false);
+        const current = W.InventoryGet(C2, g2) || it;
+        if (!current.Property || current.Property.LockedBy !== name) continue;
+        const n = cleanS(Object.assign({}, saved2, { guard: true, guardName: name, guardBy: by || Number(C2.MemberNumber) }));
+        if (tierHas(tierOfName(name), "timer") && n.tamperPenalty && n.end) n.end = Math.min(now() + 30 * 864e5, n.end + n.tamperPenalty * 6e4);
+        if (tierHas(tierOfName(name), "log")) logLock(n, "Removed without unlocking; lock restored");
+        ST.plocks[key] = Object.assign({ by: n.guardBy }, n);
+        PLS.set(key, pubS(n));
+        save();
+        changed = true;
+        const lock2 = ITEMS.find((x) => x.name === name);
+        if (lock2 && tierHas(lock2.tier, "punish") && n.tamperAlert) for (const target of guardTargets(C2, n, n.guardBy)) send("plalert", { g: g2, lock: lock2.desc }, target);
+        local("🛡️ A removed " + (lock2 ? lock2.desc : "Playmates lock") + " was restored.");
+      } catch (e) {
+        warn("restore protected lock:", e);
+      }
+    }
+    if (changed) {
+      if (typeof W.CharacterRefresh === "function") {
+        try {
+          W.CharacterRefresh(C2, true, false);
+        } catch (e) {
+          warn("refresh protected lock:", e);
+        }
+      }
+      if (inRoom() && typeof W.ChatRoomCharacterUpdate === "function") {
+        try {
+          W.ChatRoomCharacterUpdate(C2);
+        } catch (e) {
+          warn("publish protected lock:", e);
+        }
+      }
+    }
+  }
   function plockTick() {
     const C0 = P();
     if (C0 && Array.isArray(C0.Appearance)) for (const it of C0.Appearance) {
@@ -8167,6 +8267,7 @@ ${liquid}
         unlockSelf(it.Asset.Group.Name, "");
       }
     }
+    restoreGuardedLocks(C0);
     plockSend();
     for (const [mn, e] of PL) {
       if (now() - e.at > PLOCK_TTL) {
@@ -8642,6 +8743,9 @@ ${liquid}
         break;
       case "plno":
         if (rateOk(from, "plno", 400)) plnoMsg(m, from);
+        break;
+      case "plalert":
+        if (rateOk(from, "plalert", 1e3)) plalertMsg(m, from);
         break;
       case "msgRead":
         if (rateOk(from, "msgRead", 300)) gotRead(from, Number(m.id) || 0);
