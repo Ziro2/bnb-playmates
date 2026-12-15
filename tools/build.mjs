@@ -36,6 +36,9 @@ async function build() {
   writeFileSync(OUT, out);
   try { execFileSync(process.execPath, ["--check", OUT], { stdio: "pipe" }); }
   catch (e) { console.error("✗ the built file has a syntax error:\n" + String(e.stderr || e.message)); process.exitCode = 1; return false; }
+  // the version has to agree everywhere it appears, or the in-game update check never settles (it compares GitHub's @version with the VERSION inside the code)
+  const head = (out.match(/^\/\/ @version\s+(\S+)/m) || [])[1], inner = (out.match(/var VERSION = "([^"]*)"/) || [])[1];
+  if (head !== version || inner !== version) { console.error("✗ the version doesn't agree: package.json " + version + ", header " + head + ", code " + inner); process.exitCode = 1; return false; }
   console.log("✓ built dist/bnb-playmates.user.js v" + version + " (" + Math.round(out.length / 1024) + " KB)");
   // the auto-updating loader is copied as it is: it loads whatever dist/bnb-playmates.user.js is newest on GitHub
   const LOADER = join(dirname(OUT), "bnb-playmates.loader.user.js");
