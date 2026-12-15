@@ -17,7 +17,7 @@ const ROLE_OPTS = [["", "Nobody by role"], ["anyone", "Anyone running Playmates"
 const PEN_OPTS = [[0, "No penalty"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]];
 const HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [168, "7 days"]];
 // [id, label, icon colour, icon]: the menu down the side
-const TABS = [["overview", "Overview", "🔒"], ["access", "Keyholders", "👥"], ["code", "Code", "🔢"], ["timer", "Lock & timer", "⏳"], ["setup", "Setup", "⌛"], ["history", "History", "▤"], ["note", "Note", "📝"]];
+const TABS = [["overview", "Overview", "🔒"], ["access", "Keyholders", "👥"], ["code", "Code", "🔢"], ["timer", "Lock & timer", "⏳"], ["setup", "Setup", "⌛"], ["history", "History", "▤"], ["note", "Note", "📝"]];
 const TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", setup: "Setup window", history: "Lock history", note: "Note" };
 // Match the Playmates settings window: wine-black canvas, rose accents, gold focus and divider lines.
 const CSS = `#pm-lockbox{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;--pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;position:fixed;inset:0;z-index:2147483000;color:var(--ink);font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;background:#000b;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center}
@@ -145,7 +145,7 @@ function html() {
   return `<div class="ls-shell"><aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>
     <nav class="ls-nav" aria-label="Lock pages">${tabs.map(([id, n, ic]) => `<button data-lb="tab" data-t="${id}" class="${LS.tab === id ? "on" : ""}"><span class="ls-ic">${ic}</span>${n}</button>`).join("")}</nav></aside>
     <main class="ls-main"><button class="ls-x" data-lb="close" aria-label="Close">✕</button><div class="ls-in"><h1>${TITLE[LS.tab]}</h1>${msg}${body}</div></main></div>`;
-}
+}
 function render() {
   const el = W.document.getElementById("pm-lockbox"); if (!el || !LS.f) return;
   const h = html(); if (h === LS.key) return; el.innerHTML = h; LS.key = h;
