@@ -2,6 +2,14 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.12 — 2026-12-15
+
+Fix lock tabs and sync locks placed on other Playmates users.
+
+- The published lock screen now uses the matching tab data, so it displays tab names and icons instead of color codes.
+- A placer broadcasts custom locks they put on another room member; that wearer's Playmates client applies and refreshes the lock locally.
+- Removed remote locks clear the temporary lock state and restore the item properties that were there before sync.
+
 ## 0.34.11 — 2026-12-15
 
 Use the Playmates theme in the lock settings UI.
