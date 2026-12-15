@@ -38,19 +38,20 @@ const OPT_LABEL = {
   roles: "Role keyholders (friend, whitelist, family, lover, owner)", holders: "Keyholders by member number", code: "6-digit PIN or a long password",
   timer: "Countdown timer", retime: "Keyholders can extend, shorten or hide the timer", pen: "Penalty time for failed attempts", note: "Inspectable note",
   hidden: "Hide settings from the wearer (placer stays visible)", log: "Action history on the lock", setup: "5-minute setup window when you lock yourself",
+  guard: "Optional anti-removal relock", punish: "Configurable tamper punishments for the Sole-Key and Vault",
   sole: "Only the placer opens it (the wearer's owner can as a safety)",
 };
 const TIERS = [
-  { id: "role", name: "Role Latch", price: 20, bc: "MetalPadlock", opts: ["roles", "holders", "note"],
-    blurb: "The key goes to whoever fits a role, or to member numbers you pick.", t: { ms: 4 * 3600000, pen: 0, hideOk: false, pin: false } },
-  { id: "cipher", name: "Cipher Padlock", price: 40, bc: "IntricatePadlock", opts: ["holders", "code", "pen", "note"],
-    blurb: "Opens with a code too. Wrong tries trigger the penalty time.", t: { ms: 4 * 3600000, pen: 10, hideOk: false, pin: true } },
-  { id: "chrono", name: "Chrono Padlock", price: 40, bc: "ExclusivePadlock", opts: ["holders", "timer", "retime", "note"],
-    blurb: "A countdown the keyholders can stretch, cut or hide.", t: { ms: DAYS(1), pen: 0, hideOk: true, pin: false } },
-  { id: "sole", name: "Sole-Key Padlock", price: 60, bc: "ExclusivePadlock", opts: ["sole", "note"],
-    blurb: "Only the placer or the wearer's owner can open it. A placer who isn't whitelisted needs the wearer to accept.", t: { ms: 0, pen: 0, hideOk: false, pin: false } },
-  { id: "vault", name: "Sovereign Vault", price: 150, bc: "HighSecurityPadlock", opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup"],
-    blurb: "Roles, keyholders, code, timer, retiming, penalties, note, hidden settings and history. Self-locks have a 5-minute setup window.", t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true } },
+  { id: "role", name: "Role Latch", price: 20, bc: "MetalPadlock", opts: ["roles", "holders", "note", "guard"],
+    blurb: "The key goes to whoever fits a role, or to member numbers you pick. Optional: relock if removed.", t: { ms: 4 * 3600000, pen: 0, hideOk: false, pin: false } },
+  { id: "cipher", name: "Cipher Padlock", price: 40, bc: "IntricatePadlock", opts: ["holders", "code", "pen", "note", "guard"],
+    blurb: "Opens with a code too. Wrong tries trigger the penalty time. Optional: relock if removed.", t: { ms: 4 * 3600000, pen: 10, hideOk: false, pin: true } },
+  { id: "chrono", name: "Chrono Padlock", price: 40, bc: "ExclusivePadlock", opts: ["holders", "timer", "retime", "note", "guard"],
+    blurb: "A countdown the keyholders can stretch, cut or hide. Optional: relock if removed.", t: { ms: DAYS(1), pen: 0, hideOk: true, pin: false } },
+  { id: "sole", name: "Sole-Key Padlock", price: 60, bc: "ExclusivePadlock", opts: ["sole", "note", "guard", "punish", "log"],
+    blurb: "Only the placer or the wearer's owner can open it. Optional relocking, tamper alerts, penalties and history. A placer who isn't whitelisted needs the wearer to accept.", t: { ms: 0, pen: 0, hideOk: false, pin: false } },
+  { id: "vault", name: "Sovereign Vault", price: 150, bc: "HighSecurityPadlock", opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup", "guard", "punish"],
+    blurb: "Roles, keyholders, code, timer, retiming, penalties, note, hidden settings, history, optional relocking and configurable tamper punishments. Self-locks have a 5-minute setup window.", t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true } },
 ];
 function DAYS(n) { return n * 86400000; }
 const tierOf = (id) => TIERS.find((x) => x.id === id) || null;
