@@ -2,6 +2,19 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.16 — 2026-12-15
+
+Fix: the update notice that never went away ("0.34.15 is out, you have 0.34.13").
+
+- **Cause.** The published `dist/bnb-playmates.user.js` for 0.34.15 had the right version in its header but the old `VERSION = "0.34.13"` inside its code. So every copy reported itself as 0.34.13, and the in-game check (which compares GitHub's header with that inner version) kept saying a newer one was out, however often you reloaded. Violentmonkey also saw 0.34.15 as already installed and wouldn't update.
+- **Fix.** Rebuilt, and bumped to 0.34.16 so the update goes through for everyone (Violentmonkey and the auto-updating loader).
+- **So it can't happen again:** `node tools/build.mjs` now stops if the header, the code and `package.json` disagree on the version, and `tests/version.mjs` (run first in `npm test`, on the files exactly as committed) checks package.json, the published file's header, its inner version and the top CHANGELOG entry.
+
+**NOTES 0.34.16**
+
+- Always commit `dist/` from the same `node tools/build.mjs` run as the version bump. `git diff --exit-code dist/` after a build in CI would catch a stale dist too.
+- If you had both the regular script and the auto-updating loader installed, remove the regular one (the loader says so in its description): two copies fight over `window.BnBPlaymates`.
+
 ## 0.34.15 — 2026-12-15
 
 Add optional anti-removal protection and tamper consequences to Playmate locks.
