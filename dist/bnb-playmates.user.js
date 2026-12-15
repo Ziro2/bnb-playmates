@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.12
+// @version      0.34.13
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.12";
+  var VERSION = "0.34.13";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -7769,7 +7769,7 @@ ${liquid}
     const it = ITEMS.find((x) => x.tier === tierId);
     return it && LI.ok[it.name] && reg(it.name) ? it.name : null;
   };
-  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot + (LI.plSendFailed ? " (" + LI.plSendFailed + " failed send attempt(s))" : "") : "lock items not available: " + (LI.why || "not started");
+  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " wearer sync(s), " + PR.size + " remote-placement sync(s), lock messages sent " + LI.plSent + " / received " + LI.plGot + (LI.plSendFailed ? " (" + LI.plSendFailed + " failed send attempt(s))" : "") : "lock items not available: " + (LI.why || "not started");
   var ROLEKEYS = ["", "anyone", "friend", "whitelist", "family", "lover", "owner"];
   var PENS2 = [0, 5, 15, 30, 60];
   var pkey = (mn, g2) => mn + ":" + g2;
@@ -8086,11 +8086,20 @@ ${liquid}
       e.applied.delete(g2);
       if (restorePlock(s)) ch = true;
     }
-    if (ch && typeof W.CharacterRefresh === "function") {
-      try {
-        W.CharacterRefresh(C2, false, false);
-      } catch (x) {
-        warn("plock refresh:", x);
+    if (ch) {
+      if (typeof W.CharacterRefresh === "function") {
+        try {
+          W.CharacterRefresh(C2, false, false);
+        } catch (x) {
+          warn("plock refresh:", x);
+        }
+      }
+      if (C2 === P() && inRoom() && typeof W.ChatRoomCharacterUpdate === "function") {
+        try {
+          W.ChatRoomCharacterUpdate(C2);
+        } catch (x) {
+          warn("plock room update:", x);
+        }
       }
     }
   }
