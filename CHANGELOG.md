@@ -2,6 +2,13 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.7 — 2026-12-15
+
+Make the Sole-Key access page explain approval and remove its unused save button.
+
+- The page now explains when wearer acceptance is required.
+- Static Sole-Key access details no longer show a Save changes button.
+
 ## 0.34.6 — 2026-12-15
 
 Match padlock controls and enforcement to the Lockshop tier options.

@@ -90,6 +90,8 @@ try {
   await z(() => document.querySelector('#pm-lockbox [data-lb="close"]').click());
   pg = await pages("BnbSolePadlock");
   check(pg.some((t) => /Overview/.test(t)) && pg.some((t) => /Keyholders/.test(t)) && pg.some((t) => /Note/.test(t)) && !pg.some((t) => /Code|Timer/.test(t)), "a Sole-Key Padlock has Overview, Keyholders and Note, with no Code or Timer", pg);
+  await z(() => document.querySelector('#pm-lockbox [data-lb="tab"][data-t="access"]').click());
+  check(await z(() => /must accept/.test(document.querySelector("#pm-lockbox").innerText) && !document.querySelector('#pm-lockbox [data-lb="save"]')), "Sole-Key explains wearer approval and has no dead Save changes button");
   pg = await pages("BnbSovereignVault");
   check(pg.some((t) => /Setup/.test(t)) && pg.some((t) => /History/.test(t)) && pg.some((t) => /Keyholders/.test(t)) && pg.some((t) => /Code/.test(t)) && pg.some((t) => /Lock/.test(t)), "a Sovereign Vault has the setup, history and all access/code/timer settings", pg);
   await z(() => document.querySelector('#pm-lockbox [data-lb="close"]').click());
