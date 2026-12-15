@@ -2,6 +2,13 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.14 — 2026-12-15
+
+Relay visible Playmates locks across room clients even when lock placer metadata is missing from a room copy.
+
+- Clients share visible custom Playmates locks on other room characters without requiring the local appearance copy to report a matching placer member number.
+- Receivers accept relayed lock snapshots even when the lock's placer metadata differs from the relaying client.
+
 ## 0.34.13 — 2026-12-15
 
 Publish synced locks from the wearer's client to the room.
