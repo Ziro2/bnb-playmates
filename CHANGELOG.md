@@ -2,6 +2,13 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.11 — 2026-12-15
+
+Use the Playmates theme in the lock settings UI.
+
+- Match the add-on's wine-black background, rose accents, gold highlights, typography and settings-window layout.
+- Keep the panel centered on desktop and full-screen on narrow displays.
+
 ## 0.34.9 — 2026-12-15
 
 Match the Playmates lock screen to Bondage Club's parchment UI theme.
