@@ -2,6 +2,15 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.6 — 2026-12-15
+
+Match padlock controls and enforcement to the Lockshop tier options.
+
+- Chrono and Vault member-number/role keyholders can edit the countdown and hide it; the wearer’s game validates each change.
+- Vault separates hiding its timer from hiding its settings. The wearer sees who placed it and the public note, while the other lock settings and pages are hidden.
+- Wrong-code penalty time now extends an active Vault countdown, while the configured penalty blocks further attempts.
+- Lock editor copy describes penalties and hidden settings accurately.
+
 ## 0.34.5 — 2026-12-15
 
 Align purchased padlock menus with their Lockshop options.

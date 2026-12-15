@@ -65,7 +65,7 @@ function closeLockScreen(fromFallback) {
 }
 const tabsFor = (t) => TABS.filter(([id]) => id === "overview" || (id === "access" && (tierHas(t, "roles") || tierHas(t, "holders") || tierHas(t, "sole"))) || (id === "code" && tierHas(t, "code")) || (id === "timer" && tierHas(t, "timer")) || (id === "setup" && tierHas(t, "setup")) || (id === "history" && tierHas(t, "log")) || (id === "note" && tierHas(t, "note")));
 function draftOf(f, w) {
-  if (!LS.draft) { const s = w.s; LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide }; }
+  if (!LS.draft) { const s = w.s; LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings }; }
   return LS.draft;
 }
 // card pieces
@@ -80,9 +80,11 @@ function overview(f, w) {
   const hasTimer = tierHas(t, "timer"), hasCode = tierHas(t, "code");
   let rows = kv("Placed by", w.placer ? nm(w.placer) + " (" + w.placer + ")" : "Unknown") + kv("Lock", esc(f.lock.desc));
   if (tierHas(t, "roles")) rows += kv("Role with the key", roleText(w));
-  if (tierHas(t, "holders") && s.nums.length) rows += kv("Keyholders", s.nums.map((n) => "#" + n).join(", "));
-  if (hasTimer) rows += kv("Unlock time", s.end ? (s.hide && !w.isPlacer ? "Hidden" : left(Math.max(0, s.end - now())) + " left") : "No timer");
-  if (hasCode) rows += kv("Combination", s.hasCode ? (s.ctype === "pw" ? "Password" : "6-digit PIN") : "None") + (s.hasCode && s.pen ? kv("Penalty", "A wrong try locks them out for " + s.pen + " min") : "");
+  const hidden = tierHas(t, "hidden") && s.hideSettings && !w.isPlacer;
+  if (hidden) rows = kv("Placed by", w.placer ? nm(w.placer) + " (" + w.placer + ")" : "Unknown") + kv("Lock", esc(f.lock.desc)) + kv("Settings", "Hidden by the placer");
+  if (!hidden && tierHas(t, "holders") && s.nums.length) rows += kv("Keyholders", s.nums.map((n) => "#" + n).join(", "));
+  if (!hidden && hasTimer) rows += kv("Unlock time", s.hide && !w.isPlacer ? "Hidden" : s.end ? left(Math.max(0, s.end - now())) + " left" : "No timer");
+  if (!hidden && hasCode) rows += kv("Combination", s.hasCode ? (s.ctype === "pw" ? "Password" : "6-digit PIN") : "None") + (s.hasCode && s.pen ? kv("Penalty", "A wrong try adds " + s.pen + " min") : "");
   if (w.self && L && !w.viaKey) rows += kv("Key held by", esc(L.holderName || "Your keyholder") + " (Key app)");
   let h = head("Status") + card(rows);
   let ways = kv("With the key", w.key || w.byRole ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', w.key || w.byRole ? "" : "dim");
@@ -109,10 +111,10 @@ function editable(f, w, what) {
     h += head("Combination") + card(ctl("Kind of code", sel("ctype", [["pin", "6-digit PIN"], ["pw", "Password (6 to 32 characters)"]], d.ctype)) +
       `<div class="lb-r col"><span class="k">${w.s.hasCode ? "A new code (leave empty to keep the current one)" : "The code"}</span><input data-d="newCode" autocomplete="off" maxlength="32" value="${esc(d.newCode)}"></div>` +
       (w.s.hasCode ? `<div class="lb-r col">Current code: ${pl ? `<span class="lb-code">${esc(pl)}</span>` : "set earlier (only you can see it, on the game where you set it)"}</div>` + ctl("Remove the code", `<input type="checkbox" data-d="clearCode"${d.clearCode ? " checked" : ""}>`) : ""));
-    h += head("Penalty") + card(ctl("A wrong try locks that person out for", sel("pen", PEN_OPTS, d.pen)));
+    h += head("Penalty") + card(ctl("Penalty time after a wrong try", sel("pen", PEN_OPTS, d.pen)));
   } else if (what === "timer") {
     h += head("Timer") + card(ctl("Counted from when you save", sel("hrs", [["", "Keep it as it is" + (w.s.end ? " (" + left(Math.max(0, w.s.end - now())) + " left)" : "")]].concat(HRS), d.hrs === null ? "" : d.hrs)) +
-      (tierHas(t, "retime") || tierHas(t, "hidden") ? ctl("Hide the time left from the wearer", `<input type="checkbox" data-d="hide"${d.hide ? " checked" : ""}>`) : ""));
+      (tierHas(t, "retime") ? ctl("Hide the timer from the wearer", `<input type="checkbox" data-d="hide"${d.hide ? " checked" : ""}>`) : "") + (tierHas(t, "hidden") ? ctl("Hide lock settings from the wearer", `<input type="checkbox" data-d="hideSettings"${d.hideSettings ? " checked" : ""}>`) : ""));
   } else if (what === "setup") h += head("Setup window") + card('<div class="lb-r col">When you place this lock on yourself, finish setup within five minutes.</div>');
   else if (what === "history") h += head("Recent changes") + card('<div class="lb-r col">' + ((w.s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + '</div>');
   else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
@@ -128,9 +130,9 @@ function readonly(w, what) {
   return head("Note") + card(`<div class="lb-r col">${s.note ? "“" + esc(s.note) + "”" : "No note."}</div>`);
 }
 function html() {
-  const f = LS.f, w = who(f), tabs = tabsFor(w.tier), name = f.C.Name || nameOf(f.C.MemberNumber);
+  const f = LS.f, w = who(f), tabs = tierHas(w.tier, "hidden") && w.s.hideSettings && !w.isPlacer ? TABS.filter(([id]) => id === "overview" || (id === "note" && tierHas(w.tier, "note"))) : tabsFor(w.tier), name = f.C.Name || nameOf(f.C.MemberNumber);
   if (!tabs.some(([id]) => id === LS.tab)) LS.tab = "overview";
-  const body = LS.tab === "overview" ? overview(f, w) : w.isPlacer ? editable(f, w, LS.tab) : readonly(w, LS.tab);
+  const body = LS.tab === "overview" ? overview(f, w) : (w.isPlacer || (LS.tab === "timer" && w.canManageTimer)) ? editable(f, w, LS.tab) : readonly(w, LS.tab);
   const msg = LI.msg && now() - LI.msgAt < 15000 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
   const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
   return `<aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>

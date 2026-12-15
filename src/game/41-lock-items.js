@@ -147,7 +147,7 @@ function cleanS(x) {
   const e = Number(x.end) || 0, c = x.code && typeof x.code === "object" && hashOk(x.code.salt) && hashOk(x.code.h) ? { salt: String(x.code.salt), h: String(x.code.h), type: x.code.type === "pw" ? "pw" : "pin" } : null;
   const nums = (Array.isArray(x.nums) ? x.nums : []).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 1e9).filter((n, i, a) => a.indexOf(n) === i).slice(0, 10);
   const rm = ROLEKEYS.includes(x.roleMin) ? x.roleMin : x.open === "anyone" ? "anyone" : "";   // 0.32 locks said open: "anyone"
-  return { note: String(x.note || "").slice(0, 140), end: e > 0 && e < now() + 31 * 86400000 ? e : 0, hide: !!x.hide, roleMin: rm, nums,
+  return { note: String(x.note || "").slice(0, 140), end: e > 0 && e < now() + 31 * 86400000 ? e : 0, hide: !!x.hide, hideSettings: !!x.hideSettings, roleMin: rm, nums,
     code: c, hasCode: !!c || x.hasCode === true, ctype: c ? c.type : x.ctype === "pw" ? "pw" : x.ctype === "pin" ? "pin" : "", pen: PENS.includes(Number(x.pen)) ? Number(x.pen) : 0,
     setupAt: Math.max(0, Number(x.setupAt) || 0), log: (Array.isArray(x.log) ? x.log : []).slice(-20).map((e) => ({ t: Number(e.t) || 0, s: String(e.s || "").slice(0, 100) })) };
 }
@@ -174,7 +174,8 @@ function who(f) {
   const placer = Number(f.it.Property.LockMemberNumber) || 0, self = mineC(f.C), me0 = P() && P().MemberNumber, s = getS(f.mn, f.g), tier = f.lock.tier;
   const viaKey = !self && klockHeld(f.C.MemberNumber);   // a lock from the Key app: its keyholder opens it through the Key app, so both sides stay in step
   const isPlacer = !!placer && placer === me0, listed = !self && tierHas(tier, "holders") && s.nums.includes(me0);
-  return { placer, self, me0, viaKey, isPlacer, s, tier, listed, key: isPlacer || viaKey || listed, byRole: !self && ((tierHas(tier, "roles") && !!s.roleMin) || tierHas(tier, "sole")), byCode: tierHas(tier, "code") && s.hasCode };
+  const byRole = !self && (tierHas(tier, "sole") || (tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(me0) >= ROLE_RANK[s.roleMin])));
+  return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, canManageTimer: tierHas(tier, "retime") && (isPlacer || listed || byRole), key: isPlacer || viaKey || listed || byRole, byCode: tierHas(tier, "code") && s.hasCode };
 }
 const left = (ms) => { const m = Math.ceil(ms / 60000); return m >= 1440 ? Math.floor(m / 1440) + "d " + Math.floor((m % 1440) / 60) + "h" : m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + " min"; };
 const say = (t) => { LI.msg = t; LI.msgAt = now(); local(t); };
@@ -193,22 +194,36 @@ function mayOpen(it, s, tier, from, code, g) {
     const k = g + ":" + from, until = LOCKED_OUT.get(k) || 0;
     if (now() < until) return { ok: false, why: "wait", wait: Math.ceil((until - now()) / 60000) };
     if (cyrb(s.code.salt + ":" + code) === s.code.h) { LOCKED_OUT.delete(k); return { ok: true }; }
-    if (s.pen) LOCKED_OUT.set(k, now() + s.pen * 60000);
+    if (s.pen) {
+      LOCKED_OUT.set(k, now() + s.pen * 60000);
+      if (tierHas(tier, "timer") && s.end) {
+        s.end += s.pen * 60000;
+        const key = pkey(P().MemberNumber, g), current = Object.assign({}, ST.plocks[key] || {}, s);
+        if (tierHas(tier, "log")) logLock(current, "Wrong code; penalty added");
+        ST.plocks[key] = current; PLS.set(key, pubS(current)); save(); plockSend(true);
+      }
+    }
     return { ok: false, why: "code", wait: s.pen };
   }
   return { ok: false, why: tierHas(tier, "code") && s.code ? "need" : "no" };
 }
+function canManageTimer(it, s, tier, from) {
+  if (Number(it.Property.LockMemberNumber) === from) return true;
+  return tierHas(tier, "retime") && ((tierHas(tier, "holders") && s.nums.includes(from)) ||
+    (tierHas(tier, "roles") && s.roleMin && (s.roleMin === "anyone" || roleRankOf(from) >= ROLE_RANK[s.roleMin])));
+}
 // the placer saves settings. `d` is the screen's draft; only the options of the tier are used. Returns "" or what was wrong.
 function saveFor(f, d) {
-  const w = who(f); if (!w.isPlacer) return "";
-  const t = w.tier, prev = w.s, k = pkey(f.mn, f.g), pub = { note: tierHas(t, "note") ? String(d.note || "").slice(0, 140) : "", roleMin: tierHas(t, "roles") && ROLEKEYS.includes(d.roleMin) ? d.roleMin : "" };
+  const w = who(f); if (!w.isPlacer && !w.canManageTimer) return "";
+  const t = w.tier, prev = w.s, k = pkey(f.mn, f.g), pub = { note: w.isPlacer && tierHas(t, "note") ? String(d.note || "").slice(0, 140) : "", roleMin: w.isPlacer && tierHas(t, "roles") && ROLEKEYS.includes(d.roleMin) ? d.roleMin : "" };
   if (tierHas(t, "setup") && w.self && prev.setupAt && now() >= prev.setupAt + 5 * 60000) return "The 5-minute setup window has ended.";
   const nums = String(d.nums || "").split(/[^0-9]+/).filter(Boolean).map(Number);
-  pub.nums = tierHas(t, "holders") ? nums : [];
-  pub.end = tierHas(t, "timer") && d.hrs !== null && d.hrs !== undefined ? (Number(d.hrs) ? now() + Number(d.hrs) * 3600000 : 0) : (tierHas(t, "timer") ? prev.end : 0);
-  pub.hide = (tierHas(t, "retime") || tierHas(t, "hidden")) ? !!d.hide : false;
+  pub.nums = w.isPlacer && tierHas(t, "holders") ? nums : prev.nums;
+  pub.end = tierHas(t, "timer") && d.hrs !== null && d.hrs !== undefined && (w.isPlacer || w.canManageTimer) ? (Number(d.hrs) ? now() + Number(d.hrs) * 3600000 : 0) : prev.end;
+  pub.hide = tierHas(t, "retime") && (w.isPlacer || w.canManageTimer) ? !!d.hide : prev.hide;
+  pub.hideSettings = w.isPlacer && tierHas(t, "hidden") ? !!d.hideSettings : prev.hideSettings;
   let code, clear = false;
-  if (tierHas(t, "code")) {
+  if (w.isPlacer && tierHas(t, "code")) {
     pub.pen = PENS.includes(Number(d.pen)) ? Number(d.pen) : 0;
     if (d.clearCode) { clear = true; delete ST.plcodes[k]; }
     else if (d.newCode) {
@@ -333,8 +348,14 @@ function applyPl(mn) {
 function plsetMsg(m, from) {
   const C = P(), g = String(m.g || ""); if (!C || !Array.isArray(C.Appearance) || !/^Item[A-Za-z]{2,40}$/.test(g)) return;
   const it = C.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g && i.Property && ours(i.Property.LockedBy));
-  if (!it || Number(it.Property.LockMemberNumber) !== from) return;
+  if (!it) return;
   const k = pkey(C.MemberNumber, g), cur = Object.assign({}, ST.plocks[k] || {}), t = tierOfName(it.Property.LockedBy), pub = cleanS(m.s);
+  if (!canManageTimer(it, cur, t, from)) return;
+  if (from !== Number(it.Property.LockMemberNumber)) {
+    const timerOnly = { end: tierHas(t, "timer") ? pub.end : cur.end, hide: tierHas(t, "retime") ? pub.hide : cur.hide };
+    const n0 = cleanS(Object.assign({}, cur, timerOnly)); if (tierHas(t, "log")) logLock(n0, "Timer updated by keyholder");
+    ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) }, n0); PLS.set(k, pubS(n0)); save(); plockSend(true); return;
+  }
   const n = cleanS(Object.assign({}, cur, pub, { code: m.clearCode ? null : m.code || cur.code || null, end: tierHas(t, "timer") ? pub.end : 0 }));
   ST.plocks[k] = Object.assign({ by: from }, n); PLS.set(k, pubS(n)); save(); plockSend(true);
   local("🔒 " + nameOf(from) + " changed the settings on your lock.");
@@ -343,7 +364,12 @@ function plsetMsg(m, from) {
 function plopenMsg(m, from) {
   const C = P(), g = String(m.g || ""); if (!C || !Array.isArray(C.Appearance)) return;
   const it = C.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g && i.Property && ours(i.Property.LockedBy)); if (!it) return;
-  const r = mayOpen(it, getS(C.MemberNumber, g), tierOfName(it.Property.LockedBy), from, String(m.code || "").slice(0, 32), g);
+  const tier = tierOfName(it.Property.LockedBy), placer = Number(it.Property.LockMemberNumber) || 0;
+  if (tierHas(tier, "sole") && from === placer && roleRankOf(from) < ROLE_RANK.whitelist &&
+      !(typeof W.confirm === "function" && W.confirm(nameOf(from) + " placed this Sole-Key lock and is asking to open it. Allow this request?"))) {
+    send("plno", { g, why: "no" }, from); local("🔒 You refused " + nameOf(from) + "'s Sole-Key request."); return;
+  }
+  const r = mayOpen(it, getS(C.MemberNumber, g), tier, from, String(m.code || "").slice(0, 32), g);
   if (r.ok) unlockSelf(g, nameOf(from));
   else { send("plno", { g, why: r.why, wait: r.wait || 0 }, from); local("🔒 " + nameOf(from) + " tried to open your lock and was refused."); }
 }

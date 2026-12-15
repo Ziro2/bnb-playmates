@@ -37,20 +37,20 @@ function roleRankOf(mn) {
 const OPT_LABEL = {
   roles: "Role keyholders (friend, whitelist, family, lover, owner)", holders: "Keyholders by member number", code: "6-digit PIN or a long password",
   timer: "Countdown timer", retime: "Keyholders can extend, shorten or hide the timer", pen: "Penalty time for failed attempts", note: "Inspectable note",
-  hidden: "Hide the timer from the wearer", log: "Action history on the lock", setup: "5-minute setup window when you lock yourself",
+  hidden: "Hide settings from the wearer (placer stays visible)", log: "Action history on the lock", setup: "5-minute setup window when you lock yourself",
   sole: "Only the placer opens it (the wearer's owner can as a safety)",
 };
 const TIERS = [
   { id: "role", name: "Role Latch", price: 20, bc: "MetalPadlock", opts: ["roles", "holders", "note"],
     blurb: "The key goes to whoever fits a role, or to member numbers you pick.", t: { ms: 4 * 3600000, pen: 0, hideOk: false, pin: false } },
   { id: "cipher", name: "Cipher Padlock", price: 40, bc: "IntricatePadlock", opts: ["holders", "code", "pen", "note"],
-    blurb: "Opens with a code too. Each wrong try adds time.", t: { ms: 4 * 3600000, pen: 10, hideOk: false, pin: true } },
+    blurb: "Opens with a code too. Wrong tries trigger the penalty time.", t: { ms: 4 * 3600000, pen: 10, hideOk: false, pin: true } },
   { id: "chrono", name: "Chrono Padlock", price: 40, bc: "ExclusivePadlock", opts: ["holders", "timer", "retime", "note"],
     blurb: "A countdown the keyholders can stretch, cut or hide.", t: { ms: DAYS(1), pen: 0, hideOk: true, pin: false } },
   { id: "sole", name: "Sole-Key Padlock", price: 60, bc: "ExclusivePadlock", opts: ["sole", "note"],
-    blurb: "Only whoever placed it and the wearer's owner can open it.", t: { ms: 0, pen: 0, hideOk: false, pin: false } },
+    blurb: "Only the placer or the wearer's owner can open it. A placer who isn't whitelisted needs the wearer to accept.", t: { ms: 0, pen: 0, hideOk: false, pin: false } },
   { id: "vault", name: "Sovereign Vault", price: 150, bc: "HighSecurityPadlock", opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup"],
-    blurb: "Everything at once. Put it on yourself and you get five minutes to set it up, then it's out of your hands.", t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true } },
+    blurb: "Roles, keyholders, code, timer, retiming, penalties, note, hidden settings and history. Self-locks have a 5-minute setup window.", t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true } },
 ];
 function DAYS(n) { return n * 86400000; }
 const tierOf = (id) => TIERS.find((x) => x.id === id) || null;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.5
+// @version      0.34.6
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.5";
+  var VERSION = "0.34.6";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -81,7 +81,7 @@
     retime: "Keyholders can extend, shorten or hide the timer",
     pen: "Penalty time for failed attempts",
     note: "Inspectable note",
-    hidden: "Hide the timer from the wearer",
+    hidden: "Hide settings from the wearer (placer stays visible)",
     log: "Action history on the lock",
     setup: "5-minute setup window when you lock yourself",
     sole: "Only the placer opens it (the wearer's owner can as a safety)"
@@ -102,7 +102,7 @@
       price: 40,
       bc: "IntricatePadlock",
       opts: ["holders", "code", "pen", "note"],
-      blurb: "Opens with a code too. Each wrong try adds time.",
+      blurb: "Opens with a code too. Wrong tries trigger the penalty time.",
       t: { ms: 4 * 36e5, pen: 10, hideOk: false, pin: true }
     },
     {
@@ -120,7 +120,7 @@
       price: 60,
       bc: "ExclusivePadlock",
       opts: ["sole", "note"],
-      blurb: "Only whoever placed it and the wearer's owner can open it.",
+      blurb: "Only the placer or the wearer's owner can open it. A placer who isn't whitelisted needs the wearer to accept.",
       t: { ms: 0, pen: 0, hideOk: false, pin: false }
     },
     {
@@ -129,7 +129,7 @@
       price: 150,
       bc: "HighSecurityPadlock",
       opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup"],
-      blurb: "Everything at once. Put it on yourself and you get five minutes to set it up, then it's out of your hands.",
+      blurb: "Roles, keyholders, code, timer, retiming, penalties, note, hidden settings and history. Self-locks have a 5-minute setup window.",
       t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true }
     }
   ];
@@ -7394,7 +7394,7 @@ ${liquid}
   function draftOf(f, w) {
     if (!LS.draft) {
       const s = w.s;
-      LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide };
+      LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings };
     }
     return LS.draft;
   }
@@ -7409,9 +7409,11 @@ ${liquid}
     const hasTimer = tierHas(t, "timer"), hasCode = tierHas(t, "code");
     let rows = kv("Placed by", w.placer ? nm(w.placer) + " (" + w.placer + ")" : "Unknown") + kv("Lock", esc(f.lock.desc));
     if (tierHas(t, "roles")) rows += kv("Role with the key", roleText(w));
-    if (tierHas(t, "holders") && s.nums.length) rows += kv("Keyholders", s.nums.map((n) => "#" + n).join(", "));
-    if (hasTimer) rows += kv("Unlock time", s.end ? s.hide && !w.isPlacer ? "Hidden" : left2(Math.max(0, s.end - now())) + " left" : "No timer");
-    if (hasCode) rows += kv("Combination", s.hasCode ? s.ctype === "pw" ? "Password" : "6-digit PIN" : "None") + (s.hasCode && s.pen ? kv("Penalty", "A wrong try locks them out for " + s.pen + " min") : "");
+    const hidden = tierHas(t, "hidden") && s.hideSettings && !w.isPlacer;
+    if (hidden) rows = kv("Placed by", w.placer ? nm(w.placer) + " (" + w.placer + ")" : "Unknown") + kv("Lock", esc(f.lock.desc)) + kv("Settings", "Hidden by the placer");
+    if (!hidden && tierHas(t, "holders") && s.nums.length) rows += kv("Keyholders", s.nums.map((n) => "#" + n).join(", "));
+    if (!hidden && hasTimer) rows += kv("Unlock time", s.hide && !w.isPlacer ? "Hidden" : s.end ? left2(Math.max(0, s.end - now())) + " left" : "No timer");
+    if (!hidden && hasCode) rows += kv("Combination", s.hasCode ? s.ctype === "pw" ? "Password" : "6-digit PIN" : "None") + (s.hasCode && s.pen ? kv("Penalty", "A wrong try adds " + s.pen + " min") : "");
     if (w.self && L && !w.viaKey) rows += kv("Key held by", esc(L.holderName || "Your keyholder") + " (Key app)");
     let h = head("Status") + card(rows);
     let ways = kv("With the key", w.key || w.byRole ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', w.key || w.byRole ? "" : "dim");
@@ -7436,9 +7438,9 @@ ${liquid}
       if (tierHas(t, "holders")) h += head("Keyholders") + card(`<div class="lb-r col"><span class="k">Member numbers who also hold the key (commas, up to 10)</span><input data-d="nums" value="${esc(d.nums)}" placeholder="12345, 67890"></div>`);
     } else if (what === "code") {
       h += head("Combination") + card(ctl("Kind of code", sel2("ctype", [["pin", "6-digit PIN"], ["pw", "Password (6 to 32 characters)"]], d.ctype)) + `<div class="lb-r col"><span class="k">${w.s.hasCode ? "A new code (leave empty to keep the current one)" : "The code"}</span><input data-d="newCode" autocomplete="off" maxlength="32" value="${esc(d.newCode)}"></div>` + (w.s.hasCode ? `<div class="lb-r col">Current code: ${pl ? `<span class="lb-code">${esc(pl)}</span>` : "set earlier (only you can see it, on the game where you set it)"}</div>` + ctl("Remove the code", `<input type="checkbox" data-d="clearCode"${d.clearCode ? " checked" : ""}>`) : ""));
-      h += head("Penalty") + card(ctl("A wrong try locks that person out for", sel2("pen", PEN_OPTS, d.pen)));
+      h += head("Penalty") + card(ctl("Penalty time after a wrong try", sel2("pen", PEN_OPTS, d.pen)));
     } else if (what === "timer") {
-      h += head("Timer") + card(ctl("Counted from when you save", sel2("hrs", [["", "Keep it as it is" + (w.s.end ? " (" + left2(Math.max(0, w.s.end - now())) + " left)" : "")]].concat(HRS), d.hrs === null ? "" : d.hrs)) + (tierHas(t, "retime") || tierHas(t, "hidden") ? ctl("Hide the time left from the wearer", `<input type="checkbox" data-d="hide"${d.hide ? " checked" : ""}>`) : ""));
+      h += head("Timer") + card(ctl("Counted from when you save", sel2("hrs", [["", "Keep it as it is" + (w.s.end ? " (" + left2(Math.max(0, w.s.end - now())) + " left)" : "")]].concat(HRS), d.hrs === null ? "" : d.hrs)) + (tierHas(t, "retime") ? ctl("Hide the timer from the wearer", `<input type="checkbox" data-d="hide"${d.hide ? " checked" : ""}>`) : "") + (tierHas(t, "hidden") ? ctl("Hide lock settings from the wearer", `<input type="checkbox" data-d="hideSettings"${d.hideSettings ? " checked" : ""}>`) : ""));
     } else if (what === "setup") h += head("Setup window") + card('<div class="lb-r col">When you place this lock on yourself, finish setup within five minutes.</div>');
     else if (what === "history") h += head("Recent changes") + card('<div class="lb-r col">' + ((w.s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + "</div>");
     else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
@@ -7454,9 +7456,9 @@ ${liquid}
     return head("Note") + card(`<div class="lb-r col">${s.note ? "“" + esc(s.note) + "”" : "No note."}</div>`);
   }
   function html() {
-    const f = LS.f, w = who(f), tabs = tabsFor(w.tier), name = f.C.Name || nameOf(f.C.MemberNumber);
+    const f = LS.f, w = who(f), tabs = tierHas(w.tier, "hidden") && w.s.hideSettings && !w.isPlacer ? TABS2.filter(([id]) => id === "overview" || id === "note" && tierHas(w.tier, "note")) : tabsFor(w.tier), name = f.C.Name || nameOf(f.C.MemberNumber);
     if (!tabs.some(([id]) => id === LS.tab)) LS.tab = "overview";
-    const body = LS.tab === "overview" ? overview(f, w) : w.isPlacer ? editable(f, w, LS.tab) : readonly(w, LS.tab);
+    const body = LS.tab === "overview" ? overview(f, w) : w.isPlacer || LS.tab === "timer" && w.canManageTimer ? editable(f, w, LS.tab) : readonly(w, LS.tab);
     const msg = LI.msg && now() - LI.msgAt < 15e3 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
     const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
     return `<aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>
@@ -7775,6 +7777,7 @@ ${liquid}
       note: String(x.note || "").slice(0, 140),
       end: e > 0 && e < now() + 31 * 864e5 ? e : 0,
       hide: !!x.hide,
+      hideSettings: !!x.hideSettings,
       roleMin: rm,
       nums,
       code: c,
@@ -7816,7 +7819,8 @@ ${liquid}
     const placer = Number(f.it.Property.LockMemberNumber) || 0, self = mineC(f.C), me0 = P() && P().MemberNumber, s = getS(f.mn, f.g), tier = f.lock.tier;
     const viaKey = !self && klockHeld(f.C.MemberNumber);
     const isPlacer = !!placer && placer === me0, listed = !self && tierHas(tier, "holders") && s.nums.includes(me0);
-    return { placer, self, me0, viaKey, isPlacer, s, tier, listed, key: isPlacer || viaKey || listed, byRole: !self && (tierHas(tier, "roles") && !!s.roleMin || tierHas(tier, "sole")), byCode: tierHas(tier, "code") && s.hasCode };
+    const byRole = !self && (tierHas(tier, "sole") || tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(me0) >= ROLE_RANK[s.roleMin]));
+    return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, canManageTimer: tierHas(tier, "retime") && (isPlacer || listed || byRole), key: isPlacer || viaKey || listed || byRole, byCode: tierHas(tier, "code") && s.hasCode };
   }
   var left2 = (ms) => {
     const m = Math.ceil(ms / 6e4);
@@ -7844,22 +7848,38 @@ ${liquid}
         LOCKED_OUT.delete(k);
         return { ok: true };
       }
-      if (s.pen) LOCKED_OUT.set(k, now() + s.pen * 6e4);
+      if (s.pen) {
+        LOCKED_OUT.set(k, now() + s.pen * 6e4);
+        if (tierHas(tier, "timer") && s.end) {
+          s.end += s.pen * 6e4;
+          const key = pkey(P().MemberNumber, g2), current = Object.assign({}, ST.plocks[key] || {}, s);
+          if (tierHas(tier, "log")) logLock(current, "Wrong code; penalty added");
+          ST.plocks[key] = current;
+          PLS.set(key, pubS(current));
+          save();
+          plockSend(true);
+        }
+      }
       return { ok: false, why: "code", wait: s.pen };
     }
     return { ok: false, why: tierHas(tier, "code") && s.code ? "need" : "no" };
   }
+  function canManageTimer(it, s, tier, from) {
+    if (Number(it.Property.LockMemberNumber) === from) return true;
+    return tierHas(tier, "retime") && (tierHas(tier, "holders") && s.nums.includes(from) || tierHas(tier, "roles") && s.roleMin && (s.roleMin === "anyone" || roleRankOf(from) >= ROLE_RANK[s.roleMin]));
+  }
   function saveFor(f, d) {
     const w = who(f);
-    if (!w.isPlacer) return "";
-    const t = w.tier, prev = w.s, k = pkey(f.mn, f.g), pub = { note: tierHas(t, "note") ? String(d.note || "").slice(0, 140) : "", roleMin: tierHas(t, "roles") && ROLEKEYS.includes(d.roleMin) ? d.roleMin : "" };
+    if (!w.isPlacer && !w.canManageTimer) return "";
+    const t = w.tier, prev = w.s, k = pkey(f.mn, f.g), pub = { note: w.isPlacer && tierHas(t, "note") ? String(d.note || "").slice(0, 140) : "", roleMin: w.isPlacer && tierHas(t, "roles") && ROLEKEYS.includes(d.roleMin) ? d.roleMin : "" };
     if (tierHas(t, "setup") && w.self && prev.setupAt && now() >= prev.setupAt + 5 * 6e4) return "The 5-minute setup window has ended.";
     const nums = String(d.nums || "").split(/[^0-9]+/).filter(Boolean).map(Number);
-    pub.nums = tierHas(t, "holders") ? nums : [];
-    pub.end = tierHas(t, "timer") && d.hrs !== null && d.hrs !== void 0 ? Number(d.hrs) ? now() + Number(d.hrs) * 36e5 : 0 : tierHas(t, "timer") ? prev.end : 0;
-    pub.hide = tierHas(t, "retime") || tierHas(t, "hidden") ? !!d.hide : false;
+    pub.nums = w.isPlacer && tierHas(t, "holders") ? nums : prev.nums;
+    pub.end = tierHas(t, "timer") && d.hrs !== null && d.hrs !== void 0 && (w.isPlacer || w.canManageTimer) ? Number(d.hrs) ? now() + Number(d.hrs) * 36e5 : 0 : prev.end;
+    pub.hide = tierHas(t, "retime") && (w.isPlacer || w.canManageTimer) ? !!d.hide : prev.hide;
+    pub.hideSettings = w.isPlacer && tierHas(t, "hidden") ? !!d.hideSettings : prev.hideSettings;
     let code, clear = false;
-    if (tierHas(t, "code")) {
+    if (w.isPlacer && tierHas(t, "code")) {
       pub.pen = PENS2.includes(Number(d.pen)) ? Number(d.pen) : 0;
       if (d.clearCode) {
         clear = true;
@@ -8035,8 +8055,19 @@ ${liquid}
     const C2 = P(), g2 = String(m.g || "");
     if (!C2 || !Array.isArray(C2.Appearance) || !/^Item[A-Za-z]{2,40}$/.test(g2)) return;
     const it = C2.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g2 && i.Property && ours(i.Property.LockedBy));
-    if (!it || Number(it.Property.LockMemberNumber) !== from) return;
+    if (!it) return;
     const k = pkey(C2.MemberNumber, g2), cur = Object.assign({}, ST.plocks[k] || {}), t = tierOfName(it.Property.LockedBy), pub = cleanS(m.s);
+    if (!canManageTimer(it, cur, t, from)) return;
+    if (from !== Number(it.Property.LockMemberNumber)) {
+      const timerOnly = { end: tierHas(t, "timer") ? pub.end : cur.end, hide: tierHas(t, "retime") ? pub.hide : cur.hide };
+      const n0 = cleanS(Object.assign({}, cur, timerOnly));
+      if (tierHas(t, "log")) logLock(n0, "Timer updated by keyholder");
+      ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) }, n0);
+      PLS.set(k, pubS(n0));
+      save();
+      plockSend(true);
+      return;
+    }
     const n = cleanS(Object.assign({}, cur, pub, { code: m.clearCode ? null : m.code || cur.code || null, end: tierHas(t, "timer") ? pub.end : 0 }));
     ST.plocks[k] = Object.assign({ by: from }, n);
     PLS.set(k, pubS(n));
@@ -8049,7 +8080,13 @@ ${liquid}
     if (!C2 || !Array.isArray(C2.Appearance)) return;
     const it = C2.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g2 && i.Property && ours(i.Property.LockedBy));
     if (!it) return;
-    const r = mayOpen(it, getS(C2.MemberNumber, g2), tierOfName(it.Property.LockedBy), from, String(m.code || "").slice(0, 32), g2);
+    const tier = tierOfName(it.Property.LockedBy), placer = Number(it.Property.LockMemberNumber) || 0;
+    if (tierHas(tier, "sole") && from === placer && roleRankOf(from) < ROLE_RANK.whitelist && !(typeof W.confirm === "function" && W.confirm(nameOf(from) + " placed this Sole-Key lock and is asking to open it. Allow this request?"))) {
+      send("plno", { g: g2, why: "no" }, from);
+      local("🔒 You refused " + nameOf(from) + "'s Sole-Key request.");
+      return;
+    }
+    const r = mayOpen(it, getS(C2.MemberNumber, g2), tier, from, String(m.code || "").slice(0, 32), g2);
     if (r.ok) unlockSelf(g2, nameOf(from));
     else {
       send("plno", { g: g2, why: r.why, wait: r.wait || 0 }, from);
