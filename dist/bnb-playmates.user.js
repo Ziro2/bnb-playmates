@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.2
+// @version      0.34.3
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.2";
+  var VERSION = "0.34.3";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -7494,7 +7494,7 @@ ${liquid}
     { tier: "chrono", name: "BnbChronoPadlock", desc: "Chrono Padlock", art: ART_CHRONO },
     { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE }
   ];
-  var LI = { plSent: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
+  var LI = { plSent: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
   var ours = (n) => ITEMS.some((x) => x.name === n);
   var reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM2, GROUP, n);
   function lockItemsInit() {
@@ -7530,6 +7530,7 @@ ${liquid}
         LI.ok[it.name] = reg(it.name);
       }
       seedPictures();
+      watchImages();
       if (!LI.prevHooked) LI.prevHooked = !!hook("DrawAssetPreview", 5, (args, next2) => {
         const r = next2(args);
         try {
@@ -7604,6 +7605,42 @@ ${liquid}
     }
     return a2;
   }
+  var IMG_SEL = 'img[src*="/Preview/Bnb"]';
+  function fixImg(img) {
+    try {
+      const src = img.getAttribute("src") || "";
+      if (!src || src.slice(0, 5) === "data:" || src.slice(0, 5) === "blob:") return;
+      const m = /(?:^|\/)Preview\/(Bnb[A-Za-z0-9]+)\.png(?:\?.*)?$/.exec(src);
+      const it = m && ITEMS.find((x) => x.name === m[1]);
+      if (it) {
+        img.setAttribute("src", it.art);
+        LI.domFixed++;
+      }
+    } catch (e) {
+    }
+  }
+  function watchImages() {
+    const doc = W.document, MO = W.MutationObserver;
+    if (!doc || !doc.documentElement || !MO || LI.mo) return;
+    const scan = (node) => {
+      if (!node || node.nodeType !== 1) return;
+      if (node.tagName === "IMG") fixImg(node);
+      if (node.querySelectorAll) for (const img of node.querySelectorAll(IMG_SEL)) fixImg(img);
+    };
+    try {
+      LI.mo = new MO((records) => {
+        for (const record of records) {
+          if (record.type === "attributes") scan(record.target);
+          else for (const node of record.addedNodes) scan(node);
+        }
+      });
+      LI.mo.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+      LI.domHooked = true;
+      scan(doc.documentElement);
+    } catch (e) {
+      LI.mo = null;
+    }
+  }
   function previewOverlay(args) {
     if (LI.imgAsked > 0) return;
     const A = args[2], it = A && ITEMS.find((x) => x.name === A.Name);
@@ -7646,7 +7683,7 @@ ${liquid}
     const it = ITEMS.find((x) => x.tier === tierId);
     return it && LI.ok[it.name] && reg(it.name) ? it.name : null;
   };
-  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot : "lock items not available: " + (LI.why || "not started");
+  var lockItemsStatus = () => LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot : "lock items not available: " + (LI.why || "not started");
   var ROLEKEYS = ["", "anyone", "friend", "whitelist", "family", "lover", "owner"];
   var PENS2 = [0, 5, 15, 30, 60];
   var pkey = (mn, g2) => mn + ":" + g2;

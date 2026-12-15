@@ -2,6 +2,19 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.3 — 2026-12-15
+
+Fix missing padlock pictures in menus that render icons as real HTML images.
+
+- Watches only for image elements whose source is a Playmates padlock preview path, then replaces that unavailable game asset path with the padlock's embedded icon. This covers both markup-created images and later `src` changes; unrelated page images are left alone.
+- Keeps the existing game image-loader hook and canvas preview fallback for menus rendered through Bondage Club's drawing functions.
+- `/pm item status` reports whether the DOM observer started and how many preview images it repaired.
+- The DOM observer has not been verified in a live Bondage Club room. It observes document image-source and child-list mutations, then processes only matching Playmates padlock paths.
+
+**NOTES 0.34.3**
+
+- `41-lock-items.js`: `watchImages()` repairs real `<img>` previews using a narrowly matched selector, and `fixImg()` limits substitutions to the four registered padlocks. The `DrawAssetPreview` fallback remains active for the canvas-based menu path. This patch addresses padlock preview icons; the attached handoff does not establish that it fixes the small lock badge drawn over an already-locked item in every game screen, so that still needs a live-game check.
+
 ## 0.34.2 — 2026-12-15
 
 Safety release after a crash report in a busy room.

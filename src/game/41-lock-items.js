@@ -23,7 +23,7 @@ const ITEMS = [
   { tier: "chrono", name: "BnbChronoPadlock", desc: "Chrono Padlock", art: ART_CHRONO },
   { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE },
 ];
-const LI = { plSent: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
+const LI = { plSent: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
 const ours = (n) => ITEMS.some((x) => x.name === n);
 const reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM, GROUP, n);
 
@@ -44,6 +44,7 @@ function lockItemsInit() {
       LI.ok[it.name] = reg(it.name);
     }
     seedPictures();
+    watchImages();
     if (!LI.prevHooked) LI.prevHooked = !!hook("DrawAssetPreview", 5, (args, next) => { const r = next(args); try { previewOverlay(args); } catch (e) { /* drawing only */ } return r; });
     if (!LI.imgHooked) LI.imgHooked = !!hook("DrawGetImage", 5, (args, next) => { const a = artFor(args[0]); if (a) { LI.imgAsked++; LI.imgLast = String(args[0]).slice(-70); if (a.ready) return a.img; } return next(args); });
     if (!LI.panelOn) { LI.panelOn = true; setInterval(() => { try { plockTick(); } catch (e) { warn("plock:", e); } }, 2000);
@@ -64,6 +65,38 @@ function artFor(src) {
   let a = ART.get(it.name);
   if (!a) { const img = new W.Image(); a = { img, ready: false }; img.onload = () => { a.ready = img.naturalWidth > 0; }; img.src = it.art; ART.set(it.name, a); }
   return a;
+}
+// Some game and extension menus use real <img> tags instead of DrawGetImage. Watch only for
+// BnB Playmates preview paths, then replace those broken server paths with our local icon data.
+const IMG_SEL = 'img[src*="/Preview/Bnb"]';
+function fixImg(img) {
+  try {
+    const src = img.getAttribute("src") || "";
+    if (!src || src.slice(0, 5) === "data:" || src.slice(0, 5) === "blob:") return;
+    const m = /(?:^|\/)Preview\/(Bnb[A-Za-z0-9]+)\.png(?:\?.*)?$/.exec(src);
+    const it = m && ITEMS.find((x) => x.name === m[1]);
+    if (it) { img.setAttribute("src", it.art); LI.domFixed++; }
+  } catch (e) { /* leave unrelated menu content alone */ }
+}
+function watchImages() {
+  const doc = W.document, MO = W.MutationObserver;
+  if (!doc || !doc.documentElement || !MO || LI.mo) return;
+  const scan = (node) => {
+    if (!node || node.nodeType !== 1) return;
+    if (node.tagName === "IMG") fixImg(node);
+    if (node.querySelectorAll) for (const img of node.querySelectorAll(IMG_SEL)) fixImg(img);
+  };
+  try {
+    LI.mo = new MO((records) => {
+      for (const record of records) {
+        if (record.type === "attributes") scan(record.target);
+        else for (const node of record.addedNodes) scan(node);
+      }
+    });
+    LI.mo.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+    LI.domHooked = true;
+    scan(doc.documentElement);
+  } catch (e) { LI.mo = null; }
 }
 // Fallback for the item menu: if the game never asked its picture loader for our pictures (so the square above stays empty), draw our picture into the
 // preview square ourselves, on top of what the game drew. It only does this while the game hasn't asked for any of our pictures.
@@ -93,7 +126,7 @@ function lockItemsSync() {
 }
 // the game padlock that goes on for a tier: its own item if it's registered, else null
 const lockItemFor = (tierId) => { const it = ITEMS.find((x) => x.tier === tierId); return it && LI.ok[it.name] && reg(it.name) ? it.name : null; };
-const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot : "lock items not available: " + (LI.why || "not started"));
+const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " player(s) with locks seen, lock lists sent " + LI.plSent + " / received " + LI.plGot : "lock items not available: " + (LI.why || "not started"));
 export { LI, ITEMS, ours, getS, pkey, who, left, saveFor, unlockNow, focusNow, lockFrom, plnoMsg, plsetMsg, plopenMsg, plockMsg, plockSend, lockItemsSafeword, lockItemsInit, lockItemsSync, lockItemFor, lockItemsStatus };
 
 
