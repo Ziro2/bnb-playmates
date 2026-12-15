@@ -276,10 +276,9 @@ function unlockNow(f, code) {
 const PL = new Map(), PR = new Map(), PLOCK_TTL = 5 * 60000;
 let mySig = "", myAt = 0;
 const myRemote = new Set();
-function locksOn(C, placedBy) {
+function locksOn(C) {
   const out = []; if (!C || !Array.isArray(C.Appearance)) return out;
-  for (const it of C.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group &&
-    (placedBy === undefined || Number(it.Property.LockMemberNumber) === placedBy)) {
+  for (const it of C.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group) {
     out.push({ g: it.Asset.Group.Name, n: it.Property.LockedBy, by: Number(it.Property.LockMemberNumber) || 0, s: pubS(getS(C.MemberNumber, it.Asset.Group.Name)) });
   }
   return out.slice(0, 12);
@@ -293,7 +292,8 @@ function plockSend(force) {
   const me0 = P() && Number(P().MemberNumber), remote = [], active = new Set(); let roomLockCount = 0;
   for (const C of (W.ChatRoomCharacter || [])) {
     const mn = Number(C && C.MemberNumber); if (!mn || mn === me0) continue;
-    const l = locksOn(C, me0).slice(0, Math.max(0, 12 - roomLockCount));
+    // Relay every visible Playmates lock; room copies can omit or misreport placer metadata.
+    const l = locksOn(C).slice(0, Math.max(0, 12 - roomLockCount));
     if (l.length) { remote.push({ mn, l }); active.add(mn); roomLockCount += l.length; }
   }
   // Send an empty state once when a lock we placed on another player disappears.
@@ -318,7 +318,7 @@ function plockMsg(m, from) {
   applyPl(from);
   for (const state of (Array.isArray(m.r) ? m.r : []).slice(0, 12)) {
     const mn = Number(state && state.mn); if (!mn || mn === from || !Array.isArray(state.l)) continue;
-    const remoteOld = PR.get(from + ":" + mn), remoteLocks = valid(state.l).filter((x) => x.by === from);
+    const remoteOld = PR.get(from + ":" + mn), remoteLocks = valid(state.l);
     if (!remoteLocks.length && !(remoteOld && remoteOld.l.length)) continue;
     if (remoteOld) for (const x of remoteOld.l) if (!remoteLocks.some((y) => y.g === x.g)) PLS.delete(pkey(mn, x.g));
     for (const x of remoteLocks) PLS.set(pkey(mn, x.g), x.s);
