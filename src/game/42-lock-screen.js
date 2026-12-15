@@ -17,36 +17,39 @@ const ROLE_OPTS = [["", "Nobody by role"], ["anyone", "Anyone running Playmates"
 const PEN_OPTS = [[0, "No penalty"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]];
 const HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [168, "7 days"]];
 // [id, label, icon colour, icon]: the menu down the side
-const TABS = [["overview", "Overview", "#8a5a2b", "🔒"], ["access", "Keyholders", "#2f7fe0", "👥"], ["code", "Code", "#7d4fd0", "🔢"], ["timer", "Lock & timer", "#f09a1a", "⏳"], ["setup", "Setup", "#b66b36", "⌛"], ["history", "History", "#766c5c", "▤"], ["note", "Note", "#e6b800", "📝"]];
+const TABS = [["overview", "Overview", "🔒"], ["access", "Keyholders", "👥"], ["code", "Code", "🔢"], ["timer", "Lock & timer", "⏳"], ["setup", "Setup", "⌛"], ["history", "History", "▤"], ["note", "Note", "📝"]];
 const TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", setup: "Setup window", history: "Lock history", note: "Note" };
-// Bondage Club's warm parchment palette, with a more legible lock navigation and controls.
-const CSS = `#pm-lockbox{position:fixed;inset:0;z-index:2147483000;color:#3a2a14;font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;background:linear-gradient(160deg,#e3d6b8,#d6c7a3);display:flex}
+// Match the Playmates settings window: wine-black canvas, rose accents, gold focus and divider lines.
+const CSS = `#pm-lockbox{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;--pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;position:fixed;inset:0;z-index:2147483000;color:var(--ink);font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;background:#000b;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center}
 #pm-lockbox *{box-sizing:border-box}
-#pm-lockbox .ls-side{width:250px;flex:none;border-right:1px solid #c4b48d;padding:14px 12px;overflow:auto;background:rgba(222,210,181,.35)}
-#pm-lockbox .ls-who{display:flex;gap:10px;align-items:center;padding:4px 6px 16px;border-bottom:1px solid #cdbd98;margin-bottom:9px}#pm-lockbox .ls-img{width:44px;height:44px;object-fit:contain}
-#pm-lockbox .ls-who b{display:block;font:700 18px Georgia,'Times New Roman',serif;color:#5b4116}#pm-lockbox .ls-who small{display:block;color:#7a6338;font-size:12px;margin-top:3px;line-height:1.35}
-#pm-lockbox .ls-nav button{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 3px;padding:7px 9px;border:1px solid transparent;border-radius:9px;background:none;color:#3a2a14;font:600 15px 'Hanken Grotesk',system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
-#pm-lockbox .ls-nav button.on{background:#ecdfc6;border-color:#d4c4a0;box-shadow:inset 3px 0 #b78837}#pm-lockbox .ls-nav button:hover{background:#e6d9be}
-#pm-lockbox .ls-ic{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:13px;color:#fff;flex:none}
-#pm-lockbox .ls-main{flex:1;min-width:0;overflow:auto;padding:22px 28px 40px;position:relative;background:rgba(227,214,184,.2)}
+#pm-lockbox .ls-shell{position:relative;display:flex;width:min(1180px,96vw);height:min(760px,94vh);overflow:hidden;border:1px solid var(--line2);border-radius:22px;background:var(--bg);box-shadow:0 18px 60px #000c}
+#pm-lockbox .ls-shell:after{content:"";position:absolute;inset:8px;border:1px dashed #5a2f3b;border-radius:16px;pointer-events:none}
+#pm-lockbox .ls-side{width:236px;flex:none;border-right:1px solid var(--line);padding:14px 14px 20px 20px;overflow:auto;background:linear-gradient(145deg,#211019,var(--bg))}
+#pm-lockbox .ls-who{display:flex;gap:10px;align-items:center;padding:4px 6px 16px;border-bottom:1px solid var(--line);margin-bottom:9px}#pm-lockbox .ls-img{width:44px;height:44px;object-fit:contain;padding:4px;border:1px solid var(--line2);border-radius:11px;background:#2a1019}
+#pm-lockbox .ls-who b{display:block;font:700 17px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.02em;color:#fff}#pm-lockbox .ls-who small{display:block;color:var(--dim);font-size:12px;margin-top:3px;line-height:1.35}
+#pm-lockbox .ls-nav button{all:unset;display:flex;align-items:center;gap:10px;position:relative;width:100%;margin:0 0 2px;padding:8px 10px;border-radius:6px;color:var(--text);font:15px 'Hanken Grotesk',system-ui,sans-serif;cursor:pointer;box-sizing:border-box;white-space:nowrap;transition:background .15s,color .15s}
+#pm-lockbox .ls-nav button.on{color:#fff;font-weight:600;background:var(--sel)}#pm-lockbox .ls-nav button.on:before{content:"";position:absolute;left:0;top:9px;width:3px;height:16px;background:var(--gold);border-radius:2px}#pm-lockbox .ls-nav button:hover{background:#26111a;color:#fff}
+#pm-lockbox .ls-ic{width:20px;display:grid;place-items:center;font-size:14px;color:var(--soft);flex:none}#pm-lockbox .ls-nav button.on .ls-ic{color:var(--pink)}
+#pm-lockbox .ls-main{flex:1;min-width:0;overflow:auto;padding:28px 40px 42px 32px;position:relative;background:var(--bg)}
 #pm-lockbox .ls-in{max-width:880px;margin:0 auto}
-#pm-lockbox h1{margin:0 44px 18px 0;padding-bottom:10px;border-bottom:1px solid #cdbd98;font:700 24px Georgia,'Times New Roman',serif;color:#4a3513}
-#pm-lockbox .ls-x{position:absolute;top:14px;right:16px;width:34px;height:34px;border-radius:50%;border:1px solid #d4c4a0;background:#e9dcc1;color:#5b4116;font-size:16px;cursor:pointer}#pm-lockbox .ls-x:hover{background:#dccca9}
-#pm-lockbox .lb-h{margin:20px 0 7px 4px;font:700 11px 'Hanken Grotesk',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#7a6338}
-#pm-lockbox .lb-c{background:#eadfc7;border:1px solid #d4c4a0;border-radius:13px;overflow:hidden}
-#pm-lockbox .lb-r{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:11px 14px;border-top:1px solid #d9cba9;min-height:44px}#pm-lockbox .lb-r:first-child{border-top:0}
-#pm-lockbox .lb-r .k{color:#3a2a14}#pm-lockbox .lb-r .v{color:#3a2a14;text-align:right;min-width:0}#pm-lockbox .lb-r.dim .k{color:#9a8a68}
-#pm-lockbox .lb-r.col{display:block}#pm-lockbox .lb-sub{color:#7a6338;font-size:13px;margin-top:3px}
-#pm-lockbox .yes{color:#2f8f3f;font-weight:700}#pm-lockbox .no{color:#8a7a58}
-#pm-lockbox input,#pm-lockbox select{max-width:60%;min-width:140px;padding:7px 10px;border-radius:9px;background:#f6efdc;color:#3a2a14;border:1px solid #cdbd95;font:15px 'Hanken Grotesk',system-ui,sans-serif}
+#pm-lockbox h1{margin:0 48px 20px 0;padding-bottom:13px;border-bottom:1px solid var(--line);font:700 30px/1.1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.02em;color:#fff}
+#pm-lockbox .ls-x{position:absolute;top:17px;right:28px;width:36px;height:36px;border-radius:999px;border:1.5px solid var(--dot);background:transparent;color:var(--text);font-size:16px;cursor:pointer}#pm-lockbox .ls-x:hover{border-color:var(--pink);color:#fff;background:#26111a}
+#pm-lockbox .lb-h{margin:22px 0 5px 0;font:700 19px/1.2 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.01em;color:#fff}
+#pm-lockbox .lb-c{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible}
+#pm-lockbox .lb-r{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);min-height:42px}#pm-lockbox .lb-r:first-child{border-top:0}
+#pm-lockbox .lb-r .k{color:var(--text)}#pm-lockbox .lb-r .v{color:#fff;text-align:right;min-width:0}#pm-lockbox .lb-r.dim .k{color:var(--dim)}
+#pm-lockbox .lb-r.col{display:block}#pm-lockbox .lb-sub{color:var(--muted);font-size:13px;margin-top:3px}
+#pm-lockbox .yes{color:#a8e0b8;font-weight:700}#pm-lockbox .no{color:var(--dim)}
+#pm-lockbox input,#pm-lockbox select{max-width:60%;min-width:140px;padding:5px 2px;border-radius:0;background:transparent;color:#fff;border:0;border-bottom:1.5px solid var(--dot);font:14px 'Hanken Grotesk',system-ui,sans-serif}
+#pm-lockbox select option{background:var(--bg);color:var(--ink)}#pm-lockbox input:focus,#pm-lockbox select:focus{outline:none;border-bottom-color:var(--gold)}#pm-lockbox input[type=checkbox]{accent-color:var(--rose)}
 #pm-lockbox .lb-r.col input{max-width:100%;width:100%;margin-top:6px}#pm-lockbox input[type=checkbox]{min-width:0;width:20px;height:20px}
-#pm-lockbox .lb-btn{display:block;width:100%;padding:12px 14px;border:0;border-top:1px solid #d9cba9;background:none;color:#5b4116;font:700 15px 'Hanken Grotesk',system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s}
-#pm-lockbox .lb-btn:first-child{border-top:0}#pm-lockbox .lb-btn:hover:not(:disabled){background:#e3d5b8}#pm-lockbox .lb-btn:disabled{opacity:.5;cursor:default}#pm-lockbox .lb-btn.red{color:#a3202f}#pm-lockbox .lb-btn.save{color:#2f6f3a}
-#pm-lockbox .lb-toast{margin:0 0 14px;padding:11px 14px;border-radius:11px;background:#f3e3b6;border:1px solid #d9b95e;color:#5b4116}
+#pm-lockbox .lb-btn{display:block;width:100%;margin:8px 0;padding:8px 16px;border:1.5px solid var(--dot);border-radius:999px;background:transparent;color:var(--text);font:600 14px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+#pm-lockbox .lb-btn:first-child{border-top:1.5px solid var(--dot)}#pm-lockbox .lb-btn:hover:not(:disabled){border-color:var(--pink);color:#fff;background:var(--sel)}#pm-lockbox .lb-btn:disabled{opacity:.5;cursor:default}#pm-lockbox .lb-btn.red{border-color:var(--red);color:var(--redink)}#pm-lockbox .lb-btn.save{border-color:var(--rose);color:var(--pink)}
+#pm-lockbox .lb-toast{margin:0 0 14px;padding:11px 14px;border-radius:12px;background:#2e1520;border:1px solid var(--rose);color:var(--ink)}
 #pm-lockbox .lb-code{font:700 17px ui-monospace,monospace;letter-spacing:.12em}
-#pm-lockbox button:focus-visible,#pm-lockbox input:focus-visible,#pm-lockbox select:focus-visible{outline:3px solid #b7832c;outline-offset:2px}
-@media (max-width:700px){#pm-lockbox{flex-direction:column}#pm-lockbox .ls-side{width:auto;border-right:0;border-bottom:1px solid #c4b48d;padding:8px;background:rgba(222,210,181,.45)}#pm-lockbox .ls-nav{display:flex;gap:4px;overflow-x:auto}#pm-lockbox .ls-nav button{white-space:nowrap;width:auto;flex:none}#pm-lockbox .ls-who{padding-bottom:7px;margin-bottom:5px}#pm-lockbox .ls-main{padding:14px 14px 40px}#pm-lockbox h1{margin-bottom:14px}}
-@media (max-width:430px){#pm-lockbox .ls-nav button{font-size:12px;padding:6px 7px;gap:6px}#pm-lockbox .ls-ic{width:20px;height:20px;font-size:11px}#pm-lockbox .lb-r{align-items:flex-start;flex-wrap:wrap}#pm-lockbox .lb-r .v{margin-left:auto}#pm-lockbox input,#pm-lockbox select{max-width:100%;min-width:120px}}
+#pm-lockbox button:focus-visible,#pm-lockbox input:focus-visible,#pm-lockbox select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (max-width:760px){#pm-lockbox{align-items:stretch;justify-content:stretch;background:var(--bg)}#pm-lockbox .ls-shell{width:100%;height:100%;border:0;border-radius:0}#pm-lockbox .ls-shell:after{display:none}#pm-lockbox .ls-side{width:auto;padding:10px 16px 6px;border-right:0;border-bottom:1px solid var(--line)}#pm-lockbox .ls-who{padding-bottom:8px;margin-bottom:5px}#pm-lockbox .ls-nav{display:flex;flex-wrap:wrap;gap:2px}#pm-lockbox .ls-nav button{width:auto;padding:6px 10px;font-size:14px}#pm-lockbox .ls-nav button.on:before{display:none}#pm-lockbox .ls-main{padding:14px 20px 28px}#pm-lockbox .ls-x{right:18px}}
+@media (max-width:430px){#pm-lockbox .ls-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}#pm-lockbox .ls-nav button{flex:none;padding:6px 8px;font-size:12px;gap:6px}#pm-lockbox .ls-ic{width:17px}#pm-lockbox .lb-r{align-items:flex-start;flex-wrap:wrap}#pm-lockbox .lb-r .v{margin-left:auto}#pm-lockbox input,#pm-lockbox select{max-width:100%;min-width:120px}}
 @media (prefers-reduced-motion:reduce){#pm-lockbox *,#pm-lockbox *::before,#pm-lockbox *::after{transition:none!important}}`;
 const fkey = (f) => f.mn + ":" + f.g;
 const itemName = (f) => (f.it.Asset && (f.it.Asset.Description || f.it.Asset.Name)) || "item";
@@ -139,9 +142,9 @@ function html() {
   const body = LS.tab === "overview" ? overview(f, w) : (w.isPlacer || (LS.tab === "timer" && w.canManageTimer)) ? editable(f, w, LS.tab) : readonly(w, LS.tab);
   const msg = LI.msg && now() - LI.msgAt < 15000 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
   const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
-  return `<aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>
-    <nav class="ls-nav" aria-label="Lock pages">${tabs.map(([id, n, col, ic]) => `<button data-lb="tab" data-t="${id}" class="${LS.tab === id ? "on" : ""}"><span class="ls-ic" style="background:${col}">${ic}</span>${n}</button>`).join("")}</nav></aside>
-    <main class="ls-main"><button class="ls-x" data-lb="close" aria-label="Close">✕</button><div class="ls-in"><h1>${TITLE[LS.tab]}</h1>${msg}${body}</div></main>`;
+  return `<div class="ls-shell"><aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>
+    <nav class="ls-nav" aria-label="Lock pages">${tabs.map(([id, n, ic]) => `<button data-lb="tab" data-t="${id}" class="${LS.tab === id ? "on" : ""}"><span class="ls-ic">${ic}</span>${n}</button>`).join("")}</nav></aside>
+    <main class="ls-main"><button class="ls-x" data-lb="close" aria-label="Close">✕</button><div class="ls-in"><h1>${TITLE[LS.tab]}</h1>${msg}${body}</div></main></div>`;
 }
 function render() {
   const el = W.document.getElementById("pm-lockbox"); if (!el || !LS.f) return;
