@@ -2,6 +2,13 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.13 — 2026-12-15
+
+Publish synced locks from the wearer's client to the room.
+
+- When Playmates applies a remotely placed lock to the wearer’s own item, it now sends the updated appearance to the room server.
+- Lock diagnostics now distinguish wearer syncs from remote-placement syncs.
+
 ## 0.34.12 — 2026-12-15
 
 Fix lock tabs and sync locks placed on other Playmates users.
