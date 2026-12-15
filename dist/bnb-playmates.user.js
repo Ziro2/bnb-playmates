@@ -7468,9 +7468,9 @@ ${liquid}
     const body = LS.tab === "overview" ? overview(f, w) : w.isPlacer || LS.tab === "timer" && w.canManageTimer ? editable(f, w, LS.tab) : readonly(w, LS.tab);
     const msg = LI.msg && now() - LI.msgAt < 15e3 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
     const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
-    return `<aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>
-    <nav class="ls-nav" aria-label="Lock pages">${tabs.map(([id, n, col, ic]) => `<button data-lb="tab" data-t="${id}" class="${LS.tab === id ? "on" : ""}"><span class="ls-ic" style="background:${col}">${ic}</span>${n}</button>`).join("")}</nav></aside>
-    <main class="ls-main"><button class="ls-x" data-lb="close" aria-label="Close">✕</button><div class="ls-in"><h1>${TITLE[LS.tab]}</h1>${msg}${body}</div></main>`;
+    return `<div class="ls-shell"><aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>
+    <nav class="ls-nav" aria-label="Lock pages">${tabs.map(([id, n, ic]) => `<button data-lb="tab" data-t="${id}" class="${LS.tab === id ? "on" : ""}"><span class="ls-ic">${ic}</span>${n}</button>`).join("")}</nav></aside>
+    <main class="ls-main"><button class="ls-x" data-lb="close" aria-label="Close">✕</button><div class="ls-in"><h1>${TITLE[LS.tab]}</h1>${msg}${body}</div></main></div>`;
   }
   function render2() {
     const el = W.document.getElementById("pm-lockbox");
