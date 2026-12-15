@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.11
+// @version      0.34.12
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.11";
+  var VERSION = "0.34.12";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -7320,7 +7320,7 @@ ${liquid}
   var ROLE_OPTS = [["", "Nobody by role"], ["anyone", "Anyone running Playmates"], ["friend", "Friends and closer"], ["whitelist", "Whitelisted people and closer"], ["family", "Family and closer"], ["lover", "Lovers and closer"], ["owner", "Only my owner"]];
   var PEN_OPTS = [[0, "No penalty"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]];
   var HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [168, "7 days"]];
-  var TABS2 = [["overview", "Overview", "#8a5a2b", "🔒"], ["access", "Keyholders", "#2f7fe0", "👥"], ["code", "Code", "#7d4fd0", "🔢"], ["timer", "Lock & timer", "#f09a1a", "⏳"], ["setup", "Setup", "#b66b36", "⌛"], ["history", "History", "#766c5c", "▤"], ["note", "Note", "#e6b800", "📝"]];
+  var TABS2 = [["overview", "Overview", "🔒"], ["access", "Keyholders", "👥"], ["code", "Code", "🔢"], ["timer", "Lock & timer", "⏳"], ["setup", "Setup", "⌛"], ["history", "History", "▤"], ["note", "Note", "📝"]];
   var TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", setup: "Setup window", history: "Lock history", note: "Note" };
   var CSS6 = `#pm-lockbox{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;--pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;position:fixed;inset:0;z-index:2147483000;color:var(--ink);font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;background:#000b;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center}
 #pm-lockbox *{box-sizing:border-box}
@@ -7961,31 +7961,54 @@ ${liquid}
     say2("🔓 Asked " + (f.C.Name || "them") + "'s game to open the " + f.lock.desc + ".");
   }
   var PL = /* @__PURE__ */ new Map();
+  var PR = /* @__PURE__ */ new Map();
   var PLOCK_TTL = 5 * 6e4;
   var mySig = "";
   var myAt = 0;
-  function myLocks() {
-    const C2 = P(), out = [];
+  var myRemote = /* @__PURE__ */ new Set();
+  function locksOn(C2, placedBy) {
+    const out = [];
     if (!C2 || !Array.isArray(C2.Appearance)) return out;
-    for (const it of C2.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group) out.push({ g: it.Asset.Group.Name, n: it.Property.LockedBy, by: Number(it.Property.LockMemberNumber) || 0, s: pubS(getS(C2.MemberNumber, it.Asset.Group.Name)) });
+    for (const it of C2.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group && (placedBy === void 0 || Number(it.Property.LockMemberNumber) === placedBy)) {
+      out.push({ g: it.Asset.Group.Name, n: it.Property.LockedBy, by: Number(it.Property.LockMemberNumber) || 0, s: pubS(getS(C2.MemberNumber, it.Asset.Group.Name)) });
+    }
     return out.slice(0, 12);
+  }
+  function myLocks() {
+    return locksOn(P());
   }
   function plockSend(force) {
     if (!LI.panelOn) return;
     if (!inRoom()) return;
-    const l = myLocks(), sig = JSON.stringify(l);
+    const me0 = P() && Number(P().MemberNumber), remote = [], active = /* @__PURE__ */ new Set();
+    let roomLockCount = 0;
+    for (const C2 of W.ChatRoomCharacter || []) {
+      const mn = Number(C2 && C2.MemberNumber);
+      if (!mn || mn === me0) continue;
+      const l2 = locksOn(C2, me0).slice(0, Math.max(0, 12 - roomLockCount));
+      if (l2.length) {
+        remote.push({ mn, l: l2 });
+        active.add(mn);
+        roomLockCount += l2.length;
+      }
+    }
+    for (const mn of myRemote) if (!active.has(mn)) remote.push({ mn, l: [] });
+    const l = myLocks(), payload = { l, r: remote }, sig = JSON.stringify(payload);
     if (!force && sig === mySig && now() - myAt < 6e4) return;
-    if (!l.length && !mySig && !force) return;
-    if (send("plock", { l })) {
+    if (!l.length && !remote.length && !mySig && !force) return;
+    if (send("plock", payload)) {
       mySig = sig;
       myAt = now();
       LI.plSent++;
+      myRemote.clear();
+      for (const mn of active) myRemote.add(mn);
     } else LI.plSendFailed++;
   }
   function plockMsg(m, from) {
     if (!LI.panelOn) return;
     LI.plGot++;
-    const l = (Array.isArray(m.l) ? m.l : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
+    const valid = (list) => (Array.isArray(list) ? list : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
+    const l = valid(m.l);
     const old = PL.get(from);
     if (old) {
       for (const x of old.l) if (!l.some((y) => y.g === x.g)) PLS.delete(pkey(from, x.g));
@@ -7993,6 +8016,19 @@ ${liquid}
     for (const x of l) PLS.set(pkey(from, x.g), x.s);
     PL.set(from, { l, at: now(), applied: old ? old.applied : /* @__PURE__ */ new Map() });
     applyPl(from);
+    for (const state of (Array.isArray(m.r) ? m.r : []).slice(0, 12)) {
+      const mn = Number(state && state.mn);
+      if (!mn || mn === from || !Array.isArray(state.l)) continue;
+      const remoteOld = PR.get(from + ":" + mn), remoteLocks = valid(state.l).filter((x) => x.by === from);
+      if (!remoteLocks.length && !(remoteOld && remoteOld.l.length)) continue;
+      if (remoteOld) {
+        for (const x of remoteOld.l) if (!remoteLocks.some((y) => y.g === x.g)) PLS.delete(pkey(mn, x.g));
+      }
+      for (const x of remoteLocks) PLS.set(pkey(mn, x.g), x.s);
+      const key = from + ":" + mn, entry = { mn, l: remoteLocks, at: now(), applied: remoteOld ? remoteOld.applied : /* @__PURE__ */ new Map() };
+      PR.set(key, entry);
+      applyPlState(mn, entry);
+    }
   }
   function plockSnapshot(it) {
     const p = it.Property, own = (k) => Object.prototype.hasOwnProperty.call(p, k);
@@ -8023,8 +8059,8 @@ ${liquid}
     if (!s.hadProperty && Object.keys(p).length === 0) delete s.item.Property;
     return true;
   }
-  function applyPl(mn) {
-    const e = PL.get(mn), C2 = charOf(mn);
+  function applyPlState(mn, e) {
+    const C2 = charOf(mn);
     if (!e || !C2 || !Array.isArray(C2.Appearance) || typeof W.InventoryGet !== "function") return;
     let ch = false;
     for (const x of e.l) {
@@ -8057,6 +8093,9 @@ ${liquid}
         warn("plock refresh:", x);
       }
     }
+  }
+  function applyPl(mn) {
+    applyPlState(mn, PL.get(mn));
   }
   function plsetMsg(m, from) {
     const C2 = P(), g2 = String(m.g || "");
@@ -8126,6 +8165,13 @@ ${liquid}
         applyPl(mn);
         PL.delete(mn);
       } else applyPl(mn);
+    }
+    for (const [key, e] of PR) {
+      if (now() - e.at > PLOCK_TTL) {
+        e.l = [];
+        applyPlState(e.mn, e);
+        PR.delete(key);
+      } else applyPlState(e.mn, e);
     }
   }
   function lockItemsSafeword() {
