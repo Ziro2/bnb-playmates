@@ -2,6 +2,12 @@
 // menu for each lock of that tier you own, and the game's picture requests for them are answered by the script.
 import { chromium, load, check, failures } from "./harness.mjs";
 const browser = await chromium.launch();
+{ // the emergency switch: with the padlock items off nothing of them is registered, hooked or sent
+  const Z = await load(browser, { player: { mn: 7, name: "Off" }, settings: { lockItemsOn: false, locksOwned: { cipher: 1 } } });
+  await Z.pg.waitForTimeout(6500);
+  check(await Z.pg.evaluate(() => !AssetGet("Female3DCG", "ItemMisc", "BnbCipherPadlock") && !Player.Inventory.some((i) => /^Bnb(Cipher|Role|Chrono|Sole)/.test(i.Name))), "with /pm item locks off there are no padlock items");
+  check(Z.errors.length === 0, "and no errors", Z.errors);
+}
 try {
   const A = await load(browser, { player: { mn: 1, name: "Zoe" }, settings: { locksOwned: { cipher: 1 } } });
   await A.pg.waitForTimeout(7000);

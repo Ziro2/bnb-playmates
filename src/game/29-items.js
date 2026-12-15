@@ -45,12 +45,7 @@ function rewrite(v) {
   if (out !== v) { if (m[1]) IT.hitsPrev++; else IT.hits++; }   // the game is drawing it / showing its menu icon
   return out;
 }
-function installAttrHook() {
-  const el = W.Element && W.Element.prototype; if (!el || typeof el.setAttribute !== "function" || el.setAttribute.__bnbPlaymates) return;
-  const orig = el.setAttribute; const f = function (n, v) { return orig.call(this, n, this && this.tagName === "IMG" && String(n).toLowerCase() === "src" ? rewrite(v) : v); }; f.__bnbPlaymates = true; el.setAttribute = f;
-}
 function installSrcHook() {
-  try { installAttrHook(); } catch (e) { /* the src setter below is the main route */ }
   const proto = W.HTMLImageElement && W.HTMLImageElement.prototype, d = proto && Object.getOwnPropertyDescriptor(proto, "src");
   if (!d || typeof d.set !== "function") return false;
   if (d.set.__bnbPlaymates) return true;
@@ -239,9 +234,10 @@ function itemCmd(arg) {
   if (/^move\b/.test(a) && n.length >= 2 && n.every(Number.isFinite)) { nudge(n[0], n[1], 0); local("Moved. Now at " + pos().x + ", " + pos().y + "."); return; }
   if (/^size\b/.test(a) && Number.isFinite(n[0])) { S.itemSize = clamp(n[0], 40, 250); save(); if (IT.asset) buildArt(); local("Size " + pos().z + "%."); return; }
   if (/^top\b/.test(a)) { S.itemOnTop = !/\boff\b/.test(a); save(); if (IT.asset) applyPriority(); local("The milker now draws " + (S.itemOnTop ? "over" : "under") + " clothes."); return; }
+  if (/^locks\s+(on|off)$/.test(a)) { S.lockItemsOn = /on$/.test(a); save(); local("The Playmates padlock items are " + (S.lockItemsOn ? "ON" : "OFF") + ". Reload the game page for it to take effect."); return; }
   if (a === "reset") { itemDo({ item: "reset" }); local("Position and size reset."); return; }
   if (a === "retry") { itemDo({ item: "retry" }); local("Items: " + itemsStatus()); return; }
-  local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry]");
+  local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry | locks on|off]");
 }
 const itemsStatus = () => (IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") + "; its menu icon " + IT.hitsPrev + " time" + (IT.hitsPrev === 1 ? "" : "s") : "not available: " + (IT.why || "not started"));
 function itemsHtml() {

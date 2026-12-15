@@ -1,5 +1,5 @@
 import { W, warn, now } from "../core/00-core.js";
-import { ST, save } from "../core/01-settings.js";
+import { S, ST, save } from "../core/01-settings.js";
 import { ROLE_RANK, have, roleRankOf, tierHas } from "../physical/40-lock-tiers.js";
 import { hook } from "./12-hooks.js";
 import { P, charOf, inRoom, nameOf } from "./02-game-helpers.js";
@@ -28,6 +28,7 @@ const ours = (n) => ITEMS.some((x) => x.name === n);
 const reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM, GROUP, n);
 
 function lockItemsInit() {
+  if (S.lockItemsOn === false) { LI.why = "switched off (/pm item locks on)"; return; }   // the emergency switch: no padlock items, hooks, pictures or lock lists at all
   try {
     for (const it of ITEMS) EXTRA_ART[it.name] = it.art;   // the image hook hands the game our picture for it
     if (typeof W.AssetGet !== "function" || typeof W.AssetGroupGet !== "function") { LI.why = "the game's asset functions aren't there"; return; }
@@ -224,6 +225,7 @@ function myLocks() {
   return out.slice(0, 12);
 }
 function plockSend(force) {
+  if (!LI.panelOn) return;   // switched off, or the items never started
   if (!inRoom()) return;
   const l = myLocks(), sig = JSON.stringify(l);
   if (!force && sig === mySig && now() - myAt < 60000) return;
@@ -231,6 +233,7 @@ function plockSend(force) {
   mySig = sig; myAt = now(); if (send("plock", { l })) LI.plSent++;
 }
 function plockMsg(m, from) {
+  if (!LI.panelOn) return;
   LI.plGot++;
   const l = (Array.isArray(m.l) ? m.l : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
   for (const x of l) PLS.set(pkey(from, x.g), x.s);

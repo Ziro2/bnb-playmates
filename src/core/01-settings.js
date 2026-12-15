@@ -50,7 +50,7 @@ const DEFAULTS = {
   gameToys: true,   // 0.22: the Game toys section of the Remote app (the game's own vibrators)
   phoneLock: true, phoneWall: true, phoneDnd: "scene",   // 0.20 phone: lock screen, mood wallpaper, do not disturb (off | scene | always)
   // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
-  itemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true, itemPanel: true,
+  itemsOn: true, lockItemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true, itemPanel: true,
   irlOn: false, irlLov: false, irlXt: false, irlLovIp: "", irlXtId: "", irlCap: 50, irlSec: 10, irlSync: true, irlRemote: false, irlMirror: false,   // 0.21: real toys (33-irl.js)
   locksOwned: {},   // 0.29 the Locks app: padlocks you bought, { id: count } (39-locks.js)
   appsInit: false, appsOn: [],   // 0.26 the Store: which apps are installed (38-store.js)
