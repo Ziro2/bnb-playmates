@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.13
+// @version      0.34.14
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -7966,10 +7966,10 @@ ${liquid}
   var mySig = "";
   var myAt = 0;
   var myRemote = /* @__PURE__ */ new Set();
-  function locksOn(C2, placedBy) {
+  function locksOn(C2) {
     const out = [];
     if (!C2 || !Array.isArray(C2.Appearance)) return out;
-    for (const it of C2.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group && (placedBy === void 0 || Number(it.Property.LockMemberNumber) === placedBy)) {
+    for (const it of C2.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group) {
       out.push({ g: it.Asset.Group.Name, n: it.Property.LockedBy, by: Number(it.Property.LockMemberNumber) || 0, s: pubS(getS(C2.MemberNumber, it.Asset.Group.Name)) });
     }
     return out.slice(0, 12);
@@ -7985,7 +7985,7 @@ ${liquid}
     for (const C2 of W.ChatRoomCharacter || []) {
       const mn = Number(C2 && C2.MemberNumber);
       if (!mn || mn === me0) continue;
-      const l2 = locksOn(C2, me0).slice(0, Math.max(0, 12 - roomLockCount));
+      const l2 = locksOn(C2).slice(0, Math.max(0, 12 - roomLockCount));
       if (l2.length) {
         remote.push({ mn, l: l2 });
         active.add(mn);
@@ -8019,7 +8019,7 @@ ${liquid}
     for (const state of (Array.isArray(m.r) ? m.r : []).slice(0, 12)) {
       const mn = Number(state && state.mn);
       if (!mn || mn === from || !Array.isArray(state.l)) continue;
-      const remoteOld = PR.get(from + ":" + mn), remoteLocks = valid(state.l).filter((x) => x.by === from);
+      const remoteOld = PR.get(from + ":" + mn), remoteLocks = valid(state.l);
       if (!remoteLocks.length && !(remoteOld && remoteOld.l.length)) continue;
       if (remoteOld) {
         for (const x of remoteOld.l) if (!remoteLocks.some((y) => y.g === x.g)) PLS.delete(pkey(mn, x.g));
