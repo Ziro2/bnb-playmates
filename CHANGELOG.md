@@ -2,6 +2,19 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.2 — 2026-12-15
+
+Safety release after a crash report in a busy room.
+
+- **Emergency switch.** `/pm item locks off` (then reload the game page) turns the padlock items completely off: no items, no picture hooks, no lock lists sent or read. `/pm item locks on` turns them back on. Use it to find out whether Playmates is involved in a crash.
+- **Removed the page-wide `setAttribute` patch** added in 0.34.1. It touched every element on the page for every mod, which was more reach than the icon fix needed.
+- The lock list is now neither sent nor read while the padlock items are off or never started.
+- Test: `tests/lockitems.mjs` checks the switch.
+
+**NOTES 0.34.2**
+
+- The crash seen on someone joining came from ClubGaming's own code (`prune` reading `.MemberNumber` of an undefined entry). Nothing in Playmates writes to `ChatRoomCharacter`; we only read it (`charOf`, `29-items.js`), so this is not confirmed to be ours. If it still happens with `/pm item locks off`, and then with Playmates disabled in the userscript manager, it isn't Playmates.
+
 ## 0.34.1 — 2026-12-15
 
 Two fixes for the new padlocks: other players didn't see the lock, and the icons were missing.

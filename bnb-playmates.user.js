@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.1
+// @version      0.34.2
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.1";
+  var VERSION = "0.34.2";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1307,21 +1307,7 @@ ${liquid}
     }
     return out;
   }
-  function installAttrHook() {
-    const el = W.Element && W.Element.prototype;
-    if (!el || typeof el.setAttribute !== "function" || el.setAttribute.__bnbPlaymates) return;
-    const orig = el.setAttribute;
-    const f = function(n, v) {
-      return orig.call(this, n, this && this.tagName === "IMG" && String(n).toLowerCase() === "src" ? rewrite(v) : v);
-    };
-    f.__bnbPlaymates = true;
-    el.setAttribute = f;
-  }
   function installSrcHook() {
-    try {
-      installAttrHook();
-    } catch (e) {
-    }
     const proto = W.HTMLImageElement && W.HTMLImageElement.prototype, d = proto && Object.getOwnPropertyDescriptor(proto, "src");
     if (!d || typeof d.set !== "function") return false;
     if (d.set.__bnbPlaymates) return true;
@@ -1676,6 +1662,12 @@ ${liquid}
       local("The milker now draws " + (S.itemOnTop ? "over" : "under") + " clothes.");
       return;
     }
+    if (/^locks\s+(on|off)$/.test(a2)) {
+      S.lockItemsOn = /on$/.test(a2);
+      save();
+      local("The Playmates padlock items are " + (S.lockItemsOn ? "ON" : "OFF") + ". Reload the game page for it to take effect.");
+      return;
+    }
     if (a2 === "reset") {
       itemDo({ item: "reset" });
       local("Position and size reset.");
@@ -1686,7 +1678,7 @@ ${liquid}
       local("Items: " + itemsStatus());
       return;
     }
-    local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry]");
+    local("/pm item [status | wear | remove | move <x> <y> | size <percent> | top [on|off] | reset | retry | locks on|off]");
   }
   var itemsStatus = () => IT.asset ? "the cock milker is ready" + (worn() ? " and you're wearing it; the game has asked for its picture " + IT.hits + " time" + (IT.hits === 1 ? "" : "s") + (IT.hits ? "" : " (if it stays 0, the game isn't drawing it)") : "") + "; its menu icon " + IT.hitsPrev + " time" + (IT.hitsPrev === 1 ? "" : "s") : "not available: " + (IT.why || "not started");
   function itemsHtml() {
@@ -7506,6 +7498,10 @@ ${liquid}
   var ours = (n) => ITEMS.some((x) => x.name === n);
   var reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM2, GROUP, n);
   function lockItemsInit() {
+    if (S.lockItemsOn === false) {
+      LI.why = "switched off (/pm item locks on)";
+      return;
+    }
     try {
       for (const it of ITEMS) EXTRA_ART[it.name] = it.art;
       if (typeof W.AssetGet !== "function" || typeof W.AssetGroupGet !== "function") {
@@ -7824,6 +7820,7 @@ ${liquid}
     return out.slice(0, 12);
   }
   function plockSend(force) {
+    if (!LI.panelOn) return;
     if (!inRoom()) return;
     const l = myLocks(), sig = JSON.stringify(l);
     if (!force && sig === mySig && now() - myAt < 6e4) return;
@@ -7833,6 +7830,7 @@ ${liquid}
     if (send("plock", { l })) LI.plSent++;
   }
   function plockMsg(m, from) {
+    if (!LI.panelOn) return;
     LI.plGot++;
     const l = (Array.isArray(m.l) ? m.l : []).slice(0, 12).filter((x) => x && typeof x.g === "string" && /^Item[A-Za-z]{2,40}$/.test(x.g) && ours(x.n)).map((x) => ({ g: x.g, n: x.n, by: Number(x.by) || 0, s: cleanS(x.s) }));
     for (const x of l) PLS.set(pkey(from, x.g), x.s);
@@ -9431,6 +9429,7 @@ ${liquid}
     // 0.20 phone: lock screen, mood wallpaper, do not disturb (off | scene | always)
     // 0.16 items: the cock milker (asset BnbMilker), where it's painted on the body and how big
     itemsOn: true,
+    lockItemsOn: true,
     itemX: 250,
     itemY: 470,
     itemSize: 100,
