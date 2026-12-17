@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.18
+// @version      0.34.17
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.18";
+  var VERSION = "0.34.17";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -4896,9 +4896,13 @@ ${liquid}
     { id: "care", grp: /^Item(?:Head|Hood|Ears|Neck|Mouth|Cheeks|Torso|Arms|Hands|Nose)$/, name: /^(?:Pet|Caress|Cuddle|Hug|Kiss|PoliteKiss|Nuzzle|RestHead|Stroke|Brush|Comfort|LegHug|Massage|Hold)/, key: "aftercare", care: true, cd: 30, label: "aftercare" },
     { id: "headpat", grp: /^Item(?:Head|Hood|Ears)$/, name: /^(?:Pet|Pat|Stroke|Caress|Brush)/, key: "act_headpat", fx: { arousal: 1 }, label: "headpats", cd: 25, soft: true },
     { id: "kiss", grp: /^Item(?:Mouth|Cheeks|Neck|Head|Nose)$/, name: /^(?:Kiss|PoliteKiss)/, key: "act_kiss", fx: { arousal: 1 }, label: "kisses", cd: 25, soft: true },
-    { id: "hug", grp: /^Item(?:Arms|Torso|Hands)$/, name: /^(?:Hug|Cuddle|LegHug|Hold)/, key: "act_hug", fx: { arousal: 1 }, label: "hugs", cd: 25, soft: true }
+    { id: "hug", grp: /^Item(?:Arms|Torso|Hands)$/, name: /^(?:Hug|Cuddle|LegHug|Hold)/, key: "act_hug", fx: { arousal: 1 }, label: "hugs", cd: 25, soft: true },
+    { id: "tickle", grp: /^Item(?:Head|Hood|Ears|Neck|Mouth|Cheeks|Torso|Arms|Hands|Legs|Feet|Breast|Nipples)$/, name: /^(?:Tickle|TickleItem)$/, key: "act_tickle", fx: { arousal: 1 }, label: "tickling", cd: 15, extended: true },
+    { id: "footplay", grp: /^ItemFeet$/, name: /^(?:MassageFeet|Massage|FootMassage|Kiss|Lick|Suck|Nibble)$/, key: "act_footplay", fx: { arousal: 1 }, label: "foot play", cd: 18, extended: true },
+    { id: "step", grp: /^Item(?:Butt|Breast|Neck|Head|Nose)$/, name: /^Step$/, key: "act_step", label: "stepping", cd: 18, extended: true }
   ];
   var ZONE_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemPenis: "cock", ItemGlans: "cock" };
+  var ZONE_AREA = { ItemHead: "head", ItemHood: "head", ItemEars: "ears", ItemNeck: "neck", ItemMouth: "mouth", ItemCheeks: "cheeks", ItemTorso: "body", ItemArms: "arms", ItemHands: "hands", ItemLegs: "legs", ItemFeet: "feet", ItemBreast: "breasts", ItemNipples: "nipples", ItemButt: "ass", ItemNose: "nose" };
   function actionOf(f, R2) {
     if (!R2) return null;
     const a2 = anatomy(R2);
@@ -4946,13 +4950,14 @@ ${liquid}
       }
       addArousal(1);
     }
+    if (A.extended && S.actExtended === false) return note4 + ", extended action responses off";
     if (!S.on || !S.actLines) return note4 + ", lines off";
     const narr = A.narr === "receiver" ? iTake || iGive && !peers.has(receiver) : iGive || iTake && !peers.has(giver);
     if (!narr) return note4 + ", their script narrates";
     if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1e3 * rnd(0.8, 1.3))) return note4 + ", line on cooldown";
     let text = "";
     if (A.belly && iTake) text = bellyReact(A.belly, giver, mood);
-    if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole });
+    if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole, area: ZONE_AREA[f.grp] || "body" });
     if (text) say(text, { ambient: true });
     save();
     return note4 + ", line " + mood;
@@ -5060,7 +5065,16 @@ ${liquid}
     climax_spank: ["{n} cums from the spanking alone, ass burning red.", "One more smack from {t} and {n} cums, shaking."],
     climax_nipples: ["{n} cums from {t} playing with {his} nipples alone, gasping."],
     cum_in_dry: ["{n} cums again, but {his} drained balls only manage a thin dribble into {t}'s {hole}.", "{n} shudders through a dry, aching orgasm inside {t}, almost nothing left to give."],
-    cum_self_dry: ["{n} cums, but {his} balls are empty; just a weak dribble.", "{n}'s cock twitches through an almost dry orgasm."]
+    cum_self_dry: ["{n} cums, but {his} balls are empty; just a weak dribble.", "{n}'s cock twitches through an almost dry orgasm."],
+    act_tickle: ["{n} finds {t}'s ticklish spot and teases it until {t} squirms.", "{n} tickles {t}'s {area}, grinning as {t} tries to wriggle away.", "{n} keeps up a playful tickle, drawing helpless giggles from {t}."],
+    act_tickle_sweet: ["{n} gives {t}'s {area} a gentle, playful tickle, then pauses to see how {t} reacts.", "{n} traces a feather-light tickle over {t}'s {area}, smiling at the little squirm."],
+    act_tickle_rough: ["{n} pins {t} in place and relentlessly tickles {t}'s {area}.", "{n} keeps tickling {t}'s {area} until {t} can barely catch a breath between laughs."],
+    act_footplay: ["{n} takes {t}'s foot in {his} hands and lavishes it with attention.", "{n} kisses and teases {t}'s foot, working slowly from heel to toes.", "{n} gives {t}'s foot a thorough massage, pressing away the tension."],
+    act_footplay_sweet: ["{n} cradles {t}'s foot and massages it with slow, soothing strokes.", "{n} places a tender kiss on {t}'s foot, then gently rubs {t_his} toes."],
+    act_footplay_rough: ["{n} grips {t}'s foot firmly and teases it without letting {t} pull away.", "{n} works {t}'s foot hard, making sure every toe gets attention."],
+    act_step: ["{n} plants {his} foot against {t}'s {area} and slowly presses down.", "{n} puts {his} weight into a firm step against {t}'s {area}.", "{n} keeps {his} foot pressed to {t}'s {area}, holding {t_him} in place."],
+    act_step_sweet: ["{n} rests {his} foot against {t}'s {area}, applying only a gentle pressure.", "{n} carefully presses a foot to {t}'s {area}, watching for {t_his} reaction."],
+    act_step_rough: ["{n} bears down on {t}'s {area} with a deliberate, forceful step.", "{n} plants a firm foot on {t}'s {area} and keeps {t_him} pinned there."]
   });
 
   // src/ui/15-stats-page.js
@@ -5674,7 +5688,7 @@ ${liquid}
   }
   var litres = (ml) => ml >= 1e3 ? (ml / 1e3).toFixed(ml >= 1e4 ? 0 : 1) + " L" : Math.round(ml) + " mL";
   var TORSO = "M118 62C100 66 70 78 62 100C56 130 70 170 92 215C104 240 108 262 104 290C98 330 70 362 66 400C64 420 80 432 150 432C220 432 236 420 234 400C230 362 202 330 196 290C192 262 196 240 208 215C230 170 244 130 238 100C230 78 200 66 182 62C172 70 128 70 118 62Z";
-  function figureSvg(interactive = false) {
+  function figureSvg() {
     const C2 = P(), a2 = anatomy(C2), cap2 = bellyCap(), held = liquidTotal() + airTotal(), f = bellyFrac();
     const top = 432 - clamp(f, 0, 1.25) * 182, wave = `M40 ${top}C80 ${top - 8} 110 ${top + 8} 150 ${top}C190 ${top - 8} 220 ${top + 8} 260 ${top}V440H40Z`;
     const ty = (ml) => 408 - ml / cap2 * 138;
@@ -5688,10 +5702,10 @@ ${liquid}
     const pl = ["butt", "vulva"].filter((h) => (h === "butt" || a2.pussy) && plugged(C2, h)).map((h) => holeWord(h) + (sealed(h) ? "" : " (" + plugLabel(C2, h) + ")"));
     const fill = f > 1 ? "#ff9aa8" : ST.preg ? "#cdb7f6" : "#f2b5c4";
     const notes = [];
-    if (a2.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 184H60L96 176", "breasts"]);
-    notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420)), "belly"]);
-    notes.push([440, "Plugs", pl.join(", ") || "none", "", "gape"]);
-    return `<svg viewBox="0 0 370 560" width="370" height="560" class="pm-form ${interactive ? "pm-form--interactive" : ""}" role="img" aria-label="Dress form with the belly ${esc(fullWord(f))} and a tape measure beside it">
+    if (a2.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 184H60L96 176"]);
+    notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420))]);
+    notes.push([440, "Plugs", pl.join(", ") || "none", ""]);
+    return `<svg viewBox="0 0 370 560" width="370" height="560" class="pm-form" role="img" aria-label="Dress form with the belly ${esc(fullWord(f))} and a tape measure beside it">
     <defs><clipPath id="pm-torso"><path d="${TORSO}"></path></clipPath></defs>
     <g transform="translate(30,16)">
       <ellipse cx="150" cy="38" rx="20" ry="9" fill="none" stroke="#c9a7b1" stroke-width="1.5"></ellipse>
@@ -5704,7 +5718,7 @@ ${liquid}
       <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="11" fill="#e8c86a" font-weight="600">${labels}</g>
       <path d="M250 ${arrowY.toFixed(1)}H236" stroke="#f2b5c4" stroke-width="1.5"></path>
       <text x="258" y="424" font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12" fill="#fff" font-weight="600">${esc(litres(held))} now</text>
-      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p, route2]) => `<g ${interactive ? `data-tab="${route2}" role="button" tabindex="0" aria-label="Open ${esc(t)} settings"` : ""}>${p ? `<path d="${p}" stroke="#8a5260" fill="none"></path>` : ""}<text x="0" y="${y}" fill="#c9a7b1">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text><rect x="-4" y="${y - 16}" width="164" height="40" fill="transparent"></rect></g>`).join("")}</g>
+      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p]) => `<text x="0" y="${y}" fill="#c9a7b1">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text>${p ? `<path d="${p}" stroke="#8a5260" fill="none"></path>` : ""}`).join("")}</g>
     </g></svg>`;
   }
   var CONSENT_OPTS = [
@@ -5716,44 +5730,39 @@ ${liquid}
   function consentOpts() {
     return `<div class="pm-opts">${CONSENT_OPTS.map(([v, t, d]) => `<label class="pm-opt ${S.consentMode === v ? "sel" : ""}"><input type="radio" name="pm-consentMode" data-k="consentMode" value="${v}" ${S.consentMode === v ? "checked" : ""}><i></i><div><b>${t}</b> ${esc(d)}</div></label>`).join("")}</div>`;
   }
-  function overviewHtml(silhouetteMode2 = "subtle") {
+  function leader(label3, value) {
+    return `<div class="pm-lead"><span>${esc(label3)}</span><u></u><b>${esc(value)}</b></div>`;
+  }
+  function overviewHtml() {
     const C2 = P(), a2 = anatomy(C2), cg = chastity(C2), held = liquidTotal() + airTotal();
-    const capacity = bellyCap(), fraction = clamp(held / Math.max(1, capacity), 0, 1);
-    const lvl2 = ballsLevel(), eta = ballsEta(), load = a2.cock ? Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl2)) : 0;
-    const sore = soreMax(), mood = moodWith(0), wish = desire();
-    const chastityLabel = cg.cage ? "Caged" + (cg.belt ? " + belted" : "") : cg.belt ? "Belted" : "Free";
-    const plugs = ["butt", "vulva"].filter((h) => (h === "butt" || a2.pussy) && plugged(C2, h)).map((h) => holeWord(h) + (sealed(h) ? "" : " (" + plugLabel(C2, h) + ")"));
+    const rows = [leader("Belly", litres(held) + " of " + litres(bellyCap()))];
+    if (a2.cock) {
+      const lvl2 = ballsLevel(), eta = ballsEta(), ml = Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl2));
+      rows.push(leader("Next load", amountSay(ml) + (eta ? ", full in " + dur2(eta) : ", ready")));
+    }
+    if (S.soreOn) {
+      const m = soreMax();
+      rows.push(leader("Soreness", m < 0.05 ? "None" : (m < 4 ? "Mild" : m < 8 ? "Sore" : "Aching") + ", fades in " + soreFade()));
+    }
+    if (a2.breasts && lactating()) rows.push(leader("Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap())));
+    if (ST.preg) rows.push(leader("Pregnant", Math.round(pregProgress() * 100) + "% by " + (ST.preg.sireName || "someone")));
+    rows.push(leader("Room earned by stretching", "+" + amountSay(ST.stretch)));
+    rows.push(leader("Chastity", cg.cage ? "Caged" + (cg.belt ? " and belted" : "") : cg.belt ? "Belted" : "Free"));
+    rows.push(leader("Mood", MOOD_NAME[moodWith(0)] || "Dirty"));
+    rows.push(leader("Desire", desire().name));
     const na = nextAch();
     const earlier = ST.log.slice(-3).reverse();
-    const stage = ST.preg ? Math.round(pregProgress() * 100) + "%" : ourBellyStage() + " of 4";
-    const access = consentOpts();
-    return `<div class="pm-dashboard">
-    <section class="pm-physical pm-card" aria-label="Physical state">
-      <div class="pm-card-head"><h3>Physical State</h3><div class="pm-mode" role="group" aria-label="Silhouette mode"><button class="${silhouetteMode2 === "subtle" ? "on" : ""}" data-figure-mode="subtle" aria-pressed="${silhouetteMode2 === "subtle"}">Subtle view</button><button class="${silhouetteMode2 === "interactive" ? "on" : ""}" data-figure-mode="interactive" aria-pressed="${silhouetteMode2 === "interactive"}">Interactive</button></div></div>
-      <div class="pm-figure-wrap">${figureSvg(silhouetteMode2 === "interactive")}</div>
-      ${silhouetteMode2 === "interactive" ? `<p class="pm-interactive-hint">Select a highlighted callout to open its settings.</p>` : ""}
-    </section>
-    <div class="pm-dashboard-main">
-      <section class="pm-status-banner pm-card"><div class="pm-status-head"><i aria-hidden="true"></i><h3>${esc(headline())}</h3></div><div class="pm-status-pills"><button data-tab="belly">◉ Belly</button><button data-tab="giving">↗ Next load</button><button data-tab="room">◌ ${esc(MOOD_NAME[mood] || "Dirty")}</button><button data-tab="narration">✳ ${esc(wish.name)}</button></div></section>
-      <section class="pm-dash-card pm-card"><h3>Vitals &amp; Volume</h3><div class="pm-vitals">
-        <button class="pm-vital pm-vital-belly" data-tab="belly"><span>Belly</span><strong class="pm-numeric">${esc(litres(held))} / ${esc(litres(capacity))}</strong><i class="pm-meter"><b style="width:${Math.round(fraction * 100)}%"></b></i><small>Stage ${esc(stage)}</small></button>
-        <button class="pm-vital" data-tab="giving"><span>Next load</span><strong class="pm-numeric">${load ? esc(amountSay(load) + (eta ? ", full in " + dur2(eta) : ", ready")) : "Not applicable"}</strong><small>${load ? "Estimated refill time" : "No cock detected"}</small></button>
-        <button class="pm-vital" data-tab="gape"><span>Soreness</span><strong>${esc(sore < 0.05 ? "None" : sore < 4 ? "Mild" : sore < 8 ? "Sore" : "Aching")}</strong><small>${esc(sore < 0.05 ? "Calm and comfortable" : "Fades in " + soreFade())}</small></button>
-        <button class="pm-vital" data-tab="gape"><span>Stretching Room</span><strong class="pm-numeric">+${esc(amountSay(ST.stretch || 0))}</strong><small>Earned through play</small></button>
-      </div></section>
-      <section class="pm-dash-card pm-card"><h3>Status &amp; Vibe</h3><div class="pm-vibe">
-        <button data-tab="belly"><span>Chastity</span><b class="pm-chip pm-chip-free">${esc(chastityLabel)}</b></button>
-        <button data-tab="room"><span>Current Mood</span><b class="pm-chip pm-chip-mood">${esc(MOOD_NAME[mood] || "Dirty")}</b></button>
-        <button data-tab="narration"><span>Desire</span><b class="pm-chip pm-chip-desire">${esc(wish.name)}</b></button>
-      </div></section>
-      <section class="pm-dash-card pm-card pm-access"><div class="pm-access-head"><div><h3>Access &amp; Permission</h3><p>Who can use you</p></div><button class="pm-text-link" data-tab="consent">Consent settings ↗</button></div>${access}</section>
-      <div class="pm-bottom-grid">
-        <section class="pm-dash-card pm-card"><h3>Next Achievement</h3>${na ? `<div class="pm-ach-title">${esc(na.title)}</div><p>${esc(na.text)} completed</p>${ruler(na.p, "rose")}` : `<div class="pm-ach-title">${achCount()} achievements unlocked</div><p>You've completed every achievement.</p>`}<button class="pm-text-link" data-tab="ach">View achievements →</button></section>
-        <section class="pm-dash-card pm-card"><div class="pm-access-head"><h3>Recent Activity</h3><button class="pm-text-link" data-tab="stats">View History →</button></div>${earlier.length ? earlier.slice(0, 2).map(([t, x]) => `<div class="pm-lg"><span>${esc(x)}</span><time class="pm-numeric">${esc(ago(t))}</time></div>`).join("") : `<p class="pm-empty-activity">No activity yet. Your scene and achievements will appear here.</p>`}</section>
+    return `<div class="pm-ov">
+    <div class="pm-ov-fig">${figureSvg()}</div>
+    <div class="pm-ov-main">
+      <div class="pm-hl">${esc(headline())}</div>
+      <div class="pm-leads">${rows.join("")}</div>
+      <div class="pm-sec">Who can use you</div>${consentOpts()}
+      <div class="pm-ov-two">
+        <div><div class="pm-sec">Next achievement</div>${na ? `<div class="pm-sub">${esc(na.title)}: ${esc(na.how.replace(/\.$/, ""))}, ${esc(na.text)}</div>${ruler(na.p, "gold")}` : `<div class="pm-sub">${achCount()} of ${ACH.length} unlocked.</div>`}</div>
+        <div><div class="pm-sec">Earlier</div>${earlier.length ? earlier.map(([t, x]) => `<div class="pm-lg"><span>${esc(x)}</span><span>${esc(ago(t))}</span></div>`).join("") : `<div class="pm-sub">Nothing yet.</div>`}</div>
       </div>
-      <section class="pm-dash-card pm-card pm-plugs-card"><span>Plugs</span><strong>${esc(plugs.join(", ") || "None")}</strong><button class="pm-text-link" data-tab="gape">Inspect body →</button></section>
-    </div>
-  </div>`;
+    </div></div>`;
   }
   function achHtml() {
     const rows = ACH.map(([id, title, how]) => {
@@ -5818,27 +5827,16 @@ ${liquid}
   var CSS5 = `
 #pm-page{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;
  --pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;
- position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1420px,98vw);height:min(900px,96vh);z-index:2147483000;
+ position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1180px,96vw);height:min(760px,94vh);z-index:2147483000;
  background:var(--bg);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;
- font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;box-shadow:0 18px 60px #000c;font-variant-numeric:tabular-nums}
+ font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;box-shadow:0 18px 60px #000c}
 #pm-page *{box-sizing:border-box}
 #pm-page .pm-grain{position:absolute;inset:0;width:100%;height:100%;opacity:.09;mix-blend-mode:screen;pointer-events:none}
 #pm-page .pm-dash{position:absolute;inset:8px;border:1px dashed #5a2f3b;border-radius:16px;pointer-events:none}
 #pm-page .h,#pm-page .pm-hl,#pm-head h2{font-family:'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;color:#fff}
-#pm-head{position:relative;min-height:72px;flex:none;display:flex;align-items:center;gap:18px;padding:0 26px;border-bottom:1px solid var(--line);background:#190f14}
-#pm-head h2{margin:0;font-size:22px}
-#pm-head .pm-brand{display:flex;align-items:center;gap:9px;white-space:nowrap}
+#pm-head{position:relative;height:72px;flex:none;display:flex;align-items:center;gap:22px;padding:0 34px}
+#pm-head h2{margin:0;font-size:26px}
 #pm-head .pm-ver{font-size:13px;color:var(--dim)}
-#pm-head .pm-current-mood{font-size:10px;font-weight:600;color:#ff91a5;background:#3a1926;border:1px solid #633045;border-radius:999px;padding:3px 7px;white-space:nowrap}
-#pm-head .pm-find-wrap{position:relative;width:min(280px,24vw);flex:none}
-#pm-find{display:block;width:100%;height:36px;background:#21151b;border:1px solid var(--line2);border-radius:10px;padding:7px 12px;color:var(--ink);font:inherit;font-size:13px;outline:none}
-#pm-find::placeholder{color:var(--dim)}#pm-find:focus{border-color:var(--rose);box-shadow:0 0 0 3px #e13b5c1f}
-#pm-find-pop{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 8px);max-height:min(420px,60vh);overflow:auto;padding:7px;background:#21151b;border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px #000b}
-#pm-find-pop:empty{display:none}
-.pm-search-hit{width:100%;display:flex;align-items:center;gap:10px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
-.pm-search-hit:hover,.pm-search-hit:focus-visible{background:#38202b;color:#fff;outline:1px solid var(--rose)}
-.pm-search-hit span{flex:1;min-width:0}.pm-search-hit small{display:block;color:var(--muted);font-size:11px}
-.pm-search-empty{padding:10px;color:var(--muted);font-size:12px}
 #pm-head .pm-sp{flex:1}
 .pm-mood{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--muted)}
 .pm-slider{position:relative;width:210px;height:38px}
@@ -5853,18 +5851,16 @@ ${liquid}
 #pm-page button.pm-close{all:unset;cursor:pointer;color:var(--text);font-weight:500;font-size:14px;padding:9px 4px}
 #pm-page button.pm-close:hover{color:#fff}
 #pm-wrap{position:relative;flex:1;display:flex;min-height:0}
-#pm-nav{width:228px;flex:none;padding:18px 12px 22px;overflow-x:hidden;overflow-y:auto;border-right:1px solid var(--line);background:#180f14}
-#pm-nav .nh{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin:18px 9px 7px;font-weight:700}
-#pm-nav .pm-nav-group:first-child .nh{margin-top:0}
-#pm-nav button{all:unset;display:flex;align-items:center;gap:11px;position:relative;padding:9px 11px;font-size:13px;color:var(--text);border-radius:8px;cursor:pointer;width:100%;box-sizing:border-box;white-space:nowrap}
-#pm-nav button:hover{background:#261a20;color:#fff}
-#pm-nav button.on{color:#fff;font-weight:600;background:#3a1926}
-#pm-nav button.on:before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;background:#e13b5c;border-radius:2px}
-#pm-nav .pm-nav-icon{width:18px;flex:none;text-align:center;color:#c39aa7;font-size:15px}
-#pm-nav button.on .pm-nav-icon{color:#ff7189}
-#pm-nav button.pm-nav-toggle{justify-content:space-between;margin:18px 9px 7px;padding:0;width:calc(100% - 18px);font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);font-weight:700}
-#pm-nav .pm-nav-toggle .pm-nav-icon{flex:initial}
-#pm-body{flex:1;min-width:0;overflow:auto;padding:20px 24px 36px}
+#pm-nav{width:236px;flex:none;padding:0 14px 20px 28px;overflow-x:hidden;overflow-y:auto}
+#pm-find{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line2);padding:8px 2px 10px;font:inherit;font-size:14px;color:var(--ink);outline:none;border-radius:0}
+#pm-find::placeholder{color:var(--dim)}
+#pm-find:focus{border-bottom-color:var(--gold)}
+#pm-nav .nh{font-size:13px;color:var(--soft);margin:22px 0 6px 16px;font-weight:500}
+#pm-nav button{all:unset;display:block;position:relative;padding:8px 16px;font-size:15px;color:var(--text);border-radius:6px;cursor:pointer;width:100%;box-sizing:border-box;white-space:nowrap}
+#pm-nav button:hover{background:#26111a}
+#pm-nav button.on{color:#fff;font-weight:600;background:var(--sel)}
+#pm-nav button.on:before{content:"";position:absolute;left:0;top:9px;width:3px;height:16px;background:var(--gold);border-radius:2px}
+#pm-body{flex:1;min-width:0;overflow:auto;padding:12px 40px 52px 16px}
 #pm-page code{background:#2a1019;border:1px solid var(--line2);border-radius:5px;padding:0 5px;color:#ffd9a8;font-size:13px}
 /* sections */
 .pm-card{border-top:1px solid var(--line);padding:16px 0 8px;margin:0}
@@ -5974,74 +5970,21 @@ ${liquid}
 .pm-kww{display:flex;flex-wrap:wrap;gap:4px 6px;align-content:flex-start}
 .pm-kwd{color:var(--muted);font-size:14px;line-height:1.45}
 @media (max-width:760px){.pm-kwr{grid-template-columns:1fr}}
-/* Card dashboard */
-.pm-dashboard{display:grid;grid-template-columns:minmax(290px,.78fr) minmax(0,1.35fr);gap:16px;align-items:stretch}
-.pm-dashboard-main{display:flex;flex-direction:column;gap:12px;min-width:0}
-.pm-dashboard .pm-card{margin:0;padding:16px;background:#1f1218;border:1px solid #352029;border-radius:13px}
-.pm-dashboard .pm-card h3{margin:0;color:#fff;font-size:15px;letter-spacing:0}
-.pm-physical{display:flex;flex-direction:column;min-width:0}
-.pm-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.pm-mode{display:flex;gap:2px;padding:3px;background:#150d11;border:1px solid var(--line2);border-radius:8px}
-.pm-mode button{border:0;background:transparent;color:var(--muted);padding:5px 8px;border-radius:6px;font:inherit;font-size:11px;cursor:pointer}
-.pm-mode button.on{background:#39202b;color:#fff}
-.pm-figure-wrap{display:flex;justify-content:center;align-items:center;flex:1;min-height:460px;overflow:hidden}
-.pm-form{display:block;width:min(100%,390px);height:auto;max-height:calc(100vh - 190px);overflow:visible}
-.pm-form--interactive g[data-tab]{cursor:pointer;pointer-events:all}
-.pm-form--interactive g[data-tab]:hover text:last-of-type,.pm-form--interactive g[data-tab]:focus text:last-of-type{fill:#ff7189!important;text-decoration:underline}
-.pm-form--interactive g[data-tab]:focus{outline:none;filter:drop-shadow(0 0 5px #e13b5c)}
-.pm-interactive-hint{margin:0;text-align:center;color:var(--muted);font-size:11px}
-.pm-status-banner{background:linear-gradient(115deg,#32151f,#21141a)!important;border-color:#5a2636!important}
-.pm-status-head{display:flex;align-items:center;gap:10px}.pm-status-head>i{width:8px;height:8px;border-radius:50%;background:#61d49b;box-shadow:0 0 10px #61d49b80;flex:none}
-.pm-status-head h3{font-size:18px!important;line-height:1.3}
-.pm-status-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.pm-status-pills button{border:1px solid #50313e;background:#2a1a21;color:var(--muted);border-radius:999px;padding:4px 9px;font:inherit;font-size:11px;cursor:pointer}
-.pm-status-pills button:hover{color:#fff;border-color:var(--rose)}
-.pm-vitals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
-.pm-vital{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;text-align:left;border:0;border-radius:8px;padding:3px;background:transparent;color:var(--text);font:inherit;cursor:pointer}
-.pm-vital:hover{background:#291820}.pm-vital>span,.pm-vibe button>span{font-size:11px;color:var(--muted)}
-.pm-vital>strong{font-size:13px;color:#fff;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.pm-vital>small{font-size:10px;color:var(--muted)}
-.pm-vital .pm-meter{width:100%;height:5px;margin:2px 0 0;border-radius:99px;background:#38232d}
-.pm-vital .pm-meter b{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#c83251,#f2607b)}
-.pm-vibe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
-.pm-vibe button{display:flex;flex-direction:column;align-items:flex-start;gap:7px;border:0;background:transparent;text-align:left;color:var(--text);font:inherit;cursor:pointer}
-.pm-vibe button:hover .pm-chip{filter:brightness(1.2)}
-.pm-chip{display:inline-flex;align-items:center;border:1px solid transparent;border-radius:6px;padding:3px 9px;font-size:11px}
-.pm-chip-free{color:#8ce0b1;background:#173527;border-color:#28583d}.pm-chip-mood{color:#ff8aa0;background:#401c2a;border-color:#633045}.pm-chip-desire{color:#f4c27a;background:#3b2a1b;border-color:#5d4325}
-.pm-access-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.pm-access-head p{margin:3px 0 0;color:var(--muted);font-size:11px}
-.pm-text-link{border:0;background:transparent;padding:3px 0;color:#ff7189;font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
-.pm-text-link:hover{text-decoration:underline;color:#ffa1b2}
-.pm-dashboard .pm-opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:12px}
-.pm-dashboard .pm-opt{min-height:86px;padding:9px;gap:7px;border:1px solid #47313a;border-radius:9px;background:#251820;font-size:10px;line-height:1.35}
-.pm-dashboard .pm-opt.sel{border-color:#e13b5c;box-shadow:0 0 0 1px #e13b5c44;background:#341a25}
-.pm-dashboard .pm-opt i{width:12px;height:12px;margin-top:1px}
-.pm-dashboard .pm-opt b{display:block;font-size:11px;margin-bottom:3px}
-.pm-bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.pm-bottom-grid .pm-card{min-width:0}
-.pm-ach-title{margin-top:12px;color:#fff;font-weight:600;font-size:13px}
-.pm-bottom-grid .pm-card p{margin:3px 0;color:var(--muted);font-size:10px}
-.pm-dashboard .pm-meter{height:6px;border-radius:99px;background:#38232d}.pm-dashboard .pm-meter i{background:linear-gradient(90deg,#c83251,#f2607b)}.pm-dashboard .pm-meter:after{display:none}
-.pm-dashboard .pm-vital:nth-child(2)>strong{white-space:normal;overflow:visible;font-size:12px;line-height:1.25}
-.pm-dashboard .pm-lg{font-size:11px;padding:5px 0;border-top:1px solid #38252d}.pm-dashboard .pm-lg:first-of-type{margin-top:8px}
-.pm-dashboard .pm-lg time{color:var(--muted);white-space:nowrap;font-size:10px}
-.pm-empty-activity{margin-top:10px!important}
-.pm-plugs-card{display:flex;align-items:center;gap:12px;padding:10px 14px!important}
-.pm-plugs-card span{font-size:11px;color:var(--muted)}.pm-plugs-card strong{flex:1;color:#fff;font-size:12px;font-weight:600}
-.pm-numeric{font-variant-numeric:tabular-nums lining-nums}
-@media (max-width:1024px){.pm-dashboard{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-figure-wrap{min-height:390px}}
-@media (max-width:1024px){#pm-page{width:100vw;height:100vh;left:0;top:0;transform:none;border-radius:0}.pm-dashboard{grid-template-columns:1fr}.pm-figure-wrap{min-height:360px}.pm-form{max-height:440px}#pm-wrap{flex-direction:column}#pm-nav{width:auto;max-height:180px;padding:7px 12px;display:flex;flex-wrap:wrap;gap:3px;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}#pm-nav .pm-nav-group{display:contents}#pm-nav .nh{display:none}#pm-nav button{width:auto;padding:7px 10px}#pm-nav button.on:before{display:none}#pm-body{padding:14px 16px 22px}#pm-head{gap:10px;padding:10px 14px}#pm-head .pm-sp{display:none}}
-@media (max-width:640px){#pm-head{flex-wrap:wrap;min-height:0;padding:10px 12px}.pm-brand{order:0}.pm-find-wrap{order:3;width:100%!important}.pm-mood{order:1;margin-left:auto}.pm-mood .pm-slider{width:148px}.pm-mood .pm-slider button{font-size:10px}.pm-safe{order:2;padding:6px 9px!important;font-size:12px!important}.pm-close{font-size:12px!important}.pm-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-bottom-grid{grid-template-columns:1fr}.pm-vibe{gap:4px}.pm-status-head h3{font-size:15px!important}.pm-figure-wrap{min-height:300px}.pm-form{width:min(100%,340px);max-height:370px}}
+@media (max-width:980px){.pm-ov-fig{display:none}}
+@media (max-width:760px){#pm-page{left:0;top:0;transform:none;width:100vw;height:100vh;border-radius:0}#pm-page .pm-dash{display:none}
+ #pm-head{height:auto;flex-wrap:wrap;gap:10px 16px;padding:12px 16px}#pm-head .pm-sp{display:none}
+ #pm-wrap{flex-direction:column}#pm-nav{width:auto;padding:0 16px;display:flex;flex-wrap:wrap;gap:2px;overflow:visible;flex:none}#pm-nav .nh{display:none}#pm-find{margin-bottom:6px}
+ #pm-nav button{width:auto;padding:6px 10px;font-size:14px}#pm-nav button.on:before{display:none}#pm-body{padding:12px 16px 24px}
+ .pm-ov-two{flex-direction:column;gap:0}.pm-seg{max-width:100%}.pm-row{flex-wrap:wrap}.pm-hl{font-size:26px}}
 `;
   var box = null;
   var tab2 = "overview";
   var query = "";
-  var moreOpen = true;
-  var silhouetteMode = "subtle";
   var NAV = [
-    ["NOW", [["overview", "Overview", "⌂"], ["room", "Scene & Mood", "◷"], ["partners", "Partners", "♙"]]],
-    ["MY BODY", [["belly", "Body & Belly", "◉"], ["gape", "Stretch & Soreness", "↗"], ["breasts", "Breasts & Breeding", "♧"]]],
-    ["RULES", [["consent", "Consent", "◎"], ["remote", "Remote Control", "▯"], ["safety", "Safety & Backup", "⛨"], ["giving", "Giving", "♢"], ["toys", "Toys", "◇"]]],
-    ["MORE", [["items", "Items", "⬡"], ["ach", "Achievements", "☆"], ["stats", "All Stats", "▤"], ["narration", "Narration", "▱"], ["bnb", "BnB Link", "↗"]]]
+    ["Now", [["overview", "Overview"], ["room", "Scene and mood"], ["partners", "Partners"]]],
+    ["My body", [["belly", "Body and belly"], ["gape", "Stretch and soreness"], ["breasts", "Breasts and breeding"]]],
+    ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["safety", "Safety and backup"], ["giving", "Giving"], ["toys", "Toys"]]],
+    ["More", [["items", "Items"], ["ach", "Achievements"], ["stats", "All stats"], ["narration", "Narration"], ["bnb", "BnB link"]]]
   ];
   var TABS = NAV.flatMap(([, items]) => items);
   var ROWS2 = {
@@ -6312,12 +6255,11 @@ ${liquid}
     return "";
   }
   var ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote", safety: "safety" };
-  function searchHtml(dropdown = false) {
+  function searchHtml() {
     const q = query.trim().toLowerCase();
     const hits = [];
     for (const [group, rows] of Object.entries(ROWS2)) for (const r of rows) if ((r[1] + " " + (r[2] || "") + " " + r[0]).toLowerCase().includes(q) && !hits.some((h) => h[1][0] === r[0])) hits.push([group, r]);
     const pageName = (g2) => (TABS.find(([id]) => id === ROW_PAGE[g2]) || [, ""])[1];
-    if (dropdown) return hits.length ? hits.slice(0, 10).map(([g2, r]) => `<button class="pm-search-hit" data-go-tab="${ROW_PAGE[g2] || "consent"}" data-find-key="${esc(r[0])}"><span>${esc(r[1])}<small>${esc(pageName(g2))}</small></span><b aria-hidden="true">↗</b></button>`).join("") : `<div class="pm-search-empty">${query.trim() ? "No matching settings. Try another word." : "Type to search settings."}</div>`;
     return pageHead(hits.length ? hits.length + " setting" + (hits.length > 1 ? "s" : "") + " for “" + query.trim() + "”" : "Nothing matches “" + query.trim() + "”", hits.length ? "" : "Try a shorter word, like belly, plug, mood or wash.") + (hits.length ? `<div class="pm-card">${hits.map(([g2, r]) => rowHtml2(r) + `<div class="pm-hit" style="margin:-6px 0 4px">on ${esc(pageName(g2))}</div>`).join("")}</div>` : "");
   }
   var GRAIN = `<svg class="pm-grain" aria-hidden="true"><filter id="pm-g"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" stitchTiles="stitch"></feTurbulence><feColorMatrix values="0 0 0 0 1  0 0 0 0 .8  0 0 0 0 .85  0 0 0 .9 0"></feColorMatrix></filter><rect width="100%" height="100%" filter="url(#pm-g)"></rect></svg>`;
@@ -6325,17 +6267,13 @@ ${liquid}
   function headHtml() {
     const m = moodWith(0);
     const pos2 = { sweet: "left:0", dirty: "left:50%;transform:translateX(-50%)", rough: "right:0" };
-    return `<div id="pm-head"><div class="pm-brand"><h2>Playmates</h2><span class="pm-ver">v${esc(VERSION)}</span></div>
-    <div class="pm-find-wrap"><input id="pm-find" type="search" placeholder="Find a setting…" aria-label="Find a setting" aria-keyshortcuts="/ Control+K Meta+K" aria-expanded="${!!query.trim()}" aria-controls="pm-find-pop" value="${esc(query)}"><div id="pm-find-pop" role="listbox" aria-label="Setting search results">${query.trim() ? searchHtml(true) : ""}</div></div>
-    <div class="pm-sp"></div><div class="pm-mood"><span>Mood</span><div class="pm-slider" role="radiogroup" aria-label="Mood"><div class="tr"></div>${MOODS.map((x) => `<button role="radio" aria-checked="${m === x}" class="${m === x ? "on" : ""}" style="${pos2[x]}" data-mood="${x}"><i style="background:${MOOD_DOT[x]}"></i>${MOOD_NAME[x]}</button>`).join("")}</div><b class="pm-current-mood">${MOOD_NAME[m] || "Dirty"}</b></div>
+    return `<div id="pm-head"><h2>Playmates</h2><span class="pm-ver">${esc(VERSION)}</span><div class="pm-sp"></div>
+    <div class="pm-mood"><span>Mood</span><div class="pm-slider" role="radiogroup" aria-label="Mood"><div class="tr"></div>${MOODS.map((x) => `<button role="radio" aria-checked="${m === x}" class="${m === x ? "on" : ""}" style="${pos2[x]}" data-mood="${x}"><i style="background:${MOOD_DOT[x]}"></i>${MOOD_NAME[x]}</button>`).join("")}</div></div>
     <button class="pm-safe" data-do="safeword"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h9M18 12v4"></path></svg>Safeword</button>
     <button class="pm-close" data-do="phone">Phone</button><button class="pm-close" data-do="close">Close</button></div>`;
   }
   function navHtml() {
-    return NAV.map(([g2, items]) => {
-      if (g2 === "MORE") return `<div class="pm-nav-group"><button class="pm-nav-toggle" data-nav-toggle="more" aria-expanded="${moreOpen}"><span>${esc(g2)}</span><span class="pm-nav-icon" aria-hidden="true">${moreOpen ? "⌄" : "›"}</span></button>${moreOpen ? items.map(([id, l, icon]) => `<button data-tab="${id}" class="${tab2 === id ? "on" : ""}"><span class="pm-nav-icon" aria-hidden="true">${icon}</span>${esc(l)}</button>`).join("") : ""}</div>`;
-      return `<div class="pm-nav-group"><div class="nh">${esc(g2)}</div>${items.map(([id, l, icon]) => `<button data-tab="${id}" class="${tab2 === id ? "on" : ""}"><span class="pm-nav-icon" aria-hidden="true">${icon}</span>${esc(l)}</button>`).join("")}</div>`;
-    }).join("");
+    return `<input id="pm-find" type="text" placeholder="Find a setting" aria-label="Find a setting" value="${esc(query)}">` + NAV.map(([g2, items]) => `<div class="nh">${esc(g2)}</div>` + items.map(([id, l]) => `<button data-tab="${id}" class="${tab2 === id ? "on" : ""}">${esc(l)}</button>`).join("")).join("");
   }
   function draw() {
     if (!box) return;
@@ -6358,36 +6296,19 @@ ${liquid}
     const b = box && box.querySelector("#pm-body"), w = box && box.querySelector("#pm-wrap");
     if (b && w) w.classList.toggle("end", b.scrollHeight - b.scrollTop - b.clientHeight < 8);
   }
+  function drawBody() {
+    const b = box && box.querySelector("#pm-body");
+    if (b) {
+      b.innerHTML = pageHtml(tab2);
+      b.scrollTop = 0;
+    }
+    fadeCheck();
+    box.querySelectorAll("#pm-nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab2));
+  }
   function onBoxClick(e) {
-    const el = e.target.closest("button,[data-tab]");
+    const el = e.target.closest("button");
     if (!el) return;
-    if (el.dataset.goTab) {
-      tab2 = el.dataset.goTab;
-      const key = el.dataset.findKey;
-      query = "";
-      draw();
-      box.querySelector("#pm-body").scrollTop = 0;
-      if (key) requestAnimationFrame(() => {
-        const target = box && Array.from(box.querySelectorAll("[data-k]")).find((x) => x.dataset.k === key);
-        if (target) {
-          target.scrollIntoView({ block: "center", behavior: "smooth" });
-          target.focus({ preventScroll: true });
-        }
-      });
-      return;
-    }
-    if (el.dataset.navToggle === "more") {
-      moreOpen = !moreOpen;
-      draw();
-      return;
-    }
-    if (el.dataset.figureMode) {
-      silhouetteMode = el.dataset.figureMode;
-      draw();
-      return;
-    }
     if (el.dataset.tab) {
-      if (el.closest("svg") && silhouetteMode !== "interactive") return;
       tab2 = el.dataset.tab;
       query = "";
       draw();
@@ -6588,39 +6509,19 @@ ${liquid}
     box.addEventListener("scroll", fadeCheck, true);
     box.addEventListener("keydown", (e) => {
       e.stopPropagation();
-      if ((e.key === "Enter" || e.key === " ") && e.target.matches('[data-tab][role="button"]')) {
-        e.preventDefault();
-        e.target.click();
-        return;
-      }
-      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.id !== "pm-find";
-      if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) || e.key === "/" && !typing && e.target.id !== "pm-find") {
-        e.preventDefault();
-        const f = box.querySelector("#pm-find");
-        f.focus();
-        f.select();
-        return;
-      }
       if (e.key === "Escape" && e.target.id === "pm-find" && query) {
-        e.preventDefault();
         query = "";
         e.target.value = "";
         tab2 = "overview";
-        draw();
-        return;
-      }
-      if (e.key === "Enter" && e.target.id === "pm-find") {
-        const hit = box.querySelector(".pm-search-hit");
-        if (hit) {
-          e.preventDefault();
-          hit.click();
-        }
+        drawBody();
       }
     });
     box.addEventListener("input", (e) => {
       if (e.target.id !== "pm-find") return;
       query = e.target.value;
-      draw();
+      if (query.trim()) tab2 = "search";
+      else if (tab2 === "search") tab2 = "overview";
+      drawBody();
     });
     document.body.appendChild(box);
     draw();
@@ -9887,6 +9788,7 @@ ${liquid}
     remoteMax: 10,
     remoteLockFrom: "owner",
     actLines: true,
+    actExtended: true,
     actEvery: 20,
     soreOn: true,
     soreRecover: "normal",
@@ -10382,3 +10284,4 @@ ${liquid}
     log("v" + VERSION + " loaded. /pm for commands, Preferences → Extensions → BnB Playmates for settings.");
   }
 })();
+
