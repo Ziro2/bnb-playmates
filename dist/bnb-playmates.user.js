@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.21
+// @version      0.34.22
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.21";
+  var VERSION = "0.34.22";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -5841,22 +5841,26 @@ ${liquid}
     const fill = f > 1 ? "#ff9aa8" : ST.preg ? "#cdb7f6" : "#f2b5c4";
     const notes = [];
     if (a2.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 184H60L96 176", "breasts"]);
-    notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420)), "belly"]);
+    notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "Stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420)), "belly", litres(held) + " of " + litres(cap2)]);
     notes.push([440, "Plugs", pl.join(", ") || "none", "", "gape"]);
     return `<svg viewBox="0 0 370 560" width="370" height="560" class="pm-form ${interactive ? "pm-form--interactive" : ""}" role="img" aria-label="Dress form with the belly ${esc(fullWord(f))} and a tape measure beside it">
-    <defs><clipPath id="pm-torso"><path d="${TORSO}"></path></clipPath></defs>
+    <defs>
+      <clipPath id="pm-torso"><path d="${TORSO}"></path></clipPath>
+      <linearGradient id="pm-form-fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#421626"></stop><stop offset=".52" stop-color="#26121c"></stop><stop offset="1" stop-color="#50182e"></stop></linearGradient>
+      <filter id="pm-form-glow" x="-45%" y="-35%" width="190%" height="180%"><feGaussianBlur stdDeviation="3.5" result="glow"></feGaussianBlur><feMerge><feMergeNode in="glow"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge></filter>
+    </defs>
     <g transform="translate(30,16)">
-      <ellipse cx="150" cy="38" rx="20" ry="9" fill="none" stroke="#c9a7b1" stroke-width="1.5"></ellipse>
-      <path d="${TORSO}" fill="#2a1019" stroke="#e9cdd3" stroke-width="1.6"></path>
+      <ellipse cx="150" cy="38" rx="20" ry="9" fill="none" stroke="#ed7895" stroke-width="1.5" filter="url(#pm-form-glow)"></ellipse>
+      <path d="${TORSO}" fill="url(#pm-form-fill)" stroke="#f06b8c" stroke-width="1.7" filter="url(#pm-form-glow)"></path>
       <g clip-path="url(#pm-torso)"><path d="${wave}" fill="${fill}" opacity=".88"></path></g>
       <path d="M150 62V250M104 290C130 300 170 300 196 290" stroke="#6a3a47" stroke-width="1" stroke-dasharray="3 4" fill="none"></path>
-      <path d="M150 432V500M96 512L150 500L204 512" stroke="#c9a7b1" stroke-width="1.5" fill="none"></path>
+      <path d="M150 432V500M96 512L150 500L204 512" stroke="#ed7895" stroke-width="1.5" fill="none"></path>
       <rect x="258" y="270" width="26" height="138" rx="2" fill="#e8c86a"></rect>
       <path d="${ticks}" stroke="#1d0e15" stroke-width="1.2"></path>
       <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="11" fill="#e8c86a" font-weight="600">${labels}</g>
       <path d="M250 ${arrowY.toFixed(1)}H236" stroke="#f2b5c4" stroke-width="1.5"></path>
       <text x="258" y="424" font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12" fill="#fff" font-weight="600">${esc(litres(held))} now</text>
-      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p, route2]) => `<g ${interactive ? `data-tab="${route2}" role="button" tabindex="0" aria-label="Open ${esc(t)} settings"` : ""}>${p ? `<path d="${p}" stroke="#8a5260" fill="none"></path>` : ""}<text x="0" y="${y}" fill="#c9a7b1">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text><rect x="-4" y="${y - 16}" width="164" height="40" fill="transparent"></rect></g>`).join("")}</g>
+      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p, route2, detail]) => `<g ${interactive ? `data-tab="${route2}" role="button" tabindex="0" aria-label="Open ${esc(t)} settings"` : ""}>${p ? `<path d="${p}" stroke="#c64f70" fill="none"></path>` : ""}<text x="0" y="${y}" fill="#e194a8">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text>${detail ? `<text x="0" y="${y + 33}" fill="#f0c3ce" font-size="11.5">${esc(detail)}</text>` : ""}<rect x="-4" y="${y - 16}" width="164" height="${detail ? 56 : 40}" fill="transparent"></rect></g>`).join("")}</g>
     </g></svg>`;
   }
   var CONSENT_OPTS = [
