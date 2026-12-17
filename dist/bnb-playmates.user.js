@@ -5751,7 +5751,7 @@ ${liquid}
       <section class="pm-status-banner pm-card"><div class="pm-status-head"><i aria-hidden="true"></i><h3>${esc(headline())}</h3></div><div class="pm-status-pills"><button data-tab="belly">◉ Belly</button><button data-tab="giving">↗ Next load</button><button data-tab="room">◌ ${esc(MOOD_NAME[mood] || "Dirty")}</button><button data-tab="narration">✳ ${esc(wish.name)}</button></div></section>
       <section class="pm-dash-card pm-card"><h3>Vitals &amp; Volume</h3><div class="pm-vitals">
         <button class="pm-vital pm-vital-belly" data-tab="belly"><span>Belly</span><strong class="pm-numeric">${esc(litres(held))} / ${esc(litres(capacity))}</strong><i class="pm-meter"><b style="width:${Math.round(fraction * 100)}%"></b></i><small>Stage ${esc(stage)}</small></button>
-        <button class="pm-vital" data-tab="giving"><span>Next Load</span><strong class="pm-numeric">${load ? esc(amountSay(load)) : "Not applicable"}</strong><small>${load ? eta ? "Ready in " + esc(dur2(eta)) : "Ready" : "No cock detected"}</small></button>
+        <button class="pm-vital" data-tab="giving"><span>Next load</span><strong class="pm-numeric">${load ? esc(amountSay(load) + (eta ? ", full in " + dur2(eta) : ", ready")) : "Not applicable"}</strong><small>${load ? "Estimated refill time" : "No cock detected"}</small></button>
         <button class="pm-vital" data-tab="gape"><span>Soreness</span><strong>${esc(sore < 0.05 ? "None" : sore < 4 ? "Mild" : sore < 8 ? "Sore" : "Aching")}</strong><small>${esc(sore < 0.05 ? "Calm and comfortable" : "Fades in " + soreFade())}</small></button>
         <button class="pm-vital" data-tab="gape"><span>Stretching Room</span><strong class="pm-numeric">+${esc(amountSay(ST.stretch || 0))}</strong><small>Earned through play</small></button>
       </div></section>
@@ -6035,6 +6035,7 @@ ${liquid}
 .pm-ach-title{margin-top:12px;color:#fff;font-weight:600;font-size:13px}
 .pm-bottom-grid .pm-card p{margin:3px 0;color:var(--muted);font-size:10px}
 .pm-dashboard .pm-meter{height:6px;border-radius:99px;background:#38232d}.pm-dashboard .pm-meter i{background:linear-gradient(90deg,#c83251,#f2607b)}.pm-dashboard .pm-meter:after{display:none}
+.pm-dashboard .pm-vital:nth-child(2)>strong{white-space:normal;overflow:visible;font-size:12px;line-height:1.25}
 .pm-dashboard .pm-lg{font-size:11px;padding:5px 0;border-top:1px solid #38252d}.pm-dashboard .pm-lg:first-of-type{margin-top:8px}
 .pm-dashboard .pm-lg time{color:var(--muted);white-space:nowrap;font-size:10px}
 .pm-empty-activity{margin-top:10px!important}
@@ -10391,8 +10392,4 @@ ${liquid}
         if (box && tab2 !== "consent" && tab2 !== "giving") refreshPage();
       } catch (e) {
         oops("tick", e);
-      }
-    }, 5e3);
-    log("v" + VERSION + " loaded. /pm for commands, Preferences → Extensions → BnB Playmates for settings.");
-  }
-})();
+  
