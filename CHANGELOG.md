@@ -2,6 +2,13 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.19 — 2026-12-17
+
+Fix the Overview silhouette mode toggle.
+
+- Pass the selected Subtle or Interactive mode into the Overview renderer so clicking the control changes the illustration.
+- Keep beta userscript updates pointed at the `beta` branch.
+
 ## 0.34.18 — 2026-12-17
 
 Redesign the settings Overview as a live dashboard.
@@ -804,3 +811,4 @@ Crafted items read properly (hyphens/underscores count as spaces, so "breast-pum
 ## 0.1.0
 
 First version: cum in/on, squirting, breeding, belly/breast fullness, stretching, crafted toys, page.
+
