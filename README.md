@@ -16,12 +16,15 @@ It works with [BnB Farms](https://github.com/Laynie667/BnBfarms)' **Farmhand Com
 
 That's it. The auto-updating version loads the newest Playmates every time you open the game, so you never reinstall.
 
+**Testing the beta branch?** Disable or remove the stable **BnB Playmates (auto-updating)** script first, then install [BnB Playmates Beta (auto-updating)](https://raw.githubusercontent.com/Ziro2/bnb-playmates/beta/dist/bnb-playmates.beta-loader.user.js). The beta loader follows only `beta`; the stable loader follows `release` or `main` and will stay on the stable version. Keep only one loader enabled.
+
 **Optional but recommended:** install BnB Farms' **Farmhand Companion** the way its page describes. Without it, Playmates still works, but your belly, breasts and messes aren't drawn.
 
 <details>
 <summary>Other ways to install, and if updates don't arrive</summary>
 
 - **The installer link opened source code in a tab?** That is only the raw script file; it has not been installed. Check that Violentmonkey or Tampermonkey is installed and enabled. If it still doesn't intercept the link, open the manager's dashboard, choose **Install from URL**, paste `https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.loader.user.js`, and confirm.
+- **On the beta branch?** Use [the beta auto-updater](https://raw.githubusercontent.com/Ziro2/bnb-playmates/beta/dist/bnb-playmates.beta-loader.user.js), and disable the stable loader. The stable loader deliberately does not follow beta.
 - **Fixed copy:** [install the regular script](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js) instead. Violentmonkey checks it about once a day.
 - **Install one, not both.** If both are installed, the regular copy starts first and the auto-updating one steps aside, so you'd stay on the old version. In Violentmonkey's dashboard, keep only *"BnB Playmates (auto-updating)"*.
 - **Pasted a copy in by hand once?** Remove it, or you'll run two.
