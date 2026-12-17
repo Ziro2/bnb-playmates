@@ -12,6 +12,7 @@ Add more varied action and desire narration.
 - Tie desire tiers more closely to the game's arousal meter, while keeping denial, recent release and Key timers as context; add calm, content reactions to gentle touch.
 - Add optional, infrequent random heat surges at Needy desire or higher. They are narration only and can be disabled under **Narration**.
 - Keep wearer reactions behind the existing consent checks and cooldowns.
+- Add a beta-specific auto-updater so beta testers don't accidentally load stable/main; keep beta and stable installers separate.
 
 ## 0.34.20 — 2026-12-17
 
