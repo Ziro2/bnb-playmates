@@ -10,6 +10,7 @@ Expand event-aware action narration.
 - Add a Narration setting to switch the added response categories off without disabling existing action lines.
 - Keep the existing per-pair action cooldowns, mood variants, consent gate for wearer-side effects, scene tracking and recap labels.
 - Extend feature coverage with fixtures for all three game activities.
+- Update loader fallback ordering: retry a failed known release without ever substituting untested main; when the API is offline, try a cache-busted branch before saved code.
 
 ## 0.34.16 — 2026-12-15
 
