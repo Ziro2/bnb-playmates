@@ -265,7 +265,7 @@ const EXTRA_ACTION_LINES = {
   act_hug: ["{n} rubs {t}'s back in slow circles and holds on a little longer.", "{n} squeezes {t} close, then rests {his} cheek against {t_his} hair.", "{n} sways gently with {t} in {his} arms, warm and unhurried."],
   act_tickle: ["{n} skims {his} fingertips along {t}'s {area}, then darts back to the ticklish spot.", "{n} pauses when {t} squirms, then resumes with a teasing little wiggle of {his} fingers.", "{n} switches sides, chasing another burst of giggles from {t}."],
   act_footplay: ["{n} presses a thumb into {t}'s arch, then massages each toe in turn.", "{n} warms {t}'s foot between both hands before kissing the heel.", "{n} traces the sole with a fingertip, watching {t} twitch."],
-  act_step: ["{n} shifts {his} weight carefully, keeping steady pressure on {t}'s {area}.", "{n} lifts {his} foot, then plants it again with a controlled press against {t}'s {area}.", "{n} eases off for a beat before leaning back onto {t}'s {area}."],
+  act_step: ["{n} shifts {his} weight carefully, keeping steady pressure on {t}'s {area}.", "{n} lifts {his} foot, then plants it again with a controlled press against {t}'s {area}.", "{n} eases off for a beat before stepping back onto {t}'s {area}."],
 };
 for (const [k, extra] of Object.entries(EXTRA_ACTION_LINES)) if (LINES[k]) LINES[k].push(...extra);
 
