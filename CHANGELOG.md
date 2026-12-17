@@ -2,6 +2,16 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.20 — 2026-12-17
+
+Make action narration respond to accumulated strain and repeated use.
+
+- Add Quiet, Adaptive and Expressive reaction styles. Repeated actions in a scene and soreness can shift responses from tender to sore to asking for a pause.
+- Add distinct wearer-side reactions when both players use Playmates, while retaining the existing action narration and cooldowns.
+- Roughness comes from the action's intensity, not the selected mood; strong soreness affects pleasure and reaction lines in every mood.
+- Keep adaptive body effects behind the wearer's existing consent settings. Reactions are narration only and do not stop Bondage Club actions.
+- Document the reaction thresholds and extension points in `docs/narration-dynamics.md`.
+
 ## 0.34.19 — 2026-12-17
 
 Fix the Overview silhouette mode toggle.
