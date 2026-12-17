@@ -247,5 +247,30 @@ Object.assign(LINES, {
   act_step_rough: ["{n} bears down on {t}'s {area} with a deliberate, forceful step.", "{n} plants a firm foot on {t}'s {area} and keeps {t_him} pinned there."],
 });
 
+const EXTRA_ACTION_LINES = {
+  act_fist: ["{n} pauses to let {t}'s {hole} adjust, then slowly works {his} fist deeper.", "{n} braces {t}'s hips and rocks {his} fist in a steady rhythm.", "A slick sound fills the room as {n} eases {his} fist out, then presses back in."],
+  act_finger: ["{n} circles {t}'s clit before sliding two fingers back inside.", "{n} curls {his} fingers against a sensitive spot and watches {t}'s reaction.", "{n} changes the rhythm, teasing {t} with shallow strokes before going deeper."],
+  act_handjob: ["{n} twists {his} wrist on each stroke, teasing the tip before pulling back.", "{n} watches {t}'s face and varies the pressure with every pass.", "{n} runs a thumb over the head, then resumes a slow, even rhythm."],
+  act_finger_ass: ["{n} traces the rim first, then eases a slick finger into {t}'s ass.", "{n} presses a thumb against {t}'s hole while {his} fingers work inside.", "{n} slowly withdraws, then sinks {his} fingers back in with a patient curl."],
+  act_lick_pussy: ["{n} alternates between teasing licks and slow circles over {t}'s clit.", "{n} holds {t}'s thighs open and explores every sensitive spot with {his} tongue.", "{n} pauses just long enough to make {t} squirm, then dives back between {t_his} thighs."],
+  act_suck_cock: ["{n} traces the underside with {his} tongue before taking {t}'s cock back into {his} mouth.", "{n} cups {t}'s balls and sets a slow, deliberate rhythm.", "{n} pulls back to kiss the tip, then takes {t} deeper with a soft hum."],
+  act_rim: ["{n} presses {t}'s cheeks apart and traces slow circles around {t_his} hole.", "{n} alternates broad licks with a teasing flick of {his} tongue.", "{n} looks up at {t} while {his} tongue works steadily over {t_his} ass."],
+  act_spank: ["{n} rubs the warm print, then lands another sharp smack.", "{n} alternates hands, keeping a measured rhythm across {t}'s cheeks.", "{n} pauses to admire the color rising on {t}'s ass before another swat."],
+  act_nipples: ["{n} brushes {t}'s nipples with {his} knuckles, then pinches gently.", "{n} warms one nipple between {his} fingers while teasing the other with {his} mouth.", "{n} gives each nipple a slow tug, watching {t}'s expression change."],
+  act_breasts: ["{n} massages from the sides inward, thumbs sweeping over {t}'s nipples.", "{n} lifts {t}'s breasts and kisses the soft skin beneath them.", "{n} gives one breast a gentle squeeze, then follows with a kiss."],
+  act_belly_rub: ["{n} draws lazy circles around {t}'s navel, palm warm against {t_his} skin.", "{n} smooths both hands over {t}'s belly and feels it shift beneath the touch.", "{n} leans close, rubbing {t}'s tummy in a slow, soothing rhythm."],
+  act_belly_poke: ["{n} taps {t}'s belly twice and waits for the wobble to settle.", "{n} presses a fingertip into {t}'s soft middle, then gives it a playful prod.", "{n} traces a line across {t}'s tummy before poking the same spot again."],
+  act_headpat: ["{n} scratches gently behind {t}'s ear, then smooths {t_his} hair back down.", "{n} cups the back of {t}'s head and gives a slow, reassuring stroke.", "{n} ruffles {t}'s hair, then pats it back into place with a grin.", "{n} runs {his} fingertips over {t}'s scalp in small, soothing circles.", "{n} gives {t} a few soft pats and leaves {his} hand resting there."],
+  act_kiss: ["{n} brushes a kiss against {t}'s cheek, then finds {t_his} lips again.", "{n} pauses close enough to share a breath before kissing {t} once more.", "{n} tilts {t}'s chin up and leaves a soft kiss at the corner of {t_his} mouth."],
+  act_hug: ["{n} rubs {t}'s back in slow circles and holds on a little longer.", "{n} squeezes {t} close, then rests {his} cheek against {t_his} hair.", "{n} sways gently with {t} in {his} arms, warm and unhurried."],
+  aftercare: ["{n} brings {t} water and stays close while {t} catches {t_his} breath.", "{n} checks in softly, then rubs a careful hand over {t}'s shoulder.", "{n} settles beside {t}, offering warmth and a quiet moment to come down."],
+  act_tickle: ["{n} skims {his} fingertips along {t}'s {area}, then darts back to the ticklish spot.", "{n} pauses when {t} squirms, then resumes with a teasing little wiggle of {his} fingers.", "{n} switches sides, chasing another burst of giggles from {t}."],
+  act_footplay: ["{n} presses a thumb into {t}'s arch, then massages each toe in turn.", "{n} warms {t}'s foot between both hands before kissing the heel.", "{n} traces the sole with a fingertip, watching {t} twitch."],
+  act_step: ["{n} shifts {his} weight carefully, keeping steady pressure on {t}'s {area}.", "{n} lifts {his} foot, then plants it again with a controlled press against {t}'s {area}.", "{n} eases off for a beat before leaning back onto {t}'s {area}."],
+};
+for (const [k, extra] of Object.entries(EXTRA_ACTION_LINES)) {
+  for (const suffix of ["", "_sweet", "_rough"]) if (LINES[k + suffix]) LINES[k + suffix].push(...extra);
+}
+
 export { MOODS, MOOD_NAME, moodWith, mkey, mline, setMood, ACTIONS, ZONE_HOLE, actionOf, actNext, lastTouch, careMatters, lastSceneWith, actionSeen, bellyReact };
 
