@@ -5210,9 +5210,7 @@ ${liquid}
     act_footplay: ["{n} presses a thumb into {t}'s arch, then massages each toe in turn.", "{n} warms {t}'s foot between both hands before kissing the heel.", "{n} traces the sole with a fingertip, watching {t} twitch."],
     act_step: ["{n} shifts {his} weight carefully, keeping steady pressure on {t}'s {area}.", "{n} lifts {his} foot, then plants it again with a controlled press against {t}'s {area}.", "{n} eases off for a beat before leaning back onto {t}'s {area}."]
   };
-  for (const [k, extra] of Object.entries(EXTRA_ACTION_LINES)) {
-    for (const suffix of ["", "_sweet", "_rough"]) if (LINES[k + suffix]) LINES[k + suffix].push(...extra);
-  }
+  for (const [k, extra] of Object.entries(EXTRA_ACTION_LINES)) if (LINES[k]) LINES[k].push(...extra);
 
   // src/ui/15-stats-page.js
   var dur2 = (ms) => {
