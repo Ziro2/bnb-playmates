@@ -337,7 +337,7 @@ const ROWS = {
     ["actExtended", "More action responses", "Adds optional reactions for tickling, foot play and stepping.", "bool"],
     ["reactionStyle", "Adaptive body reactions", "Repeated play and soreness change your reactions: tender, sore, then asking for a pause. This only changes narration; consent still controls body effects.", "sel", [["quiet", "Quiet (later reactions)"], ["adaptive", "Adaptive"], ["expressive", "Expressive (earlier reactions)"]]],
     ["actEvery", "Seconds between touching lines", "Per person and action.", "num", [5, 600]],
-    ["desireLines", "Desire lines", "The longer you're wound up, locked up or kept waiting, the needier your lines get. Cumming a lot makes them oversensitive and worn out.", "bool"],
+    ["desireLines", "Desire lines", "Your game's arousal meter drives desire most; lock time, waiting and the Key timer add context. Recent orgasms make you more satisfied and oversensitive.", "bool"],
     ["desireEvery", "Desire lines every (min)", "Base gap between them. The needier you are, the more often.", "num", [1, 60]],
     ["desireTouch", "Reactions to touch", "Your body reacts to headpats, touch, oral, spanking, belly play, tickling and more as desire rises.", "bool"],
     ["heatSurges", "Random heat surges", "Occasional extra ambient desire lines when you're Needy or more. They share the desire line setting and never change gameplay effects.", "bool"],
