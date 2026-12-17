@@ -6,8 +6,8 @@
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
 // @supportURL   https://github.com/Ziro2/bnb-playmates/issues
-// @updateURL    https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js
-// @downloadURL  https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js
+// @updateURL    https://raw.githubusercontent.com/Ziro2/bnb-playmates/beta/dist/bnb-playmates.user.js
+// @downloadURL  https://raw.githubusercontent.com/Ziro2/bnb-playmates/beta/dist/bnb-playmates.user.js
 // @match        *://*.bondageprojects.elementfx.com/*
 // @match        *://bondageprojects.elementfx.com/*
 // @match        *://*.bondage-europe.com/*
