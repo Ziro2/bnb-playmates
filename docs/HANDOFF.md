@@ -48,7 +48,7 @@ The file map is in CONTRIBUTING.md.
 `dist/bnb-playmates.user.js` from that commit (so the 5-minute raw cache doesn't matter), checks it looks like
 Playmates and compiles, runs it, and keeps it in localStorage (`BnBPlaymatesLoader`) only once it has started. If a new
 copy fails, the kept one runs. If the API can't be reached or rate-limits (60 requests an hour per IP, unauthenticated),
-the kept copy runs. Until a `release` branch exists it reads `main`.
+the loader first tries a cache-busted `release`/`main` file and only then uses its kept copy. Until a `release` branch exists it reads `main`.
 
 ## 3. Boot
 
@@ -215,7 +215,7 @@ and `13-commands.js`).
   uses `key_sweet` / `key_rough` when that line exists; the plain key is the dirty one. Rough multiplies soreness by 1.4 and
   keeps pleasure up when sore; Sweet multiplies soreness by 0.6.
 - **`ACTIONS`**: one entry per kind of touch: `{ id, grp (zone regex), name (activity regex), who (pussy|cock), key, narr,
-  fx: {arousal, sore, soreOn, gape}, stat, belly, care, cd, label }`. The first entry that matches the zone, the activity
+  fx: {arousal, sore, soreOn, gape}, stat, belly, care, cd, extended, label }`. Entries marked `extended` are controlled by the Narration → More action responses setting. The first entry that matches the zone, the activity
   and the receiver's body wins, so put specific entries first.
 - `actionSeen(f)` runs for every activity that isn't penetration (and isn't milking): the **receiver's own script** applies
   the effects; the line follows the same rule as the act line (giver's script, or the receiver's if the giver has no
