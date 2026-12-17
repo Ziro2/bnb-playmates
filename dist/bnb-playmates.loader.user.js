@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (auto-updating)
 // @namespace    bnbplaymates-loader
-// @version      1.2.1
+// @version      1.2.2
 // @description  Loads the newest BnB Playmates from GitHub every time you open the game, so you never have to reinstall it. Remove the regular "BnB Playmates" script when you install this one.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -12,10 +12,14 @@
 // @match        *://bondageprojects.elementfx.com/*
 // @match        *://*.bondage-europe.com/*
 // @match        *://bondage-europe.com/*
+// @match        *://*.bondageeurope.com/*
+// @match        *://bondageeurope.com/*
+// @match        *://*.bondage-asia.com/*
+// @match        *://bondage-asia.com/*
 // @match        *://*.bondageprojects.com/*
 // @match        *://bondageprojects.com/*
 
-// How it works (1.2.1): on every game load it asks GitHub which commit the `release` branch points at, then uses
+// How it works (1.2.2): on every game load it asks GitHub which commit the `release` branch points at, then uses
 // `main` if no release branch exists. It pins the download to that commit, skipping GitHub's 5-minute raw cache.
 // Safety net: a download must look like Playmates and compile before it runs, and only a copy that actually started is
 // kept. If a selected branch fails, retry only that branch before using the last working copy; never bypass a known
