@@ -23,6 +23,9 @@ try {
     o.loads = roomText();
     act(2, 1, "Poke", "ItemPelvis"); await wait(30); o.poke = roomText();
     act(2, 1, "Pet", "ItemHead"); await wait(30); o.care = roomText();
+    act(2, 1, "Tickle", "ItemTorso"); await wait(30); o.tickle = roomText();
+    act(2, 1, "MassageFeet", "ItemFeet"); await wait(30); o.footplay = roomText();
+    act(2, 1, "Step", "ItemButt"); await wait(30); o.step = roomText();
     o.sore2 = cmd("sore");
     o.recapNow = cmd("recap");
     // ten minutes later the scene is over and a recap appears
@@ -44,6 +47,13 @@ try {
   check(/ass [1-9]\.\d|ass cheeks [1-9]/.test(txt(r.sore1)), "fisting and spanking make you sore", r.sore1);
   check(/belly|tummy/i.test(txt(r.poke)) && /full|stuffed|slosh|gurgl/i.test(txt(r.poke)), "poking a full belly gives a belly reaction", r.poke);
   check(/Bob/.test(txt(r.care)) && /arms|hair|cuddles|forehead|blanket|chest|kisses/i.test(txt(r.care)), "petting after a scene counts as aftercare and gets a line", r.care);
+  check(/tickl|squirm|giggl/i.test(txt(r.tickle)), "tickling gets a contextual action response", r.tickle);
+  check(/foot|massage|toes/i.test(txt(r.footplay)), "foot massage gets a contextual action response", r.footplay);
+  check(/foot|step|press/i.test(txt(r.step)), "stepping gets a contextual action response", r.step);
+  const quiet = await load(browser, { settings: { actExtended: false } });
+  const quietOut = await quiet.pg.evaluate(async () => { act(2, 1, "Tickle", "ItemTorso"); await wait(30); return roomText(); });
+  check(!/tickl|squirm|giggl/i.test(txt(quietOut)), "extra action responses can be switched off", quietOut);
+  await quiet.pg.close();
   check(/healing 3× faster/.test(txt(r.sore2)), "aftercare makes soreness heal faster", r.sore2);
   check(/So far: Scene with Bob/.test(txt(r.recapNow)), "/pm recap shows the scene so far", r.recapNow);
   const all = JSON.stringify(r);
