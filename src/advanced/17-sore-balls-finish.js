@@ -16,6 +16,21 @@ const SORE_RECOVER = { slow: 0.5, normal: 1.2, fast: 3 };   // points per hour
 const soreOf = (spot) => (S.soreOn && ST.sore ? Number(ST.sore[spot]) || 0 : 0);
 const soreMax = () => Math.max(0, ...SORE_SPOTS.map(soreOf));
 const soreSpot = (hole) => (hole === "stomach" ? "throat" : hole);
+function sorenessBand(spot) {
+  const v = soreOf(spot);
+  return v >= 8 ? "overwhelmed" : v >= 5 ? "sore" : v >= 3 ? "tender" : "";
+}
+function reactionBand(spot, repeats = 0) {
+  const style = ["quiet", "adaptive", "expressive"].includes(S.reactionStyle) ? S.reactionStyle : "adaptive";
+  const limits = style === "quiet" ? { sore: [6, 8, 10], repeat: [7, 10, 14] }
+    : style === "expressive" ? { sore: [2, 4, 7], repeat: [2, 5, 8] }
+    : { sore: [3, 5, 8], repeat: [4, 7, 10] };
+  const v = soreOf(spot), n = Number(repeats) || 0;
+  if (v >= limits.sore[2] || n >= limits.repeat[2]) return "overwhelmed";
+  if (v >= limits.sore[1] || n >= limits.repeat[1]) return "sore";
+  if (v >= limits.sore[0] || n >= limits.repeat[0]) return "tender";
+  return "";
+}
 function soreAdd(spot, x) {
   if (!S.soreOn || !SORE_SPOTS.includes(spot) || !(x > 0)) return;
   if (spot === "vulva" && !hasVagina(P())) return;
@@ -115,7 +130,17 @@ Object.assign(LINES, {
   sore_idle_vulva: ["{n} squirms, {his} well-used pussy still swollen and sore.", "{n} walks a little bow-legged, pussy aching."],
   sore_idle_throat: ["{n} clears {his} sore throat, voice still rough.", "{n} sips some water for {his} aching throat."],
   sore_idle_cheeks: ["{n} rubs {his} red, stinging ass.", "{n}'s ass still burns, handprints fading slowly."],
+  react_tender: ["{n} winces as the repeated {act} leaves {his} {area} tender; {he} asks {t} to ease up.", "{n} takes a breath and shifts {his} {area}; the {act} is starting to catch up with {him}."],
+  react_sore: ["The {act} has left {n}'s {area} sore, and {he} asks {t} for a slower pace.", "{n} tries to keep going, but {his} {area} aches; {he} asks for a breather."],
+  react_overwhelmed: ["That's enough for a moment: {n} asks {t} to pause while {his} {area} settles.", "{n} pulls back with a wince and clearly asks for a break from the {act}."],
+  fuckin_butt_tender: ["{n} tenses as {t} pushes into {his} tender ass; {he} asks {t} to take it slower."],
+  fuckin_butt_overwhelmed: ["{n} winces and asks {t} to stop for a moment; {his} ass needs a chance to settle."],
+  fuckin_vulva_tender: ["{n}'s tender pussy tightens as {t} moves; {he} asks for a gentler pace."],
+  fuckin_vulva_overwhelmed: ["{n} catches {t}'s arm and asks for a pause; {his} pussy is aching too much to continue comfortably."],
+  fuckin_stomach_tender: ["{n} coughs between breaths as {t} moves; {he} asks {t} to slow down for {his} sore throat."],
+  fuckin_stomach_overwhelmed: ["{n} pulls back, throat raw, and asks {t} to pause so {he} can catch {his} breath."],
   plug_after: ["{n} pulls out and pushes a plug into {t}'s {hole} before a drop can escape.", "{n} slides a plug into {t}'s freshly filled {hole}, sealing every drop inside.", "{n} keeps {t} full, working a plug into {t_his} dripping {hole}.", "Before {t} can leak, {n} plugs {t_his} {hole} shut."],
 });
 
-export { SORE_SPOTS, SORE_NAME, SORE_RECOVER, soreOf, soreMax, soreSpot, soreAdd, soreTick, soreAmbient, aftercareGot, soreWord, ballsLevel, loadFactor, ballsTick, ballsDrain, ballsEta, asked, finishPrompt, finishPick, finishClick, finishClicks, sealed, sealHole, unseal, sealTick };
+export { SORE_SPOTS, SORE_NAME, SORE_RECOVER, soreOf, soreMax, soreSpot, sorenessBand, reactionBand, soreAdd, soreTick, soreAmbient, aftercareGot, soreWord, ballsLevel, loadFactor, ballsTick, ballsDrain, ballsEta, asked, finishPrompt, finishPick, finishClick, finishClicks, sealed, sealHole, unseal, sealTick };
+

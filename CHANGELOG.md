@@ -2,6 +2,66 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.25 — 2026-12-17
+
+Keep the step narration cue clear across the full randomized line pool.
+
+- Make every alternate step line explicitly describe stepping or pressing, keeping the response recognizable and the multi-player action check reliable.
+
+## 0.34.24 — 2026-12-17
+
+Add phone Arcade and a Pet pattern game.
+
+- Add Tic-Tac-Toe against the phone (easy or unbeatable hard), local pass-and-play, and room invites for two Playmates users.
+- Add Snake, three Codebreaker difficulties, a daily code, Memory, and opt-in Prompt Dice; save personal game records.
+- Add `/pm actions` to list recognized actions and their configured narration pool sizes, plus `/pm arcade` as a phone shortcut.
+- Add a Pet color-pattern memory game alongside the existing direction-guessing game.
+- Arcade prompts are suggestions only and never trigger character actions.
+
+## 0.34.23 — 2026-12-17
+
+Match the dashboard frame and clean up duplicate status.
+
+- Add the wider margins shown in the desktop reference while keeping the narrow layout full-screen.
+- Remove the extra Plugs footer; the physical-state illustration already shows plug status.
+
+## 0.34.22 — 2026-12-17
+
+Bring the dashboard illustration closer to the design reference.
+
+- Give the dress form its rose outline glow and a subtle plum fill.
+- Show live belly volume and capacity beneath the stage in the body callout.
+- Keep capacity, mood, desire, permissions, activity and progress based on the player's current settings and state.
+
+## 0.34.21 — 2026-12-17
+
+Add more varied action and desire narration.
+
+- Expand the action line pools for tracked touch, care, and playful actions, including headpats, kisses, hugs, and aftercare.
+- Avoid reusing a line from the recent five choices for the same action and player pair when the pool is large enough.
+- Add desire reactions for hand, finger, breast, nipple, belly, tickle, foot and step actions, with intensity-scaled reactions.
+- Tie desire tiers more closely to the game's arousal meter, while keeping denial, recent release and Key timers as context; add calm, content reactions to gentle touch.
+- Add optional, infrequent random heat surges at Needy desire or higher. They are narration only and can be disabled under **Narration**.
+- Keep wearer reactions behind the existing consent checks and cooldowns.
+- Add a beta-specific auto-updater so beta testers don't accidentally load stable/main; keep beta and stable installers separate.
+
+## 0.34.20 — 2026-12-17
+
+Make action narration respond to accumulated strain and repeated use.
+
+- Add Quiet, Adaptive and Expressive reaction styles. Repeated actions in a scene and soreness can shift responses from tender to sore to asking for a pause.
+- Add distinct wearer-side reactions when both players use Playmates, while retaining the existing action narration and cooldowns.
+- Roughness comes from the action's intensity, not the selected mood; strong soreness affects pleasure and reaction lines in every mood.
+- Keep adaptive body effects behind the wearer's existing consent settings. Reactions are narration only and do not stop Bondage Club actions.
+- Document the reaction thresholds and extension points in `docs/narration-dynamics.md`.
+
+## 0.34.19 — 2026-12-17
+
+Fix the Overview silhouette mode toggle.
+
+- Pass the selected Subtle or Interactive mode into the Overview renderer so clicking the control changes the illustration.
+- Keep beta userscript updates pointed at the `beta` branch.
+
 ## 0.34.18 — 2026-12-17
 
 Redesign the settings Overview as a live dashboard.
@@ -804,3 +864,4 @@ Crafted items read properly (hyphens/underscores count as spaces, so "breast-pum
 ## 0.1.0
 
 First version: cum in/on, squirting, breeding, belly/breast fullness, stretching, crafted toys, page.
+

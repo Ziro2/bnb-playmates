@@ -16,12 +16,15 @@ It works with [BnB Farms](https://github.com/Laynie667/BnBfarms)' **Farmhand Com
 
 That's it. The auto-updating version loads the newest Playmates every time you open the game, so you never reinstall.
 
+**Testing the beta branch?** Disable or remove the stable **BnB Playmates (auto-updating)** script first, then install [BnB Playmates Beta (auto-updating)](https://raw.githubusercontent.com/Ziro2/bnb-playmates/beta/dist/bnb-playmates.beta-loader.user.js). The beta loader follows only `beta`; the stable loader follows `release` or `main` and will stay on the stable version. Keep only one loader enabled.
+
 **Optional but recommended:** install BnB Farms' **Farmhand Companion** the way its page describes. Without it, Playmates still works, but your belly, breasts and messes aren't drawn.
 
 <details>
 <summary>Other ways to install, and if updates don't arrive</summary>
 
 - **The installer link opened source code in a tab?** That is only the raw script file; it has not been installed. Check that Violentmonkey or Tampermonkey is installed and enabled. If it still doesn't intercept the link, open the manager's dashboard, choose **Install from URL**, paste `https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.loader.user.js`, and confirm.
+- **On the beta branch?** Use [the beta auto-updater](https://raw.githubusercontent.com/Ziro2/bnb-playmates/beta/dist/bnb-playmates.beta-loader.user.js), and disable the stable loader. The stable loader deliberately does not follow beta.
 - **Fixed copy:** [install the regular script](https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js) instead. Violentmonkey checks it about once a day.
 - **Install one, not both.** If both are installed, the regular copy starts first and the auto-updating one steps aside, so you'd stay on the old version. In Violentmonkey's dashboard, keep only *"BnB Playmates (auto-updating)"*.
 - **Pasted a copy in by hand once?** Remove it, or you'll run two.
@@ -49,6 +52,8 @@ First things worth doing: set your **Body type** on *Body and belly* if *Auto* g
 - Sex, pegging, toys, fingering, handjobs, fisting, oral, rimming, spanking, breast and belly play and aftercare all get **narrated lines**, different for each climax. They know about cages, belts, plugs, clothes, and how stretched, sore and full you are. Tickling, foot massage and stepping also get contextual reactions; switch these extra categories on or off under **Narration → More action responses**.
 - If your partner doesn't run Playmates, your copy narrates their side too.
 - **Moods: Sweet, Dirty or Rough.** Pick one and the narration changes for both of you.
+- **Adaptive body reactions.** Repeated use and soreness can shift your responses from tender to sore to asking for a pause. Choose Quiet, Adaptive or Expressive under **Narration → Adaptive body reactions**; these lines never override consent or stop game actions. See [the narration notes](docs/narration-dynamics.md).
+- **More varied RP lines.** Tracked actions have larger narration pools, and the same line is kept out of the next five choices for that action and player pair where possible. Desire follows the game's arousal meter, with lock time, time since release and Key timers adding context; it also has calm, content reactions for gentle touch. Optional random heat surges add occasional ambient lines at Needy desire or higher. Turn them off under **Narration → Random heat surges**.
 - **Pull out or stay in.** When you're close, chat asks where it goes: inside, inside and plug them, or on their face, chest or belly.
 - A short **scene recap** when a scene ends, **28 achievements**, and a **partner card** for everyone you play with.
 
@@ -83,6 +88,7 @@ New players start with **Messages**, the **Store** and **Settings** (players fro
 | **Playmate Locks** | Lockshop and Keyring (see above). |
 | **Lovense / XToys** | Link a real toy. |
 | **Pet** | A little Tamagotchi on your phone. |
+| **Arcade** | Tic-Tac-Toe vs the phone (easy/hard), pass-and-play or room invites; Snake; Codebreaker with three difficulties and a daily puzzle; Memory; optional Prompt Dice. Scores are saved. Prompts never execute game actions. |
 | **Tetris** | Play alone, or on a room leaderboard, optionally for a stake. |
 | **What's new** | What changed in each update. |
 
@@ -114,9 +120,10 @@ Type these in any chat. `/pm` on its own shows the list.
 | `/pm unplug` | take out a plug someone put in you |
 | `/pm sore` | how sore you are, and whether aftercare is helping |
 | `/pm recap` · `/pm ach` | scene recap · achievements |
+| `/pm actions` | recognized game actions and the number of narration variants configured for each |
 | `/pm wash` · `/pm rinse` · `/pm wash <name>` | wash yourself, rinse a little, or wash someone who allows it |
 | `/pm toys` | your crafted toys and what their keywords do |
-| `/pm phone` · `/pm remote` · `/pm key` · `/pm pet` · `/pm tetris` | open the phone, or one of its apps |
+| `/pm phone` · `/pm arcade` · `/pm remote` · `/pm key` · `/pm pet` · `/pm tetris` | open the phone, or one of its apps |
 | `/pm pause` | pause remote control and real toys for an hour |
 | `/pm safeword` | empties you, opens locks and stops everything |
 | `/pm update` | check GitHub for a newer version |
@@ -152,8 +159,10 @@ The code is in `src/`, one ES module per file in folders (`core/`, `game/`, `int
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): the workflow, the file map and how to release.
 - [docs/HANDOFF.md](docs/HANDOFF.md): how it all works (the BnB bridge, the data model, network messages, the lines).
+- [docs/phone-arcade.md](docs/phone-arcade.md): phone game rules, saved state and room Tic-Tac-Toe messages.
 - [CHANGELOG.md](CHANGELOG.md): every version.
 
 ## License
 
 [MIT](LICENSE)
+

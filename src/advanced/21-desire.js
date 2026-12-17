@@ -61,6 +61,9 @@ const D_LINES = {
   react_belt_4: ["{n} pleads with {t}, trembling and wrecked, begging for the belt to come off.", "{n} is shaking and tearful under {t}'s touch, utterly at the mercy of {his} belt.", "{n} sobs and clings to {t}, begging for the key with every shaky breath.", "{n} is frantic under {t}'s hands, the belt turning every touch into sweet torture."],
   // soft touches react even when calm: headpats, kisses and hugs (tier 0-4)
   react_pat_0: ["{n} smiles and leans into {t}'s hand, content.", "{n} closes {his} eyes and hums happily at the headpats.", "{n} beams, soaking up the attention from {t}."],
+  react_belly_0: ["{n} relaxes under {t}'s warm hand, content with the gentle belly rub.", "{n} gives a happy sigh and settles into {t}'s soothing touch.", "{n} smiles as {t} rubs slow, comforting circles."],
+  react_tickle_0: ["{n} bursts into easy giggles as {t} finds a ticklish spot.", "{n} squirms away with a playful laugh, then edges back toward {t}.", "{n} laughs and tries to catch {t}'s hand before the next tickle."],
+  react_foot_0: ["{n} relaxes as {t} gives {his} foot a gentle, soothing massage.", "{n} wiggles {his} toes and smiles at {t}'s careful attention.", "{n} lets out a content sigh as {t} rubs away the tension."],
   react_pat_1: ["{n} melts a little under {t}'s head pats, cheeks warming.", "{n} leans into {t}'s palm, a soft, flustered sound escaping.", "{n} is pleasantly flushed by the gentle pats, a bit too warm."],
   react_pat_2: ["{n} squirms at {t}'s headpats, so on edge that even this feels like too much.", "{n} lets out a needy sigh and nuzzles into {t}'s hand, wanting far more.", "{n} blushes hard under the pats, clearly craving something else entirely."],
   react_pat_3: ["{n} trembles under {t}'s hand; even a headpat sends a shiver through {him}.", "{n} whimpers into {t}'s palm, so wound up that gentle pats feel torturous.", "{n} leans into {t}'s hand with a desperate little whine, begging to be touched properly."],
@@ -88,6 +91,44 @@ const D_LINES = {
   react_spank_2: ["{n} squirms under {t}'s hand, wiggling for more despite the sting.", "{n} gasps softly, shifting {his} hips right back into {t}'s hand.", "{n} whines at the smack, eager and flushed."],
   react_spank_3: ["{n} whimpers at each smack from {t}, the sting blurring into a need that makes {him} shake.", "{n} shivers and whines, caught between the sting and how badly {his} body wants more.", "{n} cries out at each smack, tears pricking, trembling for more."],
   react_spank_4: ["{n} is a quivering mess under {t}'s hand, begging for more through tears and gasps.", "{n} sobs and shivers with every strike from {t}, completely overwhelmed.", "{n} is wrecked by the spanking, pleading and shaking, needing so much more."],
+  // Extra action reactions: these are gated by the same wearer consent path and cooldown as the core reactions.
+  react_hand_1: ["{n} catches {t}'s hand and leans into the touch, cheeks warm.", "{n} gives a small, pleased shiver as {t}'s hand wanders.", "{n} relaxes into {t}'s touch, a quiet smile crossing {his} face."],
+  react_hand_2: ["{n} squirms at {t}'s hand, then edges closer for more.", "{n} lets out a breathy little sound as {t} keeps touching {him}.", "{n}'s breath hitches; that hand is making it hard to think."],
+  react_hand_3: ["{n} trembles under {t}'s hand, suddenly sensitive everywhere.", "{n} grips {t}'s wrist, asking for more without quite finding the words.", "{n} squirms and gasps, struggling to keep still for {t}."],
+  react_hand_4: ["{n} clings to {t}, shaking as every touch lands too intensely.", "{n} can only whimper as {t}'s hand keeps {him} on edge.", "{n} presses close to {t}, overwhelmed and begging for relief."],
+  react_fingers_1: ["{n} tenses for a moment, then slowly relaxes around {t}'s touch.", "{n} gives a quiet, surprised gasp as {t} explores carefully.", "{n} watches {t} closely, then nods for {t} to continue."],
+  react_fingers_2: ["{n} squirms and catches {t}'s shoulder, wanting the touch to continue.", "{n} gasps at {t}'s fingers, hips shifting restlessly.", "{n} tries to stay still, but keeps leaning into {t}."],
+  react_fingers_3: ["{n} shudders at each movement, breath breaking into needy little gasps.", "{n} clutches {t}, trembling as the sensation builds.", "{n} lets out a shaky whine, too sensitive to hide how much {t} affects {him}."],
+  react_fingers_4: ["{n} shakes in {t}'s arms, overwhelmed by every careful movement.", "{n} can barely speak, only clinging to {t} and pleading for release.", "{n} trembles hard, caught between wanting more and needing a moment."],
+  react_breasts_1: ["{n} leans into {t}'s hands, enjoying the gentle attention.", "{n} blushes as {t} explores, a pleased hum escaping.", "{n} smiles shyly and lets {t} take {his} time."],
+  react_breasts_2: ["{n} arches into {t}'s touch, breathing a little faster.", "{n} squirms as {t}'s hands linger, wanting them to stay.", "{n} gives a needy sigh and presses closer to {t}."],
+  react_breasts_3: ["{n} shivers under {t}'s hands, every brush sending a flutter through {him}.", "{n} gasps and clutches {t}, flushed and trembling.", "{n} tries to hold still, but {t}'s touch keeps drawing a soft whimper."],
+  react_breasts_4: ["{n} trembles against {t}, breathless and overwhelmed by the attention.", "{n} clings to {t}, shaking as every touch turns overwhelming.", "{n} is left quivering in {t}'s hands, desperate for a pause or more."],
+  react_nipples_1: ["{n} gives a small, startled gasp at {t}'s touch, then relaxes.", "{n} flushes and lets {t} explore gently.", "{n} shivers at the attention and leans toward {t}."],
+  react_nipples_2: ["{n} squirms as {t} keeps teasing, a breathless laugh escaping.", "{n} gasps and arches into {t}'s hand.", "{n} presses closer, visibly affected by {t}'s attention."],
+  react_nipples_3: ["{n} trembles and catches {t}'s arm, breath catching at each touch.", "{n} whimpers softly, flushed and unusually sensitive.", "{n} shudders under {t}'s attention, unable to keep still."],
+  react_nipples_4: ["{n} shakes against {t}, every little touch hitting far too hard.", "{n} clings to {t}, caught in a breathless, trembling haze.", "{n} gasps for a moment to breathe, then pulls {t} close again."],
+  react_belly_1: ["{n} relaxes as {t} rubs {his} belly, warm and content.", "{n} gives a happy sigh and settles under {t}'s hand.", "{n} leans into the slow, soothing circles."],
+  react_belly_2: ["{n} squirms as {t} rubs {his} belly, smiling at the attention.", "{n} giggles and shifts under {t}'s wandering hand.", "{n} catches {t}'s hand and keeps it resting on {his} tummy."],
+  react_belly_3: ["{n} shivers at {t}'s touch, suddenly aware of every slow circle.", "{n} lets out a needy little sigh and presses into {t}'s palm.", "{n} trembles softly, the gentle rub feeling surprisingly intense."],
+  react_belly_4: ["{n} holds {t}'s hand in place, overwhelmed but unwilling to let go.", "{n} trembles under the gentle touch, needing a moment to collect {himself}.", "{n} curls toward {t}, breathless from a simple, soothing rub."],
+  react_tickle_1: ["{n} giggles and squirms away from {t}'s tickling fingers.", "{n} catches {t}'s hand, laughing and trying to guess the next spot.", "{n} kicks lightly and laughs as {t} finds a ticklish place."],
+  react_tickle_2: ["{n} twists and laughs, trying to escape {t}'s playful fingers.", "{n} squeals and grabs {t}, still giggling too hard to protest coherently.", "{n} squirms helplessly, laughter breaking into breathless gasps."],
+  react_tickle_3: ["{n} laughs until {his} sides ache, then begs {t} for a tiny pause.", "{n} twists away from {t}, breathless and helpless with laughter.", "{n} gasps between giggles, trying to catch {t}'s hands."],
+  react_tickle_4: ["{n} is laughing and shaking, finally catching {t}'s hands to ask for a breather.", "{n} curls up against {t}, breathless from the tickling.", "{n} clings to {t}, still giggling as {his} body tries to settle."],
+  react_foot_1: ["{n} relaxes as {t} warms {his} foot between gentle hands.", "{n} wiggles {his} toes and smiles at {t}'s attention.", "{n} gives a pleased sigh as {t} massages {his} foot."],
+  react_foot_2: ["{n} squirms as {t} works along {his} sole, toes flexing.", "{n} laughs softly and tries not to pull {his} foot away.", "{n} shivers at the attention and lets {t} continue."],
+  react_foot_3: ["{n} jolts as {t} finds a sensitive spot, then melts back into the massage.", "{n} squirms and grips {t}, breath catching at each stroke.", "{n} lets out a shaky laugh, foot twitching in {t}'s hands."],
+  react_foot_4: ["{n} shakes with a breathless laugh, overwhelmed by {t}'s attention.", "{n} curls {his} toes and clings to {t}, needing a moment.", "{n} gasps and laughs, asking {t} to slow down before leaning back in."],
+  react_step_1: ["{n} glances at {t}, then relaxes under the careful pressure.", "{n} braces {himself} and gives {t} a small nod to continue.", "{n} shifts to get comfortable beneath {t}'s steady foot."],
+  react_step_2: ["{n} squirms under {t}'s weight, a surprised gasp escaping.", "{n} grips the nearest support and adjusts beneath {t}'s foot.", "{n} arches slightly, reacting to the firm pressure."],
+  react_step_3: ["{n} winces and gasps, the pressure catching {him} off guard.", "{n} trembles beneath {t}, asking for a moment to adjust.", "{n} grips {t}'s ankle, breath shaky as the pressure builds."],
+  react_step_4: ["{n} shakes beneath {t} and clearly needs a pause to catch {his} breath.", "{n} gasps and signals for {t} to ease up, still trembling.", "{n} clings to {t}, overwhelmed by the sustained pressure."],
+  // Occasional extra ambient heat beats; ordinary desire timing stays unchanged.
+  flare_cock: ["A sudden warmth curls through {n}, leaving {him} distracted and restless.", "{n} catches {himself} shifting, heat gathering low and hard to ignore.", "A stray thought sends a quick flush through {n}; {his} attention wanders again."],
+  flare_pussy: ["A little rush of warmth rolls through {n}, bringing a restless shiver.", "{n}'s thoughts drift and a sudden flush follows, leaving {him} fidgety.", "A spark of heat catches {n} off guard, and {his} thighs press together."],
+  flare_cage: ["A sudden wave of heat makes {n} acutely aware of the cage holding {him} in place.", "{n} shifts as a warm pulse meets the unyielding steel, frustration rising with it.", "A stray thought sends a shiver through {n}; the cage makes the feeling linger."],
+  flare_belt: ["A sudden warmth spreads beneath {n}'s belt, leaving {him} restless.", "{n} shifts as heat gathers under the steel, the belt a firm reminder of the rules.", "A warm pulse catches {n} off guard, and the belt keeps {him} from doing much about it."],
 };
 for (const [k, v] of Object.entries(D_LINES)) more(k, v);
 
@@ -107,7 +148,8 @@ function desire() {
   const recent = D.climaxes.filter((x) => t - x < HOUR).length;
   // a running key timer (Key app on the phone) adds up to 25 points the closer it gets to the end
   const K = ST.key, keyBoost = K && S.keyDesire !== false && K.end > K.start ? 25 * clamp((t - K.start) / (K.end - K.start), 0, 1) : 0;
-  const score = clamp(prog * 0.55 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
+  // The game's arousal meter is the strongest signal; denial and a running Key timer add context around it.
+  const score = clamp(prog * 0.6 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
   const tier = score < 18 ? 0 : score < 38 ? 1 : score < 58 ? 2 : score < 78 ? 3 : 4;
   const pe = hasPenis(C), va = hasVagina(C);
   const ctx = cg.cage ? "cage" : cg.belt ? "belt" : pe && va ? pick(["cock", "pussy"]) : pe ? "cock" : "pussy";
@@ -116,7 +158,7 @@ function desire() {
   return { score, tier, ctx, prog, hSince, hLocked, recent, lockLvl, waitLvl, keyBoost, name: DESIRE_NAME[tier] };
 }
 
-let seen = null, nextWant = now() + 4 * MIN;
+let seen = null, nextWant = now() + 4 * MIN, nextFlare = now() + rnd(2, 5) * MIN;
 // called from the clock loop every few seconds (tick() in 08-stretch-and-clock.js)
 function desireTick() {
   if (!S.on || !P()) return;
@@ -135,8 +177,17 @@ function desireTick() {
     if (n >= 2) setTimeout(() => { try { if (LINES["after_" + n]) say(line("after_" + n, me()), { ambient: true }); } catch (e) { oops("desire", e); } }, rnd(5, 8) * 1000);
     return;
   }
-  if (t < nextWant) return;
   const d = desire();
+  if (S.heatSurges !== false && d.tier >= 2 && t >= nextFlare) {
+    nextFlare = t + rnd(4, 8) * MIN / (1 + d.tier * 0.12);
+    if (Math.random() < [0, 0, 0.18, 0.3, 0.4][d.tier]) {
+      const key = "flare_" + d.ctx;
+      if (LINES[key]) say(line(key, me()), { ambient: true });
+      nextWant = Math.max(nextWant, t + rnd(45, 90) * 1000);
+      return;
+    }
+  }
+  if (t < nextWant) return;
   nextWant = t + clamp(Number(S.desireEvery) || 6, 1, 60) * MIN * rnd(0.7, 1.3) / (1 + d.tier * 0.5);   // needier = chattier
   const keys = [];
   if (d.lockLvl) keys.push("lock_" + d.lockLvl, "lock_" + d.lockLvl);
@@ -148,8 +199,9 @@ function desireTick() {
 }
 
 // my body reacting to being touched. id = the table action id from 16-moods-actions.js, or "pen" (someone is inside me)
-const ACT_POOL = { headpat: "pat", kiss: "kiss", hug: "hug", eat: "oral", suck: "oral", rim: "oral", spank: "spank", pen: "pen" };
-const SOFT = new Set(["pat", "kiss", "hug"]);   // these react even when you're calm
+const ACT_POOL = { headpat: "pat", kiss: "kiss", hug: "hug", eat: "oral", suck: "oral", rim: "oral", spank: "spank", pen: "pen",
+  handjob: "hand", finger: "fingers", fingerass: "fingers", fist: "fingers", breasts: "breasts", nipples: "nipples", bellyrub: "belly", poke: "belly", care: "aftercare", tickle: "tickle", footplay: "foot", step: "step" };
+const SOFT = new Set(["pat", "kiss", "hug", "belly", "tickle", "foot"]);   // positive, nonsexual touch can get a calm response
 const reactAt = {};
 function desireTouch(giver, id) {
   if (!S.on || S.desireLines === false || S.desireTouch === false) return;
@@ -167,3 +219,4 @@ function desireTouch(giver, id) {
   setTimeout(() => { try { say(line(k, me(), { t: giver })); } catch (e) { oops("desire", e); } }, rnd(1500, 3500));
 }
 export { DESIRE_NAME, D_LINES, desire, desireTick, desireTouch };
+

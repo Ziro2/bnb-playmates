@@ -91,9 +91,13 @@ function act(kind, d) {
     case "med": if (!p.sick) { say(p.name + " isn't sick."); return; } p.sick = false; p.badMin = 0; p.health = clamp(p.health + 15, 15, 100); say("Feeling better."); fx("happy"); break;
     case "lights": p.sleeping = !p.sleeping; say(p.sleeping ? "Lights out. Sweet dreams." : "Good morning!"); break;
     case "pet": { const t = now(); if (t - (p.petAt || 0) < 20000) { say(p.name + " has had enough cuddles for a moment."); return; } p.petAt = t; p.joy = clamp(p.joy + 4, 0, 100); say(p.name + " purrs."); fx("happy"); break; }
-    case "play": if (p.sick || p.energy < 15) { say(p.name + " is too " + (p.sick ? "poorly" : "tired") + " to play."); return; } p.game = { r: 0, w: 0, show: null }; say("Which way will " + p.name + " look?"); break;
+    case "play": if (p.sick || p.energy < 15) { say(p.name + " is too " + (p.sick ? "poorly" : "tired") + " to play."); return; } p.game = { type: "look", r: 0, w: 0, show: null }; say("Which way will " + p.name + " look?"); break;
+    case "pattern": if (p.sick || p.energy < 15) { say(p.name + " is too " + (p.sick ? "poorly" : "tired") + " to play."); return; } p.game = { type: "pattern", seq: Array.from({ length: 3 }, () => Math.floor(Math.random() * 4)), step: 0, watch: true }; say("Watch the colors, then repeat them!"); break;
+    case "pattern-start": if (p.game && p.game.type === "pattern") { p.game.watch = false; say("Your turn—repeat the colors."); } break;
     case "guess": {
-      const g = p.game; if (!g) return; const ans = Math.random() < 0.5 ? "l" : "r", ok = ans === d.dir; g.r++; if (ok) g.w++; g.show = { ans, ok }; fx("look-" + ans, 900);
+      const g = p.game; if (!g) return;
+      if (g.type === "pattern") { if (Number(d.n) !== g.seq[g.step]) { p.game = null; p.joy = clamp(p.joy + 5, 0, 100); p.energy = clamp(p.energy - 5, 3, 100); say("Almost! " + p.name + " is ready for another round."); } else if (++g.step >= g.seq.length) { p.game = null; p.joy = clamp(p.joy + 22, 0, 100); p.energy = clamp(p.energy - 8, 3, 100); say("Perfect! " + p.name + " loved that pattern game."); fx("happy"); } else say("That's it! " + (g.seq.length - g.step) + " more to go."); break; }
+      const ans = Math.random() < 0.5 ? "l" : "r", ok = ans === d.dir; g.r++; if (ok) g.w++; g.show = { ans, ok }; fx("look-" + ans, 900);
       if (g.r >= 5) { const w = g.w; p.joy = clamp(p.joy + 5 + w * 7, 0, 100); p.energy = clamp(p.energy - 10, 3, 100); p.food = clamp(p.food - 5, 3, 100); p.game = null; say(w >= 3 ? "You won " + w + " of 5! " + p.name + " had a great time." : "You got " + w + " of 5. Good game!"); }
       else say(ok ? "Right!" : "Wrong way!");
       break;
@@ -223,8 +227,9 @@ function petBody() {
   const say2 = ui.say && now() - ui.sayAt < 600000 ? ui.say : egg ? "A wobbling egg. It will hatch soon." : p.sleeping ? "Zzz…" : needs(p).length ? p.name + " " + needs(p)[0][1] + "." : "All is well.";
   const btn = (k, label, extra) => `<button data-pet="${k}" ${extra || ""}>${label}</button>`;
   const controls = egg ? "" : g
-    ? `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${btn("guess", "◀ Left", 'data-dir="l"')}${btn("guess", "Right ▶", 'data-dir="r"')}</div><small style="text-align:center">Round ${g.r + 1} of 5, ${g.w} right so far.${g.show ? " Last: " + (g.show.ok ? "right" : "wrong") + "." : ""}</small>`
-    : `<div class="pt-btns">${btn("feed", "Meal")}${btn("snack", "Treat")}${btn("play", "Play")}${btn("clean", "Clean")}${btn("lights", p.sleeping ? "Lights on" : "Lights off", p.sleeping ? 'class="pt-on"' : "")}${p.sick ? btn("med", "Medicine", 'class="pt-on"') : btn("pet", "Cuddle")}</div>`;
+    ? g.type === "pattern" ? g.watch ? `<div class="pt-say">${g.seq.map((i) => ["Rose", "Gold", "Mint", "Sky"][i]).join(" · ")}</div>${btn("pattern-start", "Start repeating")}` : `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${["#e96787", "#e8c86a", "#78c99f", "#83b9e8"].map((c, i) => btn("guess", `<span aria-hidden="true">●</span> ${["Rose", "Gold", "Mint", "Sky"][i]}`, `data-n="${i}" style="border-color:${c};color:${c}"`)).join("")}</div><small style="text-align:center">Repeat ${g.step + 1} of ${g.seq.length}.</small>`
+      : `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${btn("guess", "◀ Left", 'data-dir="l"')}${btn("guess", "Right ▶", 'data-dir="r"')}</div><small style="text-align:center">Round ${g.r + 1} of 5, ${g.w} right so far.${g.show ? " Last: " + (g.show.ok ? "right" : "wrong") + "." : ""}</small>`
+    : `<div class="pt-btns">${btn("feed", "Meal")}${btn("snack", "Treat")}${btn("play", "Look game")}${btn("pattern", "Pattern game")}${btn("clean", "Clean")}${btn("lights", p.sleeping ? "Lights on" : "Lights off", p.sleeping ? 'class="pt-on"' : "")}${p.sick ? btn("med", "Medicine", 'class="pt-on"') : btn("pet", "Cuddle")}</div>`;
   return `<div class="pt"><div class="pt-top"><span>${esc(p.name)}</span><small>${egg ? "Egg" : esc(p.stage[0].toUpperCase() + p.stage.slice(1)) + ", day " + d + ", " + looks(p)}</small></div>
     <div class="pt-shell"><div class="pt-lcd">${spriteSvg(p)}${p.sleeping ? '<span class="pt-z">z z</span>' : ""}</div></div>
     <div class="pt-say" aria-live="polite">${esc(say2)}</div>
@@ -240,3 +245,4 @@ function petTick() { try { petSync(); } catch (e) { warn("pet:", e); } const s =
 const petTitle = () => (P() ? P().name : "Pet");
 
 export { petBody, petBadge, petTitle, petClick, petTick, petSummary, cleanPet, petMsg, cleanSaved as petCleanSaved };
+

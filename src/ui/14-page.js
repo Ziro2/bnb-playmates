@@ -27,7 +27,7 @@ import { partnerButton, partnersHtml } from "./19-partners-page.js";
 const CSS = `
 #pm-page{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;
  --pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;
- position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1420px,98vw);height:min(900px,96vh);z-index:2147483000;
+ position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1420px,90vw);height:min(900px,91vh);z-index:2147483000;
  background:var(--bg);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;
  font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;box-shadow:0 18px 60px #000c;font-variant-numeric:tabular-nums}
 #pm-page *{box-sizing:border-box}
@@ -234,8 +234,6 @@ const CSS = `
 .pm-dashboard .pm-lg{font-size:11px;padding:5px 0;border-top:1px solid #38252d}.pm-dashboard .pm-lg:first-of-type{margin-top:8px}
 .pm-dashboard .pm-lg time{color:var(--muted);white-space:nowrap;font-size:10px}
 .pm-empty-activity{margin-top:10px!important}
-.pm-plugs-card{display:flex;align-items:center;gap:12px;padding:10px 14px!important}
-.pm-plugs-card span{font-size:11px;color:var(--muted)}.pm-plugs-card strong{flex:1;color:#fff;font-size:12px;font-weight:600}
 .pm-numeric{font-variant-numeric:tabular-nums lining-nums}
 @media (max-width:1024px){.pm-dashboard{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-figure-wrap{min-height:390px}}
 @media (max-width:1024px){#pm-page{width:100vw;height:100vh;left:0;top:0;transform:none;border-radius:0}.pm-dashboard{grid-template-columns:1fr}.pm-figure-wrap{min-height:360px}.pm-form{max-height:440px}#pm-wrap{flex-direction:column}#pm-nav{width:auto;max-height:180px;padding:7px 12px;display:flex;flex-wrap:wrap;gap:3px;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}#pm-nav .pm-nav-group{display:contents}#pm-nav .nh{display:none}#pm-nav button{width:auto;padding:7px 10px}#pm-nav button.on:before{display:none}#pm-body{padding:14px 16px 22px}#pm-head{gap:10px;padding:10px 14px}#pm-head .pm-sp{display:none}}
@@ -335,10 +333,12 @@ const ROWS = {
     ["mood", "Mood", "Sweet, Dirty or Rough lines. A scene uses whichever of you picked last, so changing it changes the narration for both of you. /pm mood sweet|dirty|rough.", "sel", [["sweet", "Sweet"], ["dirty", "Dirty"], ["rough", "Rough"]]],
     ["actLines", "Lines for touching", "Fingering, fisting, oral, breasts, spanking, belly rubs and aftercare get lines too.", "bool"],
     ["actExtended", "More action responses", "Adds optional reactions for tickling, foot play and stepping.", "bool"],
+    ["reactionStyle", "Adaptive body reactions", "Repeated play and soreness change your reactions: tender, sore, then asking for a pause. This only changes narration; consent still controls body effects.", "sel", [["quiet", "Quiet (later reactions)"], ["adaptive", "Adaptive"], ["expressive", "Expressive (earlier reactions)"]]],
     ["actEvery", "Seconds between touching lines", "Per person and action.", "num", [5, 600]],
-    ["desireLines", "Desire lines", "The longer you're wound up, locked up or kept waiting, the needier your lines get. Cumming a lot makes them oversensitive and worn out.", "bool"],
+    ["desireLines", "Desire lines", "Your game's arousal meter drives desire most; lock time, waiting and the Key timer add context. Recent orgasms make you more satisfied and oversensitive.", "bool"],
     ["desireEvery", "Desire lines every (min)", "Base gap between them. The needier you are, the more often.", "num", [1, 60]],
-    ["desireTouch", "Reactions to touch", "Your body reacts to headpats, mouths, spanking and fucking more the needier you are.", "bool"],
+    ["desireTouch", "Reactions to touch", "Your body reacts to headpats, touch, oral, spanking, belly play, tickling and more as desire rises.", "bool"],
+    ["heatSurges", "Random heat surges", "Occasional extra ambient desire lines when you're Needy or more. They share the desire line setting and never change gameplay effects.", "bool"],
     ["recap", "Scene recap", "When a scene ends you get a short summary: who did what, how much, how stretched. /pm recap.", "bool"],
     ["recapRoom", "Recap to the room", "Also narrate the recap to the room.", "bool"],
     ["sceneIdle", "A scene ends after (min)", "Minutes with nothing happening.", "num", [2, 120]],
@@ -359,7 +359,7 @@ ROWS.gape = [
   ["gapeCloseSpeed", "Closing speed (sizes/hour)", "How fast the open hole tightens back to your trained size after a toy comes out.", "num", [0.1, 30]],
   ["gapeHurt", "Too-big toys hurt", "Oversized toys give aching lines and lower arousal instead of raising it.", "bool"],
   ["cockSize", "Cock / strap-on size (1-10)", "Size used when someone penetrates you.", "num", [1, 10]],
-  ["soreOn", "Soreness", "Rough use, fisting, big toys and spanking make you sore for a while: different lines, less pleasure (unless the mood is Rough).", "bool"],
+  ["soreOn", "Soreness", "Rough or repeated use, fisting, big toys and spanking make you sore for a while. Strong soreness changes reactions and reduces pleasure regardless of mood.", "bool"],
   ["soreRecover", "Soreness heals", "Aftercare from someone (petting, hugs, kisses after a scene) heals it three times faster for half an hour.", "sel", [["slow", "Slowly"], ["normal", "Normally"], ["fast", "Quickly"]]],
   ["gapeFeed", "Feed BnB's drawn ass", "Passes your trained ass size to the Companion's ass-growth slot (it may not be drawn yet).", "bool"],
 ];
@@ -478,7 +478,7 @@ function gapeHtml() {
 function pageHtml(t) {
   const a = anatomy(P());
   switch (t) {
-    case "overview": return overviewHtml();
+    case "overview": return overviewHtml(silhouetteMode);
     case "room": return pageHead("Scene and mood", "Pick a mood: a scene uses whichever of you picked last, so it changes the narration for both of you.") +
       `<div class="pm-card"><h3>Mood</h3><div class="pm-btns" style="margin-top:4px">${MOODS.map((m) => `<button class="pm-b ${moodWith(0) === m ? "on" : ""}" data-mood="${m}">${MOOD_NAME[m]}</button>`).join("")}</div><div class="pm-muted">Sweet is slow and tender, Dirty is the default, Rough is hard (and soreness builds faster, but hurts less).</div></div>` +
       statsHtml(["scenes"]) + roomHtml() +
@@ -640,3 +640,4 @@ function registerPage() {
 }
 
 export { CSS, box, tab, NAV, TABS, ROWS, esc, rowHtml, rowsCard, pageHead, meter, toysListHtml, roomHtml, toysHtml, bnbHtml, gapeHtml, pageHtml, searchHtml, draw, drawBody, onBoxClick, onBoxChange, openBox, closePage, refreshPage, openPage, registerPage };
+

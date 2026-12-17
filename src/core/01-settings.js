@@ -37,13 +37,13 @@ const DEFAULTS = {
   // 0.7: moods, the action table, soreness, balls, finishing
   mood: "dirty", moodAt: 0,
     // remote control (0.11): who may work my crafted toys, and how
-    remoteWho: "friends", remoteActs: ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak"], remoteAllow: [], remoteDeny: [], remoteToyOff: [], remoteCrafter: true, remoteMax: 10, remoteLockFrom: "owner", actLines: true, actExtended: true, actEvery: 20,
+    remoteWho: "friends", remoteActs: ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak"], remoteAllow: [], remoteDeny: [], remoteToyOff: [], remoteCrafter: true, remoteMax: 10, remoteLockFrom: "owner", actLines: true, actExtended: true, actEvery: 20, reactionStyle: "adaptive",
   soreOn: true, soreRecover: "normal",
   ballsOn: true, ballsRefill: 6, finishAsk: true, sealMin: 20,
   // 0.8: scenes and achievements
   sceneIdle: 8, recap: true, recapRoom: false, achNotes: true,
   // 0.10 desire lines
-  desireLines: true, desireEvery: 6, desireTouch: true,
+  desireLines: true, desireEvery: 6, desireTouch: true, heatSurges: true,
   // 0.12 phone: the round button on the game screen (position saved as fractions of the window)
   phoneBtn: true, phoneBtnPos: null,
   newsSeen: "",   // 0.20: the newest version you have looked at in the What's new app
@@ -83,6 +83,7 @@ const freshState = () => ({
   news: [],                    // 0.20: the last few changelog entries the update checker saw [{ v, head, items }] (see 32-news.js)
   key: null,                   // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
   tetris: { best: 0, lines: 0, games: 0 },   // 0.15: Tetris on the phone (see 26-tetris.js)
+  arcade: { tttWins: 0, tttDraws: 0, snakeBest: 0, memoryBest: 0, codeBest: 0, promptRolls: 0, games: 0, dailyCode: "" }, // 0.34.24 phone arcade records
   remote: freshRemote(),       // 0.11: lock, grants, asks (see 22-remote.js)
   lastClimax: 0, lastTick: 0,
   sore: { butt: 0, vulva: 0, throat: 0, cheeks: 0 }, careUntil: 0,   // 0.7
@@ -201,3 +202,4 @@ function save() {
 }
 
 export { TIER_IDS, kTier, keyBlocks, keySettingLocked, DEFAULTS, freshStats, freshRemote, freshState, S, ST, loadStore, saveT, save };
+

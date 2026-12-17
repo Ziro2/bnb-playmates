@@ -16,6 +16,7 @@ const CATALOG = [
   { id: "key", name: "Key", desc: "Keyholder timers and key locks: lock yourself in, or hold someone's key." },
   { id: "pet", name: "Pet", desc: "A small pet to feed, play with and look after." },
   { id: "tetris", name: "Tetris", desc: "A game for when you're waiting. Keeps your best scores." },
+  { id: "arcade", name: "Arcade", desc: "Play Tic-Tac-Toe against the phone or a Playmate, Snake, Memory, Codebreaker and optional Prompt Dice." },
   { id: "lovense", name: "Lovense", desc: "Connect your real Lovense toy and let your in-game toys move it." },
   { id: "xtoys", name: "XToys", desc: "Connect XToys and let your in-game toys move your real toy." },
   { id: "locks", name: "Playmate Locks", desc: "Buy locks with your game money (Lockshop) and keep track of them (Keyring). They go on your chastity as real padlocks." },
@@ -69,3 +70,4 @@ function storeBody(p) {
 const storeWaiting = (badge) => CATALOG.reduce((n, a) => n + (installed(a.id) ? 0 : Number(badge(a.id)) || 0), 0);
 const storeLeave = () => { note = ""; hint = ""; };
 export { CATALOG, SYSTEM, installed, whyNot, setHint, storeBody, storeClick, storeWaiting, storeLeave };
+
