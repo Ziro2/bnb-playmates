@@ -270,6 +270,7 @@ const ROWS = {
     ["plugLines", "Plug lines", "Held-in lines while plugged full, and a gush when a plug comes out.", "bool"],
     ["mood", "Mood", "Sweet, Dirty or Rough lines. A scene uses whichever of you picked last, so changing it changes the narration for both of you. /pm mood sweet|dirty|rough.", "sel", [["sweet", "Sweet"], ["dirty", "Dirty"], ["rough", "Rough"]]],
     ["actLines", "Lines for touching", "Fingering, fisting, oral, breasts, spanking, belly rubs and aftercare get lines too.", "bool"],
+    ["actExtended", "More action responses", "Adds optional reactions for tickling, foot play and stepping.", "bool"],
     ["actEvery", "Seconds between touching lines", "Per person and action.", "num", [5, 600]],
     ["desireLines", "Desire lines", "The longer you're wound up, locked up or kept waiting, the needier your lines get. Cumming a lot makes them oversensitive and worn out.", "bool"],
     ["desireEvery", "Desire lines every (min)", "Base gap between them. The needier you are, the more often.", "num", [1, 60]],
