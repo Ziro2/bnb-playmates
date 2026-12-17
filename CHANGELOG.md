@@ -2,6 +2,13 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.23 — 2026-12-17
+
+Match the dashboard frame and clean up duplicate status.
+
+- Add the wider margins shown in the desktop reference while keeping the narrow layout full-screen.
+- Remove the extra Plugs footer; the physical-state illustration already shows plug status.
+
 ## 0.34.22 — 2026-12-17
 
 Bring the dashboard illustration closer to the design reference.
