@@ -15,7 +15,8 @@ import { openPhone } from "../communication/23-phone.js";
 import { updateCheck, updateStatus } from "../management/27-update.js";
 import { itemCmd } from "../game/29-items.js";
 import { ago, statsText } from "./15-stats-page.js";
-import { MOOD_NAME, moodWith, setMood } from "../advanced/16-moods-actions.js";
+import { ACTIONS, MOOD_NAME, moodWith, setMood } from "../advanced/16-moods-actions.js";
+import { LINES } from "../interaction/04-lines.js";
 import { SORE_NAME, SORE_SPOTS, finishPick, sealed, soreOf, soreWord, unseal } from "../advanced/17-sore-balls-finish.js";
 import { ACH, achCount, recapText, scene, setScene } from "../advanced/18-scene-achievements.js";
 import { klockSafeword } from "../physical/31-chastity.js";
@@ -73,14 +74,16 @@ function commands() {
   if (typeof W.CommandCombine !== "function") return;
   W.CommandCombine([{
     Tag: "pm",
-    Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | pet | key | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+    Description: "[status | stats | actions | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | arcade | pet | key | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
     Action: (args) => {
       const a = String(args || "").trim(), lw = a.toLowerCase();
       let m;
       if (!a || lw === "status") { local(statusText()); return; }
+      if (lw === "actions") { const rows = ACTIONS.map((x) => `${x.label}: ${Array.isArray(LINES[x.key]) ? LINES[x.key].length : 0} narration lines`); local(`🎭 Action coverage (${ACTIONS.length} recognized game actions)\n${rows.join("\n")}\nThis counts configured narration variants. Bondage Club item names can vary by asset; run /pm trace while trying an action to confirm what this client detects.`); return; }
       if (/^(page|settings|open)$/.test(lw)) { openPage(); return; }
       if (lw === "remote") { openRemote(); return; }
       if (lw === "phone") { openPhone("home"); return; }
+      if (lw === "arcade") { openPhone("arcade"); return; }
       if (lw === "pet") { openPhone("pet"); return; }
       if (lw === "key") { openPhone("key"); return; }
       if (lw === "tetris") { openPhone("tetris"); return; }
@@ -126,7 +129,7 @@ function commands() {
         send("wash", { mode }, who.MemberNumber); local("Washing " + nameOfC(who) + "..."); return;
       }
       if (lw === "milk") { local("Milk: " + amountSay(ST.breast.milk) + " / " + amountSay(milkCap()) + (lactating() ? ", lactating" : ", not lactating")); return; }
-      local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
+      local("/pm status · stats · actions · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
     },
   }]);
 }
@@ -140,3 +143,4 @@ function safeword() {
 }
 
 export { findChar, statusText, debugText, bridgeText, commands, safeword };
+
