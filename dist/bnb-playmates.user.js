@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.19
+// @version      0.34.20
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.19";
+  var VERSION = "0.34.20";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -429,6 +429,9 @@
     groans: "groan",
     gasps: "gasp",
     whimpers: "whimper",
+    asks: "ask",
+    needs: "need",
+    wants: "want",
     pegs: "peg",
     was: "were",
     feels: "feel",
@@ -482,7 +485,7 @@
     const T = x.t ? charOf(x.t) : null, tp = T ? pronouns(T) : { his: "their", him: "them" };
     const self = { he: "himself", she: "herself", they: "themself" }[pr.he] || "themself";
     const pairKey = key + ":" + (Number(C2.MemberNumber) || 0) + ":" + (Number(T && T.MemberNumber || x.t) || 0);
-    return fixThey(variedLine(pairKey, arr).replace(/\{n\}/g, nameOfC(C2)).replace(/\{himself\}/g, self).replace(/\{his_cap\}/g, pr.his.charAt(0).toUpperCase() + pr.his.slice(1)).replace(/\{his\}/g, pr.his).replace(/\{him\}/g, pr.him).replace(/\{he\}/g, pr.he).replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him).replace(/\{hole\}/g, x.hole ? pick(HOLE_WORD[x.hole] || [x.hole]) : "hole").replace(/\{amt\}/g, x.ml ? amountSay(x.ml) : "a load").replace(/\{area\}/g, x.area || "body").replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone"), pr);
+    return fixThey(variedLine(pairKey, arr).replace(/\{n\}/g, nameOfC(C2)).replace(/\{himself\}/g, self).replace(/\{his_cap\}/g, pr.his.charAt(0).toUpperCase() + pr.his.slice(1)).replace(/\{his\}/g, pr.his).replace(/\{him\}/g, pr.him).replace(/\{he\}/g, pr.he).replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him).replace(/\{hole\}/g, x.hole ? pick(HOLE_WORD[x.hole] || [x.hole]) : "hole").replace(/\{amt\}/g, x.ml ? amountSay(x.ml) : "a load").replace(/\{area\}/g, x.area || "body").replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone").replace(/\{act\}/g, x.act || "play"), pr);
   }
 
   // src/advanced/17-sore-balls-finish.js
@@ -492,6 +495,19 @@
   var soreOf = (spot) => S.soreOn && ST.sore ? Number(ST.sore[spot]) || 0 : 0;
   var soreMax = () => Math.max(0, ...SORE_SPOTS.map(soreOf));
   var soreSpot = (hole) => hole === "stomach" ? "throat" : hole;
+  function sorenessBand(spot) {
+    const v = soreOf(spot);
+    return v >= 8 ? "overwhelmed" : v >= 5 ? "sore" : v >= 3 ? "tender" : "";
+  }
+  function reactionBand(spot, repeats = 0) {
+    const style = ["quiet", "adaptive", "expressive"].includes(S.reactionStyle) ? S.reactionStyle : "adaptive";
+    const limits = style === "quiet" ? { sore: [6, 8, 10], repeat: [7, 10, 14] } : style === "expressive" ? { sore: [2, 4, 7], repeat: [2, 5, 8] } : { sore: [3, 5, 8], repeat: [4, 7, 10] };
+    const v = soreOf(spot), n = Number(repeats) || 0;
+    if (v >= limits.sore[2] || n >= limits.repeat[2]) return "overwhelmed";
+    if (v >= limits.sore[1] || n >= limits.repeat[1]) return "sore";
+    if (v >= limits.sore[0] || n >= limits.repeat[0]) return "tender";
+    return "";
+  }
   function soreAdd(spot, x) {
     if (!S.soreOn || !SORE_SPOTS.includes(spot) || !(x > 0)) return;
     if (spot === "vulva" && !hasVagina(P())) return;
@@ -605,6 +621,15 @@
     sore_idle_vulva: ["{n} squirms, {his} well-used pussy still swollen and sore.", "{n} walks a little bow-legged, pussy aching."],
     sore_idle_throat: ["{n} clears {his} sore throat, voice still rough.", "{n} sips some water for {his} aching throat."],
     sore_idle_cheeks: ["{n} rubs {his} red, stinging ass.", "{n}'s ass still burns, handprints fading slowly."],
+    react_tender: ["{n} winces as the repeated {act} leaves {his} {area} tender; {he} asks {t} to ease up.", "{n} takes a breath and shifts {his} {area}; the {act} is starting to catch up with {him}."],
+    react_sore: ["The {act} has left {n}'s {area} sore, and {he} asks {t} for a slower pace.", "{n} tries to keep going, but {his} {area} aches; {he} asks for a breather."],
+    react_overwhelmed: ["That's enough for a moment: {n} asks {t} to pause while {his} {area} settles.", "{n} pulls back with a wince and clearly asks for a break from the {act}."],
+    fuckin_butt_tender: ["{n} tenses as {t} pushes into {his} tender ass; {he} asks {t} to take it slower."],
+    fuckin_butt_overwhelmed: ["{n} winces and asks {t} to stop for a moment; {his} ass needs a chance to settle."],
+    fuckin_vulva_tender: ["{n}'s tender pussy tightens as {t} moves; {he} asks for a gentler pace."],
+    fuckin_vulva_overwhelmed: ["{n} catches {t}'s arm and asks for a pause; {his} pussy is aching too much to continue comfortably."],
+    fuckin_stomach_tender: ["{n} coughs between breaths as {t} moves; {he} asks {t} to slow down for {his} sore throat."],
+    fuckin_stomach_overwhelmed: ["{n} pulls back, throat raw, and asks {t} to pause so {he} can catch {his} breath."],
     plug_after: ["{n} pulls out and pushes a plug into {t}'s {hole} before a drop can escape.", "{n} slides a plug into {t}'s freshly filled {hole}, sealing every drop inside.", "{n} keeps {t} full, working a plug into {t_his} dripping {hole}.", "Before {t} can leak, {n} plugs {t_his} {hole} shut."]
   });
 
@@ -4909,6 +4934,7 @@ ${liquid}
     return ACTIONS.find((x) => x.grp.test(f.grp) && x.name.test(f.name) && (!x.who || (x.who === "pussy" ? a2.pussy : a2.cock)) && !(x.who === "pussy" && f.grp === "ItemVulva" && a2.cock && !a2.pussy)) || null;
   }
   var actNext = {};
+  var reactNext = {};
   var lastTouch = /* @__PURE__ */ new Map();
   var careMatters = (mn) => mn === me() ? soreMax() >= 1 || scene && now() - scene.last < 20 * MIN || ST.lastRecap && now() - ST.lastRecap.at < 20 * MIN : now() - (lastSceneWith[mn] || 0) < 30 * MIN;
   var lastSceneWith = {};
@@ -4923,13 +4949,14 @@ ${liquid}
       if (!A) return "";
     }
     const other = iGive ? receiver : giver, hole = ZONE_HOLE[f.grp] || "", mood = moodWith(other);
+    const fx2 = A.fx || {}, spot = fx2.soreOn || (hole === "butt" || hole === "vulva" ? hole : "");
+    const area = ZONE_AREA[f.grp] || "body";
     let note4 = A.id;
     if (iTake && S.on && allowed(giver) && rateOk(giver, "act:" + A.id, 1e3)) {
-      const fx2 = A.fx || {};
-      const spot = fx2.soreOn || (hole === "butt" || hole === "vulva" ? hole : "");
-      const tooSore = spot && soreOf(spot) >= 8 && mood !== "rough";
-      if (fx2.arousal) addArousal(tooSore ? Math.ceil(fx2.arousal / 3) : fx2.arousal + (mood === "rough" && fx2.sore ? 1 : 0));
-      if (fx2.sore && spot) soreAdd(spot, fx2.sore * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
+      const tooSore = spot && soreOf(spot) >= 8;
+      const force = /fast|rough|hard/i.test(f.name) ? 1.4 : 1;
+      if (fx2.arousal) addArousal(tooSore ? Math.ceil(fx2.arousal / 3) : fx2.arousal);
+      if (fx2.sore && spot) soreAdd(spot, fx2.sore * force);
       if (fx2.gape && (hole === "butt" || hole === "vulva")) gapeUse(hole, fx2.gape);
       if (A.stat) ST.stats[A.stat] = (Number(ST.stats[A.stat]) || 0) + 1;
       if (A.care) aftercareGot(giver);
@@ -4953,12 +4980,28 @@ ${liquid}
     if (A.extended && S.actExtended === false) return note4 + ", extended action responses off";
     if (!S.on || !S.actLines) return note4 + ", lines off";
     const narr = A.narr === "receiver" ? iTake || iGive && !peers.has(receiver) : iGive || iTake && !peers.has(giver);
-    if (!narr) return note4 + ", their script narrates";
-    if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1e3 * rnd(0.8, 1.3))) return note4 + ", line on cooldown";
+    const repeats = scene ? Number(scene.acts["got " + A.id]) || 0 : 0;
+    const band = iTake && allowed(giver) ? reactionBand(spot, repeats) : "";
+    const react = () => {
+      if (!band || !due(reactNext, giver + ":" + receiver + ":" + (spot || area), 35e3)) return false;
+      const text2 = line("react_" + band, receiver, { t: giver, area, act: A.label });
+      if (!text2) return false;
+      say(text2, { ambient: true });
+      return true;
+    };
+    if (!narr) {
+      const spoke = iTake && react();
+      return note4 + ", their script narrates" + (spoke ? ", wearer reaction " + band : "");
+    }
+    if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1e3 * rnd(0.8, 1.3))) {
+      const spoke = iTake && react();
+      return note4 + ", line on cooldown" + (spoke ? ", wearer reaction " + band : "");
+    }
     let text = "";
     if (A.belly && iTake) text = bellyReact(A.belly, giver, mood);
-    if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole, area: ZONE_AREA[f.grp] || "body" });
+    if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole, area });
     if (text) say(text, { ambient: true });
+    if (iTake) react();
     save();
     return note4 + ", line " + mood;
   }
@@ -6142,6 +6185,7 @@ ${liquid}
       ["mood", "Mood", "Sweet, Dirty or Rough lines. A scene uses whichever of you picked last, so changing it changes the narration for both of you. /pm mood sweet|dirty|rough.", "sel", [["sweet", "Sweet"], ["dirty", "Dirty"], ["rough", "Rough"]]],
       ["actLines", "Lines for touching", "Fingering, fisting, oral, breasts, spanking, belly rubs and aftercare get lines too.", "bool"],
       ["actExtended", "More action responses", "Adds optional reactions for tickling, foot play and stepping.", "bool"],
+      ["reactionStyle", "Adaptive body reactions", "Repeated play and soreness change your reactions: tender, sore, then asking for a pause. This only changes narration; consent still controls body effects.", "sel", [["quiet", "Quiet (later reactions)"], ["adaptive", "Adaptive"], ["expressive", "Expressive (earlier reactions)"]]],
       ["actEvery", "Seconds between touching lines", "Per person and action.", "num", [5, 600]],
       ["desireLines", "Desire lines", "The longer you're wound up, locked up or kept waiting, the needier your lines get. Cumming a lot makes them oversensitive and worn out.", "bool"],
       ["desireEvery", "Desire lines every (min)", "Base gap between them. The needier you are, the more often.", "num", [1, 60]],
@@ -6166,7 +6210,7 @@ ${liquid}
     ["gapeCloseSpeed", "Closing speed (sizes/hour)", "How fast the open hole tightens back to your trained size after a toy comes out.", "num", [0.1, 30]],
     ["gapeHurt", "Too-big toys hurt", "Oversized toys give aching lines and lower arousal instead of raising it.", "bool"],
     ["cockSize", "Cock / strap-on size (1-10)", "Size used when someone penetrates you.", "num", [1, 10]],
-    ["soreOn", "Soreness", "Rough use, fisting, big toys and spanking make you sore for a while: different lines, less pleasure (unless the mood is Rough).", "bool"],
+    ["soreOn", "Soreness", "Rough or repeated use, fisting, big toys and spanking make you sore for a while. Strong soreness changes reactions and reduces pleasure regardless of mood.", "bool"],
     ["soreRecover", "Soreness heals", "Aftercare from someone (petting, hugs, kisses after a scene) heals it three times faster for half an hour.", "sel", [["slow", "Slowly"], ["normal", "Normally"], ["fast", "Quickly"]]],
     ["gapeFeed", "Feed BnB's drawn ass", "Passes your trained ass size to the Companion's ass-growth slot (it may not be drawn yet).", "bool"]
   ];
@@ -8492,6 +8536,7 @@ ${liquid}
   var fuckNext = {};
   var actSeen = {};
   var actRoughNext = {};
+  var penReactNext = {};
   function fuckedNow() {
     let best = 0, at = 0;
     for (const [mn, v] of lastIn) if (now() - v.at < 6e4 && v.at > at && charOf(mn)) {
@@ -8511,7 +8556,9 @@ ${liquid}
   }
   function bodyKey(R2, pen, isMe) {
     const pe = hasPenis(R2), cg = chastity(R2);
-    if (isMe && soreOf(soreSpot(pen.hole)) >= 6 && LINES["fuckin_" + pen.hole + "_sore"] && Math.random() < 0.6) return "fuckin_" + pen.hole + "_sore";
+    const band = isMe ? sorenessBand(soreSpot(pen.hole)) : "";
+    if (band && LINES["fuckin_" + pen.hole + "_" + band]) return "fuckin_" + pen.hole + "_" + band;
+    if (isMe && soreOf(soreSpot(pen.hole)) >= 6 && LINES["fuckin_" + pen.hole + "_sore"]) return "fuckin_" + pen.hole + "_sore";
     let key = "fuckin_" + pen.hole + (pen.hole === "butt" && pe ? cg.cage ? "_cage" : "_free" : "");
     if (isMe && S.gapeOn && (pen.hole === "butt" || pen.hole === "vulva") && ST.gape[pen.hole]) {
       const o = ST.gape[pen.hole].open, v = o >= 7 ? "_loose" : o <= 3 ? "_tight" : "";
@@ -8566,8 +8613,8 @@ ${liquid}
     }
     if (iTake && allowed(giver)) {
       const spot = soreSpot(pen.hole), over2 = Math.max(0, (Number(pen.size) || 3) - ((ST.gape[pen.hole] || {}).trained || 5));
-      soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over2 * 0.1) * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
-      addArousal(soreOf(spot) >= 8 && mood !== "rough" ? 1 : pen.rough ? 4 : 3);
+      soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over2 * 0.1) * (pen.rough ? 1.4 : 1));
+      addArousal(soreOf(spot) >= 8 ? 1 : pen.rough ? 4 : 3);
       if (hasPenis(P()) && !chastity(P()).cage && Math.random() < 0.3) leakMess("cum", ["thighs"], 0.3);
       desireTouch(giver, "pen");
     } else if (iGive) {
@@ -8575,8 +8622,13 @@ ${liquid}
       finishPrompt(receiver, pen);
     }
     const text = [act3, body].filter(Boolean).join(" ");
+    if (text) say(text, { ambient: !act3 || phase === "rough" });
+    if (iTake && allowed(giver) && soreOf(soreSpot(pen.hole)) < 3) {
+      const uses = scene ? Number(scene.acts["took " + pen.tool + " " + pen.hole]) || 0 : 0;
+      const band = reactionBand(soreSpot(pen.hole), uses);
+      if (band && due(penReactNext, k, 35e3)) say(line("react_" + band, me(), { t: giver, area: holeWord(pen.hole), act: pen.tool + " play" }), { ambient: true });
+    }
     if (!text) return "penetration " + pen.hole + " by " + pen.tool + ": no line (cooldown " + Math.max(0, Math.round(((fuckNext["in:" + k] || 0) - now()) / 1e3)) + "s)";
-    say(text, { ambient: !act3 || phase === "rough" });
     return "penetration " + pen.hole + " by " + pen.tool + (act3 ? ", act " + phase : "") + (body ? ", body " + bodyNote : "");
   }
   function onActivity(data2) {
@@ -9903,6 +9955,7 @@ ${liquid}
     actLines: true,
     actExtended: true,
     actEvery: 20,
+    reactionStyle: "adaptive",
     soreOn: true,
     soreRecover: "normal",
     ballsOn: true,
