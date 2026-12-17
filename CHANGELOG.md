@@ -2,6 +2,16 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.21 — 2026-12-17
+
+Add more varied action and desire narration.
+
+- Expand the action line pools for tracked touch, care, and playful actions, including headpats, kisses, hugs, and aftercare.
+- Avoid reusing a line from the recent five choices for the same action and player pair when the pool is large enough.
+- Add desire reactions for hand, finger, breast, nipple, belly, tickle, foot and step actions, with intensity-scaled reactions.
+- Add optional, infrequent random heat surges at Needy desire or higher. They are narration only and can be disabled under **Narration**.
+- Keep wearer reactions behind the existing consent checks and cooldowns.
+
 ## 0.34.20 — 2026-12-17
 
 Make action narration respond to accumulated strain and repeated use.
