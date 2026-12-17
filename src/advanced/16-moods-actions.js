@@ -97,7 +97,7 @@ function actionSeen(f) {
     if (A.care) aftercareGot(giver);
     lastTouch.set(giver, { id: A.id, at: now() });
     if (!A.care) { partnerHit(giver, A.label, { act: A.id }); if (!A.soft) sceneTouch(giver, "got " + A.id); }   // a headpat, kiss or hug isn't a scene
-    desireTouch(giver, A.id);
+    if (!A.extended || S.actExtended !== false) desireTouch(giver, A.id);
     note += " (effects applied)";
   } else if (iGive && S.on && rateOk(receiver, "act:" + A.id, 1000)) {
     if (A.care) { ST.stats.aftercareGiven = (Number(ST.stats.aftercareGiven) || 0) + 1; partnerHit(receiver, "you gave aftercare", { act: "care" }); }
