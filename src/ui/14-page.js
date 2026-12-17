@@ -478,7 +478,7 @@ function gapeHtml() {
 function pageHtml(t) {
   const a = anatomy(P());
   switch (t) {
-    case "overview": return overviewHtml();
+    case "overview": return overviewHtml(silhouetteMode);
     case "room": return pageHead("Scene and mood", "Pick a mood: a scene uses whichever of you picked last, so it changes the narration for both of you.") +
       `<div class="pm-card"><h3>Mood</h3><div class="pm-btns" style="margin-top:4px">${MOODS.map((m) => `<button class="pm-b ${moodWith(0) === m ? "on" : ""}" data-mood="${m}">${MOOD_NAME[m]}</button>`).join("")}</div><div class="pm-muted">Sweet is slow and tender, Dirty is the default, Rough is hard (and soreness builds faster, but hurts less).</div></div>` +
       statsHtml(["scenes"]) + roomHtml() +
@@ -640,3 +640,4 @@ function registerPage() {
 }
 
 export { CSS, box, tab, NAV, TABS, ROWS, esc, rowHtml, rowsCard, pageHead, meter, toysListHtml, roomHtml, toysHtml, bnbHtml, gapeHtml, pageHtml, searchHtml, draw, drawBody, onBoxClick, onBoxChange, openBox, closePage, refreshPage, openPage, registerPage };
+
