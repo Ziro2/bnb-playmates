@@ -145,9 +145,11 @@ const THEY_RE = new RegExp("\\bthey (" + Object.keys(THEY_VERBS).join("|") + ")\
 const RECENT_LINE = new Map();
 function variedLine(key, arr) {
   if (arr.length < 2) return arr[0] || "";
-  let i = Math.floor(Math.random() * arr.length), prev = RECENT_LINE.get(key);
-  if (i === prev) i = (i + 1 + Math.floor(Math.random() * (arr.length - 1))) % arr.length;
-  RECENT_LINE.delete(key); RECENT_LINE.set(key, i);
+  const history = RECENT_LINE.get(key) || [], depth = Math.min(5, arr.length - 1);
+  const recent = new Set(history.slice(-depth)), available = arr.map((_, i) => i).filter((i) => !recent.has(i));
+  const i = pick(available.length ? available : arr.map((_, j) => j));
+  const next = history.concat(i).slice(-depth);
+  RECENT_LINE.delete(key); RECENT_LINE.set(key, next);
   if (RECENT_LINE.size > 256) RECENT_LINE.delete(RECENT_LINE.keys().next().value);
   return arr[i];
 }
