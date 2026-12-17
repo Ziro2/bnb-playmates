@@ -88,6 +88,7 @@ New players start with **Messages**, the **Store** and **Settings** (players fro
 | **Playmate Locks** | Lockshop and Keyring (see above). |
 | **Lovense / XToys** | Link a real toy. |
 | **Pet** | A little Tamagotchi on your phone. |
+| **Arcade** | Tic-Tac-Toe vs the phone (easy/hard), pass-and-play or room invites; Snake; Codebreaker with three difficulties and a daily puzzle; Memory; optional Prompt Dice. Scores are saved. Prompts never execute game actions. |
 | **Tetris** | Play alone, or on a room leaderboard, optionally for a stake. |
 | **What's new** | What changed in each update. |
 
@@ -119,9 +120,10 @@ Type these in any chat. `/pm` on its own shows the list.
 | `/pm unplug` | take out a plug someone put in you |
 | `/pm sore` | how sore you are, and whether aftercare is helping |
 | `/pm recap` · `/pm ach` | scene recap · achievements |
+| `/pm actions` | recognized game actions and the number of narration variants configured for each |
 | `/pm wash` · `/pm rinse` · `/pm wash <name>` | wash yourself, rinse a little, or wash someone who allows it |
 | `/pm toys` | your crafted toys and what their keywords do |
-| `/pm phone` · `/pm remote` · `/pm key` · `/pm pet` · `/pm tetris` | open the phone, or one of its apps |
+| `/pm phone` · `/pm arcade` · `/pm remote` · `/pm key` · `/pm pet` · `/pm tetris` | open the phone, or one of its apps |
 | `/pm pause` | pause remote control and real toys for an hour |
 | `/pm safeword` | empties you, opens locks and stops everything |
 | `/pm update` | check GitHub for a newer version |
@@ -157,6 +159,7 @@ The code is in `src/`, one ES module per file in folders (`core/`, `game/`, `int
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): the workflow, the file map and how to release.
 - [docs/HANDOFF.md](docs/HANDOFF.md): how it all works (the BnB bridge, the data model, network messages, the lines).
+- [docs/phone-arcade.md](docs/phone-arcade.md): phone game rules, saved state and room Tic-Tac-Toe messages.
 - [CHANGELOG.md](CHANGELOG.md): every version.
 
 ## License
