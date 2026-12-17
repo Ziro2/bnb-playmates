@@ -70,7 +70,7 @@ const litres = (ml) => (ml >= 1000 ? (ml / 1000).toFixed(ml >= 10000 ? 0 : 1) + 
 
 // ── the dress form: torso outline, belly filled to how full you are, a tape measure in litres ──
 const TORSO = "M118 62C100 66 70 78 62 100C56 130 70 170 92 215C104 240 108 262 104 290C98 330 70 362 66 400C64 420 80 432 150 432C220 432 236 420 234 400C230 362 202 330 196 290C192 262 196 240 208 215C230 170 244 130 238 100C230 78 200 66 182 62C172 70 128 70 118 62Z";
-function figureSvg() {
+function figureSvg(interactive = false) {
   const C = P(), a = anatomy(C), cap = bellyCap(), held = liquidTotal() + airTotal(), f = bellyFrac();
   // the belly fills the lower torso: empty sits at the hips (y 432), full reaches the waist (y 250), overfull goes higher
   const top = 432 - clamp(f, 0, 1.25) * 182, wave = `M40 ${top}C80 ${top - 8} 110 ${top + 8} 150 ${top}C190 ${top - 8} 220 ${top + 8} 260 ${top}V440H40Z`;
@@ -84,10 +84,10 @@ function figureSvg() {
   const fill = f > 1 ? "#ff9aa8" : ST.preg ? "#cdb7f6" : "#f2b5c4";
   // labels left of the form: a name and a value on two short lines, with a leader line to the body
   const notes = [];
-  if (a.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 184H60L96 176"]);
-  notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420))]);
-  notes.push([440, "Plugs", pl.join(", ") || "none", ""]);
-  return `<svg viewBox="0 0 370 560" width="370" height="560" class="pm-form" role="img" aria-label="Dress form with the belly ${esc(fullWord(f))} and a tape measure beside it">
+  if (a.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 184H60L96 176", "breasts"]);
+  notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420)), "belly"]);
+  notes.push([440, "Plugs", pl.join(", ") || "none", "", "gape"]);
+  return `<svg viewBox="0 0 370 560" width="370" height="560" class="pm-form ${interactive ? "pm-form--interactive" : ""}" role="img" aria-label="Dress form with the belly ${esc(fullWord(f))} and a tape measure beside it">
     <defs><clipPath id="pm-torso"><path d="${TORSO}"></path></clipPath></defs>
     <g transform="translate(30,16)">
       <ellipse cx="150" cy="38" rx="20" ry="9" fill="none" stroke="#c9a7b1" stroke-width="1.5"></ellipse>
@@ -100,7 +100,7 @@ function figureSvg() {
       <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="11" fill="#e8c86a" font-weight="600">${labels}</g>
       <path d="M250 ${arrowY.toFixed(1)}H236" stroke="#f2b5c4" stroke-width="1.5"></path>
       <text x="258" y="424" font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12" fill="#fff" font-weight="600">${esc(litres(held))} now</text>
-      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p]) => `<text x="0" y="${y}" fill="#c9a7b1">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text>${p ? `<path d="${p}" stroke="#8a5260" fill="none"></path>` : ""}`).join("")}</g>
+      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p, route]) => `<g ${interactive ? `data-tab="${route}" role="button" tabindex="0" aria-label="Open ${esc(t)} settings"` : ""}>${p ? `<path d="${p}" stroke="#8a5260" fill="none"></path>` : ""}<text x="0" y="${y}" fill="#c9a7b1">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text><rect x="-4" y="${y - 16}" width="164" height="40" fill="transparent"></rect></g>`).join("")}</g>
     </g></svg>`;
 }
 
@@ -116,33 +116,44 @@ function consentOpts() {
 }
 function leader(label, value) { return `<div class="pm-lead"><span>${esc(label)}</span><u></u><b>${esc(value)}</b></div>`; }
 
-function overviewHtml() {
+function overviewHtml(silhouetteMode = "subtle") {
   const C = P(), a = anatomy(C), cg = chastity(C), held = liquidTotal() + airTotal();
-  const rows = [leader("Belly", litres(held) + " of " + litres(bellyCap()))];
-  if (a.cock) {
-    const lvl = ballsLevel(), eta = ballsEta(), ml = Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl));
-    rows.push(leader("Next load", amountSay(ml) + (eta ? ", full in " + dur(eta) : ", ready")));
-  }
-  if (S.soreOn) { const m = soreMax(); rows.push(leader("Soreness", m < 0.05 ? "None" : (m < 4 ? "Mild" : m < 8 ? "Sore" : "Aching") + ", fades in " + soreFade())); }
-  if (a.breasts && lactating()) rows.push(leader("Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap())));
-  if (ST.preg) rows.push(leader("Pregnant", Math.round(pregProgress() * 100) + "% by " + (ST.preg.sireName || "someone")));
-  rows.push(leader("Room earned by stretching", "+" + amountSay(ST.stretch)));
-  rows.push(leader("Chastity", cg.cage ? "Caged" + (cg.belt ? " and belted" : "") : cg.belt ? "Belted" : "Free"));
-  rows.push(leader("Mood", MOOD_NAME[moodWith(0)] || "Dirty"));
-  rows.push(leader("Desire", desire().name));
+  const capacity = bellyCap(), fraction = clamp(held / Math.max(1, capacity), 0, 1);
+  const lvl = ballsLevel(), eta = ballsEta(), load = a.cock ? Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl)) : 0;
+  const sore = soreMax(), mood = moodWith(0), wish = desire();
+  const chastityLabel = cg.cage ? "Caged" + (cg.belt ? " + belted" : "") : cg.belt ? "Belted" : "Free";
+  const plugs = ["butt", "vulva"].filter((h) => (h === "butt" || a.pussy) && plugged(C, h)).map((h) => holeWord(h) + (sealed(h) ? "" : " (" + plugLabel(C, h) + ")"));
   const na = nextAch();
   const earlier = ST.log.slice(-3).reverse();
-  return `<div class="pm-ov">
-    <div class="pm-ov-fig">${figureSvg()}</div>
-    <div class="pm-ov-main">
-      <div class="pm-hl">${esc(headline())}</div>
-      <div class="pm-leads">${rows.join("")}</div>
-      <div class="pm-sec">Who can use you</div>${consentOpts()}
-      <div class="pm-ov-two">
-        <div><div class="pm-sec">Next achievement</div>${na ? `<div class="pm-sub">${esc(na.title)}: ${esc(na.how.replace(/\.$/, ""))}, ${esc(na.text)}</div>${ruler(na.p, "gold")}` : `<div class="pm-sub">${achCount()} of ${ACH.length} unlocked.</div>`}</div>
-        <div><div class="pm-sec">Earlier</div>${earlier.length ? earlier.map(([t, x]) => `<div class="pm-lg"><span>${esc(x)}</span><span>${esc(ago(t))}</span></div>`).join("") : `<div class="pm-sub">Nothing yet.</div>`}</div>
+  const stage = ST.preg ? Math.round(pregProgress() * 100) + "%" : ourBellyStage() + " of 4";
+  const access = consentOpts();
+  return `<div class="pm-dashboard">
+    <section class="pm-physical pm-card" aria-label="Physical state">
+      <div class="pm-card-head"><h3>Physical State</h3><div class="pm-mode" role="group" aria-label="Silhouette mode"><button class="${silhouetteMode === "subtle" ? "on" : ""}" data-figure-mode="subtle" aria-pressed="${silhouetteMode === "subtle"}">Subtle view</button><button class="${silhouetteMode === "interactive" ? "on" : ""}" data-figure-mode="interactive" aria-pressed="${silhouetteMode === "interactive"}">Interactive</button></div></div>
+      <div class="pm-figure-wrap">${figureSvg(silhouetteMode === "interactive")}</div>
+      ${silhouetteMode === "interactive" ? `<p class="pm-interactive-hint">Select a highlighted callout to open its settings.</p>` : ""}
+    </section>
+    <div class="pm-dashboard-main">
+      <section class="pm-status-banner pm-card"><div class="pm-status-head"><i aria-hidden="true"></i><h3>${esc(headline())}</h3></div><div class="pm-status-pills"><button data-tab="belly">◉ Belly</button><button data-tab="giving">↗ Next load</button><button data-tab="room">◌ ${esc(MOOD_NAME[mood] || "Dirty")}</button><button data-tab="narration">✳ ${esc(wish.name)}</button></div></section>
+      <section class="pm-dash-card pm-card"><h3>Vitals &amp; Volume</h3><div class="pm-vitals">
+        <button class="pm-vital pm-vital-belly" data-tab="belly"><span>Belly</span><strong class="pm-numeric">${esc(litres(held))} / ${esc(litres(capacity))}</strong><i class="pm-meter"><b style="width:${Math.round(fraction * 100)}%"></b></i><small>Stage ${esc(stage)}</small></button>
+        <button class="pm-vital" data-tab="giving"><span>Next load</span><strong class="pm-numeric">${load ? esc(amountSay(load) + (eta ? ", full in " + dur(eta) : ", ready")) : "Not applicable"}</strong><small>${load ? "Estimated refill time" : "No cock detected"}</small></button>
+        <button class="pm-vital" data-tab="gape"><span>Soreness</span><strong>${esc(sore < 0.05 ? "None" : sore < 4 ? "Mild" : sore < 8 ? "Sore" : "Aching")}</strong><small>${esc(sore < 0.05 ? "Calm and comfortable" : "Fades in " + soreFade())}</small></button>
+        <button class="pm-vital" data-tab="gape"><span>Stretching Room</span><strong class="pm-numeric">+${esc(amountSay(ST.stretch || 0))}</strong><small>Earned through play</small></button>
+      </div></section>
+      <section class="pm-dash-card pm-card"><h3>Status &amp; Vibe</h3><div class="pm-vibe">
+        <button data-tab="belly"><span>Chastity</span><b class="pm-chip pm-chip-free">${esc(chastityLabel)}</b></button>
+        <button data-tab="room"><span>Current Mood</span><b class="pm-chip pm-chip-mood">${esc(MOOD_NAME[mood] || "Dirty")}</b></button>
+        <button data-tab="narration"><span>Desire</span><b class="pm-chip pm-chip-desire">${esc(wish.name)}</b></button>
+      </div></section>
+      <section class="pm-dash-card pm-card pm-access"><div class="pm-access-head"><div><h3>Access &amp; Permission</h3><p>Who can use you</p></div><button class="pm-text-link" data-tab="consent">Consent settings ↗</button></div>${access}</section>
+      <div class="pm-bottom-grid">
+        <section class="pm-dash-card pm-card"><h3>Next Achievement</h3>${na ? `<div class="pm-ach-title">${esc(na.title)}</div><p>${esc(na.text)} completed</p>${ruler(na.p, "rose")}` : `<div class="pm-ach-title">${achCount()} achievements unlocked</div><p>You've completed every achievement.</p>`}<button class="pm-text-link" data-tab="ach">View achievements →</button></section>
+        <section class="pm-dash-card pm-card"><div class="pm-access-head"><h3>Recent Activity</h3><button class="pm-text-link" data-tab="stats">View History →</button></div>${earlier.length ? earlier.slice(0, 2).map(([t, x]) => `<div class="pm-lg"><span>${esc(x)}</span><time class="pm-numeric">${esc(ago(t))}</time></div>`).join("") : `<p class="pm-empty-activity">No activity yet. Your scene and achievements will appear here.</p>`}</section>
       </div>
-    </div></div>`;
+      <section class="pm-dash-card pm-card pm-plugs-card"><span>Plugs</span><strong>${esc(plugs.join(", ") || "None")}</strong><button class="pm-text-link" data-tab="gape">Inspect body →</button></section>
+    </div>
+  </div>`;
 }
 
 function achHtml() {
