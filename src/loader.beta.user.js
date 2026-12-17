@@ -21,9 +21,9 @@
 
 // Beta loader: on every game load it asks GitHub which commit the `beta` branch points at and pins the download
 // to that commit, skipping GitHub's 5-minute raw cache. It never falls back to main or release.
-// Safety net: a download must look like Playmates and compile before it runs, and only a copy that actually started is
-// kept. If a selected branch fails, retry only that branch before using the last working copy; never bypass a known
-// beta with an untested stable build. If the API is unreachable, try an uncached beta file before the kept copy.
+// Safety net: downloads must look like Playmates and compile before running; only a copy that actually started is
+// kept. If the pinned beta download fails, retry the beta branch before using the last working copy. Never substitute
+// stable/main code into the beta loader. If the API is unreachable, try an uncached beta file before the kept copy.
 (function () {
   "use strict";
   if (window.__bnbPlaymatesBetaLoader) return;
