@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.16
+// @version      0.34.17
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.16";
+  var VERSION = "0.34.17";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -4896,9 +4896,13 @@ ${liquid}
     { id: "care", grp: /^Item(?:Head|Hood|Ears|Neck|Mouth|Cheeks|Torso|Arms|Hands|Nose)$/, name: /^(?:Pet|Caress|Cuddle|Hug|Kiss|PoliteKiss|Nuzzle|RestHead|Stroke|Brush|Comfort|LegHug|Massage|Hold)/, key: "aftercare", care: true, cd: 30, label: "aftercare" },
     { id: "headpat", grp: /^Item(?:Head|Hood|Ears)$/, name: /^(?:Pet|Pat|Stroke|Caress|Brush)/, key: "act_headpat", fx: { arousal: 1 }, label: "headpats", cd: 25, soft: true },
     { id: "kiss", grp: /^Item(?:Mouth|Cheeks|Neck|Head|Nose)$/, name: /^(?:Kiss|PoliteKiss)/, key: "act_kiss", fx: { arousal: 1 }, label: "kisses", cd: 25, soft: true },
-    { id: "hug", grp: /^Item(?:Arms|Torso|Hands)$/, name: /^(?:Hug|Cuddle|LegHug|Hold)/, key: "act_hug", fx: { arousal: 1 }, label: "hugs", cd: 25, soft: true }
+    { id: "hug", grp: /^Item(?:Arms|Torso|Hands)$/, name: /^(?:Hug|Cuddle|LegHug|Hold)/, key: "act_hug", fx: { arousal: 1 }, label: "hugs", cd: 25, soft: true },
+    { id: "tickle", grp: /^Item(?:Head|Hood|Ears|Neck|Mouth|Cheeks|Torso|Arms|Hands|Legs|Feet|Breast|Nipples)$/, name: /^(?:Tickle|TickleItem)$/, key: "act_tickle", fx: { arousal: 1 }, label: "tickling", cd: 15, extended: true },
+    { id: "footplay", grp: /^ItemFeet$/, name: /^(?:MassageFeet|Massage|FootMassage|Kiss|Lick|Suck|Nibble)$/, key: "act_footplay", fx: { arousal: 1 }, label: "foot play", cd: 18, extended: true },
+    { id: "step", grp: /^Item(?:Butt|Breast|Neck|Head|Nose)$/, name: /^Step$/, key: "act_step", label: "stepping", cd: 18, extended: true }
   ];
   var ZONE_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemPenis: "cock", ItemGlans: "cock" };
+  var ZONE_AREA = { ItemHead: "head", ItemHood: "head", ItemEars: "ears", ItemNeck: "neck", ItemMouth: "mouth", ItemCheeks: "cheeks", ItemTorso: "body", ItemArms: "arms", ItemHands: "hands", ItemLegs: "legs", ItemFeet: "feet", ItemBreast: "breasts", ItemNipples: "nipples", ItemButt: "ass", ItemNose: "nose" };
   function actionOf(f, R2) {
     if (!R2) return null;
     const a2 = anatomy(R2);
@@ -4946,13 +4950,14 @@ ${liquid}
       }
       addArousal(1);
     }
+    if (A.extended && S.actExtended === false) return note4 + ", extended action responses off";
     if (!S.on || !S.actLines) return note4 + ", lines off";
     const narr = A.narr === "receiver" ? iTake || iGive && !peers.has(receiver) : iGive || iTake && !peers.has(giver);
     if (!narr) return note4 + ", their script narrates";
     if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1e3 * rnd(0.8, 1.3))) return note4 + ", line on cooldown";
     let text = "";
     if (A.belly && iTake) text = bellyReact(A.belly, giver, mood);
-    if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole });
+    if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole, area: ZONE_AREA[f.grp] || "body" });
     if (text) say(text, { ambient: true });
     save();
     return note4 + ", line " + mood;
@@ -5060,7 +5065,16 @@ ${liquid}
     climax_spank: ["{n} cums from the spanking alone, ass burning red.", "One more smack from {t} and {n} cums, shaking."],
     climax_nipples: ["{n} cums from {t} playing with {his} nipples alone, gasping."],
     cum_in_dry: ["{n} cums again, but {his} drained balls only manage a thin dribble into {t}'s {hole}.", "{n} shudders through a dry, aching orgasm inside {t}, almost nothing left to give."],
-    cum_self_dry: ["{n} cums, but {his} balls are empty; just a weak dribble.", "{n}'s cock twitches through an almost dry orgasm."]
+    cum_self_dry: ["{n} cums, but {his} balls are empty; just a weak dribble.", "{n}'s cock twitches through an almost dry orgasm."],
+    act_tickle: ["{n} finds {t}'s ticklish spot and teases it until {t} squirms.", "{n} tickles {t}'s {area}, grinning as {t} tries to wriggle away.", "{n} keeps up a playful tickle, drawing helpless giggles from {t}."],
+    act_tickle_sweet: ["{n} gives {t}'s {area} a gentle, playful tickle, then pauses to see how {t} reacts.", "{n} traces a feather-light tickle over {t}'s {area}, smiling at the little squirm."],
+    act_tickle_rough: ["{n} pins {t} in place and relentlessly tickles {t}'s {area}.", "{n} keeps tickling {t}'s {area} until {t} can barely catch a breath between laughs."],
+    act_footplay: ["{n} takes {t}'s foot in {his} hands and lavishes it with attention.", "{n} kisses and teases {t}'s foot, working slowly from heel to toes.", "{n} gives {t}'s foot a thorough massage, pressing away the tension."],
+    act_footplay_sweet: ["{n} cradles {t}'s foot and massages it with slow, soothing strokes.", "{n} places a tender kiss on {t}'s foot, then gently rubs {t_his} toes."],
+    act_footplay_rough: ["{n} grips {t}'s foot firmly and teases it without letting {t} pull away.", "{n} works {t}'s foot hard, making sure every toe gets attention."],
+    act_step: ["{n} plants {his} foot against {t}'s {area} and slowly presses down.", "{n} puts {his} weight into a firm step against {t}'s {area}.", "{n} keeps {his} foot pressed to {t}'s {area}, holding {t_him} in place."],
+    act_step_sweet: ["{n} rests {his} foot against {t}'s {area}, applying only a gentle pressure.", "{n} carefully presses a foot to {t}'s {area}, watching for {t_his} reaction."],
+    act_step_rough: ["{n} bears down on {t}'s {area} with a deliberate, forceful step.", "{n} plants a firm foot on {t}'s {area} and keeps {t_him} pinned there."]
   });
 
   // src/ui/15-stats-page.js
@@ -6056,6 +6070,7 @@ ${liquid}
       ["plugLines", "Plug lines", "Held-in lines while plugged full, and a gush when a plug comes out.", "bool"],
       ["mood", "Mood", "Sweet, Dirty or Rough lines. A scene uses whichever of you picked last, so changing it changes the narration for both of you. /pm mood sweet|dirty|rough.", "sel", [["sweet", "Sweet"], ["dirty", "Dirty"], ["rough", "Rough"]]],
       ["actLines", "Lines for touching", "Fingering, fisting, oral, breasts, spanking, belly rubs and aftercare get lines too.", "bool"],
+      ["actExtended", "More action responses", "Adds optional reactions for tickling, foot play and stepping.", "bool"],
       ["actEvery", "Seconds between touching lines", "Per person and action.", "num", [5, 600]],
       ["desireLines", "Desire lines", "The longer you're wound up, locked up or kept waiting, the needier your lines get. Cumming a lot makes them oversensitive and worn out.", "bool"],
       ["desireEvery", "Desire lines every (min)", "Base gap between them. The needier you are, the more often.", "num", [1, 60]],
@@ -9773,6 +9788,7 @@ ${liquid}
     remoteMax: 10,
     remoteLockFrom: "owner",
     actLines: true,
+    actExtended: true,
     actEvery: 20,
     soreOn: true,
     soreRecover: "normal",
@@ -10268,3 +10284,4 @@ ${liquid}
     log("v" + VERSION + " loaded. /pm for commands, Preferences → Extensions → BnB Playmates for settings.");
   }
 })();
+
