@@ -25,5 +25,8 @@ Adaptive body effects and wearer reactions run on the wearer's client and remain
 - Add `react_tender`, `react_sore`, and `react_overwhelmed` arrays in `src/advanced/17-sore-balls-finish.js` for general wearer reactions. These lines receive `{n}` as the wearer, `{t}` as the other player, plus `{area}` and `{act}`.
 - Add `fuckin_<hole>_tender` or `fuckin_<hole>_overwhelmed` for a physical reaction specific to penetration in that hole. Existing `_sore` arrays remain the middle-band fallback.
 - `line()` in `src/interaction/04-lines.js` avoids choosing the same variant twice in a row for the same key and player pair.
+- Action lines now avoid the most recent five choices for that key and player pair when the pool has enough variants. A line pool with fewer than six entries cycles through all available alternatives before repeating.
+- Desire touch reactions cover headpats, kisses, hugs, aftercare, hand and finger play, oral, spanking, breast and nipple play, belly touch, tickling, foot play, stepping and penetration. The normal desire tier chance and per-giver cooldown still apply.
+- **Random heat surges** is enabled by default. It checks every few minutes while desire is Needy or higher, and only sometimes adds one short ambient line. Disable it in **Narration**; disabling Desire lines also disables surges. A surge delays the next regular desire line briefly to avoid stacking them.
 - Keep gameplay effects in the existing consent-gated paths in `src/advanced/16-moods-actions.js` and `src/physical/09-room.js`; a narration line must not grant consent or change another player's body.
 
