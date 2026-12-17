@@ -149,7 +149,7 @@ function desire() {
   // a running key timer (Key app on the phone) adds up to 25 points the closer it gets to the end
   const K = ST.key, keyBoost = K && S.keyDesire !== false && K.end > K.start ? 25 * clamp((t - K.start) / (K.end - K.start), 0, 1) : 0;
   // The game's arousal meter is the strongest signal; denial and a running Key timer add context around it.
-  const score = clamp(prog * 0.65 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
+  const score = clamp(prog * 0.6 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
   const tier = score < 18 ? 0 : score < 38 ? 1 : score < 58 ? 2 : score < 78 ? 3 : 4;
   const pe = hasPenis(C), va = hasVagina(C);
   const ctx = cg.cage ? "cage" : cg.belt ? "belt" : pe && va ? pick(["cock", "pussy"]) : pe ? "cock" : "pussy";
