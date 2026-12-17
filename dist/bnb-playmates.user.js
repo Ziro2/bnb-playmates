@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.22
+// @version      0.34.23
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.22";
+  var VERSION = "0.34.23";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -5907,7 +5907,6 @@ ${liquid}
         <section class="pm-dash-card pm-card"><h3>Next Achievement</h3>${na ? `<div class="pm-ach-title">${esc(na.title)}</div><p>${esc(na.text)} completed</p>${ruler(na.p, "rose")}` : `<div class="pm-ach-title">${achCount()} achievements unlocked</div><p>You've completed every achievement.</p>`}<button class="pm-text-link" data-tab="ach">View achievements →</button></section>
         <section class="pm-dash-card pm-card"><div class="pm-access-head"><h3>Recent Activity</h3><button class="pm-text-link" data-tab="stats">View History →</button></div>${earlier.length ? earlier.slice(0, 2).map(([t, x]) => `<div class="pm-lg"><span>${esc(x)}</span><time class="pm-numeric">${esc(ago(t))}</time></div>`).join("") : `<p class="pm-empty-activity">No activity yet. Your scene and achievements will appear here.</p>`}</section>
       </div>
-      <section class="pm-dash-card pm-card pm-plugs-card"><span>Plugs</span><strong>${esc(plugs.join(", ") || "None")}</strong><button class="pm-text-link" data-tab="gape">Inspect body →</button></section>
     </div>
   </div>`;
   }
@@ -5974,7 +5973,7 @@ ${liquid}
   var CSS5 = `
 #pm-page{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;
  --pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;
- position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1420px,98vw);height:min(900px,96vh);z-index:2147483000;
+ position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1420px,90vw);height:min(900px,91vh);z-index:2147483000;
  background:var(--bg);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;
  font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;box-shadow:0 18px 60px #000c;font-variant-numeric:tabular-nums}
 #pm-page *{box-sizing:border-box}
@@ -6181,8 +6180,6 @@ ${liquid}
 .pm-dashboard .pm-lg{font-size:11px;padding:5px 0;border-top:1px solid #38252d}.pm-dashboard .pm-lg:first-of-type{margin-top:8px}
 .pm-dashboard .pm-lg time{color:var(--muted);white-space:nowrap;font-size:10px}
 .pm-empty-activity{margin-top:10px!important}
-.pm-plugs-card{display:flex;align-items:center;gap:12px;padding:10px 14px!important}
-.pm-plugs-card span{font-size:11px;color:var(--muted)}.pm-plugs-card strong{flex:1;color:#fff;font-size:12px;font-weight:600}
 .pm-numeric{font-variant-numeric:tabular-nums lining-nums}
 @media (max-width:1024px){.pm-dashboard{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-figure-wrap{min-height:390px}}
 @media (max-width:1024px){#pm-page{width:100vw;height:100vh;left:0;top:0;transform:none;border-radius:0}.pm-dashboard{grid-template-columns:1fr}.pm-figure-wrap{min-height:360px}.pm-form{max-height:440px}#pm-wrap{flex-direction:column}#pm-nav{width:auto;max-height:180px;padding:7px 12px;display:flex;flex-wrap:wrap;gap:3px;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}#pm-nav .pm-nav-group{display:contents}#pm-nav .nh{display:none}#pm-nav button{width:auto;padding:7px 10px}#pm-nav button.on:before{display:none}#pm-body{padding:14px 16px 22px}#pm-head{gap:10px;padding:10px 14px}#pm-head .pm-sp{display:none}}
