@@ -61,6 +61,9 @@ const D_LINES = {
   react_belt_4: ["{n} pleads with {t}, trembling and wrecked, begging for the belt to come off.", "{n} is shaking and tearful under {t}'s touch, utterly at the mercy of {his} belt.", "{n} sobs and clings to {t}, begging for the key with every shaky breath.", "{n} is frantic under {t}'s hands, the belt turning every touch into sweet torture."],
   // soft touches react even when calm: headpats, kisses and hugs (tier 0-4)
   react_pat_0: ["{n} smiles and leans into {t}'s hand, content.", "{n} closes {his} eyes and hums happily at the headpats.", "{n} beams, soaking up the attention from {t}."],
+  react_belly_0: ["{n} relaxes under {t}'s warm hand, content with the gentle belly rub.", "{n} gives a happy sigh and settles into {t}'s soothing touch.", "{n} smiles as {t} rubs slow, comforting circles."],
+  react_tickle_0: ["{n} bursts into easy giggles as {t} finds a ticklish spot.", "{n} squirms away with a playful laugh, then edges back toward {t}.", "{n} laughs and tries to catch {t}'s hand before the next tickle."],
+  react_foot_0: ["{n} relaxes as {t} gives {his} foot a gentle, soothing massage.", "{n} wiggles {his} toes and smiles at {t}'s careful attention.", "{n} lets out a content sigh as {t} rubs away the tension."],
   react_pat_1: ["{n} melts a little under {t}'s head pats, cheeks warming.", "{n} leans into {t}'s palm, a soft, flustered sound escaping.", "{n} is pleasantly flushed by the gentle pats, a bit too warm."],
   react_pat_2: ["{n} squirms at {t}'s headpats, so on edge that even this feels like too much.", "{n} lets out a needy sigh and nuzzles into {t}'s hand, wanting far more.", "{n} blushes hard under the pats, clearly craving something else entirely."],
   react_pat_3: ["{n} trembles under {t}'s hand; even a headpat sends a shiver through {him}.", "{n} whimpers into {t}'s palm, so wound up that gentle pats feel torturous.", "{n} leans into {t}'s hand with a desperate little whine, begging to be touched properly."],
@@ -145,7 +148,8 @@ function desire() {
   const recent = D.climaxes.filter((x) => t - x < HOUR).length;
   // a running key timer (Key app on the phone) adds up to 25 points the closer it gets to the end
   const K = ST.key, keyBoost = K && S.keyDesire !== false && K.end > K.start ? 25 * clamp((t - K.start) / (K.end - K.start), 0, 1) : 0;
-  const score = clamp(prog * 0.55 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
+  // The game's arousal meter is the strongest signal; denial and a running Key timer add context around it.
+  const score = clamp(prog * 0.65 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
   const tier = score < 18 ? 0 : score < 38 ? 1 : score < 58 ? 2 : score < 78 ? 3 : 4;
   const pe = hasPenis(C), va = hasVagina(C);
   const ctx = cg.cage ? "cage" : cg.belt ? "belt" : pe && va ? pick(["cock", "pussy"]) : pe ? "cock" : "pussy";
@@ -197,7 +201,7 @@ function desireTick() {
 // my body reacting to being touched. id = the table action id from 16-moods-actions.js, or "pen" (someone is inside me)
 const ACT_POOL = { headpat: "pat", kiss: "kiss", hug: "hug", eat: "oral", suck: "oral", rim: "oral", spank: "spank", pen: "pen",
   handjob: "hand", finger: "fingers", fingerass: "fingers", fist: "fingers", breasts: "breasts", nipples: "nipples", bellyrub: "belly", poke: "belly", care: "aftercare", tickle: "tickle", footplay: "foot", step: "step" };
-const SOFT = new Set(["pat", "kiss", "hug", "aftercare"]);   // these react even when you're calm
+const SOFT = new Set(["pat", "kiss", "hug", "belly", "tickle", "foot"]);   // positive, nonsexual touch can get a calm response
 const reactAt = {};
 function desireTouch(giver, id) {
   if (!S.on || S.desireLines === false || S.desireTouch === false) return;
