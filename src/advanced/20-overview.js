@@ -155,7 +155,6 @@ function overviewHtml(silhouetteMode = "subtle") {
         <section class="pm-dash-card pm-card"><h3>Next Achievement</h3>${na ? `<div class="pm-ach-title">${esc(na.title)}</div><p>${esc(na.text)} completed</p>${ruler(na.p, "rose")}` : `<div class="pm-ach-title">${achCount()} achievements unlocked</div><p>You've completed every achievement.</p>`}<button class="pm-text-link" data-tab="ach">View achievements →</button></section>
         <section class="pm-dash-card pm-card"><div class="pm-access-head"><h3>Recent Activity</h3><button class="pm-text-link" data-tab="stats">View History →</button></div>${earlier.length ? earlier.slice(0, 2).map(([t, x]) => `<div class="pm-lg"><span>${esc(x)}</span><time class="pm-numeric">${esc(ago(t))}</time></div>`).join("") : `<p class="pm-empty-activity">No activity yet. Your scene and achievements will appear here.</p>`}</section>
       </div>
-      <section class="pm-dash-card pm-card pm-plugs-card"><span>Plugs</span><strong>${esc(plugs.join(", ") || "None")}</strong><button class="pm-text-link" data-tab="gape">Inspect body →</button></section>
     </div>
   </div>`;
 }
