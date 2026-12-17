@@ -46,7 +46,7 @@ First things worth doing: set your **Body type** on *Body and belly* if *Auto* g
 ## What it does
 
 ### Scenes and narration
-- Sex, pegging, toys, fingering, handjobs, fisting, oral, rimming, spanking, breast and belly play and aftercare all get **narrated lines**, different for each climax. They know about cages, belts, plugs, clothes, and how stretched, sore and full you are.
+- Sex, pegging, toys, fingering, handjobs, fisting, oral, rimming, spanking, breast and belly play and aftercare all get **narrated lines**, different for each climax. They know about cages, belts, plugs, clothes, and how stretched, sore and full you are. Tickling, foot massage and stepping also get contextual reactions; switch these extra categories on or off under **Narration → More action responses**.
 - If your partner doesn't run Playmates, your copy narrates their side too.
 - **Moods: Sweet, Dirty or Rough.** Pick one and the narration changes for both of you.
 - **Pull out or stay in.** When you're close, chat asks where it goes: inside, inside and plug them, or on their face, chest or belly.
