@@ -43,7 +43,7 @@ const DEFAULTS = {
   // 0.8: scenes and achievements
   sceneIdle: 8, recap: true, recapRoom: false, achNotes: true,
   // 0.10 desire lines
-  desireLines: true, desireEvery: 6, desireTouch: true,
+  desireLines: true, desireEvery: 6, desireTouch: true, heatSurges: true,
   // 0.12 phone: the round button on the game screen (position saved as fractions of the window)
   phoneBtn: true, phoneBtnPos: null,
   newsSeen: "",   // 0.20: the newest version you have looked at in the What's new app
