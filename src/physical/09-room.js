@@ -19,6 +19,7 @@ import { desireTouch } from "../advanced/21-desire.js";
 import { RC_WHY, cleanRc, rcSummary, remoteCan, remoteMsg } from "../communication/22-remote.js";
 import { cleanPet, petMsg, petSummary } from "../advanced/25-pet.js";
 import { cleanTet, tetSummary } from "../advanced/26-tetris.js";
+import { onArcadeMsg } from "../advanced/27-arcade.js";
 import { msgReadIn } from "../communication/24-messages.js";
 import { klockMsg, klockPeer } from "./31-chastity.js";
 
@@ -332,6 +333,7 @@ function onMsg(m) {
       break;
     }
     case "petHi": petMsg(m, from); break;
+    case "arcade": if (rateOk(from, "arcade", 250)) onArcadeMsg(m, from); break;
     case "kReq": case "kAck": case "kOpen": case "kAdd": case "kSub": case "kHide": case "kGear": case "kRule": case "kDeputy": case "kPin": case "kEvt": case "kState": klockMsg(m, from); break;
     case "plset": if (rateOk(from, "plset", 600)) plsetMsg(m, from); break;
     case "plopen": if (rateOk(from, "plopen", 600)) plopenMsg(m, from); break;
