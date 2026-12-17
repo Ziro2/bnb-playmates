@@ -9,6 +9,7 @@ Add more varied action and desire narration.
 - Expand the action line pools for tracked touch, care, and playful actions, including headpats, kisses, hugs, and aftercare.
 - Avoid reusing a line from the recent five choices for the same action and player pair when the pool is large enough.
 - Add desire reactions for hand, finger, breast, nipple, belly, tickle, foot and step actions, with intensity-scaled reactions.
+- Tie desire tiers more closely to the game's arousal meter, while keeping denial, recent release and Key timers as context; add calm, content reactions to gentle touch.
 - Add optional, infrequent random heat surges at Needy desire or higher. They are narration only and can be disabled under **Narration**.
 - Keep wearer reactions behind the existing consent checks and cooldowns.
 
