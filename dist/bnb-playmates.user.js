@@ -5039,7 +5039,7 @@ ${liquid}
         partnerHit(giver, A.label, { act: A.id });
         if (!A.soft) sceneTouch(giver, "got " + A.id);
       }
-      desireTouch(giver, A.id);
+      if (!A.extended || S.actExtended !== false) desireTouch(giver, A.id);
       note4 += " (effects applied)";
     } else if (iGive && S.on && rateOk(receiver, "act:" + A.id, 1e3)) {
       if (A.care) {
