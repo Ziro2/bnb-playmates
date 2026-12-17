@@ -7,7 +7,7 @@ import { MESS_KIND, fillStage, leakMess, mainKind, pregStage, scaleHole } from "
 import { gapeUse } from "../physical/08-stretch-and-clock.js";
 import { due, peers, rateOk } from "../physical/09-room.js";
 import { bridgeNudge } from "../game/11-bridge.js";
-import { aftercareGot, soreAdd, soreMax, soreOf } from "./17-sore-balls-finish.js";
+import { aftercareGot, reactionBand, soreAdd, soreMax, soreOf } from "./17-sore-balls-finish.js";
 import { scene, sceneTouch } from "./18-scene-achievements.js";
 import { desireTouch } from "./21-desire.js";
 
@@ -72,7 +72,7 @@ function actionOf(f, R) {
   return ACTIONS.find((x) => x.grp.test(f.grp) && x.name.test(f.name) && (!x.who || (x.who === "pussy" ? a.pussy : a.cock)) &&
     !(x.who === "pussy" && f.grp === "ItemVulva" && a.cock && !a.pussy)) || null;
 }
-const actNext = {}, lastTouch = new Map();   // mn → { id, at }: what they last did to me (for climax lines)
+const actNext = {}, reactNext = {}, lastTouch = new Map();   // per-pair action/reaction cooldowns; lastTouch also feeds climax lines
 // aftercare means something when the receiver is sore or just had a scene
 const careMatters = (mn) => mn === me() ? (soreMax() >= 1 || (scene && now() - scene.last < 20 * MIN) || (ST.lastRecap && now() - ST.lastRecap.at < 20 * MIN)) : now() - (lastSceneWith[mn] || 0) < 30 * MIN;
 const lastSceneWith = {};
@@ -83,14 +83,15 @@ function actionSeen(f) {
   const R = charOf(receiver); let A = actionOf(f, R); if (!A) return "";
   if (A.care && !careMatters(receiver)) { A = ACTIONS.find((x) => x.soft && x.grp.test(f.grp) && x.name.test(f.name)); if (!A) return ""; }
   const other = iGive ? receiver : giver, hole = ZONE_HOLE[f.grp] || "", mood = moodWith(other);
+  const fx = A.fx || {}, spot = fx.soreOn || (hole === "butt" || hole === "vulva" ? hole : "");
+  const area = ZONE_AREA[f.grp] || "body";
   let note = A.id;
   // effects on my body: always from my own script, whoever narrates, and only from people my consent settings allow
   if (iTake && S.on && allowed(giver) && rateOk(giver, "act:" + A.id, 1000)) {
-    const fx = A.fx || {};
-    const spot = fx.soreOn || (hole === "butt" || hole === "vulva" ? hole : "");
-    const tooSore = spot && soreOf(spot) >= 8 && mood !== "rough";
-    if (fx.arousal) addArousal(tooSore ? Math.ceil(fx.arousal / 3) : fx.arousal + (mood === "rough" && fx.sore ? 1 : 0));
-    if (fx.sore && spot) soreAdd(spot, fx.sore * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
+    const tooSore = spot && soreOf(spot) >= 8;
+    const force = /fast|rough|hard/i.test(f.name) ? 1.4 : 1;
+    if (fx.arousal) addArousal(tooSore ? Math.ceil(fx.arousal / 3) : fx.arousal);
+    if (fx.sore && spot) soreAdd(spot, fx.sore * force);
     if (fx.gape && (hole === "butt" || hole === "vulva")) gapeUse(hole, fx.gape);
     if (A.stat) ST.stats[A.stat] = (Number(ST.stats[A.stat]) || 0) + 1;
     if (A.care) aftercareGot(giver);
@@ -107,12 +108,23 @@ function actionSeen(f) {
   if (A.extended && S.actExtended === false) return note + ", extended action responses off";
   if (!S.on || !S.actLines) return note + ", lines off";
   const narr = A.narr === "receiver" ? (iTake || (iGive && !peers.has(receiver))) : (iGive || (iTake && !peers.has(giver)));
-  if (!narr) return note + ", their script narrates";
-  if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1000 * rnd(0.8, 1.3))) return note + ", line on cooldown";
+  const repeats = scene ? Number(scene.acts["got " + A.id]) || 0 : 0;
+  const band = iTake && allowed(giver) ? reactionBand(spot, repeats) : "";
+  const react = () => {
+    if (!band || !due(reactNext, giver + ":" + receiver + ":" + (spot || area), 35000)) return false;
+    const text = line("react_" + band, receiver, { t: giver, area, act: A.label });
+    if (!text) return false;
+    say(text, { ambient: true }); return true;
+  };
+  if (!narr) { const spoke = iTake && react(); return note + ", their script narrates" + (spoke ? ", wearer reaction " + band : ""); }
+  if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1000 * rnd(0.8, 1.3))) {
+    const spoke = iTake && react(); return note + ", line on cooldown" + (spoke ? ", wearer reaction " + band : "");
+  }
   let text = "";
   if (A.belly && iTake) text = bellyReact(A.belly, giver, mood);
-  if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole, area: ZONE_AREA[f.grp] || "body" });
+  if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole, area });
   if (text) say(text, { ambient: true });
+  if (iTake) react();
   save();
   return note + ", line " + mood;
 }
@@ -236,3 +248,4 @@ Object.assign(LINES, {
 });
 
 export { MOODS, MOOD_NAME, moodWith, mkey, mline, setMood, ACTIONS, ZONE_HOLE, actionOf, actNext, lastTouch, careMatters, lastSceneWith, actionSeen, bellyReact };
+
