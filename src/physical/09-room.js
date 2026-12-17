@@ -13,7 +13,7 @@ import { bridgeNudge } from "../game/11-bridge.js";
 import { refreshPage } from "../ui/14-page.js";
 import { statSummary } from "../ui/15-stats-page.js";
 import { ACTIONS, MOODS, MOOD_NAME, actionSeen, lastTouch, mkey, moodWith } from "../advanced/16-moods-actions.js";
-import { ballsDrain, finishPrompt, loadFactor, sealHole, soreAdd, soreOf, soreSpot } from "../advanced/17-sore-balls-finish.js";
+import { ballsDrain, finishPrompt, loadFactor, reactionBand, sealHole, soreAdd, soreOf, soreSpot, sorenessBand } from "../advanced/17-sore-balls-finish.js";
 import { achCheck, scene, sceneAdd, sceneTouch } from "../advanced/18-scene-achievements.js";
 import { desireTouch } from "../advanced/21-desire.js";
 import { RC_WHY, cleanRc, rcSummary, remoteCan, remoteMsg } from "../communication/22-remote.js";
@@ -72,7 +72,7 @@ function penOf(f) {
   if (!CUM_TOY.test(t)) return Object.assign(base, { cum: false });
   return Object.assign(base, { cum: true, kind: kindOf(t), ml: parseAmount(t, 250), potent: TOY_WORDS.breed.test(t) });
 }
-const fuckNext = {}, actSeen = {}, actRoughNext = {};
+const fuckNext = {}, actSeen = {}, actRoughNext = {}, penReactNext = {};
 function fuckedNow() { let best = 0, at = 0; for (const [mn, v] of lastIn) if (now() - v.at < 60000 && v.at > at && charOf(mn)) { best = mn; at = v.at; } return best; }
 // the act line: {n} = the giver, {t} = the receiver. phase: "first" | "rough" | ""
 function actText(giver, receiver, pen, phase) {
@@ -86,7 +86,9 @@ function actText(giver, receiver, pen, phase) {
 // the body line for whoever is being fucked (me, or someone without Playmates)
 function bodyKey(R, pen, isMe) {
   const pe = hasPenis(R), cg = chastity(R);
-  if (isMe && soreOf(soreSpot(pen.hole)) >= 6 && LINES["fuckin_" + pen.hole + "_sore"] && Math.random() < 0.6) return "fuckin_" + pen.hole + "_sore";
+  const band = isMe ? sorenessBand(soreSpot(pen.hole)) : "";
+  if (band && LINES["fuckin_" + pen.hole + "_" + band]) return "fuckin_" + pen.hole + "_" + band;
+  if (isMe && soreOf(soreSpot(pen.hole)) >= 6 && LINES["fuckin_" + pen.hole + "_sore"]) return "fuckin_" + pen.hole + "_sore";
   let key = "fuckin_" + pen.hole + (pen.hole === "butt" && pe ? (cg.cage ? "_cage" : "_free") : "");
   if (isMe && S.gapeOn && (pen.hole === "butt" || pen.hole === "vulva") && ST.gape[pen.hole]) {
     const o = ST.gape[pen.hole].open, v = o >= 7 ? "_loose" : o <= 3 ? "_tight" : "";
@@ -137,14 +139,19 @@ function penLines(giver, receiver, pen) {
   }
   if (iTake && allowed(giver)) {   // soreness, arousal and leaks only from people your consent settings allow
     const spot = soreSpot(pen.hole), over = Math.max(0, (Number(pen.size) || 3) - ((ST.gape[pen.hole] || {}).trained || 5));
-    soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over * 0.1) * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
-    addArousal(soreOf(spot) >= 8 && mood !== "rough" ? 1 : pen.rough ? 4 : 3);
+    soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over * 0.1) * (pen.rough ? 1.4 : 1));
+    addArousal(soreOf(spot) >= 8 ? 1 : pen.rough ? 4 : 3);
     if (hasPenis(P()) && !chastity(P()).cage && Math.random() < 0.3) leakMess("cum", ["thighs"], 0.3);
     desireTouch(giver, "pen");
   } else if (iGive) { addArousal(2); finishPrompt(receiver, pen); }
   const text = [act, body].filter(Boolean).join(" ");
+  if (text) say(text, { ambient: !act || phase === "rough" });
+  if (iTake && allowed(giver) && soreOf(soreSpot(pen.hole)) < 3) {
+    const uses = scene ? Number(scene.acts["took " + pen.tool + " " + pen.hole]) || 0 : 0;
+    const band = reactionBand(soreSpot(pen.hole), uses);
+    if (band && due(penReactNext, k, 35000)) say(line("react_" + band, me(), { t: giver, area: holeWord(pen.hole), act: pen.tool + " play" }), { ambient: true });
+  }
   if (!text) return "penetration " + pen.hole + " by " + pen.tool + ": no line (cooldown " + Math.max(0, Math.round(((fuckNext["in:" + k] || 0) - now()) / 1000)) + "s)";
-  say(text, { ambient: !act || phase === "rough" });
   return "penetration " + pen.hole + " by " + pen.tool + (act ? ", act " + phase : "") + (body ? ", body " + bodyNote : "");
 }
 function onActivity(data) {
@@ -354,3 +361,4 @@ export function setLastOut(v) { lastOut = v; }
 export function setNextFinish(v) { nextFinish = v; }
 
 export { peers, lastOut, lastIn, mouthOnMe, pendingInfer, nextFinish, PEN_HOLE, CUM_TOY, PEN_ASSETS, PEN_WORD, dictGet, dictTag, activityFacts, penOf, fuckNext, actSeen, actRoughNext, fuckedNow, actText, bodyKey, sceneStats, due, fuckGap, penLines, onActivity, onActivityBody, pentUpX, CLIMAX_BY, touchedBy, onMyClimax, areaWord, onOtherClimax, rateAt, rateOk, TOY_ACTS_OK, cleanToys, cleanAreas, handleLoad, onMsg, helloT, lastHello, helloSoon, hello };
+
