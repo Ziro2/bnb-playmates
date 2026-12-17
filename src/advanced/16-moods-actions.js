@@ -60,8 +60,12 @@ const ACTIONS = [
   { id: "headpat", grp: /^Item(?:Head|Hood|Ears)$/, name: /^(?:Pet|Pat|Stroke|Caress|Brush)/, key: "act_headpat", fx: { arousal: 1 }, label: "headpats", cd: 25, soft: true },
   { id: "kiss", grp: /^Item(?:Mouth|Cheeks|Neck|Head|Nose)$/, name: /^(?:Kiss|PoliteKiss)/, key: "act_kiss", fx: { arousal: 1 }, label: "kisses", cd: 25, soft: true },
   { id: "hug", grp: /^Item(?:Arms|Torso|Hands)$/, name: /^(?:Hug|Cuddle|LegHug|Hold)/, key: "act_hug", fx: { arousal: 1 }, label: "hugs", cd: 25, soft: true },
+  { id: "tickle", grp: /^Item(?:Head|Hood|Ears|Neck|Mouth|Cheeks|Torso|Arms|Hands|Legs|Feet|Breast|Nipples)$/, name: /^(?:Tickle|TickleItem)$/, key: "act_tickle", fx: { arousal: 1 }, label: "tickling", cd: 15, extended: true },
+  { id: "footplay", grp: /^ItemFeet$/, name: /^(?:MassageFeet|Massage|FootMassage|Kiss|Lick|Suck|Nibble)$/, key: "act_footplay", fx: { arousal: 1 }, label: "foot play", cd: 18, extended: true },
+  { id: "step", grp: /^Item(?:Butt|Breast|Neck|Head|Nose)$/, name: /^Step$/, key: "act_step", label: "stepping", cd: 18, extended: true },
 ];
 const ZONE_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemPenis: "cock", ItemGlans: "cock" };
+const ZONE_AREA = { ItemHead: "head", ItemHood: "head", ItemEars: "ears", ItemNeck: "neck", ItemMouth: "mouth", ItemCheeks: "cheeks", ItemTorso: "body", ItemArms: "arms", ItemHands: "hands", ItemLegs: "legs", ItemFeet: "feet", ItemBreast: "breasts", ItemNipples: "nipples", ItemButt: "ass", ItemNose: "nose" };
 function actionOf(f, R) {
   if (!R) return null;
   const a = anatomy(R);
@@ -100,13 +104,14 @@ function actionSeen(f) {
     addArousal(1);
   }
   // the line
+  if (A.extended && S.actExtended === false) return note + ", extended action responses off";
   if (!S.on || !S.actLines) return note + ", lines off";
   const narr = A.narr === "receiver" ? (iTake || (iGive && !peers.has(receiver))) : (iGive || (iTake && !peers.has(giver)));
   if (!narr) return note + ", their script narrates";
   if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1000 * rnd(0.8, 1.3))) return note + ", line on cooldown";
   let text = "";
   if (A.belly && iTake) text = bellyReact(A.belly, giver, mood);
-  if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole });
+  if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole, area: ZONE_AREA[f.grp] || "body" });
   if (text) say(text, { ambient: true });
   save();
   return note + ", line " + mood;
@@ -218,6 +223,16 @@ Object.assign(LINES, {
   climax_nipples: ["{n} cums from {t} playing with {his} nipples alone, gasping."],
   cum_in_dry: ["{n} cums again, but {his} drained balls only manage a thin dribble into {t}'s {hole}.", "{n} shudders through a dry, aching orgasm inside {t}, almost nothing left to give."],
   cum_self_dry: ["{n} cums, but {his} balls are empty; just a weak dribble.", "{n}'s cock twitches through an almost dry orgasm."],
+
+  act_tickle: ["{n} finds {t}'s ticklish spot and teases it until {t} squirms.", "{n} tickles {t}'s {area}, grinning as {t} tries to wriggle away.", "{n} keeps up a playful tickle, drawing helpless giggles from {t}."],
+  act_tickle_sweet: ["{n} gives {t}'s {area} a gentle, playful tickle, then pauses to see how {t} reacts.", "{n} traces a feather-light tickle over {t}'s {area}, smiling at the little squirm."],
+  act_tickle_rough: ["{n} pins {t} in place and relentlessly tickles {t}'s {area}.", "{n} keeps tickling {t}'s {area} until {t} can barely catch a breath between laughs."],
+  act_footplay: ["{n} takes {t}'s foot in {his} hands and lavishes it with attention.", "{n} kisses and teases {t}'s foot, working slowly from heel to toes.", "{n} gives {t}'s foot a thorough massage, pressing away the tension."],
+  act_footplay_sweet: ["{n} cradles {t}'s foot and massages it with slow, soothing strokes.", "{n} places a tender kiss on {t}'s foot, then gently rubs {t_his} toes."],
+  act_footplay_rough: ["{n} grips {t}'s foot firmly and teases it without letting {t} pull away.", "{n} works {t}'s foot hard, making sure every toe gets attention."],
+  act_step: ["{n} plants {his} foot against {t}'s {area} and slowly presses down.", "{n} puts {his} weight into a firm step against {t}'s {area}.", "{n} keeps {his} foot pressed to {t}'s {area}, holding {t_him} in place."],
+  act_step_sweet: ["{n} rests {his} foot against {t}'s {area}, applying only a gentle pressure.", "{n} carefully presses a foot to {t}'s {area}, watching for {t_his} reaction."],
+  act_step_rough: ["{n} bears down on {t}'s {area} with a deliberate, forceful step.", "{n} plants a firm foot on {t}'s {area} and keeps {t_him} pinned there."],
 });
 
 export { MOODS, MOOD_NAME, moodWith, mkey, mline, setMood, ACTIONS, ZONE_HOLE, actionOf, actNext, lastTouch, careMatters, lastSceneWith, actionSeen, bellyReact };
