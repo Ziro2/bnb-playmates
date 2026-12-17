@@ -33,6 +33,13 @@ try {
   const a1 = await room(1), b1 = await room(2);
   check(/Bob/.test(txt(b1)) && /cock|pushes|sinks|slides|buries/i.test(txt(b1)), "the giver's script narrates the act", b1);
   check(!/lines up|presses the head|grabs .* hips and slides|rubs his cock/i.test(txt(a1)), "the receiver's script doesn't narrate the act again", a1);
+  // Stepping is one event, and only the giver's Playmates client narrates it.
+  await everyone(() => act(2, 1, "Step", "ItemButt"));
+  await A.pg.waitForTimeout(100);
+  const stepReceiver = await room(1), stepGiver = await room(2);
+  check(/step|press/i.test(txt(stepGiver)), "the giver's script narrates the added step reaction", stepGiver);
+  check(!/steps on|steps against/i.test(txt(stepReceiver)), "the receiver does not duplicate the added response", stepReceiver);
+
 
   // Bob picks the Rough mood: Zoe's script hears it
   await B.pg.evaluate(() => cmd("mood rough"));
