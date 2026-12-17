@@ -27,16 +27,27 @@ import { partnerButton, partnersHtml } from "./19-partners-page.js";
 const CSS = `
 #pm-page{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;
  --pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;
- position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1180px,96vw);height:min(760px,94vh);z-index:2147483000;
+ position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1420px,98vw);height:min(900px,96vh);z-index:2147483000;
  background:var(--bg);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;
- font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;box-shadow:0 18px 60px #000c}
+ font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;box-shadow:0 18px 60px #000c;font-variant-numeric:tabular-nums}
 #pm-page *{box-sizing:border-box}
 #pm-page .pm-grain{position:absolute;inset:0;width:100%;height:100%;opacity:.09;mix-blend-mode:screen;pointer-events:none}
 #pm-page .pm-dash{position:absolute;inset:8px;border:1px dashed #5a2f3b;border-radius:16px;pointer-events:none}
 #pm-page .h,#pm-page .pm-hl,#pm-head h2{font-family:'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;color:#fff}
-#pm-head{position:relative;height:72px;flex:none;display:flex;align-items:center;gap:22px;padding:0 34px}
-#pm-head h2{margin:0;font-size:26px}
+#pm-head{position:relative;min-height:72px;flex:none;display:flex;align-items:center;gap:18px;padding:0 26px;border-bottom:1px solid var(--line);background:#190f14}
+#pm-head h2{margin:0;font-size:22px}
+#pm-head .pm-brand{display:flex;align-items:center;gap:9px;white-space:nowrap}
 #pm-head .pm-ver{font-size:13px;color:var(--dim)}
+#pm-head .pm-current-mood{font-size:10px;font-weight:600;color:#ff91a5;background:#3a1926;border:1px solid #633045;border-radius:999px;padding:3px 7px;white-space:nowrap}
+#pm-head .pm-find-wrap{position:relative;width:min(280px,24vw);flex:none}
+#pm-find{display:block;width:100%;height:36px;background:#21151b;border:1px solid var(--line2);border-radius:10px;padding:7px 12px;color:var(--ink);font:inherit;font-size:13px;outline:none}
+#pm-find::placeholder{color:var(--dim)}#pm-find:focus{border-color:var(--rose);box-shadow:0 0 0 3px #e13b5c1f}
+#pm-find-pop{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 8px);max-height:min(420px,60vh);overflow:auto;padding:7px;background:#21151b;border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px #000b}
+#pm-find-pop:empty{display:none}
+.pm-search-hit{width:100%;display:flex;align-items:center;gap:10px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.pm-search-hit:hover,.pm-search-hit:focus-visible{background:#38202b;color:#fff;outline:1px solid var(--rose)}
+.pm-search-hit span{flex:1;min-width:0}.pm-search-hit small{display:block;color:var(--muted);font-size:11px}
+.pm-search-empty{padding:10px;color:var(--muted);font-size:12px}
 #pm-head .pm-sp{flex:1}
 .pm-mood{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--muted)}
 .pm-slider{position:relative;width:210px;height:38px}
@@ -51,16 +62,18 @@ const CSS = `
 #pm-page button.pm-close{all:unset;cursor:pointer;color:var(--text);font-weight:500;font-size:14px;padding:9px 4px}
 #pm-page button.pm-close:hover{color:#fff}
 #pm-wrap{position:relative;flex:1;display:flex;min-height:0}
-#pm-nav{width:236px;flex:none;padding:0 14px 20px 28px;overflow-x:hidden;overflow-y:auto}
-#pm-find{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line2);padding:8px 2px 10px;font:inherit;font-size:14px;color:var(--ink);outline:none;border-radius:0}
-#pm-find::placeholder{color:var(--dim)}
-#pm-find:focus{border-bottom-color:var(--gold)}
-#pm-nav .nh{font-size:13px;color:var(--soft);margin:22px 0 6px 16px;font-weight:500}
-#pm-nav button{all:unset;display:block;position:relative;padding:8px 16px;font-size:15px;color:var(--text);border-radius:6px;cursor:pointer;width:100%;box-sizing:border-box;white-space:nowrap}
-#pm-nav button:hover{background:#26111a}
-#pm-nav button.on{color:#fff;font-weight:600;background:var(--sel)}
-#pm-nav button.on:before{content:"";position:absolute;left:0;top:9px;width:3px;height:16px;background:var(--gold);border-radius:2px}
-#pm-body{flex:1;min-width:0;overflow:auto;padding:12px 40px 52px 16px}
+#pm-nav{width:228px;flex:none;padding:18px 12px 22px;overflow-x:hidden;overflow-y:auto;border-right:1px solid var(--line);background:#180f14}
+#pm-nav .nh{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin:18px 9px 7px;font-weight:700}
+#pm-nav .pm-nav-group:first-child .nh{margin-top:0}
+#pm-nav button{all:unset;display:flex;align-items:center;gap:11px;position:relative;padding:9px 11px;font-size:13px;color:var(--text);border-radius:8px;cursor:pointer;width:100%;box-sizing:border-box;white-space:nowrap}
+#pm-nav button:hover{background:#261a20;color:#fff}
+#pm-nav button.on{color:#fff;font-weight:600;background:#3a1926}
+#pm-nav button.on:before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;background:#e13b5c;border-radius:2px}
+#pm-nav .pm-nav-icon{width:18px;flex:none;text-align:center;color:#c39aa7;font-size:15px}
+#pm-nav button.on .pm-nav-icon{color:#ff7189}
+#pm-nav button.pm-nav-toggle{justify-content:space-between;margin:18px 9px 7px;padding:0;width:calc(100% - 18px);font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);font-weight:700}
+#pm-nav .pm-nav-toggle .pm-nav-icon{flex:initial}
+#pm-body{flex:1;min-width:0;overflow:auto;padding:20px 24px 36px}
 #pm-page code{background:#2a1019;border:1px solid var(--line2);border-radius:5px;padding:0 5px;color:#ffd9a8;font-size:13px}
 /* sections */
 .pm-card{border-top:1px solid var(--line);padding:16px 0 8px;margin:0}
@@ -170,20 +183,70 @@ const CSS = `
 .pm-kww{display:flex;flex-wrap:wrap;gap:4px 6px;align-content:flex-start}
 .pm-kwd{color:var(--muted);font-size:14px;line-height:1.45}
 @media (max-width:760px){.pm-kwr{grid-template-columns:1fr}}
-@media (max-width:980px){.pm-ov-fig{display:none}}
-@media (max-width:760px){#pm-page{left:0;top:0;transform:none;width:100vw;height:100vh;border-radius:0}#pm-page .pm-dash{display:none}
- #pm-head{height:auto;flex-wrap:wrap;gap:10px 16px;padding:12px 16px}#pm-head .pm-sp{display:none}
- #pm-wrap{flex-direction:column}#pm-nav{width:auto;padding:0 16px;display:flex;flex-wrap:wrap;gap:2px;overflow:visible;flex:none}#pm-nav .nh{display:none}#pm-find{margin-bottom:6px}
- #pm-nav button{width:auto;padding:6px 10px;font-size:14px}#pm-nav button.on:before{display:none}#pm-body{padding:12px 16px 24px}
- .pm-ov-two{flex-direction:column;gap:0}.pm-seg{max-width:100%}.pm-row{flex-wrap:wrap}.pm-hl{font-size:26px}}
+/* Card dashboard */
+.pm-dashboard{display:grid;grid-template-columns:minmax(290px,.78fr) minmax(0,1.35fr);gap:16px;align-items:stretch}
+.pm-dashboard-main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pm-dashboard .pm-card{margin:0;padding:16px;background:#1f1218;border:1px solid #352029;border-radius:13px}
+.pm-dashboard .pm-card h3{margin:0;color:#fff;font-size:15px;letter-spacing:0}
+.pm-physical{display:flex;flex-direction:column;min-width:0}
+.pm-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pm-mode{display:flex;gap:2px;padding:3px;background:#150d11;border:1px solid var(--line2);border-radius:8px}
+.pm-mode button{border:0;background:transparent;color:var(--muted);padding:5px 8px;border-radius:6px;font:inherit;font-size:11px;cursor:pointer}
+.pm-mode button.on{background:#39202b;color:#fff}
+.pm-figure-wrap{display:flex;justify-content:center;align-items:center;flex:1;min-height:460px;overflow:hidden}
+.pm-form{display:block;width:min(100%,390px);height:auto;max-height:calc(100vh - 190px);overflow:visible}
+.pm-form--interactive g[data-tab]{cursor:pointer;pointer-events:all}
+.pm-form--interactive g[data-tab]:hover text:last-of-type,.pm-form--interactive g[data-tab]:focus text:last-of-type{fill:#ff7189!important;text-decoration:underline}
+.pm-form--interactive g[data-tab]:focus{outline:none;filter:drop-shadow(0 0 5px #e13b5c)}
+.pm-interactive-hint{margin:0;text-align:center;color:var(--muted);font-size:11px}
+.pm-status-banner{background:linear-gradient(115deg,#32151f,#21141a)!important;border-color:#5a2636!important}
+.pm-status-head{display:flex;align-items:center;gap:10px}.pm-status-head>i{width:8px;height:8px;border-radius:50%;background:#61d49b;box-shadow:0 0 10px #61d49b80;flex:none}
+.pm-status-head h3{font-size:18px!important;line-height:1.3}
+.pm-status-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pm-status-pills button{border:1px solid #50313e;background:#2a1a21;color:var(--muted);border-radius:999px;padding:4px 9px;font:inherit;font-size:11px;cursor:pointer}
+.pm-status-pills button:hover{color:#fff;border-color:var(--rose)}
+.pm-vitals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.pm-vital{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;text-align:left;border:0;border-radius:8px;padding:3px;background:transparent;color:var(--text);font:inherit;cursor:pointer}
+.pm-vital:hover{background:#291820}.pm-vital>span,.pm-vibe button>span{font-size:11px;color:var(--muted)}
+.pm-vital>strong{font-size:13px;color:#fff;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pm-vital>small{font-size:10px;color:var(--muted)}
+.pm-vital .pm-meter{width:100%;height:5px;margin:2px 0 0;border-radius:99px;background:#38232d}
+.pm-vital .pm-meter b{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#c83251,#f2607b)}
+.pm-vibe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.pm-vibe button{display:flex;flex-direction:column;align-items:flex-start;gap:7px;border:0;background:transparent;text-align:left;color:var(--text);font:inherit;cursor:pointer}
+.pm-vibe button:hover .pm-chip{filter:brightness(1.2)}
+.pm-chip{display:inline-flex;align-items:center;border:1px solid transparent;border-radius:6px;padding:3px 9px;font-size:11px}
+.pm-chip-free{color:#8ce0b1;background:#173527;border-color:#28583d}.pm-chip-mood{color:#ff8aa0;background:#401c2a;border-color:#633045}.pm-chip-desire{color:#f4c27a;background:#3b2a1b;border-color:#5d4325}
+.pm-access-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.pm-access-head p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.pm-text-link{border:0;background:transparent;padding:3px 0;color:#ff7189;font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+.pm-text-link:hover{text-decoration:underline;color:#ffa1b2}
+.pm-dashboard .pm-opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:12px}
+.pm-dashboard .pm-opt{min-height:86px;padding:9px;gap:7px;border:1px solid #47313a;border-radius:9px;background:#251820;font-size:10px;line-height:1.35}
+.pm-dashboard .pm-opt.sel{border-color:#e13b5c;box-shadow:0 0 0 1px #e13b5c44;background:#341a25}
+.pm-dashboard .pm-opt i{width:12px;height:12px;margin-top:1px}
+.pm-dashboard .pm-opt b{display:block;font-size:11px;margin-bottom:3px}
+.pm-bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pm-bottom-grid .pm-card{min-width:0}
+.pm-ach-title{margin-top:12px;color:#fff;font-weight:600;font-size:13px}
+.pm-bottom-grid .pm-card p{margin:3px 0;color:var(--muted);font-size:10px}
+.pm-dashboard .pm-meter{height:6px;border-radius:99px;background:#38232d}.pm-dashboard .pm-meter i{background:linear-gradient(90deg,#c83251,#f2607b)}.pm-dashboard .pm-meter:after{display:none}
+.pm-dashboard .pm-lg{font-size:11px;padding:5px 0;border-top:1px solid #38252d}.pm-dashboard .pm-lg:first-of-type{margin-top:8px}
+.pm-dashboard .pm-lg time{color:var(--muted);white-space:nowrap;font-size:10px}
+.pm-empty-activity{margin-top:10px!important}
+.pm-plugs-card{display:flex;align-items:center;gap:12px;padding:10px 14px!important}
+.pm-plugs-card span{font-size:11px;color:var(--muted)}.pm-plugs-card strong{flex:1;color:#fff;font-size:12px;font-weight:600}
+.pm-numeric{font-variant-numeric:tabular-nums lining-nums}
+@media (max-width:1024px){.pm-dashboard{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-figure-wrap{min-height:390px}}
+@media (max-width:1024px){#pm-page{width:100vw;height:100vh;left:0;top:0;transform:none;border-radius:0}.pm-dashboard{grid-template-columns:1fr}.pm-figure-wrap{min-height:360px}.pm-form{max-height:440px}#pm-wrap{flex-direction:column}#pm-nav{width:auto;max-height:180px;padding:7px 12px;display:flex;flex-wrap:wrap;gap:3px;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}#pm-nav .pm-nav-group{display:contents}#pm-nav .nh{display:none}#pm-nav button{width:auto;padding:7px 10px}#pm-nav button.on:before{display:none}#pm-body{padding:14px 16px 22px}#pm-head{gap:10px;padding:10px 14px}#pm-head .pm-sp{display:none}}
+@media (max-width:640px){#pm-head{flex-wrap:wrap;min-height:0;padding:10px 12px}.pm-brand{order:0}.pm-find-wrap{order:3;width:100%!important}.pm-mood{order:1;margin-left:auto}.pm-mood .pm-slider{width:148px}.pm-mood .pm-slider button{font-size:10px}.pm-safe{order:2;padding:6px 9px!important;font-size:12px!important}.pm-close{font-size:12px!important}.pm-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-bottom-grid{grid-template-columns:1fr}.pm-vibe{gap:4px}.pm-status-head h3{font-size:15px!important}.pm-figure-wrap{min-height:300px}.pm-form{width:min(100%,340px);max-height:370px}}
 `;
-let box = null, tab = "overview", query = "";
+let box = null, tab = "overview", query = "", moreOpen = true, silhouetteMode = "subtle";
 // the sidebar: groups of pages
 const NAV = [
-  ["Now", [["overview", "Overview"], ["room", "Scene and mood"], ["partners", "Partners"]]],
-  ["My body", [["belly", "Body and belly"], ["gape", "Stretch and soreness"], ["breasts", "Breasts and breeding"]]],
-  ["Rules", [["consent", "Consent"], ["remote", "Remote control"], ["safety", "Safety and backup"], ["giving", "Giving"], ["toys", "Toys"]]],
-  ["More", [["items", "Items"], ["ach", "Achievements"], ["stats", "All stats"], ["narration", "Narration"], ["bnb", "BnB link"]]],
+  ["NOW", [["overview", "Overview", "⌂"], ["room", "Scene & Mood", "◷"], ["partners", "Partners", "♙"]]],
+  ["MY BODY", [["belly", "Body & Belly", "◉"], ["gape", "Stretch & Soreness", "↗"], ["breasts", "Breasts & Breeding", "♧"]]],
+  ["RULES", [["consent", "Consent", "◎"], ["remote", "Remote Control", "▯"], ["safety", "Safety & Backup", "⛨"], ["giving", "Giving", "♢"], ["toys", "Toys", "◇"]]],
+  ["MORE", [["items", "Items", "⬡"], ["ach", "Achievements", "☆"], ["stats", "All Stats", "▤"], ["narration", "Narration", "▱"], ["bnb", "BnB Link", "↗"]]],
 ];
 const TABS = NAV.flatMap(([, items]) => items);
 // settings rows: [key, label, help, type, options]
@@ -440,11 +503,12 @@ function pageHtml(t) {
 }
 // "Find a setting": every settings row whose name or help matches
 const ROW_PAGE = { consent: "consent", giving: "giving", belly: "belly", breasts: "breasts", breeding: "breasts", narration: "narration", bnb: "bnb", gape: "gape", wash: "belly", body: "belly", toys: "toys", remote: "remote", safety: "safety" };
-function searchHtml() {
+function searchHtml(dropdown = false) {
   const q = query.trim().toLowerCase();
   const hits = [];
   for (const [group, rows] of Object.entries(ROWS)) for (const r of rows) if ((r[1] + " " + (r[2] || "") + " " + r[0]).toLowerCase().includes(q) && !hits.some((h) => h[1][0] === r[0])) hits.push([group, r]);
   const pageName = (g) => (TABS.find(([id]) => id === ROW_PAGE[g]) || [, ""])[1];
+  if (dropdown) return hits.length ? hits.slice(0, 10).map(([g, r]) => `<button class="pm-search-hit" data-go-tab="${ROW_PAGE[g] || "consent"}" data-find-key="${esc(r[0])}"><span>${esc(r[1])}<small>${esc(pageName(g))}</small></span><b aria-hidden="true">↗</b></button>`).join("") : `<div class="pm-search-empty">${query.trim() ? "No matching settings. Try another word." : "Type to search settings."}</div>`;
   return pageHead(hits.length ? hits.length + " setting" + (hits.length > 1 ? "s" : "") + " for “" + query.trim() + "”" : "Nothing matches “" + query.trim() + "”", hits.length ? "" : "Try a shorter word, like belly, plug, mood or wash.") +
     (hits.length ? `<div class="pm-card">${hits.map(([g, r]) => rowHtml(r) + `<div class="pm-hit" style="margin:-6px 0 4px">on ${esc(pageName(g))}</div>`).join("")}</div>` : "");
 }
@@ -453,14 +517,17 @@ const MOOD_DOT = { sweet: "var(--pink)", dirty: "var(--rose)", rough: "var(--win
 function headHtml() {
   const m = moodWith(0);
   const pos = { sweet: "left:0", dirty: "left:50%;transform:translateX(-50%)", rough: "right:0" };
-  return `<div id="pm-head"><h2>Playmates</h2><span class="pm-ver">${esc(VERSION)}</span><div class="pm-sp"></div>
-    <div class="pm-mood"><span>Mood</span><div class="pm-slider" role="radiogroup" aria-label="Mood"><div class="tr"></div>${MOODS.map((x) => `<button role="radio" aria-checked="${m === x}" class="${m === x ? "on" : ""}" style="${pos[x]}" data-mood="${x}"><i style="background:${MOOD_DOT[x]}"></i>${MOOD_NAME[x]}</button>`).join("")}</div></div>
+  return `<div id="pm-head"><div class="pm-brand"><h2>Playmates</h2><span class="pm-ver">v${esc(VERSION)}</span></div>
+    <div class="pm-find-wrap"><input id="pm-find" type="search" placeholder="Find a setting…" aria-label="Find a setting" aria-keyshortcuts="/ Control+K Meta+K" aria-expanded="${!!query.trim()}" aria-controls="pm-find-pop" value="${esc(query)}"><div id="pm-find-pop" role="listbox" aria-label="Setting search results">${query.trim() ? searchHtml(true) : ""}</div></div>
+    <div class="pm-sp"></div><div class="pm-mood"><span>Mood</span><div class="pm-slider" role="radiogroup" aria-label="Mood"><div class="tr"></div>${MOODS.map((x) => `<button role="radio" aria-checked="${m === x}" class="${m === x ? "on" : ""}" style="${pos[x]}" data-mood="${x}"><i style="background:${MOOD_DOT[x]}"></i>${MOOD_NAME[x]}</button>`).join("")}</div><b class="pm-current-mood">${MOOD_NAME[m] || "Dirty"}</b></div>
     <button class="pm-safe" data-do="safeword"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h9M18 12v4"></path></svg>Safeword</button>
     <button class="pm-close" data-do="phone">Phone</button><button class="pm-close" data-do="close">Close</button></div>`;
 }
 function navHtml() {
-  return `<input id="pm-find" type="text" placeholder="Find a setting" aria-label="Find a setting" value="${esc(query)}">` +
-    NAV.map(([g, items]) => `<div class="nh">${esc(g)}</div>` + items.map(([id, l]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${esc(l)}</button>`).join("")).join("");
+  return NAV.map(([g, items]) => {
+    if (g === "MORE") return `<div class="pm-nav-group"><button class="pm-nav-toggle" data-nav-toggle="more" aria-expanded="${moreOpen}"><span>${esc(g)}</span><span class="pm-nav-icon" aria-hidden="true">${moreOpen ? "⌄" : "›"}</span></button>${moreOpen ? items.map(([id, l, icon]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}"><span class="pm-nav-icon" aria-hidden="true">${icon}</span>${esc(l)}</button>`).join("") : ""}</div>`;
+    return `<div class="pm-nav-group"><div class="nh">${esc(g)}</div>${items.map(([id, l, icon]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}"><span class="pm-nav-icon" aria-hidden="true">${icon}</span>${esc(l)}</button>`).join("")}</div>`;
+  }).join("");
 }
 function draw() {
   if (!box) return;
@@ -478,8 +545,18 @@ function fadeCheck() {
 }
 function drawBody() { const b = box && box.querySelector("#pm-body"); if (b) { b.innerHTML = pageHtml(tab); b.scrollTop = 0; } fadeCheck(); box.querySelectorAll("#pm-nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === tab)); }
 function onBoxClick(e) {
-  const el = e.target.closest("button"); if (!el) return;
-  if (el.dataset.tab) { tab = el.dataset.tab; query = ""; draw(); box.querySelector("#pm-body").scrollTop = 0; return; }
+  const el = e.target.closest("button,[data-tab]"); if (!el) return;
+  if (el.dataset.goTab) {
+    tab = el.dataset.goTab; const key = el.dataset.findKey; query = ""; draw(); box.querySelector("#pm-body").scrollTop = 0;
+    if (key) requestAnimationFrame(() => { const target = box && Array.from(box.querySelectorAll("[data-k]")).find((x) => x.dataset.k === key); if (target) { target.scrollIntoView({ block: "center", behavior: "smooth" }); target.focus({ preventScroll: true }); } });
+    return;
+  }
+  if (el.dataset.navToggle === "more") { moreOpen = !moreOpen; draw(); return; }
+  if (el.dataset.figureMode) { silhouetteMode = el.dataset.figureMode; draw(); return; }
+  if (el.dataset.tab) {
+    if (el.closest("svg") && silhouetteMode !== "interactive") return;
+    tab = el.dataset.tab; query = ""; draw(); box.querySelector("#pm-body").scrollTop = 0; return;
+  }
   if (el.dataset.finish) { finishPick(el.dataset.finish); return; }
   if (el.dataset.toy && keyBlocks("toys")) { local("Your keyholder doesn't let you play with your own toys while you're locked in."); draw(); return; }
   if (el.dataset.toy) { const t = myToys().find((x) => x.key === el.dataset.toy); if (t) toyAct(t, el.dataset.act, me()); draw(); return; }
@@ -533,8 +610,15 @@ function openBox() {
   }
   box = document.createElement("div"); box.id = "pm-page";
   box.addEventListener("click", onBoxClick); box.addEventListener("change", onBoxChange); box.addEventListener("scroll", fadeCheck, true);
-  box.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape" && e.target.id === "pm-find" && query) { query = ""; e.target.value = ""; tab = "overview"; drawBody(); } });   // typing in fields mustn't reach the game
-  box.addEventListener("input", (e) => { if (e.target.id !== "pm-find") return; query = e.target.value; if (query.trim()) tab = "search"; else if (tab === "search") tab = "overview"; drawBody(); });
+  box.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches('[data-tab][role="button"]')) { e.preventDefault(); e.target.click(); return; }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.id !== "pm-find";
+    if ((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing && e.target.id !== "pm-find")) { e.preventDefault(); const f = box.querySelector("#pm-find"); f.focus(); f.select(); return; }
+    if (e.key === "Escape" && e.target.id === "pm-find" && query) { e.preventDefault(); query = ""; e.target.value = ""; tab = "overview"; draw(); return; }
+    if (e.key === "Enter" && e.target.id === "pm-find") { const hit = box.querySelector(".pm-search-hit"); if (hit) { e.preventDefault(); hit.click(); } }
+  });   // typing in fields mustn't reach the game
+  box.addEventListener("input", (e) => { if (e.target.id !== "pm-find") return; query = e.target.value; draw(); });
   document.body.appendChild(box); draw();
 }
 function closePage(viaButton) {
