@@ -2,6 +2,16 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.24 — 2026-12-17
+
+Add phone Arcade and a Pet pattern game.
+
+- Add Tic-Tac-Toe against the phone (easy or unbeatable hard), local pass-and-play, and room invites for two Playmates users.
+- Add Snake, three Codebreaker difficulties, a daily code, Memory, and opt-in Prompt Dice; save personal game records.
+- Add `/pm actions` to list recognized actions and their configured narration pool sizes, plus `/pm arcade` as a phone shortcut.
+- Add a Pet color-pattern memory game alongside the existing direction-guessing game.
+- Arcade prompts are suggestions only and never trigger character actions.
+
 ## 0.34.23 — 2026-12-17
 
 Match the dashboard frame and clean up duplicate status.
