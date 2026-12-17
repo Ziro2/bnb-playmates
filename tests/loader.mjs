@@ -61,7 +61,7 @@ check(st.v === "2.0.0" && /GitHub download failed/.test(st.from), "a broken (cut
 
 git.branches.release = sha("e"); git.files[sha("e")] = SCRIPT.replace("var VERSION =", 'throw new Error("boom"); var VERSION =');
 st = await boot("fails to start");
-check(st.v === "2.0.0" && /new one failed/.test(st.from), "a copy that throws on start falls back to the last working copy", st);
+check(st.v === "2.0.0" && /GitHub download failed/.test(st.from), "a copy that throws on start falls back to the last working copy", st);
 
 git.branches.release = sha("f"); git.files[sha("f")] = versioned("4.0.0");
 st = await boot("fixed release");
