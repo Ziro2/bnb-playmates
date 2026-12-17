@@ -2,6 +2,14 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.22 — 2026-12-17
+
+Bring the dashboard illustration closer to the design reference.
+
+- Give the dress form its rose outline glow and a subtle plum fill.
+- Show live belly volume and capacity beneath the stage in the body callout.
+- Keep capacity, mood, desire, permissions, activity and progress based on the player's current settings and state.
+
 ## 0.34.21 — 2026-12-17
 
 Add more varied action and desire narration.
