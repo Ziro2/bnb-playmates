@@ -83,6 +83,7 @@ const freshState = () => ({
   news: [],                    // 0.20: the last few changelog entries the update checker saw [{ v, head, items }] (see 32-news.js)
   key: null,                   // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
   tetris: { best: 0, lines: 0, games: 0 },   // 0.15: Tetris on the phone (see 26-tetris.js)
+  arcade: { tttWins: 0, tttDraws: 0, snakeBest: 0, memoryBest: 0, codeBest: 0, promptRolls: 0, games: 0, dailyCode: "" }, // 0.34.24 phone arcade records
   remote: freshRemote(),       // 0.11: lock, grants, asks (see 22-remote.js)
   lastClimax: 0, lastTick: 0,
   sore: { butt: 0, vulva: 0, throat: 0, cheeks: 0 }, careUntil: 0,   // 0.7
