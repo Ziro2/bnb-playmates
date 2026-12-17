@@ -79,6 +79,7 @@
   }
   async function main() {
     const old = saved(), want = await newest();
+    let fallbackWhy = want ? "GitHub download failed" : "GitHub unreachable";
     if (want && old && old.sha === want.sha && old.code && old.version === scriptVersion(old.code)) return run(old.code, "saved copy of " + want.label);
     if (want) {
       try {
@@ -87,6 +88,7 @@
         if (bad) throw new Error(bad);
         if (run(code, "GitHub " + want.label)) { keep(want.sha, code); return; }
         if (window.BnBPlaymates) return;   // half-started: don't start a second copy on top
+        fallbackWhy = "new version failed to start";
       } catch (e) { log("couldn't use the new version:", e.message); }
     }
     // If the API was unavailable, try both branches. If it selected a branch whose pinned download failed,
@@ -104,10 +106,11 @@
             continue;
           }
           if (run(code, "GitHub " + branch + " (API fallback)")) { keep("", code); return; }
+          fallbackWhy = "new version failed to start";
         } catch (e) { log("couldn't use " + branch + " fallback:", e.message); }
       }
     }
-    if (old && old.code) return run(old.code, "saved copy" + (old.sha ? " of " + old.sha.slice(0, 7) : "") + (want ? " (GitHub download failed)" : " (GitHub unreachable)"));
+    if (old && old.code) return run(old.code, "saved copy" + (old.sha ? " of " + old.sha.slice(0, 7) : "") + " (" + fallbackWhy + ")");
     log("no copy of Playmates could be loaded; check your connection and reload");
   }
   main();
