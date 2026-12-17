@@ -53,9 +53,6 @@ First things worth doing: set your **Body type** on *Body and belly* if *Auto* g
 - A short **scene recap** when a scene ends, **28 achievements**, and a **partner card** for everyone you play with.
 
 ### Your body
-
-The **Overview** settings page is a live dashboard for body volume, mood, chastity, soreness, consent, achievements and recent activity. Its interactive body callouts jump to the related setting, and **Find a setting** supports `/`, `Ctrl+K` and `Cmd+K`. See [the dashboard UI notes](docs/ui-redesign.md) for its layout, state and responsive behavior.
-
 - **Cum inside and on, squirting, milk, breeding and pregnancy.** Loads fill your belly and leak back out (through panties, around a belt, past a cage). Only a plug holds it in.
 - **Stretching and soreness.** Holes open with use, train over time and recover with rest. Rough use makes you sore, and aftercare heals it faster.
 - **Body detection.** Pussy, cock, both, or flat chest, read from the game body or crafted items, with your own override.
