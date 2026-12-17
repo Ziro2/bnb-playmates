@@ -230,6 +230,7 @@ const CSS = `
 .pm-ach-title{margin-top:12px;color:#fff;font-weight:600;font-size:13px}
 .pm-bottom-grid .pm-card p{margin:3px 0;color:var(--muted);font-size:10px}
 .pm-dashboard .pm-meter{height:6px;border-radius:99px;background:#38232d}.pm-dashboard .pm-meter i{background:linear-gradient(90deg,#c83251,#f2607b)}.pm-dashboard .pm-meter:after{display:none}
+.pm-dashboard .pm-vital:nth-child(2)>strong{white-space:normal;overflow:visible;font-size:12px;line-height:1.25}
 .pm-dashboard .pm-lg{font-size:11px;padding:5px 0;border-top:1px solid #38252d}.pm-dashboard .pm-lg:first-of-type{margin-top:8px}
 .pm-dashboard .pm-lg time{color:var(--muted);white-space:nowrap;font-size:10px}
 .pm-empty-activity{margin-top:10px!important}
