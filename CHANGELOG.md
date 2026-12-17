@@ -2,6 +2,12 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.25 — 2026-12-17
+
+Keep the step narration cue clear across the full randomized line pool.
+
+- Make every alternate step line explicitly describe stepping or pressing, keeping the response recognizable and the multi-player action check reliable.
+
 ## 0.34.24 — 2026-12-17
 
 Add phone Arcade and a Pet pattern game.
