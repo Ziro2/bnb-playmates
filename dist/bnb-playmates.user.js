@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.23
+// @version      0.34.24
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.23";
+  var VERSION = "0.34.24";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -2346,6 +2346,516 @@ ${liquid}
     return o && typeof o === "object" ? { best: n(o.best), lines: n(o.lines), games: n(o.games) } : { best: 0, lines: 0, games: 0 };
   }
 
+  // src/advanced/27-arcade.js
+  var GLYPHS = ["◆", "●", "▲", "★", "♥", "☾", "✿", "⬟"];
+  var PROMPTS = {
+    tone: ["Sweet", "Playful", "Mysterious", "Tender", "Confident", "Quiet"],
+    pace: ["Take your time", "Trade turns leading", "Pause for a check-in", "Keep it light", "Build anticipation", "End with aftercare"],
+    focus: ["A shared secret", "A favorite outfit", "A gentle touch", "A playful challenge", "A scene-setting detail", "A reassuring moment"],
+    opener: ["Ask what would feel good", "Describe the room", "Offer two choices", "Share a small compliment", "Ask for a color or mood", "Start with a laugh"]
+  };
+  var DAILY = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  var store = () => {
+    if (!ST.arcade || typeof ST.arcade !== "object") ST.arcade = {};
+    return ST.arcade;
+  };
+  function scores() {
+    const a2 = store();
+    for (const k of ["tttWins", "tttDraws", "snakeBest", "memoryBest", "codeBest", "promptRolls", "games"]) a2[k] = Math.max(0, Math.min(1e7, Math.floor(Number(a2[k]) || 0)));
+    if (typeof a2.dailyCode !== "string") a2.dailyCode = "";
+    return a2;
+  }
+  var randId = () => me() + "-" + now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+  var roomPlayers = () => (Array.isArray(W.ChatRoomCharacter) ? W.ChatRoomCharacter : []).filter((c) => c && Number(c.MemberNumber) > 0 && Number(c.MemberNumber) !== me());
+  var freshTtt = (mode) => ({ mode, board: Array(9).fill(""), turn: "x", winner: "", you: "x", over: false, id: "", opponent: 0, opponentName: "", host: false, waiting: false, scored: false });
+  var page = "home";
+  var game = null;
+  var inviteInbox = [];
+  var notify = () => {
+  };
+  var snakeTimer = null;
+  var snakeCanvas = null;
+  var snakeDir = "right";
+  var snakeNext = "right";
+  var snake = null;
+  function result(b) {
+    const lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+    for (const [a2, c, d] of lines) if (b[a2] && b[a2] === b[c] && b[a2] === b[d]) return b[a2];
+    return b.every(Boolean) ? "draw" : "";
+  }
+  function completeTtt() {
+    if (!game || game.scored || !game.winner) return;
+    game.scored = true;
+    const a2 = scores();
+    if (game.winner === "draw") a2.tttDraws++;
+    else if (game.winner === game.you) a2.tttWins++;
+    a2.games++;
+    save();
+  }
+  function tttState() {
+    return game && game.mode === "ttt" ? game : null;
+  }
+  function shareState() {
+    const g2 = tttState();
+    if (!g2 || !g2.host || !g2.opponent) return;
+    send("arcade", { a: "state", id: g2.id, b: g2.board.join(""), turn: g2.turn, w: g2.winner, o: g2.opponentName }, g2.opponent);
+  }
+  function localAiMove() {
+    const g2 = tttState();
+    if (!g2 || g2.mode !== "ai" || g2.turn !== "o" || g2.over) return;
+    const open = g2.board.map((v, i) => v ? -1 : i).filter((i) => i >= 0);
+    if (!open.length) return;
+    let move2;
+    if (g2.level === "hard") {
+      const minimax = (b, p) => {
+        const r = result(b);
+        if (r === "o") return 10;
+        if (r === "x") return -10;
+        if (r === "draw") return 0;
+        const vals = b.map((v, i) => {
+          if (v) return null;
+          b[i] = p;
+          const n = minimax(b, p === "o" ? "x" : "o");
+          b[i] = "";
+          return n;
+        }).filter((v) => v !== null);
+        return p === "o" ? Math.max(...vals) : Math.min(...vals);
+      };
+      move2 = open.map((i) => {
+        g2.board[i] = "o";
+        const v = minimax(g2.board, "x");
+        g2.board[i] = "";
+        return { i, v };
+      }).sort((a2, b) => b.v - a2.v)[0].i;
+    } else {
+      const find = (p) => open.find((i) => {
+        g2.board[i] = p;
+        const w = result(g2.board) === p;
+        g2.board[i] = "";
+        return w;
+      });
+      move2 = find("o");
+      if (move2 == null) move2 = find("x");
+      if (move2 == null) move2 = pick(open);
+    }
+    applyTttMove(move2, "o");
+  }
+  function applyTttMove(index, player) {
+    const g2 = tttState();
+    if (!g2 || g2.over || g2.board[index] || g2.turn !== player) return false;
+    g2.board[index] = player;
+    g2.winner = result(g2.board);
+    g2.over = !!g2.winner;
+    g2.turn = g2.over ? "" : player === "x" ? "o" : "x";
+    if (g2.over) completeTtt();
+    if (g2.mode === "room" && g2.host) shareState();
+    return true;
+  }
+  function newTtt(mode, level = "easy") {
+    game = Object.assign(freshTtt(mode), { level });
+    page = "ttt";
+  }
+  function sendInvite(to, kind2) {
+    if (!inRoom() || !to) return;
+    const id = randId();
+    game = Object.assign(freshTtt("room"), { id, opponent: Number(to), opponentName: nameOf(Number(to)) || "Playmate", host: true, waiting: true });
+    page = "ttt";
+    send("arcade", { a: "invite", id, g: kind2 || "ttt" }, Number(to));
+  }
+  function startSnake() {
+    game = { mode: "snake" };
+    page = "snake";
+    snakeDir = snakeNext = "right";
+    snake = { body: [[5, 7], [4, 7], [3, 7]], food: [9, 7], score: 0, over: false, last: 0 };
+    placeFood();
+  }
+  function placeFood() {
+    if (!snake) return;
+    const cells = [];
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 14; x++) if (!snake.body.some(([a2, b]) => a2 === x && b === y)) cells.push([x, y]);
+    snake.food = cells.length ? pick(cells) : null;
+  }
+  function paintSnake() {
+    if (!snakeCanvas || !snake) return;
+    const score = snakeCanvas.closest("#pm-phone")?.querySelector("#ar-snake-score");
+    if (score) score.textContent = String(snake.score);
+    const c = snakeCanvas.getContext("2d"), n = 14, s = Math.floor(snakeCanvas.width / n);
+    c.clearRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+    c.fillStyle = "#140a10";
+    c.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+    c.strokeStyle = "#3d1d29";
+    c.lineWidth = 1;
+    for (let i = 1; i < n; i++) {
+      c.beginPath();
+      c.moveTo(i * s, 0);
+      c.lineTo(i * s, n * s);
+      c.moveTo(0, i * s);
+      c.lineTo(n * s, i * s);
+      c.stroke();
+    }
+    if (snake.food) {
+      c.fillStyle = "#e8c86a";
+      c.beginPath();
+      c.arc((snake.food[0] + 0.5) * s, (snake.food[1] + 0.5) * s, s * 0.32, 0, Math.PI * 2);
+      c.fill();
+    }
+    snake.body.forEach(([x, y], i) => {
+      c.fillStyle = i ? "#c8566f" : "#ff91a5";
+      c.fillRect(x * s + 1, y * s + 1, s - 2, s - 2);
+    });
+  }
+  function stepSnake() {
+    if (!snake || snake.over || page !== "snake") return;
+    const g2 = snake;
+    snakeDir = snakeNext;
+    const delta = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[snakeDir], h = g2.body[0], n = [h[0] + delta[0], h[1] + delta[1]];
+    const eat = g2.food && n[0] === g2.food[0] && n[1] === g2.food[1], tail = g2.body[g2.body.length - 1];
+    if (n[0] < 0 || n[0] >= 14 || n[1] < 0 || n[1] >= 14 || g2.body.slice(0, eat ? void 0 : -1).some(([x, y]) => x === n[0] && y === n[1])) {
+      g2.over = true;
+      const a2 = scores();
+      a2.snakeBest = Math.max(a2.snakeBest, g2.score);
+      a2.games++;
+      save();
+      paintSnake();
+      notify();
+      return;
+    }
+    g2.body.unshift(n);
+    if (eat) {
+      g2.score++;
+      placeFood();
+    } else g2.body.pop();
+    paintSnake();
+  }
+  function arcadeTick() {
+    if (snake && page === "snake" && !snake.over) stepSnake();
+  }
+  function stopSnake() {
+    clearInterval(snakeTimer);
+    snakeTimer = null;
+    snakeCanvas = null;
+  }
+  function codeStart(daily = false, digits = 4) {
+    digits = daily ? 4 : Math.max(3, Math.min(5, Number(digits) || 4));
+    const secret = [];
+    if (daily) {
+      let seed = [...DAILY() + ":" + me()].reduce((a2, c) => a2 * 31 + c.charCodeAt(0) >>> 0, 1);
+      const random = () => {
+        seed = seed * 1664525 + 1013904223 >>> 0;
+        return seed / 4294967296;
+      };
+      while (secret.length < digits) {
+        const x = Math.floor(random() * 10);
+        if (!secret.includes(x)) secret.push(x);
+      }
+    } else while (secret.length < digits) {
+      const x = Math.floor(Math.random() * 10);
+      if (!secret.includes(x)) secret.push(x);
+    }
+    game = { mode: "code", secret: secret.join(""), guesses: [], daily, digits, limit: digits === 3 ? 8 : digits === 5 ? 12 : 10, done: daily && scores().dailyCode === DAILY() };
+    page = "code";
+  }
+  function codeGuess(root2, redraw) {
+    const g2 = game, el = root2 && root2.querySelector("#arc-guess"), value = el ? el.value.replace(/\D/g, "").slice(0, g2 && g2.digits || 4) : "";
+    if (!g2 || g2.mode !== "code" || value.length !== g2.digits || g2.done) return;
+    if (new Set(value).size !== value.length) {
+      g2.error = "Use a different digit in each position.";
+      redraw();
+      return;
+    }
+    g2.error = "";
+    let exact = 0, close = 0;
+    for (let i = 0; i < g2.digits; i++) if (value[i] === g2.secret[i]) exact++;
+    else if (g2.secret.includes(value[i])) close++;
+    g2.guesses.unshift({ value, exact, close });
+    if (exact === g2.digits || g2.guesses.length >= g2.limit) {
+      g2.done = true;
+      const a2 = scores();
+      if (exact === 4) {
+        a2.codeBest = a2.codeBest + 1;
+        if (g2.daily) a2.dailyCode = DAILY();
+      }
+      a2.games++;
+      save();
+    }
+    redraw();
+  }
+  function newMemory() {
+    const deck = [...GLYPHS.slice(0, 8), ...GLYPHS.slice(0, 8)].sort(() => Math.random() - 0.5);
+    game = { mode: "memory", deck, open: [], matched: [], moves: 0, locked: false, start: now(), done: false };
+    page = "memory";
+  }
+  function showPrompts() {
+    const a2 = scores();
+    a2.promptRolls++;
+    game = { mode: "prompts", card: Object.fromEntries(Object.entries(PROMPTS).map(([k, vals]) => [k, pick(vals)])) };
+    page = "prompts";
+    save();
+  }
+  function promptHtml() {
+    if (!game || !game.card) return "";
+    const labels = { tone: "Tone", pace: "Pace", focus: "Focus", opener: "Opening" };
+    return `<div class="ar-card"><small>Optional scene spark · choose together, skip anything that doesn't fit</small>${Object.entries(game.card).map(([k, v]) => `<p><span>${labels[k]}</span><b>${esc(v)}</b></p>`).join("")}<small>These are ideas only. Playmates won't perform an action or change anyone's settings.</small></div><button data-arc="roll">Roll again</button>`;
+  }
+  function homeHtml() {
+    const a2 = scores(), rooms = roomPlayers();
+    return `<div class="ar-wrap"><p class="ar-intro">Quick games, little puzzles and optional scene sparks. Nothing here changes anyone's character.</p>
+    <div class="ar-grid"><button data-arc="start" data-game="ttt-ai"><b>Tic-Tac-Toe</b><small>Play the phone (easy or hard)</small></button><button data-arc="start" data-game="ttt-local"><b>Pass and play</b><small>Two players, one phone</small></button>
+    <button data-arc="start" data-game="snake"><b>Snake</b><small>Collect stars; avoid the walls and yourself</small></button><button data-arc="start" data-game="code" data-digits="3"><b>Codebreaker · Easy</b><small>3 digits · 8 guesses</small></button><button data-arc="start" data-game="code" data-digits="4"><b>Codebreaker · Standard</b><small>4 digits · 10 guesses</small></button><button data-arc="start" data-game="code" data-digits="5"><b>Codebreaker · Hard</b><small>5 digits · 12 guesses</small></button>
+    <button data-arc="start" data-game="daily"><b>Daily Code</b><small>${a2.dailyCode === DAILY() ? "Completed today" : "One shared daily puzzle per account"}</small></button><button data-arc="start" data-game="memory"><b>Memory</b><small>Match all eight pairs in as few turns as you can</small></button>
+    <button data-arc="roll"><b>Prompt Dice</b><small>Roll a few optional scene ideas</small></button></div>
+    ${rooms.length ? `<h4>Playmates in this room</h4><div class="ar-players">${rooms.map((c) => `<button data-arc="invite" data-to="${Number(c.MemberNumber)}">Invite ${esc(nameOf(Number(c.MemberNumber)) || "Playmate")} to Tic-Tac-Toe</button>`).join("")}</div>` : `<small>Room games appear when another Playmates user is in the room.</small>`}
+    ${inviteInbox.length ? `<h4>Invites</h4>${inviteInbox.map((v, i) => `<div class="ar-invite"><span>${esc(v.name)} invited you to Tic-Tac-Toe</span><button data-arc="accept" data-i="${i}">Accept</button><button data-arc="decline" data-i="${i}">Decline</button></div>`).join("")}` : ""}
+    <div class="ar-score">Wins ${a2.tttWins} · Draws ${a2.tttDraws} · Snake best ${a2.snakeBest} · Memory best ${a2.memoryBest} moves · Codes cracked ${a2.codeBest}</div></div>`;
+  }
+  function tttHtml() {
+    const g2 = tttState();
+    if (!g2) return homeHtml();
+    const status = g2.waiting ? "Waiting for your Playmate to accept…" : g2.over ? g2.winner === "draw" ? "It's a draw." : g2.winner === g2.you ? "You win!" : "Round over." : `Your turn: ${g2.turn === g2.you ? "you" : g2.mode === "ai" ? "phone" : g2.mode === "local" ? g2.turn === "x" ? "Player 1" : "Player 2" : g2.opponentName}`;
+    return `<div class="ar-wrap"><button data-arc="back">‹ Arcade</button><div class="ar-card"><b>Tic-Tac-Toe</b><p>${esc(status)}</p>${g2.mode === "ai" && !g2.over ? `<small>Difficulty: <button data-arc="level">${g2.level === "hard" ? "Hard" : "Easy"}</button></small>` : g2.mode === "room" ? `<small>${esc(g2.opponentName || "Playmate")} · ${g2.you === "x" ? "you are X" : "you are O"}</small>` : ""}</div>
+    <div class="ar-board">${g2.board.map((v, i) => `<button data-arc="cell" data-i="${i}" aria-label="Cell ${i + 1}${v ? ": " + v : ", empty"}" ${v || g2.over || g2.waiting || g2.turn !== g2.you && g2.mode !== "local" ? "disabled" : ""}>${esc(v.toUpperCase())}</button>`).join("")}</div>
+    ${g2.over ? `<button data-arc="restart">Play again</button>` : ""}${g2.mode === "room" ? `<button data-arc="leave" class="red">Leave room game</button>` : ""}</div>`;
+  }
+  function snakeHtml() {
+    return `<div class="ar-wrap"><button data-arc="back">‹ Arcade</button><div class="ar-card"><b>Snake</b><p>Score: <strong id="ar-snake-score">${snake ? snake.score : 0}</strong> · Best: ${scores().snakeBest}</p>${snake && snake.over ? `<b>Game over</b> <button data-arc="snake-new">Play again</button>` : ""}</div>
+    <canvas class="ar-snake" id="ar-snake" width="280" height="280" aria-label="Snake board"></canvas><div class="ar-pad"><button data-arc="dir" data-dir="up">↑</button><button data-arc="dir" data-dir="left">←</button><button data-arc="dir" data-dir="down">↓</button><button data-arc="dir" data-dir="right">→</button></div><small>Arrow keys or buttons to steer.</small></div>`;
+  }
+  function codeHtml() {
+    const g2 = game;
+    if (!g2 || g2.mode !== "code") return homeHtml();
+    const completedDaily = g2.daily && g2.done && !g2.guesses.length;
+    return `<div class="ar-wrap"><button data-arc="back">‹ Arcade</button><div class="ar-card"><b>${g2.daily ? "Daily Code" : "Codebreaker · ${g.digits} digits"}</b><p>Guess unique digits. ● = right digit and place; ◇ = right digit, different place.</p><small>${completedDaily ? "You already solved today's puzzle. Come back tomorrow." : g2.done ? g2.guesses[0] && g2.guesses[0].exact === g2.digits ? "Solved!" : "No guesses left; code was " + g2.secret : `${g2.limit - g2.guesses.length} guesses left`}</small></div>${g2.error ? `<small role="alert">${esc(g2.error)}</small>` : ""}
+    ${!g2.done ? `<div class="ar-guess"><input id="arc-guess" inputmode="numeric" maxlength="${g2.digits}" placeholder="${g2.digits} different digits" aria-label="${g2.digits} digit guess"><button data-arc="guess">Guess</button></div>` : `<button data-arc="start" data-game="${g2.daily ? "daily" : "code"}" data-digits="${g2.digits}">${g2.daily ? "New daily" : "New code"}</button>`}
+    <div class="ar-history">${g2.guesses.map((x) => `<div><code>${esc(x.value)}</code><span>● ${x.exact} · ◇ ${x.close}</span></div>`).join("") || "Your guesses appear here."}</div></div>`;
+  }
+  function memoryHtml() {
+    const g2 = game;
+    if (!g2 || g2.mode !== "memory") return homeHtml();
+    return `<div class="ar-wrap"><button data-arc="back">‹ Arcade</button><div class="ar-card"><b>Memory</b><p>${g2.done ? `Solved in ${g2.moves} turns!` : `Moves: ${g2.moves} · Pairs: ${g2.matched.length}/8`}</p></div><div class="ar-memory">${g2.deck.map((v, i) => `<button data-arc="flip" data-i="${i}" aria-label="Card ${i + 1}" ${g2.matched.includes(i) || g2.open.includes(i) || g2.locked || g2.done ? "disabled" : ""}>${g2.matched.includes(i) || g2.open.includes(i) ? v : "?"}</button>`).join("")}</div>${g2.done ? `<button data-arc="start" data-game="memory">Play again</button>` : ""}</div>`;
+  }
+  function arcadeTitle() {
+    return "Arcade";
+  }
+  function arcadeBadge() {
+    return inviteInbox.length;
+  }
+  function arcadeBody() {
+    const css = `<style>#pm-phone .ar-wrap{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}#pm-phone .ar-intro,#pm-phone .ar-wrap p{margin:0;color:var(--muted);font-size:12px}#pm-phone .ar-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}#pm-phone .ar-grid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;min-height:62px;border-radius:12px!important;background:#24121b!important}#pm-phone .ar-grid b{color:#fff}#pm-phone .ar-grid small{font-size:10px}#pm-phone .ar-card{padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:#ffffff0b;display:flex;flex-direction:column;gap:6px}#pm-phone .ar-card>small{font-size:11px}#pm-phone .ar-card p{display:flex;justify-content:space-between;gap:8px}#pm-phone .ar-card p span{color:var(--dim)}#pm-phone .ar-score{border-top:1px solid var(--line);padding-top:8px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}#pm-phone .ar-invite{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px}#pm-phone .ar-invite span{flex:1;min-width:120px}#pm-phone .ar-board,#pm-phone .ar-memory{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:250px;margin:auto;width:100%}#pm-phone .ar-board button{height:68px;border-radius:14px!important;font-size:26px!important;font-weight:700}#pm-phone .ar-board button:disabled{opacity:1;color:#fff}#pm-phone .ar-board button:nth-child(odd){color:#f2b5c4}#pm-phone .ar-board button:nth-child(even){color:#e8c86a}#pm-phone .ar-board button[data-arc=cell]:disabled:empty{opacity:.5}#pm-phone .ar-players{display:flex;flex-wrap:wrap;gap:4px}#pm-phone .ar-memory{grid-template-columns:repeat(4,1fr);max-width:280px}#pm-phone .ar-memory button{height:52px;font-size:20px!important;border-radius:12px!important}#pm-phone .ar-guess{display:flex;gap:5px}#pm-phone .ar-guess input{width:135px!important;text-align:center;letter-spacing:.3em;font-variant-numeric:tabular-nums}#pm-phone .ar-history{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}#pm-phone .ar-history>div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px}#pm-phone .ar-snake{align-self:center;width:min(280px,100%);height:auto;border:1px solid var(--line);border-radius:12px;background:#140a10}#pm-phone .ar-pad{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#pm-phone .ar-pad button{height:38px;font-size:18px!important}#pm-phone .ar-wrap button.red{color:#ffc2c2}</style>`;
+    let body = page === "ttt" ? tttHtml() : page === "snake" ? snakeHtml() : page === "code" ? codeHtml() : page === "memory" ? memoryHtml() : page === "prompts" ? promptHtml() : homeHtml();
+    return css + body;
+  }
+  function arcadeMount(root2) {
+    const c = root2 && root2.querySelector("#ar-snake");
+    if (!c) {
+      snakeCanvas = null;
+      clearInterval(snakeTimer);
+      snakeTimer = null;
+      return;
+    }
+    snakeCanvas = c;
+    paintSnake();
+    if (!snakeTimer) snakeTimer = setInterval(arcadeTick, 180);
+  }
+  function arcadeStop() {
+    stopSnake();
+  }
+  function arcadeClick(d, root2, redraw) {
+    const a2 = d.arc, i = Number(d.i) || 0;
+    if (a2 === "back") {
+      page = "home";
+      game = null;
+      stopSnake();
+      redraw();
+      return true;
+    }
+    if (a2 === "start") {
+      if (d.game === "ttt-ai") newTtt("ai");
+      else if (d.game === "ttt-local") newTtt("local");
+      else if (d.game === "snake") startSnake();
+      else if (d.game === "code") codeStart(false, Number(d.digits) || 4);
+      else if (d.game === "daily") codeStart(true);
+      else if (d.game === "memory") newMemory();
+      stopSnake();
+      redraw();
+      return true;
+    }
+    if (a2 === "roll") {
+      showPrompts();
+      redraw();
+      return true;
+    }
+    if (a2 === "cell") {
+      const g2 = tttState();
+      if (!g2 || g2.over || g2.waiting) return true;
+      if (g2.mode === "room" && g2.turn !== g2.you) return true;
+      if (applyTttMove(i, g2.turn)) {
+        if (g2.mode === "room" && !g2.host) send("arcade", { a: "move", id: g2.id, i }, g2.opponent);
+        else if (g2.mode === "ai" && !g2.over) {
+          redraw();
+          setTimeout(() => {
+            localAiMove();
+            notify();
+          }, 350);
+          return true;
+        }
+        redraw();
+      }
+      return true;
+    }
+    if (a2 === "level") {
+      const g2 = tttState();
+      if (g2) g2.level = g2.level === "easy" ? "hard" : "easy";
+      redraw();
+      return true;
+    }
+    if (a2 === "restart") {
+      const g2 = tttState();
+      if (g2 && g2.mode === "room") {
+        game = null;
+        page = "home";
+      } else newTtt(g2 && g2.mode || "ai", g2 && g2.level || "easy");
+      redraw();
+      return true;
+    }
+    if (a2 === "invite") {
+      sendInvite(Number(d.to), "ttt");
+      redraw();
+      return true;
+    }
+    if (a2 === "accept" || a2 === "decline") {
+      const v = inviteInbox[i];
+      if (!v) return true;
+      inviteInbox.splice(i, 1);
+      if (a2 === "accept") {
+        game = Object.assign(freshTtt("room"), { id: v.id, opponent: v.from, opponentName: v.name, you: "o", host: false, waiting: true });
+        page = "ttt";
+        send("arcade", { a: "accept", id: v.id }, v.from);
+      } else send("arcade", { a: "decline", id: v.id }, v.from);
+      redraw();
+      return true;
+    }
+    if (a2 === "leave") {
+      const g2 = tttState();
+      if (g2 && g2.mode === "room") send("arcade", { a: "leave", id: g2.id }, g2.opponent);
+      game = null;
+      page = "home";
+      redraw();
+      return true;
+    }
+    if (a2 === "guess") {
+      codeGuess(root2, redraw);
+      return true;
+    }
+    if (a2 === "flip") {
+      const g2 = game;
+      if (!g2 || g2.mode !== "memory" || g2.locked || g2.open.includes(i) || g2.matched.includes(i) || g2.done) return true;
+      g2.open.push(i);
+      if (g2.open.length === 2) {
+        g2.moves++;
+        if (g2.deck[g2.open[0]] === g2.deck[g2.open[1]]) {
+          g2.matched.push(...g2.open);
+          g2.open = [];
+          if (g2.matched.length === 16) {
+            g2.done = true;
+            const a3 = scores();
+            a3.memoryBest = !a3.memoryBest ? g2.moves : Math.min(a3.memoryBest, g2.moves);
+            a3.games++;
+            save();
+          }
+        } else {
+          g2.locked = true;
+          setTimeout(() => {
+            if (game === g2) {
+              g2.open = [];
+              g2.locked = false;
+              notify();
+            }
+          }, 700);
+        }
+      }
+      redraw();
+      return true;
+    }
+    if (a2 === "snake-new") {
+      startSnake();
+      redraw();
+      return true;
+    }
+    if (a2 === "dir") {
+      setDirection(d.dir);
+      return true;
+    }
+    return false;
+  }
+  function setDirection(dir) {
+    if (!["up", "down", "left", "right"].includes(dir)) return;
+    if (dir === "up" && snakeDir !== "down" || dir === "down" && snakeDir !== "up" || dir === "left" && snakeDir !== "right" || dir === "right" && snakeDir !== "left") snakeNext = dir;
+  }
+  function arcadeKey(e, root2, redraw) {
+    if (page === "snake") {
+      const k = { ArrowUp: "up", w: "up", ArrowDown: "down", s: "down", ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right" }[e.key];
+      if (k) {
+        setDirection(k);
+        e.preventDefault();
+        return true;
+      }
+    }
+    if (page === "code" && e.key === "Enter") {
+      e.preventDefault();
+      codeGuess(root2, redraw);
+      return true;
+    }
+    return false;
+  }
+  function arcadeNotify(fn) {
+    notify = typeof fn === "function" ? fn : () => {
+    };
+  }
+  function onArcadeMsg(m, from) {
+    if (!from || !Number.isInteger(Number(from)) || from === me() || !inRoom()) return;
+    const act3 = String(m.a || ""), id = String(m.id || "").slice(0, 80);
+    if (act3 === "invite" && m.g === "ttt" && /^[\w-]{4,80}$/.test(id)) {
+      if (inviteInbox.length < 5 && !inviteInbox.some((x) => x.id === id)) inviteInbox.push({ id, from, name: nameOf(from) || "Playmate", at: now() });
+      notify();
+      return;
+    }
+    const g2 = tttState();
+    if (!g2 || g2.mode !== "room" || g2.id !== id || Number(g2.opponent) !== Number(from)) return;
+    if (act3 === "decline" || act3 === "leave") {
+      game = null;
+      page = "home";
+      notify();
+      return;
+    }
+    if (act3 === "accept" && g2.host && g2.waiting) {
+      g2.waiting = false;
+      g2.opponentName = nameOf(from) || g2.opponentName;
+      shareState();
+      notify();
+      return;
+    }
+    if (act3 === "state" && !g2.host && (g2.waiting || g2.turn !== g2.you)) {
+      const b = String(m.b || "");
+      if (!/^[xo ]{9}$/.test(b) || !["x", "o", "", "draw"].includes(m.w || "")) return;
+      g2.board = [...b].map((x) => x === " " ? "" : x);
+      g2.turn = ["x", "o"].includes(m.turn) ? m.turn : "";
+      g2.winner = m.w || "";
+      g2.over = !!g2.winner;
+      g2.waiting = false;
+      if (g2.over) completeTtt();
+      notify();
+      return;
+    }
+    if (act3 === "move" && g2.host && !g2.waiting && !g2.over && g2.turn === "o") {
+      const i = Number(m.i);
+      if (!Number.isInteger(i) || i < 0 || i > 8 || g2.board[i]) return;
+      if (applyTttMove(i, "o")) {
+        shareState();
+        notify();
+      }
+    }
+  }
+
   // src/communication/24-messages.js
   var TUNES = {
     chime: ["Chime", "sine", [[784, 0.11], [988, 0.11], [1319, 0.28]]],
@@ -3410,6 +3920,7 @@ ${liquid}
     { id: "key", name: "Key", desc: "Keyholder timers and key locks: lock yourself in, or hold someone's key." },
     { id: "pet", name: "Pet", desc: "A small pet to feed, play with and look after." },
     { id: "tetris", name: "Tetris", desc: "A game for when you're waiting. Keeps your best scores." },
+    { id: "arcade", name: "Arcade", desc: "Play Tic-Tac-Toe against the phone or a Playmate, Snake, Memory, Codebreaker and optional Prompt Dice." },
     { id: "lovense", name: "Lovense", desc: "Connect your real Lovense toy and let your in-game toys move it." },
     { id: "xtoys", name: "XToys", desc: "Connect XToys and let your in-game toys move your real toy." },
     { id: "locks", name: "Playmate Locks", desc: "Buy locks with your game money (Lockshop) and keep track of them (Keyring). They go on your chastity as real padlocks." },
@@ -3495,6 +4006,7 @@ ${liquid}
     xtoys: SVG('<path d="M7 17a5 5 0 0 1 10 0M12 12V4M9 7l3-3 3 3"/>'),
     news: SVG('<path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 12h8M8 15h5"/>'),
     tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
+    arcade: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M10 10v4M15 10h.01M17 12h.01M14 15h.01"/>'),
     phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>')
   };
   var APPS = [
@@ -3508,6 +4020,7 @@ ${liquid}
     { id: "lovense", name: "Lovense", badge: () => 0 },
     { id: "xtoys", name: "XToys", badge: () => 0 },
     { id: "tetris", name: "Tetris", badge: () => 0 },
+    { id: "arcade", name: "Arcade", badge: () => arcadeBadge() },
     { id: "settings", name: "Settings", badge: () => 0 }
   ];
   var appBadge = (id) => {
@@ -3565,6 +4078,7 @@ ${liquid}
 #pm-phone .ph-app[data-app=xtoys] .ph-ico{background:linear-gradient(145deg,#8fd0e0,#2f7f9a)}
 #pm-phone .ph-body input{font:13px 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);background:#150910;border:1px solid var(--line);border-radius:999px;padding:5px 11px;width:58%;margin:3px 4px 0 0}
 #pm-phone .ph-app[data-app=tetris] .ph-ico{background:linear-gradient(145deg,#7fa6ea,#3f5fa0)}
+#pm-phone .ph-app[data-app=arcade] .ph-ico{background:linear-gradient(145deg,#ec7595,#8b3659)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
 #pm-phone .ph-bar{flex:none;display:flex;align-items:center;gap:8px;padding:2px 14px 8px}
@@ -3608,7 +4122,7 @@ ${liquid}
   var clock = () => (/* @__PURE__ */ new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   var dateLine = () => (/* @__PURE__ */ new Date()).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   var badgeHtml = (n) => n > 0 ? `<i class="ph-bd">${n > 9 ? "9+" : n}</i>` : "";
-  function homeHtml() {
+  function homeHtml2() {
     let want = "-";
     try {
       want = desire().name;
@@ -3639,12 +4153,13 @@ ${liquid}
     if (app === "lovense") return { title: "Lovense", html: irlBody("lov") };
     if (app === "xtoys") return { title: "XToys", html: irlBody("xt") };
     if (app === "tetris") return { title: tetrisTitle(), html: tetrisBody() };
+    if (app === "arcade") return { title: arcadeTitle(), html: arcadeBody() };
     if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
     return { title: "", html: "" };
   }
   function phoneHtml() {
     let view;
-    if (app === "home") view = homeHtml();
+    if (app === "home") view = homeHtml2();
     else if (app === "lock") view = lockHtml();
     else {
       const a2 = appBody();
@@ -3665,6 +4180,8 @@ ${liquid}
       pbox.innerHTML = html2;
       if (app === "tetris") tetrisMount(pbox);
       else tetrisStop();
+      if (app === "arcade") arcadeMount(pbox);
+      else arcadeStop();
       lastHome = app === "home" || app === "lock" ? html2.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
       const b = pbox.querySelector(".ph-body");
       if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
@@ -3687,6 +4204,10 @@ ${liquid}
   function onPhoneClick(e) {
     const el = e.target.closest("button");
     if (!el) return;
+    if (el.dataset.arc) {
+      arcadeClick(el.dataset, pbox, drawPhone);
+      return;
+    }
     if (el.dataset.tet) {
       tetrisClick(e, el.dataset);
       return;
@@ -3793,6 +4314,7 @@ ${liquid}
         e.preventDefault();
         return;
       }
+      if (app === "arcade" && arcadeKey(e, pbox, drawPhone)) return;
       if (e.key === "Enter" && e.target && (e.target.id === "pm-msg-in" || e.target.id === "pm-nick-in") && !e.isComposing) {
         e.preventDefault();
         msgEnter(e.target.id);
@@ -3808,6 +4330,9 @@ ${liquid}
         drawPhone();
       }
     });
+    arcadeNotify(() => {
+      if (pbox && app === "arcade") drawPhone();
+    });
     for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());
     document.body.appendChild(pbox);
     drawPhone();
@@ -3815,6 +4340,7 @@ ${liquid}
   }
   function closePhone() {
     tetrisStop();
+    arcadeStop();
     if (pbox) {
       pbox.remove();
       pbox = null;
@@ -5550,6 +6076,13 @@ ${liquid}
           local(statusText());
           return;
         }
+        if (lw === "actions") {
+          const rows = ACTIONS.map((x) => `${x.label}: ${Array.isArray(LINES[x.key]) ? LINES[x.key].length : 0} narration lines`);
+          local(`🎭 Action coverage (${ACTIONS.length} recognized game actions)
+${rows.join("\n")}
+This counts configured narration variants. Bondage Club item names can vary by asset; run /pm trace while trying an action to confirm what this client detects.`);
+          return;
+        }
         if (/^(page|settings|open)$/.test(lw)) {
           openPage();
           return;
@@ -5560,6 +6093,10 @@ ${liquid}
         }
         if (lw === "phone") {
           openPhone("home");
+          return;
+        }
+        if (lw === "arcade") {
+          openPhone("arcade");
           return;
         }
         if (lw === "pet") {
@@ -5739,7 +6276,7 @@ ${liquid}
           local("Milk: " + amountSay(ST.breast.milk) + " / " + amountSay(milkCap()) + (lactating() ? ", lactating" : ", not lactating"));
           return;
         }
-        local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
+        local("/pm status · stats · actions · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
       }
     }]);
   }
@@ -8995,6 +9532,9 @@ ${liquid}
       case "petHi":
         petMsg(m, from);
         break;
+      case "arcade":
+        if (rateOk(from, "arcade", 250)) onArcadeMsg(m, from);
+        break;
       case "kReq":
       case "kAck":
       case "kOpen":
@@ -9679,12 +10219,41 @@ ${liquid}
           say3(p.name + " is too " + (p.sick ? "poorly" : "tired") + " to play.");
           return;
         }
-        p.game = { r: 0, w: 0, show: null };
+        p.game = { type: "look", r: 0, w: 0, show: null };
         say3("Which way will " + p.name + " look?");
+        break;
+      case "pattern":
+        if (p.sick || p.energy < 15) {
+          say3(p.name + " is too " + (p.sick ? "poorly" : "tired") + " to play.");
+          return;
+        }
+        p.game = { type: "pattern", seq: Array.from({ length: 3 }, () => Math.floor(Math.random() * 4)), step: 0, watch: true };
+        say3("Watch the colors, then repeat them!");
+        break;
+      case "pattern-start":
+        if (p.game && p.game.type === "pattern") {
+          p.game.watch = false;
+          say3("Your turn—repeat the colors.");
+        }
         break;
       case "guess": {
         const g2 = p.game;
         if (!g2) return;
+        if (g2.type === "pattern") {
+          if (Number(d.n) !== g2.seq[g2.step]) {
+            p.game = null;
+            p.joy = clamp(p.joy + 5, 0, 100);
+            p.energy = clamp(p.energy - 5, 3, 100);
+            say3("Almost! " + p.name + " is ready for another round.");
+          } else if (++g2.step >= g2.seq.length) {
+            p.game = null;
+            p.joy = clamp(p.joy + 22, 0, 100);
+            p.energy = clamp(p.energy - 8, 3, 100);
+            say3("Perfect! " + p.name + " loved that pattern game.");
+            fx("happy");
+          } else say3("That's it! " + (g2.seq.length - g2.step) + " more to go.");
+          break;
+        }
         const ans = Math.random() < 0.5 ? "l" : "r", ok = ans === d.dir;
         g2.r++;
         if (ok) g2.w++;
@@ -9928,7 +10497,7 @@ ${liquid}
     const near = [...peers.entries()].filter(([mn, q]) => q && q.pet && charOf(mn));
     const say22 = ui.say && now() - ui.sayAt < 6e5 ? ui.say : egg ? "A wobbling egg. It will hatch soon." : p.sleeping ? "Zzz…" : needs(p).length ? p.name + " " + needs(p)[0][1] + "." : "All is well.";
     const btn2 = (k, label3, extra) => `<button data-pet="${k}" ${extra || ""}>${label3}</button>`;
-    const controls = egg ? "" : g2 ? `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${btn2("guess", "◀ Left", 'data-dir="l"')}${btn2("guess", "Right ▶", 'data-dir="r"')}</div><small style="text-align:center">Round ${g2.r + 1} of 5, ${g2.w} right so far.${g2.show ? " Last: " + (g2.show.ok ? "right" : "wrong") + "." : ""}</small>` : `<div class="pt-btns">${btn2("feed", "Meal")}${btn2("snack", "Treat")}${btn2("play", "Play")}${btn2("clean", "Clean")}${btn2("lights", p.sleeping ? "Lights on" : "Lights off", p.sleeping ? 'class="pt-on"' : "")}${p.sick ? btn2("med", "Medicine", 'class="pt-on"') : btn2("pet", "Cuddle")}</div>`;
+    const controls = egg ? "" : g2 ? g2.type === "pattern" ? g2.watch ? `<div class="pt-say">${g2.seq.map((i) => ["Rose", "Gold", "Mint", "Sky"][i]).join(" · ")}</div>${btn2("pattern-start", "Start repeating")}` : `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${["#e96787", "#e8c86a", "#78c99f", "#83b9e8"].map((c, i) => btn2("guess", `<span aria-hidden="true">●</span> ${["Rose", "Gold", "Mint", "Sky"][i]}`, `data-n="${i}" style="border-color:${c};color:${c}"`)).join("")}</div><small style="text-align:center">Repeat ${g2.step + 1} of ${g2.seq.length}.</small>` : `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${btn2("guess", "◀ Left", 'data-dir="l"')}${btn2("guess", "Right ▶", 'data-dir="r"')}</div><small style="text-align:center">Round ${g2.r + 1} of 5, ${g2.w} right so far.${g2.show ? " Last: " + (g2.show.ok ? "right" : "wrong") + "." : ""}</small>` : `<div class="pt-btns">${btn2("feed", "Meal")}${btn2("snack", "Treat")}${btn2("play", "Look game")}${btn2("pattern", "Pattern game")}${btn2("clean", "Clean")}${btn2("lights", p.sleeping ? "Lights on" : "Lights off", p.sleeping ? 'class="pt-on"' : "")}${p.sick ? btn2("med", "Medicine", 'class="pt-on"') : btn2("pet", "Cuddle")}</div>`;
     return `<div class="pt"><div class="pt-top"><span>${esc(p.name)}</span><small>${egg ? "Egg" : esc(p.stage[0].toUpperCase() + p.stage.slice(1)) + ", day " + d + ", " + looks(p)}</small></div>
     <div class="pt-shell"><div class="pt-lcd">${spriteSvg(p)}${p.sleeping ? '<span class="pt-z">z z</span>' : ""}</div></div>
     <div class="pt-say" aria-live="polite">${esc(say22)}</div>
@@ -10204,6 +10773,8 @@ ${liquid}
     // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
     tetris: { best: 0, lines: 0, games: 0 },
     // 0.15: Tetris on the phone (see 26-tetris.js)
+    arcade: { tttWins: 0, tttDraws: 0, snakeBest: 0, memoryBest: 0, codeBest: 0, promptRolls: 0, games: 0, dailyCode: "" },
+    // 0.34.24 phone arcade records
     remote: freshRemote(),
     // 0.11: lock, grants, asks (see 22-remote.js)
     lastClimax: 0,
