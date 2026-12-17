@@ -32,8 +32,7 @@ tests/fake-game.mjs     a tiny fake Bondage Club (Player, chat, inventory, mod S
 tests/harness.mjs       opens a page with the fake game + the built script; relays messages for two-player tests
 tests/smoke.mjs         the basics · tests/features.mjs 0.7/0.8 features · tests/two-players.mjs two scripts talking · tests/desire, consent, remote, phone, messages, receipts and pet.mjs one per feature
 dist/bnb-playmates.loader.user.js   the auto-updating loader (reads the release branch)
-.github/workflows/ci.yml      on push and PR: dist/ must match src/, then every test; on main, a green run moves
-                              the release branch to that commit and tags vX.Y.Z
+.github/workflows/ci.yml      on push and PR: runs the build/test suite and confirms committed dist/ matches src/
 ```
 
 Until 0.6.1 the parts shared one scope and were simply joined. 0.8.0 turned them into real modules (a one-off tool
