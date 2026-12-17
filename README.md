@@ -50,7 +50,7 @@ First things worth doing: set your **Body type** on *Body and belly* if *Auto* g
 - If your partner doesn't run Playmates, your copy narrates their side too.
 - **Moods: Sweet, Dirty or Rough.** Pick one and the narration changes for both of you.
 - **Adaptive body reactions.** Repeated use and soreness can shift your responses from tender to sore to asking for a pause. Choose Quiet, Adaptive or Expressive under **Narration → Adaptive body reactions**; these lines never override consent or stop game actions. See [the narration notes](docs/narration-dynamics.md).
-- **More varied RP lines.** Tracked actions have larger narration pools, and the same line is kept out of the next five choices for that action and player pair where possible. Desire reactions cover more touch types; optional random heat surges add occasional ambient lines at Needy desire or higher. Turn them off under **Narration → Random heat surges**.
+- **More varied RP lines.** Tracked actions have larger narration pools, and the same line is kept out of the next five choices for that action and player pair where possible. Desire follows the game's arousal meter, with lock time, time since release and Key timers adding context; it also has calm, content reactions for gentle touch. Optional random heat surges add occasional ambient lines at Needy desire or higher. Turn them off under **Narration → Random heat surges**.
 - **Pull out or stay in.** When you're close, chat asks where it goes: inside, inside and plug them, or on their face, chest or belly.
 - A short **scene recap** when a scene ends, **28 achievements**, and a **partner card** for everyone you play with.
 
