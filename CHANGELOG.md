@@ -2,6 +2,15 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.17 — 2026-12-17
+
+Expand event-aware action narration.
+
+- Add contextual responses for tickling, foot massage and stepping.
+- Add a Narration setting to switch the added response categories off without disabling existing action lines.
+- Keep the existing per-pair action cooldowns, mood variants, consent gate for wearer-side effects, scene tracking and recap labels.
+- Extend feature coverage with fixtures for all three game activities.
+
 ## 0.34.16 — 2026-12-15
 
 Fix: the update notice that never went away ("0.34.15 is out, you have 0.34.13").
