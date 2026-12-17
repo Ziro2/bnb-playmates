@@ -37,7 +37,7 @@ const DEFAULTS = {
   // 0.7: moods, the action table, soreness, balls, finishing
   mood: "dirty", moodAt: 0,
     // remote control (0.11): who may work my crafted toys, and how
-    remoteWho: "friends", remoteActs: ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak"], remoteAllow: [], remoteDeny: [], remoteToyOff: [], remoteCrafter: true, remoteMax: 10, remoteLockFrom: "owner", actLines: true, actEvery: 20,
+    remoteWho: "friends", remoteActs: ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak"], remoteAllow: [], remoteDeny: [], remoteToyOff: [], remoteCrafter: true, remoteMax: 10, remoteLockFrom: "owner", actLines: true, actExtended: true, actEvery: 20,
   soreOn: true, soreRecover: "normal",
   ballsOn: true, ballsRefill: 6, finishAsk: true, sealMin: 20,
   // 0.8: scenes and achievements
