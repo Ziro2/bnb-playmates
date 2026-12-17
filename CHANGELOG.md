@@ -2,16 +2,6 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
-## 0.34.18 — 2026-12-17
-
-Redesign the settings Overview as a live dashboard.
-
-- Add a dark plum card layout with grouped navigation, a collapsible More group, responsive layout, and setting search shortcuts.
-- Add a body state illustration with optional interactive callouts, volume and vitals cards, mood and consent controls, achievement progress and recent activity.
-- Keep dashboard controls wired to the existing settings, narration, consent and save paths.
-- Document the design, state contract, keyboard behavior and responsive breakpoints in `docs/ui-redesign.md`.
-- Remove the unused root-level legacy bundle; the maintained install files remain under `dist/`.
-
 ## 0.34.17 — 2026-12-17
 
 Expand event-aware action narration.
@@ -20,7 +10,6 @@ Expand event-aware action narration.
 - Add a Narration setting to switch the added response categories off without disabling existing action lines.
 - Keep the existing per-pair action cooldowns, mood variants, consent gate for wearer-side effects, scene tracking and recap labels.
 - Extend feature coverage with fixtures for all three game activities.
-- Update loader fallback ordering: retry a failed known release without ever substituting untested main; when the API is offline, try a cache-busted branch before saved code.
 
 ## 0.34.16 — 2026-12-15
 
