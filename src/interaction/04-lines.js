@@ -138,7 +138,7 @@ Object.assign(LINES, {
   leak_after_belt: ["Fresh cum leaks out around the edges of {n}'s chastity belt.", "{n}'s belt can't hold it all; cum seeps out from under the steel."],
 });
 // "they squirts" -> "they squirt": verbs after a neutral "they" lose their -s
-const THEY_VERBS = { shakes: "shake", squirts: "squirt", cums: "cum", squirms: "squirm", takes: "take", clenches: "clench", moves: "move", groans: "groan", gasps: "gasp", whimpers: "whimper",
+const THEY_VERBS = { shakes: "shake", squirts: "squirt", cums: "cum", squirms: "squirm", takes: "take", clenches: "clench", moves: "move", groans: "groan", gasps: "gasp", whimpers: "whimper", asks: "ask", needs: "need", wants: "want",
   pegs: "peg", was: "were", feels: "feel", shifts: "shift", is: "are", has: "have", moans: "moan", cries: "cry", arches: "arch", melts: "melt", leans: "lean", pushes: "push", slides: "slide", sighs: "sigh", purrs: "purr", giggles: "giggle", yelps: "yelp", tries: "try", wiggles: "wiggle", winces: "wince", blushes: "blush", grinds: "grind", sinks: "sink", rubs: "rub", relaxes: "relax", owns: "own", means: "mean", gushes: "gush", spurts: "spurt", sits: "sit"
 };
 const THEY_RE = new RegExp("\\bthey (" + Object.keys(THEY_VERBS).join("|") + ")\\b", "gi");
@@ -167,7 +167,8 @@ function line(key, who, extra) {
     .replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him)
     .replace(/\{hole\}/g, x.hole ? pick(HOLE_WORD[x.hole] || [x.hole]) : "hole")
     .replace(/\{amt\}/g, x.ml ? amountSay(x.ml) : "a load").replace(/\{area\}/g, x.area || "body")
-    .replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone"), pr);
+    .replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone").replace(/\{act\}/g, x.act || "play"), pr);
 }
 
 export { HOLE_WORD, LINES, more, THEY_VERBS, THEY_RE, fixThey, line };
+
