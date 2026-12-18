@@ -5,6 +5,7 @@ import { esc, openPage } from "../ui/14-page.js";
 import { rcBadge, rcDo, remoteBody, remoteLine, remoteSig } from "./22-remote.js";
 import { petBadge, petBody, petClick, petTick, petTitle } from "../advanced/25-pet.js";
 import { tetrisBody, tetrisClick, tetrisKey, tetrisMount, tetrisStop, tetrisTitle } from "../advanced/26-tetris.js";
+import { arcadeBack, arcadeBadge, arcadeBody, arcadeClick, arcadeKey, arcadeMount, arcadeNotify, arcadeStop, arcadeTitle } from "../advanced/27-arcade.js";
 import { keyBadge, keyBody, keyClick, keyLine, keyTick, keyTitle } from "./30-key.js";
 import { klockClick } from "../physical/31-chastity.js";
 import { gtClick } from "../physical/34-gametoys.js";
@@ -36,6 +37,7 @@ const ICON = {
   xtoys: SVG('<path d="M7 17a5 5 0 0 1 10 0M12 12V4M9 7l3-3 3 3"/>'),
   news: SVG('<path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 12h8M8 15h5"/>'),
   tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
+  arcade: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M10 10v4M15 10h.01M17 12h.01M14 15h.01"/>'),
   phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
 };
 const APPS = [
@@ -49,6 +51,7 @@ const APPS = [
   { id: "lovense", name: "Lovense", badge: () => 0 },
   { id: "xtoys", name: "XToys", badge: () => 0 },
   { id: "tetris", name: "Tetris", badge: () => 0 },
+  { id: "arcade", name: "Arcade", badge: () => arcadeBadge() },
   { id: "settings", name: "Settings", badge: () => 0 },
 ];
 const appBadge = (id) => { const a = APPS.find((x) => x.id === id); return a ? a.badge() : 0; };
@@ -103,6 +106,7 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone .ph-app[data-app=xtoys] .ph-ico{background:linear-gradient(145deg,#8fd0e0,#2f7f9a)}
 #pm-phone .ph-body input{font:13px 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);background:#150910;border:1px solid var(--line);border-radius:999px;padding:5px 11px;width:58%;margin:3px 4px 0 0}
 #pm-phone .ph-app[data-app=tetris] .ph-ico{background:linear-gradient(145deg,#7fa6ea,#3f5fa0)}
+#pm-phone .ph-app[data-app=arcade] .ph-ico{background:linear-gradient(145deg,#ec7595,#8b3659)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
 #pm-phone .ph-bar{flex:none;display:flex;align-items:center;gap:8px;padding:2px 14px 8px}
@@ -160,6 +164,7 @@ function appBody() {
   if (app === "lovense") return { title: "Lovense", html: irlBody("lov") };
   if (app === "xtoys") return { title: "XToys", html: irlBody("xt") };
   if (app === "tetris") return { title: tetrisTitle(), html: tetrisBody() };
+  if (app === "arcade") return { title: arcadeTitle(), html: arcadeBody(), back: arcadeBack() };
   if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
   return { title: "", html: "" };
 }
@@ -176,7 +181,7 @@ function drawPhone() {
     const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, atBottom = keep ? keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40 : true;
     const drafts = ["pm-msg-in", "pm-nick-in"].map((id) => { const el = pbox.querySelector("#" + id); return el ? { id, v: el.value, th: el.dataset.th, focus: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd } : null; }).filter(Boolean);   // don't lose a half-typed message or nickname
     const html = phoneHtml(); pbox.dataset.mood = wall();
-    pbox.innerHTML = html; if (app === "tetris") tetrisMount(pbox); else tetrisStop(); lastHome = app === "home" || app === "lock" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
+    pbox.innerHTML = html; if (app === "tetris") tetrisMount(pbox); else tetrisStop(); if (app === "arcade") arcadeMount(pbox); else arcadeStop(); lastHome = app === "home" || app === "lock" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
     const b = pbox.querySelector(".ph-body"); if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
     for (const dr of drafts) { const ni = pbox.querySelector("#" + dr.id); if (ni && ni.dataset.th === dr.th) { ni.value = dr.v; if (dr.focus && !ni.disabled) { ni.focus(); try { ni.setSelectionRange(dr.s, dr.e); } catch (x) { /* fine */ } } } }
   }
@@ -184,6 +189,7 @@ function drawPhone() {
 }
 function onPhoneClick(e) {
   const el = e.target.closest("button"); if (!el) return;
+  if (el.dataset.arc) { arcadeClick(el.dataset, pbox, drawPhone); return; }
   if (el.dataset.tet) { tetrisClick(e, el.dataset); return; }
   if (el.dataset.close) { closePhone(); return; }
   if (el.dataset.home || el.dataset.unlock) { app = "home"; drawPhone(); return; }
@@ -219,11 +225,12 @@ function openPhone(which) {
   ensureStyle();
   pbox = document.createElement("div"); pbox.id = "pm-phone"; pbox.setAttribute("role", "dialog"); pbox.setAttribute("aria-label", "Playmates phone");
   pbox.addEventListener("click", onPhoneClick);
-  pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (e.key === "Enter" && e.target && (e.target.id === "pm-msg-in" || e.target.id === "pm-nick-in") && !e.isComposing) { e.preventDefault(); msgEnter(e.target.id); } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) { e.preventDefault(); irlClick({ irl: "save", k: e.target.dataset.irlIn }, app); } else if (e.key === "Enter" && e.target && e.target.id === "pm-kl-pin" && !e.isComposing) { e.preventDefault(); klockClick({ kl: "code" }); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
+  pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (app === "arcade" && arcadeKey(e, pbox, drawPhone)) return; if (e.key === "Enter" && e.target && (e.target.id === "pm-msg-in" || e.target.id === "pm-nick-in") && !e.isComposing) { e.preventDefault(); msgEnter(e.target.id); } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) { e.preventDefault(); irlClick({ irl: "save", k: e.target.dataset.irlIn }, app); } else if (e.key === "Enter" && e.target && e.target.id === "pm-kl-pin" && !e.isComposing) { e.preventDefault(); klockClick({ kl: "code" }); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
+  arcadeNotify(() => { if (pbox && app === "arcade") drawPhone(); });
   for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());   // typing and scrolling here mustn't reach the game
   document.body.appendChild(pbox); drawPhone(); placeButton();
 }
-function closePhone() { tetrisStop(); if (pbox) { pbox.remove(); pbox = null; lastHome = ""; } placeButton(); }
+function closePhone() { tetrisStop(); arcadeStop(); if (pbox) { pbox.remove(); pbox = null; lastHome = ""; } placeButton(); }
 
 // ── the round button ──
 function btnPos() {
@@ -279,3 +286,4 @@ function phoneSync() {
 }
 const phoneState = () => ({ open: !!pbox, app });
 export { openPhone, closePhone, drawPhone, phoneSync, phoneState };
+

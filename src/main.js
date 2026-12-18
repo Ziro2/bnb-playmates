@@ -27,6 +27,7 @@ import "./communication/23-phone.js";
 import "./communication/24-messages.js";
 import "./advanced/25-pet.js";
 import "./advanced/26-tetris.js";
+import "./advanced/27-arcade.js";
 import "./management/27-update.js";
 import "./ui/28-milker-art.js";
 import "./game/29-items.js";
@@ -44,3 +45,4 @@ import "./physical/40-lock-tiers.js";
 import "./game/41-lock-items.js";
 import "./game/42-lock-screen.js";
 import "./core/99-start.js";
+

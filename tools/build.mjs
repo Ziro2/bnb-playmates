@@ -45,6 +45,10 @@ async function build() {
   writeFileSync(LOADER, readFileSync(join(ROOT, "src", "loader.user.js"), "utf8"));
   try { execFileSync(process.execPath, ["--check", LOADER], { stdio: "pipe" }); }
   catch (e) { console.error("✗ the loader has a syntax error:\n" + String(e.stderr || e.message)); process.exitCode = 1; return false; }
+  const BETA_LOADER = join(dirname(OUT), "bnb-playmates.beta-loader.user.js");
+  writeFileSync(BETA_LOADER, readFileSync(join(ROOT, "src", "loader.beta.user.js"), "utf8"));
+  try { execFileSync(process.execPath, ["--check", BETA_LOADER], { stdio: "pipe" }); }
+  catch (e) { console.error("✗ the beta loader has a syntax error:\n" + String(e.stderr || e.message)); process.exitCode = 1; return false; }
   return true;
 }
 
@@ -54,3 +58,4 @@ if (process.argv.includes("--watch")) {
   watch(join(ROOT, "src"), { recursive: true }, () => { clearTimeout(t); t = setTimeout(build, 150); });
   console.log("watching src/ …");
 }
+

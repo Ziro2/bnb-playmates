@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.18
+// @version      0.34.26
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
 // @supportURL   https://github.com/Ziro2/bnb-playmates/issues
-// @updateURL    https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js
-// @downloadURL  https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/dist/bnb-playmates.user.js
+// @updateURL    https://raw.githubusercontent.com/Ziro2/bnb-playmates/beta/dist/bnb-playmates.user.js
+// @downloadURL  https://raw.githubusercontent.com/Ziro2/bnb-playmates/beta/dist/bnb-playmates.user.js
 // @match        *://*.bondageprojects.elementfx.com/*
 // @match        *://bondageprojects.elementfx.com/*
 // @match        *://*.bondage-europe.com/*
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.18";
+  var VERSION = "0.34.26";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -429,6 +429,9 @@
     groans: "groan",
     gasps: "gasp",
     whimpers: "whimper",
+    asks: "ask",
+    needs: "need",
+    wants: "want",
     pegs: "peg",
     was: "were",
     feels: "feel",
@@ -464,10 +467,12 @@
   var RECENT_LINE = /* @__PURE__ */ new Map();
   function variedLine(key, arr) {
     if (arr.length < 2) return arr[0] || "";
-    let i = Math.floor(Math.random() * arr.length), prev = RECENT_LINE.get(key);
-    if (i === prev) i = (i + 1 + Math.floor(Math.random() * (arr.length - 1))) % arr.length;
+    const history = RECENT_LINE.get(key) || [], depth = Math.min(5, arr.length - 1);
+    const recent = new Set(history.slice(-depth)), available = arr.map((_, i2) => i2).filter((i2) => !recent.has(i2));
+    const i = pick(available.length ? available : arr.map((_, j) => j));
+    const next2 = history.concat(i).slice(-depth);
     RECENT_LINE.delete(key);
-    RECENT_LINE.set(key, i);
+    RECENT_LINE.set(key, next2);
     if (RECENT_LINE.size > 256) RECENT_LINE.delete(RECENT_LINE.keys().next().value);
     return arr[i];
   }
@@ -482,7 +487,7 @@
     const T = x.t ? charOf(x.t) : null, tp = T ? pronouns(T) : { his: "their", him: "them" };
     const self = { he: "himself", she: "herself", they: "themself" }[pr.he] || "themself";
     const pairKey = key + ":" + (Number(C2.MemberNumber) || 0) + ":" + (Number(T && T.MemberNumber || x.t) || 0);
-    return fixThey(variedLine(pairKey, arr).replace(/\{n\}/g, nameOfC(C2)).replace(/\{himself\}/g, self).replace(/\{his_cap\}/g, pr.his.charAt(0).toUpperCase() + pr.his.slice(1)).replace(/\{his\}/g, pr.his).replace(/\{him\}/g, pr.him).replace(/\{he\}/g, pr.he).replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him).replace(/\{hole\}/g, x.hole ? pick(HOLE_WORD[x.hole] || [x.hole]) : "hole").replace(/\{amt\}/g, x.ml ? amountSay(x.ml) : "a load").replace(/\{area\}/g, x.area || "body").replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone"), pr);
+    return fixThey(variedLine(pairKey, arr).replace(/\{n\}/g, nameOfC(C2)).replace(/\{himself\}/g, self).replace(/\{his_cap\}/g, pr.his.charAt(0).toUpperCase() + pr.his.slice(1)).replace(/\{his\}/g, pr.his).replace(/\{him\}/g, pr.him).replace(/\{he\}/g, pr.he).replace(/\{t\}/g, T ? nameOfC(T) : x.tName || "someone").replace(/\{t_his\}/g, tp.his).replace(/\{t_him\}/g, tp.him).replace(/\{hole\}/g, x.hole ? pick(HOLE_WORD[x.hole] || [x.hole]) : "hole").replace(/\{amt\}/g, x.ml ? amountSay(x.ml) : "a load").replace(/\{area\}/g, x.area || "body").replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone").replace(/\{act\}/g, x.act || "play"), pr);
   }
 
   // src/advanced/17-sore-balls-finish.js
@@ -492,6 +497,19 @@
   var soreOf = (spot) => S.soreOn && ST.sore ? Number(ST.sore[spot]) || 0 : 0;
   var soreMax = () => Math.max(0, ...SORE_SPOTS.map(soreOf));
   var soreSpot = (hole) => hole === "stomach" ? "throat" : hole;
+  function sorenessBand(spot) {
+    const v = soreOf(spot);
+    return v >= 8 ? "overwhelmed" : v >= 5 ? "sore" : v >= 3 ? "tender" : "";
+  }
+  function reactionBand(spot, repeats = 0) {
+    const style = ["quiet", "adaptive", "expressive"].includes(S.reactionStyle) ? S.reactionStyle : "adaptive";
+    const limits = style === "quiet" ? { sore: [6, 8, 10], repeat: [7, 10, 14] } : style === "expressive" ? { sore: [2, 4, 7], repeat: [2, 5, 8] } : { sore: [3, 5, 8], repeat: [4, 7, 10] };
+    const v = soreOf(spot), n = Number(repeats) || 0;
+    if (v >= limits.sore[2] || n >= limits.repeat[2]) return "overwhelmed";
+    if (v >= limits.sore[1] || n >= limits.repeat[1]) return "sore";
+    if (v >= limits.sore[0] || n >= limits.repeat[0]) return "tender";
+    return "";
+  }
   function soreAdd(spot, x) {
     if (!S.soreOn || !SORE_SPOTS.includes(spot) || !(x > 0)) return;
     if (spot === "vulva" && !hasVagina(P())) return;
@@ -605,6 +623,15 @@
     sore_idle_vulva: ["{n} squirms, {his} well-used pussy still swollen and sore.", "{n} walks a little bow-legged, pussy aching."],
     sore_idle_throat: ["{n} clears {his} sore throat, voice still rough.", "{n} sips some water for {his} aching throat."],
     sore_idle_cheeks: ["{n} rubs {his} red, stinging ass.", "{n}'s ass still burns, handprints fading slowly."],
+    react_tender: ["{n} winces as the repeated {act} leaves {his} {area} tender; {he} asks {t} to ease up.", "{n} takes a breath and shifts {his} {area}; the {act} is starting to catch up with {him}."],
+    react_sore: ["The {act} has left {n}'s {area} sore, and {he} asks {t} for a slower pace.", "{n} tries to keep going, but {his} {area} aches; {he} asks for a breather."],
+    react_overwhelmed: ["That's enough for a moment: {n} asks {t} to pause while {his} {area} settles.", "{n} pulls back with a wince and clearly asks for a break from the {act}."],
+    fuckin_butt_tender: ["{n} tenses as {t} pushes into {his} tender ass; {he} asks {t} to take it slower."],
+    fuckin_butt_overwhelmed: ["{n} winces and asks {t} to stop for a moment; {his} ass needs a chance to settle."],
+    fuckin_vulva_tender: ["{n}'s tender pussy tightens as {t} moves; {he} asks for a gentler pace."],
+    fuckin_vulva_overwhelmed: ["{n} catches {t}'s arm and asks for a pause; {his} pussy is aching too much to continue comfortably."],
+    fuckin_stomach_tender: ["{n} coughs between breaths as {t} moves; {he} asks {t} to slow down for {his} sore throat."],
+    fuckin_stomach_overwhelmed: ["{n} pulls back, throat raw, and asks {t} to pause so {he} can catch {his} breath."],
     plug_after: ["{n} pulls out and pushes a plug into {t}'s {hole} before a drop can escape.", "{n} slides a plug into {t}'s freshly filled {hole}, sealing every drop inside.", "{n} keeps {t} full, working a plug into {t_his} dripping {hole}.", "Before {t} can leak, {n} plugs {t_his} {hole} shut."]
   });
 
@@ -657,6 +684,9 @@
     react_belt_4: ["{n} pleads with {t}, trembling and wrecked, begging for the belt to come off.", "{n} is shaking and tearful under {t}'s touch, utterly at the mercy of {his} belt.", "{n} sobs and clings to {t}, begging for the key with every shaky breath.", "{n} is frantic under {t}'s hands, the belt turning every touch into sweet torture."],
     // soft touches react even when calm: headpats, kisses and hugs (tier 0-4)
     react_pat_0: ["{n} smiles and leans into {t}'s hand, content.", "{n} closes {his} eyes and hums happily at the headpats.", "{n} beams, soaking up the attention from {t}."],
+    react_belly_0: ["{n} relaxes under {t}'s warm hand, content with the gentle belly rub.", "{n} gives a happy sigh and settles into {t}'s soothing touch.", "{n} smiles as {t} rubs slow, comforting circles."],
+    react_tickle_0: ["{n} bursts into easy giggles as {t} finds a ticklish spot.", "{n} squirms away with a playful laugh, then edges back toward {t}.", "{n} laughs and tries to catch {t}'s hand before the next tickle."],
+    react_foot_0: ["{n} relaxes as {t} gives {his} foot a gentle, soothing massage.", "{n} wiggles {his} toes and smiles at {t}'s careful attention.", "{n} lets out a content sigh as {t} rubs away the tension."],
     react_pat_1: ["{n} melts a little under {t}'s head pats, cheeks warming.", "{n} leans into {t}'s palm, a soft, flustered sound escaping.", "{n} is pleasantly flushed by the gentle pats, a bit too warm."],
     react_pat_2: ["{n} squirms at {t}'s headpats, so on edge that even this feels like too much.", "{n} lets out a needy sigh and nuzzles into {t}'s hand, wanting far more.", "{n} blushes hard under the pats, clearly craving something else entirely."],
     react_pat_3: ["{n} trembles under {t}'s hand; even a headpat sends a shiver through {him}.", "{n} whimpers into {t}'s palm, so wound up that gentle pats feel torturous.", "{n} leans into {t}'s hand with a desperate little whine, begging to be touched properly."],
@@ -683,7 +713,45 @@
     react_spank_1: ["{n} yelps and flushes at {t}'s spanking, not entirely displeased.", "{n} squirms a little at the sting from {t}, cheeks warming.", "{n} bites {his} lip at the smack, a flush spreading."],
     react_spank_2: ["{n} squirms under {t}'s hand, wiggling for more despite the sting.", "{n} gasps softly, shifting {his} hips right back into {t}'s hand.", "{n} whines at the smack, eager and flushed."],
     react_spank_3: ["{n} whimpers at each smack from {t}, the sting blurring into a need that makes {him} shake.", "{n} shivers and whines, caught between the sting and how badly {his} body wants more.", "{n} cries out at each smack, tears pricking, trembling for more."],
-    react_spank_4: ["{n} is a quivering mess under {t}'s hand, begging for more through tears and gasps.", "{n} sobs and shivers with every strike from {t}, completely overwhelmed.", "{n} is wrecked by the spanking, pleading and shaking, needing so much more."]
+    react_spank_4: ["{n} is a quivering mess under {t}'s hand, begging for more through tears and gasps.", "{n} sobs and shivers with every strike from {t}, completely overwhelmed.", "{n} is wrecked by the spanking, pleading and shaking, needing so much more."],
+    // Extra action reactions: these are gated by the same wearer consent path and cooldown as the core reactions.
+    react_hand_1: ["{n} catches {t}'s hand and leans into the touch, cheeks warm.", "{n} gives a small, pleased shiver as {t}'s hand wanders.", "{n} relaxes into {t}'s touch, a quiet smile crossing {his} face."],
+    react_hand_2: ["{n} squirms at {t}'s hand, then edges closer for more.", "{n} lets out a breathy little sound as {t} keeps touching {him}.", "{n}'s breath hitches; that hand is making it hard to think."],
+    react_hand_3: ["{n} trembles under {t}'s hand, suddenly sensitive everywhere.", "{n} grips {t}'s wrist, asking for more without quite finding the words.", "{n} squirms and gasps, struggling to keep still for {t}."],
+    react_hand_4: ["{n} clings to {t}, shaking as every touch lands too intensely.", "{n} can only whimper as {t}'s hand keeps {him} on edge.", "{n} presses close to {t}, overwhelmed and begging for relief."],
+    react_fingers_1: ["{n} tenses for a moment, then slowly relaxes around {t}'s touch.", "{n} gives a quiet, surprised gasp as {t} explores carefully.", "{n} watches {t} closely, then nods for {t} to continue."],
+    react_fingers_2: ["{n} squirms and catches {t}'s shoulder, wanting the touch to continue.", "{n} gasps at {t}'s fingers, hips shifting restlessly.", "{n} tries to stay still, but keeps leaning into {t}."],
+    react_fingers_3: ["{n} shudders at each movement, breath breaking into needy little gasps.", "{n} clutches {t}, trembling as the sensation builds.", "{n} lets out a shaky whine, too sensitive to hide how much {t} affects {him}."],
+    react_fingers_4: ["{n} shakes in {t}'s arms, overwhelmed by every careful movement.", "{n} can barely speak, only clinging to {t} and pleading for release.", "{n} trembles hard, caught between wanting more and needing a moment."],
+    react_breasts_1: ["{n} leans into {t}'s hands, enjoying the gentle attention.", "{n} blushes as {t} explores, a pleased hum escaping.", "{n} smiles shyly and lets {t} take {his} time."],
+    react_breasts_2: ["{n} arches into {t}'s touch, breathing a little faster.", "{n} squirms as {t}'s hands linger, wanting them to stay.", "{n} gives a needy sigh and presses closer to {t}."],
+    react_breasts_3: ["{n} shivers under {t}'s hands, every brush sending a flutter through {him}.", "{n} gasps and clutches {t}, flushed and trembling.", "{n} tries to hold still, but {t}'s touch keeps drawing a soft whimper."],
+    react_breasts_4: ["{n} trembles against {t}, breathless and overwhelmed by the attention.", "{n} clings to {t}, shaking as every touch turns overwhelming.", "{n} is left quivering in {t}'s hands, desperate for a pause or more."],
+    react_nipples_1: ["{n} gives a small, startled gasp at {t}'s touch, then relaxes.", "{n} flushes and lets {t} explore gently.", "{n} shivers at the attention and leans toward {t}."],
+    react_nipples_2: ["{n} squirms as {t} keeps teasing, a breathless laugh escaping.", "{n} gasps and arches into {t}'s hand.", "{n} presses closer, visibly affected by {t}'s attention."],
+    react_nipples_3: ["{n} trembles and catches {t}'s arm, breath catching at each touch.", "{n} whimpers softly, flushed and unusually sensitive.", "{n} shudders under {t}'s attention, unable to keep still."],
+    react_nipples_4: ["{n} shakes against {t}, every little touch hitting far too hard.", "{n} clings to {t}, caught in a breathless, trembling haze.", "{n} gasps for a moment to breathe, then pulls {t} close again."],
+    react_belly_1: ["{n} relaxes as {t} rubs {his} belly, warm and content.", "{n} gives a happy sigh and settles under {t}'s hand.", "{n} leans into the slow, soothing circles."],
+    react_belly_2: ["{n} squirms as {t} rubs {his} belly, smiling at the attention.", "{n} giggles and shifts under {t}'s wandering hand.", "{n} catches {t}'s hand and keeps it resting on {his} tummy."],
+    react_belly_3: ["{n} shivers at {t}'s touch, suddenly aware of every slow circle.", "{n} lets out a needy little sigh and presses into {t}'s palm.", "{n} trembles softly, the gentle rub feeling surprisingly intense."],
+    react_belly_4: ["{n} holds {t}'s hand in place, overwhelmed but unwilling to let go.", "{n} trembles under the gentle touch, needing a moment to collect {himself}.", "{n} curls toward {t}, breathless from a simple, soothing rub."],
+    react_tickle_1: ["{n} giggles and squirms away from {t}'s tickling fingers.", "{n} catches {t}'s hand, laughing and trying to guess the next spot.", "{n} kicks lightly and laughs as {t} finds a ticklish place."],
+    react_tickle_2: ["{n} twists and laughs, trying to escape {t}'s playful fingers.", "{n} squeals and grabs {t}, still giggling too hard to protest coherently.", "{n} squirms helplessly, laughter breaking into breathless gasps."],
+    react_tickle_3: ["{n} laughs until {his} sides ache, then begs {t} for a tiny pause.", "{n} twists away from {t}, breathless and helpless with laughter.", "{n} gasps between giggles, trying to catch {t}'s hands."],
+    react_tickle_4: ["{n} is laughing and shaking, finally catching {t}'s hands to ask for a breather.", "{n} curls up against {t}, breathless from the tickling.", "{n} clings to {t}, still giggling as {his} body tries to settle."],
+    react_foot_1: ["{n} relaxes as {t} warms {his} foot between gentle hands.", "{n} wiggles {his} toes and smiles at {t}'s attention.", "{n} gives a pleased sigh as {t} massages {his} foot."],
+    react_foot_2: ["{n} squirms as {t} works along {his} sole, toes flexing.", "{n} laughs softly and tries not to pull {his} foot away.", "{n} shivers at the attention and lets {t} continue."],
+    react_foot_3: ["{n} jolts as {t} finds a sensitive spot, then melts back into the massage.", "{n} squirms and grips {t}, breath catching at each stroke.", "{n} lets out a shaky laugh, foot twitching in {t}'s hands."],
+    react_foot_4: ["{n} shakes with a breathless laugh, overwhelmed by {t}'s attention.", "{n} curls {his} toes and clings to {t}, needing a moment.", "{n} gasps and laughs, asking {t} to slow down before leaning back in."],
+    react_step_1: ["{n} glances at {t}, then relaxes under the careful pressure.", "{n} braces {himself} and gives {t} a small nod to continue.", "{n} shifts to get comfortable beneath {t}'s steady foot."],
+    react_step_2: ["{n} squirms under {t}'s weight, a surprised gasp escaping.", "{n} grips the nearest support and adjusts beneath {t}'s foot.", "{n} arches slightly, reacting to the firm pressure."],
+    react_step_3: ["{n} winces and gasps, the pressure catching {him} off guard.", "{n} trembles beneath {t}, asking for a moment to adjust.", "{n} grips {t}'s ankle, breath shaky as the pressure builds."],
+    react_step_4: ["{n} shakes beneath {t} and clearly needs a pause to catch {his} breath.", "{n} gasps and signals for {t} to ease up, still trembling.", "{n} clings to {t}, overwhelmed by the sustained pressure."],
+    // Occasional extra ambient heat beats; ordinary desire timing stays unchanged.
+    flare_cock: ["A sudden warmth curls through {n}, leaving {him} distracted and restless.", "{n} catches {himself} shifting, heat gathering low and hard to ignore.", "A stray thought sends a quick flush through {n}; {his} attention wanders again."],
+    flare_pussy: ["A little rush of warmth rolls through {n}, bringing a restless shiver.", "{n}'s thoughts drift and a sudden flush follows, leaving {him} fidgety.", "A spark of heat catches {n} off guard, and {his} thighs press together."],
+    flare_cage: ["A sudden wave of heat makes {n} acutely aware of the cage holding {him} in place.", "{n} shifts as a warm pulse meets the unyielding steel, frustration rising with it.", "A stray thought sends a shiver through {n}; the cage makes the feeling linger."],
+    flare_belt: ["A sudden warmth spreads beneath {n}'s belt, leaving {him} restless.", "{n} shifts as heat gathers under the steel, the belt a firm reminder of the rules.", "A warm pulse catches {n} off guard, and the belt keeps {him} from doing much about it."]
   };
   for (const [k, v] of Object.entries(D_LINES)) more(k, v);
   function dstate() {
@@ -700,7 +768,7 @@
     const hLocked = cg.any && D.chasteSince ? Math.max(0, (t - D.chasteSince) / HOUR) : 0;
     const recent = D.climaxes.filter((x) => t - x < HOUR).length;
     const K = ST.key, keyBoost = K && S.keyDesire !== false && K.end > K.start ? 25 * clamp((t - K.start) / (K.end - K.start), 0, 1) : 0;
-    const score = clamp(prog * 0.55 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
+    const score = clamp(prog * 0.6 + Math.min(30, hSince * 2) + Math.min(50, hLocked * 2.5) + keyBoost - recent * 8, 0, 100);
     const tier = score < 18 ? 0 : score < 38 ? 1 : score < 58 ? 2 : score < 78 ? 3 : 4;
     const pe = hasPenis(C2), va = hasVagina(C2);
     const ctx = cg.cage ? "cage" : cg.belt ? "belt" : pe && va ? pick(["cock", "pussy"]) : pe ? "cock" : "pussy";
@@ -710,6 +778,7 @@
   }
   var seen = null;
   var nextWant = now() + 4 * MIN;
+  var nextFlare = now() + rnd(2, 5) * MIN;
   function desireTick() {
     if (!S.on || !P()) return;
     const D = dstate(), t = now(), cg = chastity(P());
@@ -733,8 +802,17 @@
       }, rnd(5, 8) * 1e3);
       return;
     }
-    if (t < nextWant) return;
     const d = desire();
+    if (S.heatSurges !== false && d.tier >= 2 && t >= nextFlare) {
+      nextFlare = t + rnd(4, 8) * MIN / (1 + d.tier * 0.12);
+      if (Math.random() < [0, 0, 0.18, 0.3, 0.4][d.tier]) {
+        const key = "flare_" + d.ctx;
+        if (LINES[key]) say(line(key, me()), { ambient: true });
+        nextWant = Math.max(nextWant, t + rnd(45, 90) * 1e3);
+        return;
+      }
+    }
+    if (t < nextWant) return;
     nextWant = t + clamp(Number(S.desireEvery) || 6, 1, 60) * MIN * rnd(0.7, 1.3) / (1 + d.tier * 0.5);
     const keys = [];
     if (d.lockLvl) keys.push("lock_" + d.lockLvl, "lock_" + d.lockLvl);
@@ -744,8 +822,29 @@
     const k = keys.length ? pick(keys) : "";
     if (k && LINES[k]) say(line(k, me()), { ambient: true });
   }
-  var ACT_POOL = { headpat: "pat", kiss: "kiss", hug: "hug", eat: "oral", suck: "oral", rim: "oral", spank: "spank", pen: "pen" };
-  var SOFT = /* @__PURE__ */ new Set(["pat", "kiss", "hug"]);
+  var ACT_POOL = {
+    headpat: "pat",
+    kiss: "kiss",
+    hug: "hug",
+    eat: "oral",
+    suck: "oral",
+    rim: "oral",
+    spank: "spank",
+    pen: "pen",
+    handjob: "hand",
+    finger: "fingers",
+    fingerass: "fingers",
+    fist: "fingers",
+    breasts: "breasts",
+    nipples: "nipples",
+    bellyrub: "belly",
+    poke: "belly",
+    care: "aftercare",
+    tickle: "tickle",
+    footplay: "foot",
+    step: "step"
+  };
+  var SOFT = /* @__PURE__ */ new Set(["pat", "kiss", "hug", "belly", "tickle", "foot"]);
   var reactAt = {};
   function desireTouch(giver, id) {
     if (!S.on || S.desireLines === false || S.desireTouch === false) return;
@@ -2247,6 +2346,521 @@ ${liquid}
     return o && typeof o === "object" ? { best: n(o.best), lines: n(o.lines), games: n(o.games) } : { best: 0, lines: 0, games: 0 };
   }
 
+  // src/advanced/27-arcade.js
+  var GLYPHS = ["◆", "●", "▲", "★", "♥", "☾", "✿", "⬟"];
+  var PROMPTS = {
+    tone: ["Sweet", "Playful", "Mysterious", "Tender", "Confident", "Quiet"],
+    pace: ["Take your time", "Trade turns leading", "Pause for a check-in", "Keep it light", "Build anticipation", "End with aftercare"],
+    focus: ["A shared secret", "A favorite outfit", "A gentle touch", "A playful challenge", "A scene-setting detail", "A reassuring moment"],
+    opener: ["Ask what would feel good", "Describe the room", "Offer two choices", "Share a small compliment", "Ask for a color or mood", "Start with a laugh"]
+  };
+  var DAILY = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  var store = () => {
+    if (!ST.arcade || typeof ST.arcade !== "object") ST.arcade = {};
+    return ST.arcade;
+  };
+  function scores() {
+    const a2 = store();
+    for (const k of ["tttWins", "tttDraws", "snakeBest", "memoryBest", "codeBest", "promptRolls", "games"]) a2[k] = Math.max(0, Math.min(1e7, Math.floor(Number(a2[k]) || 0)));
+    if (typeof a2.dailyCode !== "string") a2.dailyCode = "";
+    return a2;
+  }
+  var randId = () => me() + "-" + now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+  var roomPlayers = () => (Array.isArray(W.ChatRoomCharacter) ? W.ChatRoomCharacter : []).filter((c) => c && Number(c.MemberNumber) > 0 && Number(c.MemberNumber) !== me());
+  var freshTtt = (mode) => ({ mode, board: Array(9).fill(""), turn: "x", winner: "", you: "x", over: false, id: "", opponent: 0, opponentName: "", host: false, waiting: false, scored: false });
+  var page = "home";
+  var game = null;
+  var inviteInbox = [];
+  var notify = () => {
+  };
+  var snakeTimer = null;
+  var snakeCanvas = null;
+  var snakeDir = "right";
+  var snakeNext = "right";
+  var snake = null;
+  function result(b) {
+    const lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+    for (const [a2, c, d] of lines) if (b[a2] && b[a2] === b[c] && b[a2] === b[d]) return b[a2];
+    return b.every(Boolean) ? "draw" : "";
+  }
+  function completeTtt() {
+    if (!game || game.scored || !game.winner) return;
+    game.scored = true;
+    const a2 = scores();
+    if (game.winner === "draw") a2.tttDraws++;
+    else if (game.winner === game.you) a2.tttWins++;
+    a2.games++;
+    save();
+  }
+  function tttState() {
+    return game && ["ai", "local", "room"].includes(game.mode) ? game : null;
+  }
+  function shareState() {
+    const g2 = tttState();
+    if (!g2 || !g2.host || !g2.opponent) return;
+    send("arcade", { a: "state", id: g2.id, b: g2.board.join(""), turn: g2.turn, w: g2.winner, o: g2.opponentName }, g2.opponent);
+  }
+  function localAiMove() {
+    const g2 = tttState();
+    if (!g2 || g2.mode !== "ai" || g2.turn !== "o" || g2.over) return;
+    const open = g2.board.map((v, i) => v ? -1 : i).filter((i) => i >= 0);
+    if (!open.length) return;
+    let move2;
+    if (g2.level === "hard") {
+      const minimax = (b, p) => {
+        const r = result(b);
+        if (r === "o") return 10;
+        if (r === "x") return -10;
+        if (r === "draw") return 0;
+        const vals = b.map((v, i) => {
+          if (v) return null;
+          b[i] = p;
+          const n = minimax(b, p === "o" ? "x" : "o");
+          b[i] = "";
+          return n;
+        }).filter((v) => v !== null);
+        return p === "o" ? Math.max(...vals) : Math.min(...vals);
+      };
+      move2 = open.map((i) => {
+        g2.board[i] = "o";
+        const v = minimax(g2.board, "x");
+        g2.board[i] = "";
+        return { i, v };
+      }).sort((a2, b) => b.v - a2.v)[0].i;
+    } else {
+      const find = (p) => open.find((i) => {
+        g2.board[i] = p;
+        const w = result(g2.board) === p;
+        g2.board[i] = "";
+        return w;
+      });
+      move2 = find("o");
+      if (move2 == null) move2 = find("x");
+      if (move2 == null) move2 = pick(open);
+    }
+    applyTttMove(move2, "o");
+  }
+  function applyTttMove(index, player) {
+    const g2 = tttState();
+    if (!g2 || g2.over || g2.board[index] || g2.turn !== player) return false;
+    g2.board[index] = player;
+    g2.winner = result(g2.board);
+    g2.over = !!g2.winner;
+    g2.turn = g2.over ? "" : player === "x" ? "o" : "x";
+    if (g2.over) completeTtt();
+    if (g2.mode === "room" && g2.host) shareState();
+    return true;
+  }
+  function newTtt(mode, level = "easy") {
+    game = Object.assign(freshTtt(mode), { level });
+    page = "ttt";
+  }
+  function sendInvite(to, kind2) {
+    if (!inRoom() || !to) return;
+    const id = randId();
+    game = Object.assign(freshTtt("room"), { id, opponent: Number(to), opponentName: nameOf(Number(to)) || "Playmate", host: true, waiting: true });
+    page = "ttt";
+    send("arcade", { a: "invite", id, g: kind2 || "ttt" }, Number(to));
+  }
+  function startSnake() {
+    game = { mode: "snake" };
+    page = "snake";
+    snakeDir = snakeNext = "right";
+    snake = { body: [[5, 7], [4, 7], [3, 7]], food: [9, 7], score: 0, over: false, last: 0 };
+    placeFood();
+  }
+  function placeFood() {
+    if (!snake) return;
+    const cells = [];
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 14; x++) if (!snake.body.some(([a2, b]) => a2 === x && b === y)) cells.push([x, y]);
+    snake.food = cells.length ? pick(cells) : null;
+  }
+  function paintSnake() {
+    if (!snakeCanvas || !snake) return;
+    const score = snakeCanvas.closest("#pm-phone")?.querySelector("#ar-snake-score");
+    if (score) score.textContent = String(snake.score);
+    const c = snakeCanvas.getContext("2d"), n = 14, s = Math.floor(snakeCanvas.width / n);
+    c.clearRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+    c.fillStyle = "#140a10";
+    c.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+    c.strokeStyle = "#3d1d29";
+    c.lineWidth = 1;
+    for (let i = 1; i < n; i++) {
+      c.beginPath();
+      c.moveTo(i * s, 0);
+      c.lineTo(i * s, n * s);
+      c.moveTo(0, i * s);
+      c.lineTo(n * s, i * s);
+      c.stroke();
+    }
+    if (snake.food) {
+      c.fillStyle = "#e8c86a";
+      c.beginPath();
+      c.arc((snake.food[0] + 0.5) * s, (snake.food[1] + 0.5) * s, s * 0.32, 0, Math.PI * 2);
+      c.fill();
+    }
+    snake.body.forEach(([x, y], i) => {
+      c.fillStyle = i ? "#c8566f" : "#ff91a5";
+      c.fillRect(x * s + 1, y * s + 1, s - 2, s - 2);
+    });
+  }
+  function stepSnake() {
+    if (!snake || snake.over || page !== "snake") return;
+    const g2 = snake;
+    snakeDir = snakeNext;
+    const delta = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[snakeDir], h = g2.body[0], n = [h[0] + delta[0], h[1] + delta[1]];
+    const eat = g2.food && n[0] === g2.food[0] && n[1] === g2.food[1], tail = g2.body[g2.body.length - 1];
+    if (n[0] < 0 || n[0] >= 14 || n[1] < 0 || n[1] >= 14 || g2.body.slice(0, eat ? void 0 : -1).some(([x, y]) => x === n[0] && y === n[1])) {
+      g2.over = true;
+      const a2 = scores();
+      a2.snakeBest = Math.max(a2.snakeBest, g2.score);
+      a2.games++;
+      save();
+      paintSnake();
+      notify();
+      return;
+    }
+    g2.body.unshift(n);
+    if (eat) {
+      g2.score++;
+      placeFood();
+    } else g2.body.pop();
+    paintSnake();
+  }
+  function arcadeTick() {
+    if (snake && page === "snake" && !snake.over) stepSnake();
+  }
+  function stopSnake() {
+    clearInterval(snakeTimer);
+    snakeTimer = null;
+    snakeCanvas = null;
+  }
+  function codeStart(daily = false, digits = 4) {
+    digits = daily ? 4 : Math.max(3, Math.min(5, Number(digits) || 4));
+    const secret = [];
+    if (daily) {
+      let seed = [...DAILY() + ":" + me()].reduce((a2, c) => a2 * 31 + c.charCodeAt(0) >>> 0, 1);
+      const random = () => {
+        seed = seed * 1664525 + 1013904223 >>> 0;
+        return seed / 4294967296;
+      };
+      while (secret.length < digits) {
+        const x = Math.floor(random() * 10);
+        if (!secret.includes(x)) secret.push(x);
+      }
+    } else while (secret.length < digits) {
+      const x = Math.floor(Math.random() * 10);
+      if (!secret.includes(x)) secret.push(x);
+    }
+    game = { mode: "code", secret: secret.join(""), guesses: [], daily, digits, limit: digits === 3 ? 8 : digits === 5 ? 12 : 10, done: daily && scores().dailyCode === DAILY() };
+    page = "code";
+  }
+  function codeGuess(root2, redraw) {
+    const g2 = game, el = root2 && root2.querySelector("#arc-guess"), value = el ? el.value.replace(/\D/g, "").slice(0, g2 && g2.digits || 4) : "";
+    if (!g2 || g2.mode !== "code" || value.length !== g2.digits || g2.done) return;
+    if (new Set(value).size !== value.length) {
+      g2.error = "Use a different digit in each position.";
+      redraw();
+      return;
+    }
+    g2.error = "";
+    let exact = 0, close = 0;
+    for (let i = 0; i < g2.digits; i++) if (value[i] === g2.secret[i]) exact++;
+    else if (g2.secret.includes(value[i])) close++;
+    g2.guesses.unshift({ value, exact, close });
+    if (exact === g2.digits || g2.guesses.length >= g2.limit) {
+      g2.done = true;
+      const a2 = scores();
+      if (exact === 4) {
+        a2.codeBest = a2.codeBest + 1;
+        if (g2.daily) a2.dailyCode = DAILY();
+      }
+      a2.games++;
+      save();
+    }
+    redraw();
+  }
+  function newMemory() {
+    const deck = [...GLYPHS.slice(0, 8), ...GLYPHS.slice(0, 8)].sort(() => Math.random() - 0.5);
+    game = { mode: "memory", deck, open: [], matched: [], moves: 0, locked: false, start: now(), done: false };
+    page = "memory";
+  }
+  function showPrompts() {
+    const a2 = scores();
+    a2.promptRolls++;
+    game = { mode: "prompts", card: Object.fromEntries(Object.entries(PROMPTS).map(([k, vals]) => [k, pick(vals)])) };
+    page = "prompts";
+    save();
+  }
+  function promptHtml() {
+    if (!game || !game.card) return "";
+    const labels = { tone: "Tone", pace: "Pace", focus: "Focus", opener: "Opening" };
+    return `<div class="ar-card"><small>Optional scene spark · choose together, skip anything that doesn't fit</small>${Object.entries(game.card).map(([k, v]) => `<p><span>${labels[k]}</span><b>${esc(v)}</b></p>`).join("")}<small>These are ideas only. Playmates won't perform an action or change anyone's settings.</small></div><button data-arc="roll">Roll again</button><button data-arc="back">‹ Arcade</button>`;
+  }
+  function homeHtml() {
+    const a2 = scores(), rooms = roomPlayers();
+    return `<div class="ar-wrap"><p class="ar-intro">Quick games, little puzzles and optional scene sparks. Nothing here changes anyone's character.</p>
+    <div class="ar-grid"><button data-arc="start" data-game="ttt-ai"><b>Tic-Tac-Toe</b><small>Play the phone (easy or hard)</small></button><button data-arc="start" data-game="ttt-local"><b>Pass and play</b><small>Two players, one phone</small></button>
+    <button data-arc="start" data-game="snake"><b>Snake</b><small>Collect stars; avoid the walls and yourself</small></button><button data-arc="start" data-game="code" data-digits="3"><b>Codebreaker · Easy</b><small>3 digits · 8 guesses</small></button><button data-arc="start" data-game="code" data-digits="4"><b>Codebreaker · Standard</b><small>4 digits · 10 guesses</small></button><button data-arc="start" data-game="code" data-digits="5"><b>Codebreaker · Hard</b><small>5 digits · 12 guesses</small></button>
+    <button data-arc="start" data-game="daily"><b>Daily Code</b><small>${a2.dailyCode === DAILY() ? "Completed today" : "One shared daily puzzle per account"}</small></button><button data-arc="start" data-game="memory"><b>Memory</b><small>Match all eight pairs in as few turns as you can</small></button>
+    <button data-arc="roll"><b>Prompt Dice</b><small>Roll a few optional scene ideas</small></button></div>
+    ${rooms.length ? `<h4>Playmates in this room</h4><div class="ar-players">${rooms.map((c) => `<button data-arc="invite" data-to="${Number(c.MemberNumber)}">Invite ${esc(nameOf(Number(c.MemberNumber)) || "Playmate")} to Tic-Tac-Toe</button>`).join("")}</div>` : `<small>Room games appear when another Playmates user is in the room.</small>`}
+    ${inviteInbox.length ? `<h4>Invites</h4>${inviteInbox.map((v, i) => `<div class="ar-invite"><span>${esc(v.name)} invited you to Tic-Tac-Toe</span><button data-arc="accept" data-i="${i}">Accept</button><button data-arc="decline" data-i="${i}">Decline</button></div>`).join("")}` : ""}
+    <div class="ar-score">Wins ${a2.tttWins} · Draws ${a2.tttDraws} · Snake best ${a2.snakeBest} · Memory best ${a2.memoryBest} moves · Codes cracked ${a2.codeBest}</div></div>`;
+  }
+  function tttHtml() {
+    const g2 = tttState();
+    if (!g2) return homeHtml();
+    const status = g2.waiting ? "Waiting for your Playmate to accept…" : g2.over ? g2.winner === "draw" ? "It's a draw." : g2.winner === g2.you ? "You win!" : "Round over." : `Your turn: ${g2.turn === g2.you ? "you" : g2.mode === "ai" ? "phone" : g2.mode === "local" ? g2.turn === "x" ? "Player 1" : "Player 2" : g2.opponentName}`;
+    return `<div class="ar-wrap"><button data-arc="back">‹ Arcade</button><div class="ar-card"><b>Tic-Tac-Toe</b><p>${esc(status)}</p>${g2.mode === "ai" && !g2.over ? `<small>Difficulty: <button data-arc="level">${g2.level === "hard" ? "Hard" : "Easy"}</button></small>` : g2.mode === "room" ? `<small>${esc(g2.opponentName || "Playmate")} · ${g2.you === "x" ? "you are X" : "you are O"}</small>` : ""}</div>
+    <div class="ar-board">${g2.board.map((v, i) => `<button data-arc="cell" data-i="${i}" aria-label="Cell ${i + 1}${v ? ": " + v : ", empty"}" ${v || g2.over || g2.waiting || g2.turn !== g2.you && g2.mode !== "local" ? "disabled" : ""}>${esc(v.toUpperCase())}</button>`).join("")}</div>
+    ${g2.over ? `<button data-arc="restart">Play again</button>` : ""}${g2.mode === "room" ? `<button data-arc="leave" class="red">Leave room game</button>` : ""}</div>`;
+  }
+  function snakeHtml() {
+    return `<div class="ar-wrap"><button data-arc="back">‹ Arcade</button><div class="ar-card"><b>Snake</b><p>Score: <strong id="ar-snake-score">${snake ? snake.score : 0}</strong> · Best: ${scores().snakeBest}</p>${snake && snake.over ? `<b>Game over</b> <button data-arc="snake-new">Play again</button>` : ""}</div>
+    <canvas class="ar-snake" id="ar-snake" width="280" height="280" aria-label="Snake board"></canvas><div class="ar-pad"><button data-arc="dir" data-dir="up">↑</button><button data-arc="dir" data-dir="left">←</button><button data-arc="dir" data-dir="down">↓</button><button data-arc="dir" data-dir="right">→</button></div><small>Arrow keys or buttons to steer.</small></div>`;
+  }
+  function codeHtml() {
+    const g2 = game;
+    if (!g2 || g2.mode !== "code") return homeHtml();
+    const completedDaily = g2.daily && g2.done && !g2.guesses.length;
+    return `<div class="ar-wrap"><button data-arc="back">‹ Arcade</button><div class="ar-card"><b>${g2.daily ? "Daily Code" : "Codebreaker · ${g.digits} digits"}</b><p>Guess unique digits. ● = right digit and place; ◇ = right digit, different place.</p><small>${completedDaily ? "You already solved today's puzzle. Come back tomorrow." : g2.done ? g2.guesses[0] && g2.guesses[0].exact === g2.digits ? "Solved!" : "No guesses left; code was " + g2.secret : `${g2.limit - g2.guesses.length} guesses left`}</small></div>${g2.error ? `<small role="alert">${esc(g2.error)}</small>` : ""}
+    ${!g2.done ? `<div class="ar-guess"><input id="arc-guess" inputmode="numeric" maxlength="${g2.digits}" placeholder="${g2.digits} different digits" aria-label="${g2.digits} digit guess"><button data-arc="guess">Guess</button></div>` : `<button data-arc="start" data-game="${g2.daily ? "daily" : "code"}" data-digits="${g2.digits}">${g2.daily ? "New daily" : "New code"}</button>`}
+    <div class="ar-history">${g2.guesses.map((x) => `<div><code>${esc(x.value)}</code><span>● ${x.exact} · ◇ ${x.close}</span></div>`).join("") || "Your guesses appear here."}</div></div>`;
+  }
+  function memoryHtml() {
+    const g2 = game;
+    if (!g2 || g2.mode !== "memory") return homeHtml();
+    return `<div class="ar-wrap"><button data-arc="back">‹ Arcade</button><div class="ar-card"><b>Memory</b><p>${g2.done ? `Solved in ${g2.moves} turns!` : `Moves: ${g2.moves} · Pairs: ${g2.matched.length}/8`}</p></div><div class="ar-memory">${g2.deck.map((v, i) => `<button data-arc="flip" data-i="${i}" aria-label="Card ${i + 1}" ${g2.matched.includes(i) || g2.open.includes(i) || g2.locked || g2.done ? "disabled" : ""}>${g2.matched.includes(i) || g2.open.includes(i) ? v : "?"}</button>`).join("")}</div>${g2.done ? `<button data-arc="start" data-game="memory">Play again</button>` : ""}</div>`;
+  }
+  function arcadeTitle() {
+    return "Arcade";
+  }
+  function arcadeBack() {
+    return page === "home" ? null : { label: "‹ Arcade", attr: 'data-arc="back"' };
+  }
+  function arcadeBadge() {
+    return inviteInbox.length;
+  }
+  function arcadeBody() {
+    const css = `<style>#pm-phone .ar-wrap{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}#pm-phone .ar-intro,#pm-phone .ar-wrap p{margin:0;color:var(--muted);font-size:12px}#pm-phone .ar-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}#pm-phone .ar-grid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;min-height:62px;border-radius:12px!important;background:#24121b!important}#pm-phone .ar-grid b{color:#fff}#pm-phone .ar-grid small{font-size:10px}#pm-phone .ar-card{padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:#ffffff0b;display:flex;flex-direction:column;gap:6px}#pm-phone .ar-card>small{font-size:11px}#pm-phone .ar-card p{display:flex;justify-content:space-between;gap:8px}#pm-phone .ar-card p span{color:var(--dim)}#pm-phone .ar-score{border-top:1px solid var(--line);padding-top:8px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}#pm-phone .ar-invite{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px}#pm-phone .ar-invite span{flex:1;min-width:120px}#pm-phone .ar-board,#pm-phone .ar-memory{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:250px;margin:auto;width:100%}#pm-phone .ar-board button{height:68px;border-radius:14px!important;font-size:26px!important;font-weight:700}#pm-phone .ar-board button:disabled{opacity:1;color:#fff}#pm-phone .ar-board button:nth-child(odd){color:#f2b5c4}#pm-phone .ar-board button:nth-child(even){color:#e8c86a}#pm-phone .ar-board button[data-arc=cell]:disabled:empty{opacity:.5}#pm-phone .ar-players{display:flex;flex-wrap:wrap;gap:4px}#pm-phone .ar-memory{grid-template-columns:repeat(4,1fr);max-width:280px}#pm-phone .ar-memory button{height:52px;font-size:20px!important;border-radius:12px!important}#pm-phone .ar-guess{display:flex;gap:5px}#pm-phone .ar-guess input{width:135px!important;text-align:center;letter-spacing:.3em;font-variant-numeric:tabular-nums}#pm-phone .ar-history{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}#pm-phone .ar-history>div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px}#pm-phone .ar-snake{align-self:center;width:min(280px,100%);height:auto;border:1px solid var(--line);border-radius:12px;background:#140a10}#pm-phone .ar-pad{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#pm-phone .ar-pad button{height:38px;font-size:18px!important}#pm-phone .ar-wrap button.red{color:#ffc2c2}</style>`;
+    let body = page === "ttt" ? tttHtml() : page === "snake" ? snakeHtml() : page === "code" ? codeHtml() : page === "memory" ? memoryHtml() : page === "prompts" ? promptHtml() : homeHtml();
+    return css + body;
+  }
+  function arcadeMount(root2) {
+    const c = root2 && root2.querySelector("#ar-snake");
+    if (!c) {
+      snakeCanvas = null;
+      clearInterval(snakeTimer);
+      snakeTimer = null;
+      return;
+    }
+    snakeCanvas = c;
+    paintSnake();
+    if (!snakeTimer) snakeTimer = setInterval(arcadeTick, 180);
+  }
+  function arcadeStop() {
+    stopSnake();
+  }
+  function arcadeClick(d, root2, redraw) {
+    const a2 = d.arc, i = Number(d.i) || 0;
+    if (a2 === "back") {
+      const g2 = tttState();
+      if (g2 && g2.mode === "room" && g2.opponent) send("arcade", { a: "leave", id: g2.id }, g2.opponent);
+      page = "home";
+      game = null;
+      stopSnake();
+      redraw();
+      return true;
+    }
+    if (a2 === "start") {
+      if (d.game === "ttt-ai") newTtt("ai");
+      else if (d.game === "ttt-local") newTtt("local");
+      else if (d.game === "snake") startSnake();
+      else if (d.game === "code") codeStart(false, Number(d.digits) || 4);
+      else if (d.game === "daily") codeStart(true);
+      else if (d.game === "memory") newMemory();
+      stopSnake();
+      redraw();
+      return true;
+    }
+    if (a2 === "roll") {
+      showPrompts();
+      redraw();
+      return true;
+    }
+    if (a2 === "cell") {
+      const g2 = tttState();
+      if (!g2 || g2.over || g2.waiting) return true;
+      if (g2.mode === "room" && g2.turn !== g2.you) return true;
+      if (applyTttMove(i, g2.turn)) {
+        if (g2.mode === "room" && !g2.host) send("arcade", { a: "move", id: g2.id, i }, g2.opponent);
+        else if (g2.mode === "ai" && !g2.over) {
+          redraw();
+          setTimeout(() => {
+            localAiMove();
+            notify();
+          }, 350);
+          return true;
+        }
+        redraw();
+      }
+      return true;
+    }
+    if (a2 === "level") {
+      const g2 = tttState();
+      if (g2) g2.level = g2.level === "easy" ? "hard" : "easy";
+      redraw();
+      return true;
+    }
+    if (a2 === "restart") {
+      const g2 = tttState();
+      if (g2 && g2.mode === "room") {
+        game = null;
+        page = "home";
+      } else newTtt(g2 && g2.mode || "ai", g2 && g2.level || "easy");
+      redraw();
+      return true;
+    }
+    if (a2 === "invite") {
+      sendInvite(Number(d.to), "ttt");
+      redraw();
+      return true;
+    }
+    if (a2 === "accept" || a2 === "decline") {
+      const v = inviteInbox[i];
+      if (!v) return true;
+      inviteInbox.splice(i, 1);
+      if (a2 === "accept") {
+        game = Object.assign(freshTtt("room"), { id: v.id, opponent: v.from, opponentName: v.name, you: "o", host: false, waiting: true });
+        page = "ttt";
+        send("arcade", { a: "accept", id: v.id }, v.from);
+      } else send("arcade", { a: "decline", id: v.id }, v.from);
+      redraw();
+      return true;
+    }
+    if (a2 === "leave") {
+      const g2 = tttState();
+      if (g2 && g2.mode === "room") send("arcade", { a: "leave", id: g2.id }, g2.opponent);
+      game = null;
+      page = "home";
+      redraw();
+      return true;
+    }
+    if (a2 === "guess") {
+      codeGuess(root2, redraw);
+      return true;
+    }
+    if (a2 === "flip") {
+      const g2 = game;
+      if (!g2 || g2.mode !== "memory" || g2.locked || g2.open.includes(i) || g2.matched.includes(i) || g2.done) return true;
+      g2.open.push(i);
+      if (g2.open.length === 2) {
+        g2.moves++;
+        if (g2.deck[g2.open[0]] === g2.deck[g2.open[1]]) {
+          g2.matched.push(...g2.open);
+          g2.open = [];
+          if (g2.matched.length === 16) {
+            g2.done = true;
+            const a3 = scores();
+            a3.memoryBest = !a3.memoryBest ? g2.moves : Math.min(a3.memoryBest, g2.moves);
+            a3.games++;
+            save();
+          }
+        } else {
+          g2.locked = true;
+          setTimeout(() => {
+            if (game === g2) {
+              g2.open = [];
+              g2.locked = false;
+              notify();
+            }
+          }, 700);
+        }
+      }
+      redraw();
+      return true;
+    }
+    if (a2 === "snake-new") {
+      startSnake();
+      redraw();
+      return true;
+    }
+    if (a2 === "dir") {
+      setDirection(d.dir);
+      return true;
+    }
+    return false;
+  }
+  function setDirection(dir) {
+    if (!["up", "down", "left", "right"].includes(dir)) return;
+    if (dir === "up" && snakeDir !== "down" || dir === "down" && snakeDir !== "up" || dir === "left" && snakeDir !== "right" || dir === "right" && snakeDir !== "left") snakeNext = dir;
+  }
+  function arcadeKey(e, root2, redraw) {
+    if (page === "snake") {
+      const k = { ArrowUp: "up", w: "up", ArrowDown: "down", s: "down", ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right" }[e.key];
+      if (k) {
+        setDirection(k);
+        e.preventDefault();
+        return true;
+      }
+    }
+    if (page === "code" && e.key === "Enter") {
+      e.preventDefault();
+      codeGuess(root2, redraw);
+      return true;
+    }
+    return false;
+  }
+  function arcadeNotify(fn) {
+    notify = typeof fn === "function" ? fn : () => {
+    };
+  }
+  function onArcadeMsg(m, from) {
+    if (!from || !Number.isInteger(Number(from)) || from === me() || !inRoom()) return;
+    const act3 = String(m.a || ""), id = String(m.id || "").slice(0, 80);
+    if (act3 === "invite" && m.g === "ttt" && /^[\w-]{4,80}$/.test(id)) {
+      if (inviteInbox.length < 5 && !inviteInbox.some((x) => x.id === id)) inviteInbox.push({ id, from, name: nameOf(from) || "Playmate", at: now() });
+      notify();
+      return;
+    }
+    const g2 = tttState();
+    if (!g2 || g2.mode !== "room" || g2.id !== id || Number(g2.opponent) !== Number(from)) return;
+    if (act3 === "decline" || act3 === "leave") {
+      game = null;
+      page = "home";
+      notify();
+      return;
+    }
+    if (act3 === "accept" && g2.host && g2.waiting) {
+      g2.waiting = false;
+      g2.opponentName = nameOf(from) || g2.opponentName;
+      shareState();
+      notify();
+      return;
+    }
+    if (act3 === "state" && !g2.host && (g2.waiting || g2.turn !== g2.you)) {
+      const b = String(m.b || "");
+      if (!/^[xo ]{9}$/.test(b) || !["x", "o", "", "draw"].includes(m.w || "")) return;
+      g2.board = [...b].map((x) => x === " " ? "" : x);
+      g2.turn = ["x", "o"].includes(m.turn) ? m.turn : "";
+      g2.winner = m.w || "";
+      g2.over = !!g2.winner;
+      g2.waiting = false;
+      if (g2.over) completeTtt();
+      notify();
+      return;
+    }
+    if (act3 === "move" && g2.host && !g2.waiting && !g2.over && g2.turn === "o") {
+      const i = Number(m.i);
+      if (!Number.isInteger(i) || i < 0 || i > 8 || g2.board[i]) return;
+      if (applyTttMove(i, "o")) {
+        shareState();
+        notify();
+      }
+    }
+  }
+
   // src/communication/24-messages.js
   var TUNES = {
     chime: ["Chime", "sine", [[784, 0.11], [988, 0.11], [1319, 0.28]]],
@@ -3311,6 +3925,7 @@ ${liquid}
     { id: "key", name: "Key", desc: "Keyholder timers and key locks: lock yourself in, or hold someone's key." },
     { id: "pet", name: "Pet", desc: "A small pet to feed, play with and look after." },
     { id: "tetris", name: "Tetris", desc: "A game for when you're waiting. Keeps your best scores." },
+    { id: "arcade", name: "Arcade", desc: "Play Tic-Tac-Toe against the phone or a Playmate, Snake, Memory, Codebreaker and optional Prompt Dice." },
     { id: "lovense", name: "Lovense", desc: "Connect your real Lovense toy and let your in-game toys move it." },
     { id: "xtoys", name: "XToys", desc: "Connect XToys and let your in-game toys move your real toy." },
     { id: "locks", name: "Playmate Locks", desc: "Buy locks with your game money (Lockshop) and keep track of them (Keyring). They go on your chastity as real padlocks." },
@@ -3396,6 +4011,7 @@ ${liquid}
     xtoys: SVG('<path d="M7 17a5 5 0 0 1 10 0M12 12V4M9 7l3-3 3 3"/>'),
     news: SVG('<path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 12h8M8 15h5"/>'),
     tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
+    arcade: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M10 10v4M15 10h.01M17 12h.01M14 15h.01"/>'),
     phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>')
   };
   var APPS = [
@@ -3409,6 +4025,7 @@ ${liquid}
     { id: "lovense", name: "Lovense", badge: () => 0 },
     { id: "xtoys", name: "XToys", badge: () => 0 },
     { id: "tetris", name: "Tetris", badge: () => 0 },
+    { id: "arcade", name: "Arcade", badge: () => arcadeBadge() },
     { id: "settings", name: "Settings", badge: () => 0 }
   ];
   var appBadge = (id) => {
@@ -3466,6 +4083,7 @@ ${liquid}
 #pm-phone .ph-app[data-app=xtoys] .ph-ico{background:linear-gradient(145deg,#8fd0e0,#2f7f9a)}
 #pm-phone .ph-body input{font:13px 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);background:#150910;border:1px solid var(--line);border-radius:999px;padding:5px 11px;width:58%;margin:3px 4px 0 0}
 #pm-phone .ph-app[data-app=tetris] .ph-ico{background:linear-gradient(145deg,#7fa6ea,#3f5fa0)}
+#pm-phone .ph-app[data-app=arcade] .ph-ico{background:linear-gradient(145deg,#ec7595,#8b3659)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
 #pm-phone .ph-bar{flex:none;display:flex;align-items:center;gap:8px;padding:2px 14px 8px}
@@ -3509,7 +4127,7 @@ ${liquid}
   var clock = () => (/* @__PURE__ */ new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   var dateLine = () => (/* @__PURE__ */ new Date()).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   var badgeHtml = (n) => n > 0 ? `<i class="ph-bd">${n > 9 ? "9+" : n}</i>` : "";
-  function homeHtml() {
+  function homeHtml2() {
     let want = "-";
     try {
       want = desire().name;
@@ -3540,12 +4158,13 @@ ${liquid}
     if (app === "lovense") return { title: "Lovense", html: irlBody("lov") };
     if (app === "xtoys") return { title: "XToys", html: irlBody("xt") };
     if (app === "tetris") return { title: tetrisTitle(), html: tetrisBody() };
+    if (app === "arcade") return { title: arcadeTitle(), html: arcadeBody(), back: arcadeBack() };
     if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
     return { title: "", html: "" };
   }
   function phoneHtml() {
     let view;
-    if (app === "home") view = homeHtml();
+    if (app === "home") view = homeHtml2();
     else if (app === "lock") view = lockHtml();
     else {
       const a2 = appBody();
@@ -3566,6 +4185,8 @@ ${liquid}
       pbox.innerHTML = html2;
       if (app === "tetris") tetrisMount(pbox);
       else tetrisStop();
+      if (app === "arcade") arcadeMount(pbox);
+      else arcadeStop();
       lastHome = app === "home" || app === "lock" ? html2.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
       const b = pbox.querySelector(".ph-body");
       if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
@@ -3588,6 +4209,10 @@ ${liquid}
   function onPhoneClick(e) {
     const el = e.target.closest("button");
     if (!el) return;
+    if (el.dataset.arc) {
+      arcadeClick(el.dataset, pbox, drawPhone);
+      return;
+    }
     if (el.dataset.tet) {
       tetrisClick(e, el.dataset);
       return;
@@ -3694,6 +4319,7 @@ ${liquid}
         e.preventDefault();
         return;
       }
+      if (app === "arcade" && arcadeKey(e, pbox, drawPhone)) return;
       if (e.key === "Enter" && e.target && (e.target.id === "pm-msg-in" || e.target.id === "pm-nick-in") && !e.isComposing) {
         e.preventDefault();
         msgEnter(e.target.id);
@@ -3709,6 +4335,9 @@ ${liquid}
         drawPhone();
       }
     });
+    arcadeNotify(() => {
+      if (pbox && app === "arcade") drawPhone();
+    });
     for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());
     document.body.appendChild(pbox);
     drawPhone();
@@ -3716,6 +4345,7 @@ ${liquid}
   }
   function closePhone() {
     tetrisStop();
+    arcadeStop();
     if (pbox) {
       pbox.remove();
       pbox = null;
@@ -4909,6 +5539,7 @@ ${liquid}
     return ACTIONS.find((x) => x.grp.test(f.grp) && x.name.test(f.name) && (!x.who || (x.who === "pussy" ? a2.pussy : a2.cock)) && !(x.who === "pussy" && f.grp === "ItemVulva" && a2.cock && !a2.pussy)) || null;
   }
   var actNext = {};
+  var reactNext = {};
   var lastTouch = /* @__PURE__ */ new Map();
   var careMatters = (mn) => mn === me() ? soreMax() >= 1 || scene && now() - scene.last < 20 * MIN || ST.lastRecap && now() - ST.lastRecap.at < 20 * MIN : now() - (lastSceneWith[mn] || 0) < 30 * MIN;
   var lastSceneWith = {};
@@ -4923,13 +5554,14 @@ ${liquid}
       if (!A) return "";
     }
     const other = iGive ? receiver : giver, hole = ZONE_HOLE[f.grp] || "", mood = moodWith(other);
+    const fx2 = A.fx || {}, spot = fx2.soreOn || (hole === "butt" || hole === "vulva" ? hole : "");
+    const area = ZONE_AREA[f.grp] || "body";
     let note4 = A.id;
     if (iTake && S.on && allowed(giver) && rateOk(giver, "act:" + A.id, 1e3)) {
-      const fx2 = A.fx || {};
-      const spot = fx2.soreOn || (hole === "butt" || hole === "vulva" ? hole : "");
-      const tooSore = spot && soreOf(spot) >= 8 && mood !== "rough";
-      if (fx2.arousal) addArousal(tooSore ? Math.ceil(fx2.arousal / 3) : fx2.arousal + (mood === "rough" && fx2.sore ? 1 : 0));
-      if (fx2.sore && spot) soreAdd(spot, fx2.sore * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
+      const tooSore = spot && soreOf(spot) >= 8;
+      const force = /fast|rough|hard/i.test(f.name) ? 1.4 : 1;
+      if (fx2.arousal) addArousal(tooSore ? Math.ceil(fx2.arousal / 3) : fx2.arousal);
+      if (fx2.sore && spot) soreAdd(spot, fx2.sore * force);
       if (fx2.gape && (hole === "butt" || hole === "vulva")) gapeUse(hole, fx2.gape);
       if (A.stat) ST.stats[A.stat] = (Number(ST.stats[A.stat]) || 0) + 1;
       if (A.care) aftercareGot(giver);
@@ -4938,7 +5570,7 @@ ${liquid}
         partnerHit(giver, A.label, { act: A.id });
         if (!A.soft) sceneTouch(giver, "got " + A.id);
       }
-      desireTouch(giver, A.id);
+      if (!A.extended || S.actExtended !== false) desireTouch(giver, A.id);
       note4 += " (effects applied)";
     } else if (iGive && S.on && rateOk(receiver, "act:" + A.id, 1e3)) {
       if (A.care) {
@@ -4953,12 +5585,28 @@ ${liquid}
     if (A.extended && S.actExtended === false) return note4 + ", extended action responses off";
     if (!S.on || !S.actLines) return note4 + ", lines off";
     const narr = A.narr === "receiver" ? iTake || iGive && !peers.has(receiver) : iGive || iTake && !peers.has(giver);
-    if (!narr) return note4 + ", their script narrates";
-    if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1e3 * rnd(0.8, 1.3))) return note4 + ", line on cooldown";
+    const repeats = scene ? Number(scene.acts["got " + A.id]) || 0 : 0;
+    const band = iTake && allowed(giver) ? reactionBand(spot, repeats) : "";
+    const react = () => {
+      if (!band || !due(reactNext, giver + ":" + receiver + ":" + (spot || area), 35e3)) return false;
+      const text2 = line("react_" + band, receiver, { t: giver, area, act: A.label });
+      if (!text2) return false;
+      say(text2, { ambient: true });
+      return true;
+    };
+    if (!narr) {
+      const spoke = iTake && react();
+      return note4 + ", their script narrates" + (spoke ? ", wearer reaction " + band : "");
+    }
+    if (!due(actNext, giver + ":" + receiver + ":" + A.id, clamp(Number(A.cd || S.actEvery) || 20, 5, 600) * 1e3 * rnd(0.8, 1.3))) {
+      const spoke = iTake && react();
+      return note4 + ", line on cooldown" + (spoke ? ", wearer reaction " + band : "");
+    }
     let text = "";
     if (A.belly && iTake) text = bellyReact(A.belly, giver, mood);
-    if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole, area: ZONE_AREA[f.grp] || "body" });
+    if (!text) text = line(mkey(A.key, mood), giver, { t: receiver, hole: hole === "cock" ? "" : hole, area });
     if (text) say(text, { ambient: true });
+    if (iTake) react();
     save();
     return note4 + ", line " + mood;
   }
@@ -5076,6 +5724,27 @@ ${liquid}
     act_step_sweet: ["{n} rests {his} foot against {t}'s {area}, applying only a gentle pressure.", "{n} carefully presses a foot to {t}'s {area}, watching for {t_his} reaction."],
     act_step_rough: ["{n} bears down on {t}'s {area} with a deliberate, forceful step.", "{n} plants a firm foot on {t}'s {area} and keeps {t_him} pinned there."]
   });
+  var EXTRA_ACTION_LINES = {
+    act_fist: ["{n} pauses to let {t}'s {hole} adjust, then slowly works {his} fist deeper.", "{n} braces {t}'s hips and rocks {his} fist in a steady rhythm.", "A slick sound fills the room as {n} eases {his} fist out, then presses back in."],
+    act_finger: ["{n} circles {t}'s clit before sliding two fingers back inside.", "{n} curls {his} fingers against a sensitive spot and watches {t}'s reaction.", "{n} changes the rhythm, teasing {t} with shallow strokes before going deeper."],
+    act_handjob: ["{n} twists {his} wrist on each stroke, teasing the tip before pulling back.", "{n} watches {t}'s face and varies the pressure with every pass.", "{n} runs a thumb over the head, then resumes a slow, even rhythm."],
+    act_finger_ass: ["{n} traces the rim first, then eases a slick finger into {t}'s ass.", "{n} presses a thumb against {t}'s hole while {his} fingers work inside.", "{n} slowly withdraws, then sinks {his} fingers back in with a patient curl."],
+    act_lick_pussy: ["{n} alternates between teasing licks and slow circles over {t}'s clit.", "{n} holds {t}'s thighs open and explores every sensitive spot with {his} tongue.", "{n} pauses just long enough to make {t} squirm, then dives back between {t_his} thighs."],
+    act_suck_cock: ["{n} traces the underside with {his} tongue before taking {t}'s cock back into {his} mouth.", "{n} cups {t}'s balls and sets a slow, deliberate rhythm.", "{n} pulls back to kiss the tip, then takes {t} deeper with a soft hum."],
+    act_rim: ["{n} presses {t}'s cheeks apart and traces slow circles around {t_his} hole.", "{n} alternates broad licks with a teasing flick of {his} tongue.", "{n} looks up at {t} while {his} tongue works steadily over {t_his} ass."],
+    act_spank: ["{n} rubs the warm print, then lands another sharp smack.", "{n} alternates hands, keeping a measured rhythm across {t}'s cheeks.", "{n} pauses to admire the color rising on {t}'s ass before another swat."],
+    act_nipples: ["{n} brushes {t}'s nipples with {his} knuckles, then pinches gently.", "{n} warms one nipple between {his} fingers while teasing the other with {his} mouth.", "{n} gives each nipple a slow tug, watching {t}'s expression change."],
+    act_breasts: ["{n} massages from the sides inward, thumbs sweeping over {t}'s nipples.", "{n} lifts {t}'s breasts and kisses the soft skin beneath them.", "{n} gives one breast a gentle squeeze, then follows with a kiss."],
+    act_belly_rub: ["{n} draws lazy circles around {t}'s navel, palm warm against {t_his} skin.", "{n} smooths both hands over {t}'s belly and feels it shift beneath the touch.", "{n} leans close, rubbing {t}'s tummy in a slow, soothing rhythm."],
+    act_belly_poke: ["{n} taps {t}'s belly twice and waits for the wobble to settle.", "{n} presses a fingertip into {t}'s soft middle, then gives it a playful prod.", "{n} traces a line across {t}'s tummy before poking the same spot again."],
+    act_headpat: ["{n} scratches gently behind {t}'s ear, then smooths {t_his} hair back down.", "{n} cups the back of {t}'s head and gives a slow, reassuring stroke.", "{n} ruffles {t}'s hair, then pats it back into place with a grin.", "{n} runs {his} fingertips over {t}'s scalp in small, soothing circles.", "{n} gives {t} a few soft pats and leaves {his} hand resting there."],
+    act_kiss: ["{n} brushes a kiss against {t}'s cheek, then finds {t_his} lips again.", "{n} pauses close enough to share a breath before kissing {t} once more.", "{n} tilts {t}'s chin up and leaves a soft kiss at the corner of {t_his} mouth."],
+    act_hug: ["{n} rubs {t}'s back in slow circles and holds on a little longer.", "{n} squeezes {t} close, then rests {his} cheek against {t_his} hair.", "{n} sways gently with {t} in {his} arms, warm and unhurried."],
+    act_tickle: ["{n} skims {his} fingertips along {t}'s {area}, then darts back to the ticklish spot.", "{n} pauses when {t} squirms, then resumes with a teasing little wiggle of {his} fingers.", "{n} switches sides, chasing another burst of giggles from {t}."],
+    act_footplay: ["{n} presses a thumb into {t}'s arch, then massages each toe in turn.", "{n} warms {t}'s foot between both hands before kissing the heel.", "{n} traces the sole with a fingertip, watching {t} twitch."],
+    act_step: ["{n} shifts {his} weight carefully, keeping steady pressure on {t}'s {area}.", "{n} lifts {his} foot, then plants it again with a controlled press against {t}'s {area}.", "{n} eases off for a beat before stepping back onto {t}'s {area}."]
+  };
+  for (const [k, extra] of Object.entries(EXTRA_ACTION_LINES)) if (LINES[k]) LINES[k].push(...extra);
 
   // src/ui/15-stats-page.js
   var dur2 = (ms) => {
@@ -5404,12 +6073,19 @@ ${liquid}
     if (typeof W.CommandCombine !== "function") return;
     W.CommandCombine([{
       Tag: "pm",
-      Description: "[status | stats | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | pet | key | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+      Description: "[status | stats | actions | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | arcade | pet | key | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
       Action: (args) => {
         const a2 = String(args || "").trim(), lw = a2.toLowerCase();
         let m;
         if (!a2 || lw === "status") {
           local(statusText());
+          return;
+        }
+        if (lw === "actions") {
+          const rows = ACTIONS.map((x) => `${x.label}: ${Array.isArray(LINES[x.key]) ? LINES[x.key].length : 0} narration lines`);
+          local(`🎭 Action coverage (${ACTIONS.length} recognized game actions)
+${rows.join("\n")}
+This counts configured narration variants. Bondage Club item names can vary by asset; run /pm trace while trying an action to confirm what this client detects.`);
           return;
         }
         if (/^(page|settings|open)$/.test(lw)) {
@@ -5422,6 +6098,10 @@ ${liquid}
         }
         if (lw === "phone") {
           openPhone("home");
+          return;
+        }
+        if (lw === "arcade") {
+          openPhone("arcade");
           return;
         }
         if (lw === "pet") {
@@ -5601,7 +6281,7 @@ ${liquid}
           local("Milk: " + amountSay(ST.breast.milk) + " / " + amountSay(milkCap()) + (lactating() ? ", lactating" : ", not lactating"));
           return;
         }
-        local("/pm status · stats · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
+        local("/pm status · stats · actions · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
       }
     }]);
   }
@@ -5703,22 +6383,26 @@ ${liquid}
     const fill = f > 1 ? "#ff9aa8" : ST.preg ? "#cdb7f6" : "#f2b5c4";
     const notes = [];
     if (a2.breasts) notes.push([150, "Milk", amountSay(ST.breast.milk) + " of " + amountSay(milkCap()), "M0 184H60L96 176", "breasts"]);
-    notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420)), "belly"]);
+    notes.push([318, ST.preg ? "Pregnant" : "Belly", ST.preg ? Math.round(pregProgress() * 100) + "% along" : "Stage " + ourBellyStage() + " of 4", "M0 344H52L" + (top > 400 ? 84 : 96) + " " + Math.round(clamp(top + 6, 300, 420)), "belly", litres(held) + " of " + litres(cap2)]);
     notes.push([440, "Plugs", pl.join(", ") || "none", "", "gape"]);
     return `<svg viewBox="0 0 370 560" width="370" height="560" class="pm-form ${interactive ? "pm-form--interactive" : ""}" role="img" aria-label="Dress form with the belly ${esc(fullWord(f))} and a tape measure beside it">
-    <defs><clipPath id="pm-torso"><path d="${TORSO}"></path></clipPath></defs>
+    <defs>
+      <clipPath id="pm-torso"><path d="${TORSO}"></path></clipPath>
+      <linearGradient id="pm-form-fill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#421626"></stop><stop offset=".52" stop-color="#26121c"></stop><stop offset="1" stop-color="#50182e"></stop></linearGradient>
+      <filter id="pm-form-glow" x="-45%" y="-35%" width="190%" height="180%"><feGaussianBlur stdDeviation="3.5" result="glow"></feGaussianBlur><feMerge><feMergeNode in="glow"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge></filter>
+    </defs>
     <g transform="translate(30,16)">
-      <ellipse cx="150" cy="38" rx="20" ry="9" fill="none" stroke="#c9a7b1" stroke-width="1.5"></ellipse>
-      <path d="${TORSO}" fill="#2a1019" stroke="#e9cdd3" stroke-width="1.6"></path>
+      <ellipse cx="150" cy="38" rx="20" ry="9" fill="none" stroke="#ed7895" stroke-width="1.5" filter="url(#pm-form-glow)"></ellipse>
+      <path d="${TORSO}" fill="url(#pm-form-fill)" stroke="#f06b8c" stroke-width="1.7" filter="url(#pm-form-glow)"></path>
       <g clip-path="url(#pm-torso)"><path d="${wave}" fill="${fill}" opacity=".88"></path></g>
       <path d="M150 62V250M104 290C130 300 170 300 196 290" stroke="#6a3a47" stroke-width="1" stroke-dasharray="3 4" fill="none"></path>
-      <path d="M150 432V500M96 512L150 500L204 512" stroke="#c9a7b1" stroke-width="1.5" fill="none"></path>
+      <path d="M150 432V500M96 512L150 500L204 512" stroke="#ed7895" stroke-width="1.5" fill="none"></path>
       <rect x="258" y="270" width="26" height="138" rx="2" fill="#e8c86a"></rect>
       <path d="${ticks}" stroke="#1d0e15" stroke-width="1.2"></path>
       <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="11" fill="#e8c86a" font-weight="600">${labels}</g>
       <path d="M250 ${arrowY.toFixed(1)}H236" stroke="#f2b5c4" stroke-width="1.5"></path>
       <text x="258" y="424" font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12" fill="#fff" font-weight="600">${esc(litres(held))} now</text>
-      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p, route2]) => `<g ${interactive ? `data-tab="${route2}" role="button" tabindex="0" aria-label="Open ${esc(t)} settings"` : ""}>${p ? `<path d="${p}" stroke="#8a5260" fill="none"></path>` : ""}<text x="0" y="${y}" fill="#c9a7b1">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text><rect x="-4" y="${y - 16}" width="164" height="40" fill="transparent"></rect></g>`).join("")}</g>
+      <g font-family="Hanken Grotesk,system-ui,sans-serif" font-size="12.5">${notes.map(([y, t, v, p, route2, detail]) => `<g ${interactive ? `data-tab="${route2}" role="button" tabindex="0" aria-label="Open ${esc(t)} settings"` : ""}>${p ? `<path d="${p}" stroke="#c64f70" fill="none"></path>` : ""}<text x="0" y="${y}" fill="#e194a8">${esc(t)}</text><text x="0" y="${y + 17}" fill="#fff" font-weight="600">${esc(v)}</text>${detail ? `<text x="0" y="${y + 33}" fill="#f0c3ce" font-size="11.5">${esc(detail)}</text>` : ""}<rect x="-4" y="${y - 16}" width="164" height="${detail ? 56 : 40}" fill="transparent"></rect></g>`).join("")}</g>
     </g></svg>`;
   }
   var CONSENT_OPTS = [
@@ -5765,7 +6449,6 @@ ${liquid}
         <section class="pm-dash-card pm-card"><h3>Next Achievement</h3>${na ? `<div class="pm-ach-title">${esc(na.title)}</div><p>${esc(na.text)} completed</p>${ruler(na.p, "rose")}` : `<div class="pm-ach-title">${achCount()} achievements unlocked</div><p>You've completed every achievement.</p>`}<button class="pm-text-link" data-tab="ach">View achievements →</button></section>
         <section class="pm-dash-card pm-card"><div class="pm-access-head"><h3>Recent Activity</h3><button class="pm-text-link" data-tab="stats">View History →</button></div>${earlier.length ? earlier.slice(0, 2).map(([t, x]) => `<div class="pm-lg"><span>${esc(x)}</span><time class="pm-numeric">${esc(ago(t))}</time></div>`).join("") : `<p class="pm-empty-activity">No activity yet. Your scene and achievements will appear here.</p>`}</section>
       </div>
-      <section class="pm-dash-card pm-card pm-plugs-card"><span>Plugs</span><strong>${esc(plugs.join(", ") || "None")}</strong><button class="pm-text-link" data-tab="gape">Inspect body →</button></section>
     </div>
   </div>`;
   }
@@ -5832,7 +6515,7 @@ ${liquid}
   var CSS5 = `
 #pm-page{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;
  --pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;
- position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1420px,98vw);height:min(900px,96vh);z-index:2147483000;
+ position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1420px,90vw);height:min(900px,91vh);z-index:2147483000;
  background:var(--bg);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;
  font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;box-shadow:0 18px 60px #000c;font-variant-numeric:tabular-nums}
 #pm-page *{box-sizing:border-box}
@@ -6039,8 +6722,6 @@ ${liquid}
 .pm-dashboard .pm-lg{font-size:11px;padding:5px 0;border-top:1px solid #38252d}.pm-dashboard .pm-lg:first-of-type{margin-top:8px}
 .pm-dashboard .pm-lg time{color:var(--muted);white-space:nowrap;font-size:10px}
 .pm-empty-activity{margin-top:10px!important}
-.pm-plugs-card{display:flex;align-items:center;gap:12px;padding:10px 14px!important}
-.pm-plugs-card span{font-size:11px;color:var(--muted)}.pm-plugs-card strong{flex:1;color:#fff;font-size:12px;font-weight:600}
 .pm-numeric{font-variant-numeric:tabular-nums lining-nums}
 @media (max-width:1024px){.pm-dashboard{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-figure-wrap{min-height:390px}}
 @media (max-width:1024px){#pm-page{width:100vw;height:100vh;left:0;top:0;transform:none;border-radius:0}.pm-dashboard{grid-template-columns:1fr}.pm-figure-wrap{min-height:360px}.pm-form{max-height:440px}#pm-wrap{flex-direction:column}#pm-nav{width:auto;max-height:180px;padding:7px 12px;display:flex;flex-wrap:wrap;gap:3px;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}#pm-nav .pm-nav-group{display:contents}#pm-nav .nh{display:none}#pm-nav button{width:auto;padding:7px 10px}#pm-nav button.on:before{display:none}#pm-body{padding:14px 16px 22px}#pm-head{gap:10px;padding:10px 14px}#pm-head .pm-sp{display:none}}
@@ -6142,10 +6823,12 @@ ${liquid}
       ["mood", "Mood", "Sweet, Dirty or Rough lines. A scene uses whichever of you picked last, so changing it changes the narration for both of you. /pm mood sweet|dirty|rough.", "sel", [["sweet", "Sweet"], ["dirty", "Dirty"], ["rough", "Rough"]]],
       ["actLines", "Lines for touching", "Fingering, fisting, oral, breasts, spanking, belly rubs and aftercare get lines too.", "bool"],
       ["actExtended", "More action responses", "Adds optional reactions for tickling, foot play and stepping.", "bool"],
+      ["reactionStyle", "Adaptive body reactions", "Repeated play and soreness change your reactions: tender, sore, then asking for a pause. This only changes narration; consent still controls body effects.", "sel", [["quiet", "Quiet (later reactions)"], ["adaptive", "Adaptive"], ["expressive", "Expressive (earlier reactions)"]]],
       ["actEvery", "Seconds between touching lines", "Per person and action.", "num", [5, 600]],
-      ["desireLines", "Desire lines", "The longer you're wound up, locked up or kept waiting, the needier your lines get. Cumming a lot makes them oversensitive and worn out.", "bool"],
+      ["desireLines", "Desire lines", "Your game's arousal meter drives desire most; lock time, waiting and the Key timer add context. Recent orgasms make you more satisfied and oversensitive.", "bool"],
       ["desireEvery", "Desire lines every (min)", "Base gap between them. The needier you are, the more often.", "num", [1, 60]],
-      ["desireTouch", "Reactions to touch", "Your body reacts to headpats, mouths, spanking and fucking more the needier you are.", "bool"],
+      ["desireTouch", "Reactions to touch", "Your body reacts to headpats, touch, oral, spanking, belly play, tickling and more as desire rises.", "bool"],
+      ["heatSurges", "Random heat surges", "Occasional extra ambient desire lines when you're Needy or more. They share the desire line setting and never change gameplay effects.", "bool"],
       ["recap", "Scene recap", "When a scene ends you get a short summary: who did what, how much, how stretched. /pm recap.", "bool"],
       ["recapRoom", "Recap to the room", "Also narrate the recap to the room.", "bool"],
       ["sceneIdle", "A scene ends after (min)", "Minutes with nothing happening.", "num", [2, 120]],
@@ -6166,7 +6849,7 @@ ${liquid}
     ["gapeCloseSpeed", "Closing speed (sizes/hour)", "How fast the open hole tightens back to your trained size after a toy comes out.", "num", [0.1, 30]],
     ["gapeHurt", "Too-big toys hurt", "Oversized toys give aching lines and lower arousal instead of raising it.", "bool"],
     ["cockSize", "Cock / strap-on size (1-10)", "Size used when someone penetrates you.", "num", [1, 10]],
-    ["soreOn", "Soreness", "Rough use, fisting, big toys and spanking make you sore for a while: different lines, less pleasure (unless the mood is Rough).", "bool"],
+    ["soreOn", "Soreness", "Rough or repeated use, fisting, big toys and spanking make you sore for a while. Strong soreness changes reactions and reduces pleasure regardless of mood.", "bool"],
     ["soreRecover", "Soreness heals", "Aftercare from someone (petting, hugs, kisses after a scene) heals it three times faster for half an hour.", "sel", [["slow", "Slowly"], ["normal", "Normally"], ["fast", "Quickly"]]],
     ["gapeFeed", "Feed BnB's drawn ass", "Passes your trained ass size to the Companion's ass-growth slot (it may not be drawn yet).", "bool"]
   ];
@@ -6289,7 +6972,7 @@ ${liquid}
     const a2 = anatomy(P());
     switch (t) {
       case "overview":
-        return overviewHtml();
+        return overviewHtml(silhouetteMode);
       case "room":
         return pageHead("Scene and mood", "Pick a mood: a scene uses whichever of you picked last, so it changes the narration for both of you.") + `<div class="pm-card"><h3>Mood</h3><div class="pm-btns" style="margin-top:4px">${MOODS.map((m) => `<button class="pm-b ${moodWith(0) === m ? "on" : ""}" data-mood="${m}">${MOOD_NAME[m]}</button>`).join("")}</div><div class="pm-muted">Sweet is slow and tender, Dirty is the default, Rough is hard (and soreness builds faster, but hurts less).</div></div>` + statsHtml(["scenes"]) + roomHtml() + `<div class="pm-card"><h3>Finishing</h3><div class="pm-btns" style="margin-top:4px"><button class="pm-b" data-finish="in">Stay in next time</button><button class="pm-b" data-finish="plug">Stay in + plug them</button><button class="pm-b" data-do="pullout">Pull out next time</button></div><div class="pm-muted">When you're close, chat also asks with buttons (Giving → Ask where to finish).</div></div>`;
       case "partners":
@@ -8492,6 +9175,7 @@ ${liquid}
   var fuckNext = {};
   var actSeen = {};
   var actRoughNext = {};
+  var penReactNext = {};
   function fuckedNow() {
     let best = 0, at = 0;
     for (const [mn, v] of lastIn) if (now() - v.at < 6e4 && v.at > at && charOf(mn)) {
@@ -8511,7 +9195,9 @@ ${liquid}
   }
   function bodyKey(R2, pen, isMe) {
     const pe = hasPenis(R2), cg = chastity(R2);
-    if (isMe && soreOf(soreSpot(pen.hole)) >= 6 && LINES["fuckin_" + pen.hole + "_sore"] && Math.random() < 0.6) return "fuckin_" + pen.hole + "_sore";
+    const band = isMe ? sorenessBand(soreSpot(pen.hole)) : "";
+    if (band && LINES["fuckin_" + pen.hole + "_" + band]) return "fuckin_" + pen.hole + "_" + band;
+    if (isMe && soreOf(soreSpot(pen.hole)) >= 6 && LINES["fuckin_" + pen.hole + "_sore"]) return "fuckin_" + pen.hole + "_sore";
     let key = "fuckin_" + pen.hole + (pen.hole === "butt" && pe ? cg.cage ? "_cage" : "_free" : "");
     if (isMe && S.gapeOn && (pen.hole === "butt" || pen.hole === "vulva") && ST.gape[pen.hole]) {
       const o = ST.gape[pen.hole].open, v = o >= 7 ? "_loose" : o <= 3 ? "_tight" : "";
@@ -8566,8 +9252,8 @@ ${liquid}
     }
     if (iTake && allowed(giver)) {
       const spot = soreSpot(pen.hole), over2 = Math.max(0, (Number(pen.size) || 3) - ((ST.gape[pen.hole] || {}).trained || 5));
-      soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over2 * 0.1) * (mood === "rough" ? 1.4 : mood === "sweet" ? 0.6 : 1));
-      addArousal(soreOf(spot) >= 8 && mood !== "rough" ? 1 : pen.rough ? 4 : 3);
+      soreAdd(spot, ((pen.rough ? 0.5 : 0.2) + over2 * 0.1) * (pen.rough ? 1.4 : 1));
+      addArousal(soreOf(spot) >= 8 ? 1 : pen.rough ? 4 : 3);
       if (hasPenis(P()) && !chastity(P()).cage && Math.random() < 0.3) leakMess("cum", ["thighs"], 0.3);
       desireTouch(giver, "pen");
     } else if (iGive) {
@@ -8575,8 +9261,13 @@ ${liquid}
       finishPrompt(receiver, pen);
     }
     const text = [act3, body].filter(Boolean).join(" ");
+    if (text) say(text, { ambient: !act3 || phase === "rough" });
+    if (iTake && allowed(giver) && soreOf(soreSpot(pen.hole)) < 3) {
+      const uses = scene ? Number(scene.acts["took " + pen.tool + " " + pen.hole]) || 0 : 0;
+      const band = reactionBand(soreSpot(pen.hole), uses);
+      if (band && due(penReactNext, k, 35e3)) say(line("react_" + band, me(), { t: giver, area: holeWord(pen.hole), act: pen.tool + " play" }), { ambient: true });
+    }
     if (!text) return "penetration " + pen.hole + " by " + pen.tool + ": no line (cooldown " + Math.max(0, Math.round(((fuckNext["in:" + k] || 0) - now()) / 1e3)) + "s)";
-    say(text, { ambient: !act3 || phase === "rough" });
     return "penetration " + pen.hole + " by " + pen.tool + (act3 ? ", act " + phase : "") + (body ? ", body " + bodyNote : "");
   }
   function onActivity(data2) {
@@ -8845,6 +9536,9 @@ ${liquid}
       }
       case "petHi":
         petMsg(m, from);
+        break;
+      case "arcade":
+        if (rateOk(from, "arcade", 250)) onArcadeMsg(m, from);
         break;
       case "kReq":
       case "kAck":
@@ -9530,12 +10224,41 @@ ${liquid}
           say3(p.name + " is too " + (p.sick ? "poorly" : "tired") + " to play.");
           return;
         }
-        p.game = { r: 0, w: 0, show: null };
+        p.game = { type: "look", r: 0, w: 0, show: null };
         say3("Which way will " + p.name + " look?");
+        break;
+      case "pattern":
+        if (p.sick || p.energy < 15) {
+          say3(p.name + " is too " + (p.sick ? "poorly" : "tired") + " to play.");
+          return;
+        }
+        p.game = { type: "pattern", seq: Array.from({ length: 3 }, () => Math.floor(Math.random() * 4)), step: 0, watch: true };
+        say3("Watch the colors, then repeat them!");
+        break;
+      case "pattern-start":
+        if (p.game && p.game.type === "pattern") {
+          p.game.watch = false;
+          say3("Your turn—repeat the colors.");
+        }
         break;
       case "guess": {
         const g2 = p.game;
         if (!g2) return;
+        if (g2.type === "pattern") {
+          if (Number(d.n) !== g2.seq[g2.step]) {
+            p.game = null;
+            p.joy = clamp(p.joy + 5, 0, 100);
+            p.energy = clamp(p.energy - 5, 3, 100);
+            say3("Almost! " + p.name + " is ready for another round.");
+          } else if (++g2.step >= g2.seq.length) {
+            p.game = null;
+            p.joy = clamp(p.joy + 22, 0, 100);
+            p.energy = clamp(p.energy - 8, 3, 100);
+            say3("Perfect! " + p.name + " loved that pattern game.");
+            fx("happy");
+          } else say3("That's it! " + (g2.seq.length - g2.step) + " more to go.");
+          break;
+        }
         const ans = Math.random() < 0.5 ? "l" : "r", ok = ans === d.dir;
         g2.r++;
         if (ok) g2.w++;
@@ -9779,7 +10502,7 @@ ${liquid}
     const near = [...peers.entries()].filter(([mn, q]) => q && q.pet && charOf(mn));
     const say22 = ui.say && now() - ui.sayAt < 6e5 ? ui.say : egg ? "A wobbling egg. It will hatch soon." : p.sleeping ? "Zzz…" : needs(p).length ? p.name + " " + needs(p)[0][1] + "." : "All is well.";
     const btn2 = (k, label3, extra) => `<button data-pet="${k}" ${extra || ""}>${label3}</button>`;
-    const controls = egg ? "" : g2 ? `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${btn2("guess", "◀ Left", 'data-dir="l"')}${btn2("guess", "Right ▶", 'data-dir="r"')}</div><small style="text-align:center">Round ${g2.r + 1} of 5, ${g2.w} right so far.${g2.show ? " Last: " + (g2.show.ok ? "right" : "wrong") + "." : ""}</small>` : `<div class="pt-btns">${btn2("feed", "Meal")}${btn2("snack", "Treat")}${btn2("play", "Play")}${btn2("clean", "Clean")}${btn2("lights", p.sleeping ? "Lights on" : "Lights off", p.sleeping ? 'class="pt-on"' : "")}${p.sick ? btn2("med", "Medicine", 'class="pt-on"') : btn2("pet", "Cuddle")}</div>`;
+    const controls = egg ? "" : g2 ? g2.type === "pattern" ? g2.watch ? `<div class="pt-say">${g2.seq.map((i) => ["Rose", "Gold", "Mint", "Sky"][i]).join(" · ")}</div>${btn2("pattern-start", "Start repeating")}` : `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${["#e96787", "#e8c86a", "#78c99f", "#83b9e8"].map((c, i) => btn2("guess", `<span aria-hidden="true">●</span> ${["Rose", "Gold", "Mint", "Sky"][i]}`, `data-n="${i}" style="border-color:${c};color:${c}"`)).join("")}</div><small style="text-align:center">Repeat ${g2.step + 1} of ${g2.seq.length}.</small>` : `<div class="pt-btns" style="grid-template-columns:1fr 1fr">${btn2("guess", "◀ Left", 'data-dir="l"')}${btn2("guess", "Right ▶", 'data-dir="r"')}</div><small style="text-align:center">Round ${g2.r + 1} of 5, ${g2.w} right so far.${g2.show ? " Last: " + (g2.show.ok ? "right" : "wrong") + "." : ""}</small>` : `<div class="pt-btns">${btn2("feed", "Meal")}${btn2("snack", "Treat")}${btn2("play", "Look game")}${btn2("pattern", "Pattern game")}${btn2("clean", "Clean")}${btn2("lights", p.sleeping ? "Lights on" : "Lights off", p.sleeping ? 'class="pt-on"' : "")}${p.sick ? btn2("med", "Medicine", 'class="pt-on"') : btn2("pet", "Cuddle")}</div>`;
     return `<div class="pt"><div class="pt-top"><span>${esc(p.name)}</span><small>${egg ? "Egg" : esc(p.stage[0].toUpperCase() + p.stage.slice(1)) + ", day " + d + ", " + looks(p)}</small></div>
     <div class="pt-shell"><div class="pt-lcd">${spriteSvg(p)}${p.sleeping ? '<span class="pt-z">z z</span>' : ""}</div></div>
     <div class="pt-say" aria-live="polite">${esc(say22)}</div>
@@ -9903,6 +10626,7 @@ ${liquid}
     actLines: true,
     actExtended: true,
     actEvery: 20,
+    reactionStyle: "adaptive",
     soreOn: true,
     soreRecover: "normal",
     ballsOn: true,
@@ -9918,6 +10642,7 @@ ${liquid}
     desireLines: true,
     desireEvery: 6,
     desireTouch: true,
+    heatSurges: true,
     // 0.12 phone: the round button on the game screen (position saved as fractions of the window)
     phoneBtn: true,
     phoneBtnPos: null,
@@ -10053,6 +10778,8 @@ ${liquid}
     // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
     tetris: { best: 0, lines: 0, games: 0 },
     // 0.15: Tetris on the phone (see 26-tetris.js)
+    arcade: { tttWins: 0, tttDraws: 0, snakeBest: 0, memoryBest: 0, codeBest: 0, promptRolls: 0, games: 0, dailyCode: "" },
+    // 0.34.24 phone arcade records
     remote: freshRemote(),
     // 0.11: lock, grants, asks (see 22-remote.js)
     lastClimax: 0,
