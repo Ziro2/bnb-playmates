@@ -12,12 +12,15 @@
 // @match        *://bondageprojects.elementfx.com/*
 // @match        *://*.bondage-europe.com/*
 // @match        *://bondage-europe.com/*
-// @match        *://*.bondageeurope.com/*
-// @match        *://bondageeurope.com/*
-// @match        *://*.bondage-asia.com/*
-// @match        *://bondage-asia.com/*
 // @match        *://*.bondageprojects.com/*
 // @match        *://bondageprojects.com/*
+// @match        *://*.bondage-asia.com/*
+// @match        *://bondage-asia.com/*
+// @match        *://*.bondageeurope.com/*
+// @match        *://bondageeurope.com/*
+// @grant        none
+// @run-at       document-end
+// ==/UserScript==
 
 // How it works (1.2.2): on every game load it asks GitHub which commit the `release` branch points at, then uses
 // `main` if no release branch exists. It pins the download to that commit, skipping GitHub's 5-minute raw cache.
