@@ -1,6 +1,6 @@
 import { HOUR, MIN, clamp, now, pick, rnd } from "../core/00-core.js";
 import { S, ST } from "../core/01-settings.js";
-import { P, arousal, chastity, hasPenis, hasVagina, me } from "../game/02-game-helpers.js";
+import { P, arousal, chastity, hasPenis, hasVagina, me, restrictions } from "../game/02-game-helpers.js";
 import { oops, say } from "../interaction/03-talking.js";
 import { LINES, line, more } from "../interaction/04-lines.js";
 
@@ -132,6 +132,115 @@ const D_LINES = {
 };
 for (const [k, v] of Object.entries(D_LINES)) more(k, v);
 
+// ── 0.34.29: more variety in the ambient "wanting" pools (appended, so earlier lines keep their places) ──
+more("want_cock_1", ["{n} hums some tune without noticing, the warmth underneath the hum slowly growing.", "{n} catches {himself} biting {his} lip, the day's thoughts all sliding toward warmer ones."]);
+more("want_cock_2", ["{n} is too warm and too still; the two do not agree for long.", "A slow pulse of need moves through {n}, and {he} goes quiet thinking about it."]);
+more("want_cock_3", ["{n} is shaking now, need outweighing reason every which way.", "Every breath {n} takes shivers; the ache has {his} whole body listening for someone to help."]);
+more("want_cock_4", ["{n} is beyond pretense, begging the air itself for relief.", "Need has {n} glowing and desperate, promises forming that {he} does not care who hears."]);
+more("want_pussy_1", ["A soft, warm restlessness settles in {n}, low and patient and impossible to ignore.", "{n} smooths {his} clothes with sudden, unnecessary care, flushed and aware of too much."]);
+more("want_pussy_2", ["{n} cannot settle; the warmth keeps building and {his} thoughts keep agreeing with it.", "A helpless little sound escapes {n}; {his} body has started asking loudly for attention."]);
+more("want_pussy_3", ["{n} is a live wire of need, every shift of {his} hips a small question with an eager answer.", "The hunger between {n}'s legs has {him} seeing in warm pulses, wanting badly."]);
+more("want_pussy_4", ["{n} is shaking, openly needing, past the point where hiding it would matter.", "One more touch and {n} knows {he} will come apart; until then {he} can only tremble and wait."]);
+// ── 0.34.29: bound hands ──
+// Lines about touching the cage or belt only make sense when the hands are free. When they are not (restraint
+// items, a hogtie-style pose — see restrictions() in 02-game-helpers.js), these "_bound" variants narrate the
+// straining instead. desireTick picks them automatically; /pm bound shows what the script detects.
+more("want_cage_bound_1", ["With {his} hands bound behind {him}, {n} can do nothing but squirm; the cage stays exactly where the restraints put it.", "{n} shifts as far as the ropes allow, the cage grinding at exactly the wrong moments and nowhere {he} can reach to adjust it.", "Bound fast, {n} can only rock slowly and let the cage remind {him} of the rules, one helpless shift at a time.", "{n} leans toward {his} cage as far as the restraints allow, then stops; there is no angle that helps."]);
+more("want_cage_bound_2", ["The ache builds and {n} cannot scratch it, cannot adjust the cage, cannot even touch {himself}; all {he} can do is writhe.", "{n} bucks faintly against the restraints; the cage pinches at exactly the wrong moment and there is nowhere to put it.", "Every spasm of need finds the cage unyielding and {n}'s hands nowhere near it.", "Tied solid, {n} grits {his} teeth; the cage is a cruel joke {he} cannot reach."]);
+more("want_cage_bound_3", ["{n} whimpers and strains against the restraints, cage and ropes teasing at once.", "With nowhere to touch and nothing to ease the pressure, {n} shakes; the cage rubs raw where {he} cannot even check.", "{n} begs through the frustration, body arching toward a cage {his} bound hands cannot reach.", "Tight restraints and a tighter cage: {n} trembles, unable to do one single thing about it."]);
+more("want_cage_bound_4", ["{n} sobs against the restraints, shaking; cage and ropes both say no to everything {he} wants.", "Bound and locked, {n} comes apart, begging anyone nearby to deal with both locks at once.", "{n} cannot touch, cannot struggle free, cannot catch a breath; the cage has {him} exactly where it wants.", "Frantic under the restraints, {n} makes small, helpless sounds; the cage grinds with every shift {he} cannot control."]);
+more("want_belt_bound_1", ["{n} shifts in {his} belt, hands bound, the steel every bit as maddening and nowhere closer to giving.", "With {his} wrists tied, {n} can only rock against the belt and let the flush spread.", "{n} strains toward the belt for half a second, then remembers the ropes. It does not help.", "The belt sits firm and {n}'s hands are nowhere near it; {he} might as well be bolted in place."]);
+more("want_belt_bound_2", ["The want builds under the belt and {n} cannot grind back, cannot touch, cannot fix one thing.", "{n} whines softly, bucking a little against the restraints; the belt does not move.", "Every shift of {his} hips only presses new creases into the ropes; the belt offers no mercy.", "Bound hands, locked belt, and a body that keeps asking for a relief neither of them will give."]);
+more("want_belt_bound_3", ["{n} trembles in {his} belt, straining against the restraints with nowhere for it to go.", "{n} begs, small and shaky, aware that not one thing about {his} situation is under {his} control.", "The belt pinches with every desperate squirm; {n}'s bound hands dangle, useless.", "{n} shakes against the steel, ropes biting, need climbing, and nothing about it is fixable."]);
+more("want_belt_bound_4", ["{n} is wrecked in {his} belt, weeping and straining against restraints that only hold {him} tighter.", "Locked, bound and shaking, {n} can only beg — for the key, for the ropes, for mercy of some kind.", "{n} is past pretending: a trembling, bound mess, belt and ropes smug and unyielding.", "Every pleading breath makes the belt creak; {n}'s bound hands shake, and nothing changes."]);
+more("lock_1_bound", ["An hour or two locked up with {his} hands tied, and {n} is already learning how little {he} can do about it.", "The lock is new; the restraints are not forgiving. {n} keeps forgetting {his} hands are not free.", "A couple of hours in, {n} starts to reach for the lock and stops. The ropes win that one.", "The novelty has not worn off, but {n} cannot even tap the lock to feel it; it just hangs there, out of reach."]);
+more("want_pussy_bound_2", ["{n} squirms, thighs pressing together, hands hopelessly bound out of reach of any relief.", "The ache between {n}'s legs grows and {he} cannot fan, cannot touch, cannot so much as scratch; {he} just glares at {his} wrists.", "{n} bites {his} lip; the warmth keeps building with nowhere for it to go."]);
+
+// ── 0.34.29 batch 2: more lines in every reaction pool — the receiver's own body answering being touched ──
+// Rules for these and every new line: a react line always names {n} (tests filter on the reactor's name),
+// no "{he} + verb" constructions (pronoun-safe for they/them players), and the tickle / foot / step pools keep
+// their action words so asserted wording rules can never pick a silent variant. Appended: earlier lines keep
+// their indices.
+more("react_1", ["{n} leans into {t}'s touch, a pleased little sound escaping.", "Everywhere {t} lands, {n} warms a shade more, eyes drifting shut.", "{n} melts under {t}'s hand, a slow shiver running the whole length of {him}."]);
+more("react_2", ["{n} cannot settle under {t}'s hands, hips rolling with a mind of {his} own.", "A breathless little whine escapes {n} as {t} keeps {him} waiting.", "{n} goes eager and fidgety, chasing every place {t} touches not to stop."]);
+more("react_3", ["{n} trembles wherever {t} lands, wound so tight that even this is almost too much.", "Each touch from {t} stacks on the last; {n} shakes, breath coming in short, desperate pulls."]);
+more("react_4", ["{n} comes apart at the slightest touch, sobbing and shaking, already past the edge.", "There is nothing left in {n} but need; {t}'s touch wrings broken pleas out of {him}."]);
+more("react_cage_1", ["{n} flushes under {t}'s touch, every tingle trapped along with the ache inside the cage.", "{n} leans in as far as the steel allows, chasing the warmth {t} offers."]);
+more("react_cage_2", ["{n} whines and rocks toward {t}'s hands, the cage refusing to give an inch.", "Each touch builds and stays built; {n} shivers in the cage with nowhere for it to go."]);
+more("react_cage_3", ["{n} jerks {his} hips against the bars, begging in words that never quite arrive.", "{n} trembles, steel and need alike, every caress from {t} winding the spring tighter."]);
+more("react_cage_4", ["{n} sobs against the cage, pleading through every breath as {t}'s touch pushes past all reason.", "Locked, rattling, wrecked: {n} can only shake and beg while {t} keeps {him} right at the edge."]);
+more("react_belt_1", ["{n} sighs under {t}'s hands, aware of the belt and of exactly how little it gives.", "{n} goes pliant and warm, the steel a firm, humbling counterpoint to the touch."]);
+more("react_belt_2", ["{n} squirms toward {t}, the belt teasing with how close relief looks and never being.", "A needy little sound escapes {n}; the belt keeps its rules while {t}'s hands keep asking."]);
+more("react_belt_3", ["{n} presses into {t}'s touch, trembling, the belt an unmovable wall between {him} and mercy.", "Every stroke of {t}'s hand winds {n} tighter against the unyielding steel."]);
+more("react_belt_4", ["{n} is shaking and pleading, belt and rules equally indifferent to {his} need.", "Tears and desperate sounds: {n} comes apart under {t}'s hands with the belt still smugly locked."]);
+more("react_pat_0", ["{n} hums softly under the pats, shoulders melting.", "{n} nuzzles {t}'s palm, eyes drifting shut, completely content."]);
+more("react_pat_1", ["{n} goes pink under {t}'s palm, the pats landing straight to {his} heart.", "{n} leans hard into the hand, a happy little sigh escaping."]);
+more("react_pat_2", ["{n} squirms, half hiding and half leaning in, the pats asking for more than hands can give.", "{n} melts under {t}'s palm, a restless, flushed sigh following it."]);
+more("react_pat_3", ["{n} shivers under the gentle pats, so tight with need that kindness nearly breaks {him}.", "A shaky breath escapes {n}; even headpats send a jolt straight through."]);
+more("react_pat_4", ["{n} dissolves at {t}'s palm, tears and trembles, needing everything and nothing at once.", "{n} clings to the hand that pats, shaking, unable to say any of it properly."]);
+more("react_kiss_0", ["{n} smiles against {t}'s lips, warm and slow.", "{n} tilts into the kiss, content in a way that is hard to hide."]);
+more("react_kiss_1", ["{n} goes breathless at the kiss, hands finding {t}'s shoulders.", "A soft, flustered sigh is all {n} manages as the kiss breaks."]);
+more("react_kiss_2", ["{n} kisses {t} back with no subtlety at all, already wanting more.", "{n} clings to the kiss, hips shifting, warmth building everywhere."]);
+more("react_kiss_3", ["{n} trembles against {t}'s mouth, the kiss turning into something close to desperate.", "A broken little gasp escapes {n} mid-kiss, shaking, so close to the edge already."]);
+more("react_kiss_4", ["{n} pours into the kiss, trembling, pleading without a single word.", "The kiss tips {n} over into tears and shaking; nothing else matters now."]);
+more("react_hug_0", ["{n} wraps {t} up in a hug, happy and boneless.", "{n} rests {his} chin on {t}'s shoulder, sighing contentedly."]);
+more("react_hug_1", ["{n} holds the hug a beat too long, flushed and not apologizing.", "{n} burrows into {t}'s neck, a happy, flustered hum in {his} chest."]);
+more("react_hug_2", ["{n} clings and squirms, the hug nowhere near enough for how {his} body feels.", "{n} presses close and does not let go, a restless heat radiating off {him}."]);
+more("react_hug_3", ["{n} shakes in the hug, wound so tight that comfort is almost too much.", "A muffled, needy whine escapes {n} into {t}'s shoulder."]);
+more("react_hug_4", ["{n} collapses into the hug, sobbing, clutching like the arms are the only solid thing left.", "{n} trembles against {t}, pleading softly into {t_his} shoulder, undone."]);
+more("react_belly_0", ["{n} sighs as {t}'s hand circles {his} belly, all the tension draining out.", "{n} goes pliant under the rub, a happy, drowsy sound in {his} throat."]);
+more("react_belly_1", ["{n} smiles at {t}'s warm palm, belly soft and content under it.", "{n} leans into the rub, chasing the circles with a slow roll of {his} hips."]);
+more("react_belly_2", ["{n} giggles softly as {t}'s hand wanders, squirming just a little.", "{n} catches at the touch, not to stop it, only because it aches to be continued."]);
+more("react_belly_3", ["{n} shivers at every slow circle, suddenly aware of how good the rub feels.", "A needy sigh escapes {n}; the simple rub is turning into too much."]);
+more("react_belly_4", ["{n} trembles under {t}'s hand, overwhelmed by gentleness, unable to ask for it to stop.", "{n} curls toward the warmth, breathless from a handful of soothing circles."]);
+more("react_tickle_0", ["{n} squeals and squirms, the tickle catching {him} completely off guard.", "{n} dissolves into giggles, trying and failing to keep still."]);
+more("react_tickle_1", ["{n} wriggles from the tickling, laughing, already half-surrendering.", "A bright, helpless giggle escapes {n} as {t}'s fingers find the spot again."]);
+more("react_tickle_2", ["{n} squirms hard, laughter breaking into gasps, nowhere to escape to.", "{n} twists and giggles, begging between breathless bursts for mercy that never comes."]);
+more("react_tickle_3", ["{n} laughs until {his} sides ache, squirming helplessly under {t}'s fingers.", "Tears of laughter shine on {n}'s cheeks; the tickle has {him} entirely wrecked."]);
+more("react_tickle_4", ["{n} collapses into giggles and trembling, finally still only when {t} pauses.", "Breathless and squirming, {n} cannot string a single word together."]);
+more("react_foot_0", ["{n} sighs as {t}'s thumbs work along {his} sole.", "{n} wiggles {his} toes, loosening under the slow, careful massage."]);
+more("react_foot_1", ["{n} melts into the foot massage, toes curling, pleased.", "A contented hum escapes {n} as {t} kneads the ache out of {his} arch."]);
+more("react_foot_2", ["{n} squirms, laughing softly, far more sensitive down there than expected.", "{n} bites {his} lip as the massage finds that spot and keeps it."]);
+more("react_foot_3", ["{n} jolts and shivers at every stroke, the footplay running straight on {his} nerves.", "A shaky, breathless laugh escapes {n}; too sensitive, and not wanting it to stop."]);
+more("react_foot_4", ["{n} curls {his} toes and trembles, overwhelmed by the attention on {his} feet.", "{n} gasps and laughs, pleading for a pause that {t} may or may not grant."]);
+more("react_oral_1", ["{n} goes loose and warm under {t}'s mouth, already half-melted.", "A pleased hum starts in {n}'s chest as {t} settles in to work."]);
+more("react_oral_2", ["{n} writhes, hips lifting to meet {t}'s mouth, breath coming faster.", "{n}'s fingers find {t_his} hair, holding on through a growing, needy tremble."]);
+more("react_oral_3", ["{n} shakes, every flick of {t}'s tongue landing like a spark on a raw wire.", "A broken whine escapes {n}; {t}'s mouth has {him} right at the edge and climbing."]);
+more("react_oral_4", ["{n} sobs and shakes under {t}'s attention, one more flick would finish {him}.", "{n} cannot hold on; {t}'s mouth is the whole world and the edge is right there."]);
+more("react_pen_1", ["{n} sinks into the rhythm, warm and pliant under {t}'s pace.", "A low, pleased sound escapes {n} as {t} finds the groove."]);
+more("react_pen_2", ["{n} meets every thrust halfway, need overriding manners by the stroke.", "{n}'s nails scratch light lines down {t_his} back, hips rolling to match."]);
+more("react_pen_3", ["{n} cries out with each drive of {t}'s hips, trembling on a knife's edge.", "Every move stacks up inside {n}; {his} breath comes in short, desperate snaps."]);
+more("react_pen_4", ["{n} clings to {t}, wrecked, one thrust from falling over the edge.", "{n} sobs {t}'s name, every nerve screaming, hanging by a thread on {t}'s rhythm."]);
+more("react_spank_1", ["{n} flushes at the sting of {t}'s hand, more pleased than pained.", "A small yelp escapes {n} at the first smack, then stillness, waiting for more."]);
+more("react_spank_2", ["{n} squirms, the sting blooming hot, hips rocking back toward {t}'s hand.", "Each smack lands and {n} shivers, wanting the next before the first has faded."]);
+more("react_spank_3", ["{n} whimpers through the smacks, the sting blurring into something {his} body demands.", "Tears prick at {n}'s eyes as {t}'s hand keeps its rhythm; trembling, caught between ouch and need."]);
+more("react_spank_4", ["{n} is a sobbing, shaking mess under {t}'s hand, burning and begging at once.", "Every crack of {t}'s palm wrings a cry out of {n}, overwhelmed past sense."]);
+more("react_hand_1", ["{n} goes quiet under {t}'s hand, listening to how good it feels.", "{n} relaxes into the touch, a small, surprised sigh escaping."]);
+more("react_hand_2", ["{n} squirms, the wandering hand making it hard to think straight.", "A breathless sound escapes {n}; {t}'s hand knows exactly where to linger."]);
+more("react_hand_3", ["{n} trembles under {t}'s palm, every brush of fingers landing like a spark.", "{n} cannot hold still; the touch is too much and not enough at the same time."]);
+more("react_hand_4", ["{n} shakes, overwhelmed, clinging to the wrist that keeps touching.", "{n} has no composure left; {t}'s hand wrecks {him} completely."]);
+more("react_fingers_1", ["{n} stills, then yields, breathing through the first careful touches.", "A surprised little gasp escapes {n} as {t}'s fingers settle in."]);
+more("react_fingers_2", ["{n} shifts along {t}'s fingers, wanting the rhythm to keep going.", "Every careful movement draws a shaky breath out of {n}."]);
+more("react_fingers_3", ["{n} shudders, clenching around {t}'s touch, way past comfortable into desperate.", "A needy whine escapes {n}; the fingers have {him} strung tight and shaking."]);
+more("react_fingers_4", ["{n} shakes, overwhelmed, unable to decide between more and a moment.", "Pleas spill out of {n} with every movement, voice gone, knees weak."]);
+more("react_breasts_1", ["{n} shivers as {t}'s hands settle over {his} chest, surprised by how it lands.", "A soft, pleased sound escapes {n}; the attention is gentler than expected."]);
+more("react_breasts_2", ["{n} arches into the touch, breath picking up, already flushed.", "{n} goes warm and restless under {t}'s exploring hands."]);
+more("react_breasts_3", ["{n} gasps, every brush of {t}'s thumbs sending a jolt straight through.", "{n} trembles, unable to look away while {t} keeps {him} breathless."]);
+more("react_breasts_4", ["{n} shakes under the attention, oversensitive to the point of tears.", "A broken plea escapes {n}; every touch lands far past the point of okay."]);
+more("react_nipples_1", ["{n} gives a small, startled gasp, then goes pliant under {t}'s touch.", "A flush spreads at the attention; {n} lets {t} take {his} time."]);
+more("react_nipples_2", ["{n} squirms, a breathless laugh caught somewhere between a giggle and a gasp.", "Each tease of {t}'s fingers pulls a needy little shiver through {n}."]);
+more("react_nipples_3", ["{n} trembles, hand gripping {t_his} arm, far too sensitive to bear the teasing.", "A whine escapes {n} with every twist; the nipple play winds {him} up fast."]);
+more("react_nipples_4", ["{n} shakes, breathless, past the point where teasing is survivable.", "Tears gather at {n}'s eyes; the little touches have {him} quivering past all defense."]);
+more("react_step_1", ["{n} settles beneath {t}'s steady foot, breathing through the surprise.", "A small, surprised sound escapes {n} as the pressure settles in."]);
+more("react_step_2", ["{n} gasps and squirms slightly under the unexpected weight, adjusting.", "{n} braces, then yields to the firm pressure, flush creeping up."]);
+more("react_step_3", ["{n} winces, a sharp breath caught as {t}'s foot presses a little deeper.", "{n} trembles beneath {t}, the sustained weight asking too much all at once."]);
+more("react_step_4", ["{n} shakes, clearly needing a moment beneath {t}, voice thin with overwhelm.", "A strained gasp escapes {n}; the steady weight has {him} breathless and past protest."]);
+// aftercare gets its own reactions too (new pools; care is not in SOFT, so these fire from tier 1 up)
+more("react_aftercare_1", ["{n} leans into {t}'s care, a soft sound of surprise at how good it feels.", "{n} goes quiet and pliant under the gentle attention, shoulders dropping."]);
+more("react_aftercare_2", ["{n} melts into {t}'s arms, the care landing straight to {his} core.", "{n} nuzzles into {t}'s touch, flushed and impossibly soft."]);
+more("react_aftercare_3", ["{n} trembles despite the gentleness, still too wound up to settle.", "{n} clings to {t}, breathing shakily, the aftercare the first solid thing all day."]);
+more("react_aftercare_4", ["{n} comes apart quietly in {t}'s arms, tears and trembles, too wrecked to speak.", "{n} holds on like the arms are the only thing keeping {him} upright."]);
+
 function dstate() {
   let D = ST.desire;
   if (!D || typeof D !== "object" || Array.isArray(D)) D = ST.desire = {};
@@ -195,7 +304,10 @@ function desireTick() {
   if (d.tier >= 1) keys.push("want_" + d.ctx + "_" + d.tier, "want_" + d.ctx + "_" + d.tier);
   if (d.recent >= 3 && d.tier <= 2) keys.push("spent");
   const k = keys.length ? pick(keys) : "";
-  if (k && LINES[k]) say(line(k, me()), { ambient: true });
+  // 0.34.29: bound hands swap lines about touching the cage/belt for their "_bound" variants (straining
+  // against the restraints instead of claiming contact). Without a variant the plain line is used.
+  const kb = !restrictions(P()).hands && LINES[k + "_bound"] ? k + "_bound" : k;
+  if (kb && LINES[kb]) say(line(kb, me()), { ambient: true });
 }
 
 // my body reacting to being touched. id = the table action id from 16-moods-actions.js, or "pen" (someone is inside me)

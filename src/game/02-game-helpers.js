@@ -81,7 +81,9 @@ function chastity(C) {
 // that hold a character in place. Item names differ per asset pack, so this is best-effort: /pm bound shows
 // exactly what it sees, and when nothing matches the narration behaves exactly like before.
 const BIND_STRONG = /handcuff|shackle|manacle|fetter|hogt(?:ie|ied|y)|straitjacket|shibari|mummy|zip ?tie|captured|suspended/i;
-const BIND_SLOT_WORD = /handcuff|\bcuffs?\b|shackle|manacle|fetter|\brope\b|\bchain\b|\bwire\b|\btape\b|\bbind\b|\bbound\b|restrain|hobbles?|hogt(?:ie|ied|y)|straitjacket|shibari|mummy|zip ?tie/i;
+// slot-scoped, so plain substrings are fine here (the slot already implies "restraint-ish"); BIND_STRONG scans
+// every slot and stays strict
+const BIND_SLOT_WORD = /handcuff|cuff|shackle|manacle|fetter|rope|chain|wire|tape|bind|bound|restrain|hobble|hogt|straitjacket|shibari|mummy|ziptie/i;
 const GAG_WORD = /\bgags?\b|\bgagged\b|muzzle|bit[- ]?gag|ball[- ]?gag|ring[- ]?gag|panty[- ]?gag/i;
 const BIND_POSE = /hogtie|hobble|mummy|shibari|suspend|straitjacket|captured|\bbound\b|\btied\b/i;
 const HAND_SLOT = /^(?:ItemHands|ItemArms|ItemLegs|ItemFeet)$/;

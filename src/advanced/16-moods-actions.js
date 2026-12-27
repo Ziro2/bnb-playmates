@@ -260,14 +260,68 @@ const EXTRA_ACTION_LINES = {
   act_breasts: ["{n} massages from the sides inward, thumbs sweeping over {t}'s nipples.", "{n} lifts {t}'s breasts and kisses the soft skin beneath them.", "{n} gives one breast a gentle squeeze, then follows with a kiss."],
   act_belly_rub: ["{n} draws lazy circles around {t}'s navel, palm warm against {t_his} skin.", "{n} smooths both hands over {t}'s belly and feels it shift beneath the touch.", "{n} leans close, rubbing {t}'s tummy in a slow, soothing rhythm."],
   act_belly_poke: ["{n} taps {t}'s belly twice and waits for the wobble to settle.", "{n} presses a fingertip into {t}'s soft middle, then gives it a playful prod.", "{n} traces a line across {t}'s tummy before poking the same spot again."],
-  act_headpat: ["{n} scratches gently behind {t}'s ear, then smooths {t_his} hair back down.", "{n} cups the back of {t}'s head and gives a slow, reassuring stroke.", "{n} ruffles {t}'s hair, then pats it back into place with a grin.", "{n} runs {his} fingertips over {t}'s scalp in small, soothing circles.", "{n} gives {t} a few soft pats and leaves {his} hand resting there."],
+  act_headpat: ["{n} scratches gently behind {t}'s ear, then smooths {t_his} hair back down.", "{n} cups the back of {t}'s head and gives a slow, reassuring stroke.", "{n} ruffles {t}'s hair, then pats it back into place with a grin.", "{n} runs {his} fingertips through {t}'s hair in small, soothing circles.", "{n} gives {t} a few soft pats and leaves {his} hand resting there."],
   act_kiss: ["{n} brushes a kiss against {t}'s cheek, then finds {t_his} lips again.", "{n} pauses close enough to share a breath before kissing {t} once more.", "{n} tilts {t}'s chin up and leaves a soft kiss at the corner of {t_his} mouth."],
-  act_hug: ["{n} rubs {t}'s back in slow circles and holds on a little longer.", "{n} squeezes {t} close, then rests {his} cheek against {t_his} hair.", "{n} sways gently with {t} in {his} arms, warm and unhurried."],
+  act_hug: ["{n} rubs {t}'s back in slow circles, the hug stretching on a little longer.", "{n} squeezes {t} close in a tight hug, then rests {his} cheek against {t_his} hair.", "{n} sways gently with {t} in {his} arms, warm and unhurried."],
   act_tickle: ["{n} skims {his} fingertips along {t}'s {area}, then darts back to the ticklish spot.", "{n} pauses when {t} squirms, then resumes with a teasing little wiggle of {his} fingers.", "{n} switches sides, chasing another burst of giggles from {t}."],
   act_footplay: ["{n} presses a thumb into {t}'s arch, then massages each toe in turn.", "{n} warms {t}'s foot between both hands before kissing the heel.", "{n} traces the sole of {t}'s foot with a fingertip, watching {t} twitch."],
   act_step: ["{n} shifts {his} weight carefully, keeping steady pressure on {t}'s {area}.", "{n} lifts {his} foot, then plants it again with a controlled press against {t}'s {area}.", "{n} eases off for a beat before stepping back onto {t}'s {area}."],
 };
 for (const [k, extra] of Object.entries(EXTRA_ACTION_LINES)) if (LINES[k]) LINES[k].push(...extra);
+
+// ── 0.34.29: more variety in the busiest action pools (appended, so earlier lines keep their places).
+// Test note: features.mjs picks these pools at random and checks the words — every act_finger line must say
+// "finger" or "clit", every act_fist line "fist", every act_spank line "spank/smack/swat/crack", every
+// climax_fingers line "{t}'s fingers", and the belly lines must name the belly AND the fullness.
+const MORE_ACTION_LINES = {
+  act_fist: ["{n} grips {t}'s hip and drives {his} fist home, up to the wrist.", "{n} curls the fist hard and holds it, letting {t} get used to being stretched this wide.", "{n} pulls the fist out wetly and slams it back in, fucking {t}'s {hole} with {his} whole arm."],
+  act_finger: ["{n} works two fingers in and out, fast now, the wet slapping sound of {his} fingers matching {t}'s gasps.", "{n} keeps {his} fingers buried deep, crooked, chasing that one spot until {t} can't think straight.", "{n} spreads {t}'s lips with one hand and keeps the stuttering pace with the other, fingers never still.", "The mere friction of {n}'s fingers against {t}'s clit has {t} going from shivers to shaking."],
+  act_handjob: ["{n} speeds up, fist like a vise around {t}'s shaft, the strokes turning desperate on both sides.", "{n} works a slow, maddening pace, thumb circling the tip and never quite finishing the job.", "{n} changes grip mid-stroke, hand slipping from base to knuckles and back again.", "{n}'s hand grows slicker with every stroke, the pace climbing with it."],
+  act_suck_cock: ["{n} takes {t} deep again, throat relaxing around the base, a hum buzzing up through {t_his} length.", "{n} bobs faster, {his} hand joined to {his} mouth, both working in one tight, slippery rhythm.", "{n} pulls off just to whisper something, then sucks like {he} means to make up for it."],
+  act_lick_pussy: ["{n} works the flat of {his} tongue along {t}'s slit, slow pressure from bottom to top.", "{n} sucks lightly on {t}'s clit and stops moving, holding {t} right at the edge.", "{n} hooks {his} fingers under {t}'s thighs and eats on with renewed effort, tongue relentless."],
+  act_rim: ["{n} presses the flat of {his} tongue to {t}'s hole and holds there, warm and persistent.", "{n} alternates broad licks with soft nips at {t}'s rim, making {t} jolt."],
+  act_spank: ["{n} winds up and brings {his} palm down hard, a fat crack that echoes.", "{n} spanks in an even rhythm, each swat landing pink, each smack drawing a jump.", "{n} spanks with two hands at once, the double crack making {t} yelp."],
+  act_nipples: ["{n} rolls each nipple between thumb and finger, slower and slower, until {t} shivers.", "{n} clips {t}'s nipple with teeth, just enough to sting, then soothes it with {his} tongue."],
+  act_breasts: ["{n} gathers both breasts in {his} hands and squeezes, nipples pinched between fingers.", "{n} trails open-mouth kisses from {t}'s collarbone down to {t_his} breasts, breath hot."],
+  act_belly_rub: ["{n} spreads {his} palm flat over {t}'s belly and holds, warm and heavy.", "{n} rubs figure-eights across {t}'s tummy, never quite leaving it."],
+  climax_fingers: ["{n} rides the wave all the way down, {t}'s fingers still curled inside {him}.", "One more crooked press of {t}'s fingers and {n} tips over the edge in a shower of shudders."],
+  climax_hand: ["{n} comes over {t_his} waiting palm, rope by rope, and {t} does not flinch once."],
+  climax_tongue: ["{n} finishes with {t_his} mouth full, hips shuddering against {t_his} face."],
+  climax_mouth: ["{n} groans into {t}'s mouth and floods it, {t_his} throat milking every last drop."],
+  belly_poke_full: ["{n}'s full belly wobbles where {t} pokes it, a soft slosh answering from inside.", "The poke lands with a slap on {n}'s stuffed tummy, and something full sloshes and settles underneath."],
+  belly_rub_full: ["{n} sighs as {t}'s hand circles {his} full, sloshing belly.", "Every stroke of {t}'s palm makes {n}'s stuffed belly jiggle; the slosh carries across the room."],
+};
+for (const [k, extra] of Object.entries(MORE_ACTION_LINES)) if (LINES[k]) LINES[k].push(...extra);
+
+// ── 0.34.29 batch 2: sweet / rough variants for the expanded act pools (appended; mkey() picks them by mood) ──
+// Test note: act_lick_pussy_sweet is checked in features.mjs — every line must say gently / slowly / adoring /
+// humming / savouring. The act_spank variants keep a spank word in every line for the same reason. No
+// "{he} + verb" constructions (pronoun-safe); {t_him}/{t_his} only as object/possessive, {t} as subject.
+const MORE_MOOD_LINES = {
+  act_fist_sweet: ["{n} eases {his} fist in slow, letting {t} stretch around it at {t_his} own pace.", "{n} holds {t_him} close, fist buried deep, thumb stroking {t_his} cheek until {t} relaxes."],
+  act_fist_rough: ["{n} drives {his} fist in to the wrist and works it hard, no mercy in the rhythm.", "{n} fists {t_him} rough, pulling out and slamming back, the sounds wet and loud."],
+  act_finger_sweet: ["{n} works one slick finger into {t} slow and patient, circling the clit first.", "{n}'s fingers move gentle and deep, a kiss for {t_his} neck between careful strokes."],
+  act_finger_rough: ["{n} fingers {t} hard, three deep, no rhythm but the desperate one.", "{n} curls {his} fingers and pounds, relentless, until {t} cannot think."],
+  act_finger_ass_sweet: ["{n} works one slick finger around {t_his} hole, patient, giving {t_him} all the time.", "{n} eases into {t_him} slowly, curling just so, whispering praise."],
+  act_finger_ass_rough: ["{n} shoves two fingers in fast and fucks {t_him} rough, no build-up at all.", "{n} works {t}'s ass hard, fingers relentless, wrist driving deep."],
+  act_handjob_sweet: ["{n} strokes {t}'s cock slow and worshipful, thumb circling the tip.", "{n} works {t_his} cock with a warm, careful grip, every stroke meant to tease."],
+  act_handjob_rough: ["{n} clenches {t}'s cock and jerks, fast and unrelenting, knuckles pressing.", "{n} pumps {t}'s cock hard, grip tight, watching for the moment {t_his} composure breaks."],
+  act_suck_cock_sweet: ["{n} takes {t} slow, lips soft, eyes lifted to keep contact the whole way.", "{n} sucks gently, humming around {t_his} cock, taking {his} time about it."],
+  act_suck_cock_rough: ["{n} works {t}'s cock hard, cheek hollowed, pace brutal and dripping.", "{n} bobs fast, no breath between strokes, throat open the moment {t} pushes."],
+  act_lick_pussy_sweet: ["{n} licks {t_him} slowly, sweet little hums against {t_his} clit.", "{n} kisses up {t}'s thigh and settles in to taste {t_him} gently, unhurried."],
+  act_lick_pussy_rough: ["{n} eats {t_him} out greedily, tongue flat, hips pinning {t_his} thighs open.", "{n} tongue-fucks {t}'s clit hard, messy, relentless, loving the sounds it pulls."],
+  act_rim_sweet: ["{n} tastes {t_him} slowly, a respectful kiss pressed to {t_his} hole before anything bolder.", "{n} licks {t} in slow, careful strokes, giving {t_him} every chance to settle into it."],
+  act_rim_rough: ["{n} spreads {t} wide and tongue-fucks {t_his} hole without waiting for permission.", "{n} eats {t_him} out roughly, tongue relentless, hand fanning {t_his} cheek."],
+  act_spank_sweet: ["{n} gives {t}'s cheeks a playful little spank, then smooths the sting away with a kiss.", "{n} swats {t_him} lightly, the crack more polite than mean, giggling at the flush."],
+  act_spank_rough: ["{n} brings {his} palm down again and again, the cracks echoing, {t_him} glowing red.", "{n} spanks {t} hard enough to leave marks, not slowing down a stroke."],
+  act_nipples_sweet: ["{n} coaxes {t_his} nipple between lips and tongue, achingly slow.", "{n} kisses up {t}'s chest to the taut peaks, mouth careful and warm."],
+  act_nipples_rough: ["{n} pinches and twists, hard, until {t} arches off the floor.", "{n} plays with {t_his} nipples like torture, teeth grazing, fingers relentless."],
+  act_breasts_sweet: ["{n} cups {t}'s breasts, lifting, squeezing soft, kissing between them.", "{n} takes {his} time with {t}'s chest, palms gliding, attention everywhere."],
+  act_breasts_rough: ["{n} squeezes {t}'s breasts hard, hands rough, watching {t_him} flinch.", "{n} slaps {t_his} chest, the sound sharp, {t}'s breath knocked short."],
+  cum_in_sweet: ["{n} cums softly, holding {t_him} close while the warm flood settles deep inside.", "{n} moans {t}'s name and cums, seed spilling deep while {his} hands stroke {t_his} back."],
+  cum_in_rough: ["{n} cums hard, the last thrust driven deep, seed flooding {t_his} {hole} in thick ropes.", "{n} grunts and empties {his} balls into {t}, hips pinned, not a drop wasted."],
+};
+for (const [k, extra] of Object.entries(MORE_MOOD_LINES)) if (LINES[k]) LINES[k].push(...extra);
 
 export { MOODS, MOOD_NAME, moodWith, mkey, mline, setMood, ACTIONS, ZONE_HOLE, actionOf, actNext, lastTouch, careMatters, lastSceneWith, actionSeen, bellyReact };
 

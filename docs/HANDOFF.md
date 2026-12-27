@@ -207,6 +207,30 @@ that exists. Write at least 4 lines per key.
 Room narration is an Action using the same Beep dictionary trick as BnB, with a 20-second room cooldown; ambient lines
 fall back to a local note. Settings: `narrate` (room, local or off) and `fuckLines` with `fuckEvery`.
 
+## 10b. Bound-aware narration (0.34.29)
+
+`restrictions(C)` in `02-game-helpers.js` answers "can this character use their hands / mouth?" — BC has no such flag, so
+it reads: `C.Pose` entries against `BIND_POSE` (hogtie, mummy, shibari, suspended, captured, bound, tied), worn items
+against `BIND_STRONG` (strict, any slot: handcuffs, shackles, manacles, fetters, hogtie, straitjacket, shibari, mummy,
+zip ties, captured, suspended), against `BIND_SLOT_WORD` **only inside** `ItemHands/ItemArms/ItemLegs/ItemFeet`
+(looser substrings: rope, chain, wire, tape, bind, bound, restrain, hobbles…), against `GAG_WORD` inside
+`ItemMouth/ItemMouth2/ItemMouth3/ItemHead/ItemHood`, and item `Effect`s against bind/restrain/cuff/hogtie/hobble/gag.
+Returns `{ hands, mouth, pose, why[] }`; `why` feeds the **`/pm bound`** diagnostic (`boundText()` in `13-commands.js`),
+which lists you plus anyone bound in the room — always point users there when detection looks wrong, since item names
+differ per asset pack. Nothing detected → narration behaves exactly like before; it never blocks game actions.
+
+Where it's used:
+- `desireTick` (21-desire.js): when bound, `key` → `key + "_bound"` if that pool exists. Variants exist for
+  `want_cage_1..4`, `want_belt_1..4`, `lock_1`, `want_pussy_2` (the pools whose base lines claim touching the cage,
+  belt or lock, or fanning). Flare/after/spent/react lines make no self-touch claims and are not swapped.
+- `onMyClimax` (09-room.js): `boundSelf` (nobody touched me, not fucked, not ruined, hands bound) picks
+  `cum_self_bound` — the base `cum_self` pool contains "cum spilling over {his} fingers".
+
+Line-authoring rules the tests enforce (they pick from pools at random): every `cum_in` line must contain "cums",
+"floods" or "empties" (`bnb-breed.mjs`); `act_finger` lines must say finger/clit, `act_fist` fist, `act_spank`
+spank/smack/swat/crack, `climax_fingers` "{t}'s fingers", belly lines must name the belly AND the fullness
+(`features.mjs`). New lines avoid "{he} + verb" unless the verb is in `THEY_VERBS`. Covered by `tests/bound.mjs`.
+
 ## 11. Page and commands
 
 The page is registered with `PreferenceRegisterExtensionSetting`. Since 0.9.0 it is one window in the style of the Claude
@@ -314,3 +338,14 @@ Tests: `plocksync.mjs` (two players, settings/code/roles), `plockjoin.mjs` (a la
   ledger (§8b, `S.bnbBreedLines`). Its ripe/knot/legs-up lines are its own and don't overlap ours; nothing left to do here.
 - Inferred loads (partner without Playmates) use *your* load size setting. A separate "partner load size" setting would be better.
 - Activity names for some held toys in R134 aren't confirmed. Ask testers for `/pm trace` output and add any new names to `penOf`.
+- Restraint detection (0.34.29, §10b) is best-effort: real BC restraint item/pose names still need a pass with
+  `/pm bound` from a real game (what the user actually wears when bound). Tune `BIND_STRONG`/`BIND_SLOT_WORD`/`BIND_POSE`
+  from its output.
+- ~~More narration batches: `react_*` tiers, sweet/rough mood variants of the expanded act pools, item-aware
+  (`{toy}`/`{plug}`) variants.~~ Done in 0.34.29 batch 2: ~240 new lines — every react pool at every tier (incl. new
+  `react_aftercare_1..4`), soreness reactions + tender/overwhelmed variants of being fucked, sweet/rough variants for all
+  the expanded act pools, and the plug/toy pools. Line rules added to the batch-1 ones: react lines always name the
+  reactor (`{n}`), keep their action word in the tickle/foot/step pools, never "{he} + verb".
+- Remaining narration fill candidates: react lines that claim grabbing/clinging are not yet bound-aware (a bound
+  character can still "clutch at {t}" — the §10b `_bound` swap could extend to react pools); item-aware cum lines
+  (cumming while wearing a named toy); deeper `sore_idle_*` pools.

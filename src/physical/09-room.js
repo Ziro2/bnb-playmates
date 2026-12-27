@@ -1,7 +1,7 @@
 import { HOUR, MIN, VERSION, W, clamp, log, now, rnd } from "../core/00-core.js";
 import { plockMsg, plockSend, plockPeer, plsetMsg, plopenMsg, plnoMsg, plalertMsg } from "../game/41-lock-items.js";
 import { S, ST, save } from "../core/01-settings.js";
-import { P, addArousal, allowed, amountSay, anaCache, charOf, chastity, craftText, hasPenis, hasVagina, holeStat, holeWord, inRoom, me, nameOf, nameOfC, parseAmount, partnerHit, plugLabel, plugged, statLog } from "../game/02-game-helpers.js";
+import { P, addArousal, allowed, amountSay, anaCache, charOf, chastity, craftText, hasPenis, hasVagina, holeStat, holeWord, inRoom, me, nameOf, nameOfC, parseAmount, partnerHit, plugLabel, plugged, restrictions, statLog } from "../game/02-game-helpers.js";
 import { local, oops, say, send, traceAdd } from "../interaction/03-talking.js";
 import { LINES, line } from "../interaction/04-lines.js";
 import { HOLES, leakMess, ourBellyStage, ourCups, pregStage } from "./05-body.js";
@@ -229,7 +229,9 @@ function onMyClimax() {
       said = true;
     } else if (hasPenis(C)) {
       const mood = moodWith(fk || (tb && tb[0]) || 0);
-      const key = ruined ? "cum_ruined" : tb && /hand|mouth/.test(CLIMAX_BY[tb[1].id]) ? CLIMAX_BY[tb[1].id] : dry ? "cum_self_dry" : fk ? "cum_fucked_free" : plugged(C, "butt") ? "cum_self_plug" : "cum_self";
+      // 0.34.29: nobody touched me and my hands are bound → the line must not claim I touched myself
+      const boundSelf = !tb && !fk && !ruined && !restrictions(C).hands;
+      const key = ruined ? "cum_ruined" : tb && /hand|mouth/.test(CLIMAX_BY[tb[1].id]) ? CLIMAX_BY[tb[1].id] : dry ? "cum_self_dry" : fk ? "cum_fucked_free" : plugged(C, "butt") ? "cum_self_plug" : boundSelf ? "cum_self_bound" : "cum_self";
       say(line(mkey(key, mood), me(), { t: fk || (tb && tb[0]), plug: plugLabel(C, "butt") })); said = true;
       leakMess("cum", ["tummy", "thighs"], clamp(ml / 150, 0.6, 2));
     }
