@@ -128,7 +128,7 @@ function lockItemsSync() {
 // the game padlock that goes on for a tier: its own item if it's registered, else null
 const lockItemFor = (tierId) => { const it = ITEMS.find((x) => x.tier === tierId); return it && LI.ok[it.name] && reg(it.name) ? it.name : null; };
 const lockItemsStatus = () => (LI.done ? ITEMS.filter((x) => LI.ok[x.name]).length + " lock items registered, " + LI.seeded + " pictures seeded, the game asked for our pictures " + LI.imgAsked + " time(s)" + (LI.imgLast ? " (last: " + LI.imgLast + ")" : "") + ", " + (LI.imgHooked ? "loader hooked" : "loader NOT hooked") + ", " + (LI.prevHooked ? "preview hooked, drew our picture " + LI.prevDrew + " times" : "preview NOT hooked") + ", DOM icon observer " + (LI.domHooked ? "on (" + LI.domFixed + " fixed)" : "unavailable") + ", cache, lock panel shown " + LI.shown + " time(s), " + PL.size + " wearer sync(s), " + PR.size + " remote-placement sync(s), lock messages sent " + LI.plSent + " / received " + LI.plGot + (LI.plSendFailed ? " (" + LI.plSendFailed + " failed send attempt(s))" : "") : "lock items not available: " + (LI.why || "not started"));
-export { LI, ITEMS, ours, getS, pkey, who, left, saveFor, unlockNow, focusNow, lockFrom, plnoMsg, plalertMsg, plsetMsg, plopenMsg, plockMsg, plockSend, lockItemsSafeword, lockItemsInit, lockItemsSync, lockItemFor, lockItemsStatus };
+export { LI, ITEMS, ours, getS, pkey, who, left, saveFor, unlockNow, focusNow, lockFrom, plnoMsg, plalertMsg, plsetMsg, plopenMsg, plockMsg, plockSend, plockPeer, lockItemsSafeword, lockItemsInit, lockItemsSync, lockItemFor, lockItemsStatus };
 
 
 // ── settings, who may open it, and opening it (0.33) ──
@@ -176,10 +176,18 @@ function who(f) {
   const placer = Number(f.it.Property.LockMemberNumber) || 0, self = mineC(f.C), me0 = P() && P().MemberNumber, s = getS(f.mn, f.g), tier = f.lock.tier;
   const viaKey = !self && klockHeld(f.C.MemberNumber);   // a lock from the Key app: its keyholder opens it through the Key app, so both sides stay in step
   const isPlacer = !!placer && placer === me0, listed = !self && tierHas(tier, "holders") && s.nums.includes(me0);
-  const byRole = !self && (tierHas(tier, "sole") || (tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(me0) >= ROLE_RANK[s.roleMin])));
+  // 0.34.28: a viewer's client can't know how close the viewer is to the wearer (friend lists don't sync), and
+  // roleRankOf(me0) here asked "how close is the viewer to themselves" — always nobody, so the offer never showed.
+  // For role locks the offer is optimistic, as the screen's own text promises ("'s game checks whether you're
+  // close enough"): anyone may ask, and the wearer's game decides — mayOpen and plsetMsg re-check roleRankOf(from)
+  // on the wearer's side, so it can't be faked from here.
+  const byRole = !self && (tierHas(tier, "sole") || (tierHas(tier, "roles") && !!s.roleMin));
   const canManageTimer = tierHas(tier, "retime") && (isPlacer || listed || byRole);
   const securityHolder = listed || (tierHas(tier, "sole") && roleRankOf(me0) >= ROLE_RANK.owner) || (tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(me0) >= ROLE_RANK[s.roleMin]));
-  return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, canManageTimer, canManageProtection: isPlacer || (tierHas(tier, "punish") && securityHolder), key: isPlacer || viaKey || listed || byRole, byCode: tierHas(tier, "code") && s.hasCode };
+  // 0.34.28: `key` means "holds the key" (placer, Key-app holder, listed member number). A role-only viewer
+  // doesn't hold the key — they ask — so byRole is out of `key`; the screen shows its "Ask to unlock" branch
+  // and unlockNow sends the request either way (the wearer's game decides).
+  return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, canManageTimer, canManageProtection: isPlacer || (tierHas(tier, "punish") && securityHolder), key: isPlacer || viaKey || listed, byCode: tierHas(tier, "code") && s.hasCode };
 }
 const left = (ms) => { const m = Math.ceil(ms / 60000); return m >= 1440 ? Math.floor(m / 1440) + "d " + Math.floor((m % 1440) / 60) + "h" : m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + " min"; };
 const say = (t) => { LI.msg = t; LI.msgAt = now(); local(t); };
@@ -286,7 +294,7 @@ function unlockNow(f, code) {
 // on you, a "plock" message lists them (group, lock, who placed it), sent when it changes, once a minute, and when someone joins. Placers also announce
 // locks they put on another player, so the wearer sees the lock even if Bondage Club doesn't copy its custom lock property to their client.
 const PL = new Map(), PR = new Map(), PLOCK_TTL = 5 * 60000;
-let mySig = "", myAt = 0;
+let mySig = "", myAt = 0, lastAnnounce = 0;
 const myRemote = new Set();
 function locksOn(C) {
   const out = []; if (!C || !Array.isArray(C.Appearance)) return out;
@@ -317,6 +325,15 @@ function plockSend(force) {
   // the changed signature instead of believing the other players already received it.
   if (send("plock", payload)) { mySig = sig; myAt = now(); LI.plSent++; myRemote.clear(); for (const mn of active) myRemote.add(mn); }
   else LI.plSendFailed++;
+}
+// 0.34.28: someone new appeared or asked us something (their hello): re-announce our lock lists to the room right
+// away, so a player who joins mid-scene sees the locks at once instead of waiting out the 60-second signature
+// window. At most one forced announce per 3 seconds, whatever number of hellos arrive.
+function plockPeer() {
+  if (!LI.panelOn || !inRoom()) return;
+  const t = now(); if (t - lastAnnounce < 3000) return;
+  lastAnnounce = t;
+  plockSend(true);
 }
 function plockMsg(m, from) {
   if (!LI.panelOn) return;

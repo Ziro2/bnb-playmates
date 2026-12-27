@@ -347,6 +347,7 @@ const ROWS = {
   bnb: [
     ["companionFeed", "Feed the BnB Companion", "Your belly stage and cups go to the Companion's drawn body (and to everyone in the room with it).", "bool"],
     ["bridgeStack", "With BnB's Dispensary too", "Max: the bigger belly wins. Add: both stack (capped at 4).", "sel", [["max", "Bigger wins"], ["add", "Add together"]]],
+    ["bnbBreedLines", "BnB's breeding lines", "When BnB's Dispensary books a load (its breed-anywhere is on and the partner is on your dose ladder), it narrates the load itself. Yield: Playmates stays quiet about that load instead of saying two things — your body, stats and scenes still update. Always: narrate both, like before.", "sel", [["auto", "Yield to BnB"], ["always", "Always narrate"]]],
     ["updCheck", "Update notices", "Now and then (every 6 hours) read the version and the change list from GitHub, and beep you when a newer version is out or after it has updated. It only downloads two small files from raw.githubusercontent.com and sends nothing about you. Violentmonkey does the actual updating.", "bool"],
     ["pageFonts", "Page fonts", "Load this window's fonts (Bricolage Grotesque, Hanken Grotesk) from Google Fonts. Off: your system fonts are used.", "bool"],
   ],

@@ -40,7 +40,7 @@ function completeTtt() {
   else if (game.winner === game.you) a.tttWins++;
   a.games++; save();
 }
-function tttState() { return game && game.mode === "ttt" ? game : null; }
+function tttState() { return game && ["ai", "local", "room"].includes(game.mode) ? game : null; }
 function shareState() {
   const g = tttState(); if (!g || !g.host || !g.opponent) return;
   send("arcade", { a: "state", id: g.id, b: g.board.join(""), turn: g.turn, w: g.winner, o: g.opponentName }, g.opponent);
@@ -152,7 +152,7 @@ function showPrompts() {
 function promptHtml() {
   if (!game || !game.card) return "";
   const labels = { tone: "Tone", pace: "Pace", focus: "Focus", opener: "Opening" };
-  return `<div class="ar-card"><small>Optional scene spark · choose together, skip anything that doesn't fit</small>${Object.entries(game.card).map(([k,v]) => `<p><span>${labels[k]}</span><b>${esc(v)}</b></p>`).join("")}<small>These are ideas only. Playmates won't perform an action or change anyone's settings.</small></div><button data-arc="roll">Roll again</button>`;
+  return `<div class="ar-card"><small>Optional scene spark · choose together, skip anything that doesn't fit</small>${Object.entries(game.card).map(([k,v]) => `<p><span>${labels[k]}</span><b>${esc(v)}</b></p>`).join("")}<small>These are ideas only. Playmates won't perform an action or change anyone's settings.</small></div><button data-arc="roll">Roll again</button><button data-arc="back">‹ Arcade</button>`;
 }
 
 function homeHtml() {
@@ -189,6 +189,8 @@ function memoryHtml() {
   return `<div class="ar-wrap"><button data-arc="back">‹ Arcade</button><div class="ar-card"><b>Memory</b><p>${g.done ? `Solved in ${g.moves} turns!` : `Moves: ${g.moves} · Pairs: ${g.matched.length}/8`}</p></div><div class="ar-memory">${g.deck.map((v,i) => `<button data-arc="flip" data-i="${i}" aria-label="Card ${i+1}" ${g.matched.includes(i)||g.open.includes(i)||g.locked||g.done?"disabled":""}>${g.matched.includes(i)||g.open.includes(i)?v:"?"}</button>`).join("")}</div>${g.done ? `<button data-arc="start" data-game="memory">Play again</button>` : ""}</div>`;
 }
 function arcadeTitle() { return "Arcade"; }
+// the phone's top-left button: inside a game it goes back to the Arcade menu instead of leaving the whole app
+function arcadeBack() { return page === "home" ? null : { label: "‹ Arcade", attr: 'data-arc="back"' }; }
 function arcadeBadge() { return inviteInbox.length; }
 function arcadeBody() {
   const css = `<style>#pm-phone .ar-wrap{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}#pm-phone .ar-intro,#pm-phone .ar-wrap p{margin:0;color:var(--muted);font-size:12px}#pm-phone .ar-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}#pm-phone .ar-grid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;min-height:62px;border-radius:12px!important;background:#24121b!important}#pm-phone .ar-grid b{color:#fff}#pm-phone .ar-grid small{font-size:10px}#pm-phone .ar-card{padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:#ffffff0b;display:flex;flex-direction:column;gap:6px}#pm-phone .ar-card>small{font-size:11px}#pm-phone .ar-card p{display:flex;justify-content:space-between;gap:8px}#pm-phone .ar-card p span{color:var(--dim)}#pm-phone .ar-score{border-top:1px solid var(--line);padding-top:8px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}#pm-phone .ar-invite{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px}#pm-phone .ar-invite span{flex:1;min-width:120px}#pm-phone .ar-board,#pm-phone .ar-memory{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:250px;margin:auto;width:100%}#pm-phone .ar-board button{height:68px;border-radius:14px!important;font-size:26px!important;font-weight:700}#pm-phone .ar-board button:disabled{opacity:1;color:#fff}#pm-phone .ar-board button:nth-child(odd){color:#f2b5c4}#pm-phone .ar-board button:nth-child(even){color:#e8c86a}#pm-phone .ar-board button[data-arc=cell]:disabled:empty{opacity:.5}#pm-phone .ar-players{display:flex;flex-wrap:wrap;gap:4px}#pm-phone .ar-memory{grid-template-columns:repeat(4,1fr);max-width:280px}#pm-phone .ar-memory button{height:52px;font-size:20px!important;border-radius:12px!important}#pm-phone .ar-guess{display:flex;gap:5px}#pm-phone .ar-guess input{width:135px!important;text-align:center;letter-spacing:.3em;font-variant-numeric:tabular-nums}#pm-phone .ar-history{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}#pm-phone .ar-history>div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px}#pm-phone .ar-snake{align-self:center;width:min(280px,100%);height:auto;border:1px solid var(--line);border-radius:12px;background:#140a10}#pm-phone .ar-pad{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#pm-phone .ar-pad button{height:38px;font-size:18px!important}#pm-phone .ar-wrap button.red{color:#ffc2c2}</style>`;
@@ -203,7 +205,7 @@ function arcadeMount(root) {
 function arcadeStop() { stopSnake(); }
 function arcadeClick(d, root, redraw) {
   const a = d.arc, i = Number(d.i) || 0;
-  if (a === "back") { page = "home"; game = null; stopSnake(); redraw(); return true; }
+  if (a === "back") { const g = tttState(); if (g && g.mode === "room" && g.opponent) send("arcade", { a: "leave", id: g.id }, g.opponent); page = "home"; game = null; stopSnake(); redraw(); return true; }
   if (a === "start") {
     if (d.game === "ttt-ai") newTtt("ai");
     else if (d.game === "ttt-local") newTtt("local");
@@ -278,5 +280,5 @@ function onArcadeMsg(m, from) {
     if (applyTttMove(i, "o")) { shareState(); notify(); }
   }
 }
-export { arcadeTitle, arcadeBadge, arcadeBody, arcadeClick, arcadeKey, arcadeMount, arcadeStop, arcadeNotify, arcadeSig, onArcadeMsg };
+export { arcadeBack, arcadeTitle, arcadeBadge, arcadeBody, arcadeClick, arcadeKey, arcadeMount, arcadeStop, arcadeNotify, arcadeSig, onArcadeMsg };
 

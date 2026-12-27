@@ -2,6 +2,44 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.29 — 2026-12-27
+
+Bound-aware narration (no more claiming you're touching yourself when your hands are tied) and a much bigger line pool.
+
+- **A bound character is never narrated touching itself.** When your hands are tied — restraint items in the hands/arms/legs/feet slots, unmistakable restraint names or effects anywhere, or a hogtie-style pose — the ambient desire lines stop claiming you tug at, claw at, smooth or tap your cage/belt, and a solo climax no longer claims cum on your fingers. New "_bound" variants narrate the straining instead (writhing against the ropes, the cage exactly where the restraints put it, coming with nowhere to catch it). Detection is best-effort by design, because item names differ between asset packs: **`/pm bound`** (alias `/pm restraints`) shows exactly what Playmates sees on you and on anyone bound in the room, and why. When nothing is detected the narration behaves exactly like before. It only changes lines — game actions are never blocked.
+- **Many more narration lines** (~130 new): every tier of the ambient `want_cock`/`want_pussy` pools, the new bound cage/belt/lock pools, `cum_in`/`cum_on`/`cum_self`/`cum_cage`/`squirt`/`filled`, fucking, leaking, dripping and milking lines, action lines for fisting, fingering, handjobs, blowjobs, eating out, rimming, spanking, nipple and breast play and belly rubs, extra climax variants, and full-belly reactions. New lines are appended to the existing pools, so nothing repeats sooner than before.
+- **Reactions got the same treatment** (~240 more lines): the body's answer to being touched now has more variety at every desire tier and for every kind of touch — headpats, kisses, hugs, belly rubs, tickling, foot play, stepping, oral, being filled, spanking, hands, fingers, breasts, nipples — plus brand-new aftercare reactions, soreness reactions (tender / sore / overwhelmed), tender-and-overwhelmed variants of being fucked, more soreness ambient lines, and more lines in the plug and toy pools. Sweet and Rough mood variants were expanded for fisting, fingering (both holes), handjobs, blowjobs, eating out, rimming, spanking, nipple and breast play, and cumming inside. Everything is appended, so the no-repeat system keeps its memory of recent lines.
+
+- Developer note: `restrictions(C)` in `02-game-helpers.js` reads `C.Pose` plus worn items (strict `BIND_STRONG` on any slot, looser `BIND_SLOT_WORD` only inside hand/arm/leg/foot slots, `GAG_WORD` in mouth/head/hood slots, restraint effects). `desireTick` swaps `key` → `key + "_bound"` when bound and a variant exists (`want_cage_1..4`, `want_belt_1..4`, `lock_1`, `want_pussy_2` have them); `onMyClimax` picks `cum_self_bound` when bound and nobody touched you. Line-authoring rules the tests enforce: every `cum_in` line must contain "cums", "floods" or "empties" (`bnb-breed.mjs` tells a narrated load from a quiet one by those words); `act_finger` lines must say finger/clit, `act_fist` fist, `act_spank` spank/smack/swat/crack, `climax_fingers` "{t}'s fingers", belly lines must name the belly and the fullness (`features.mjs` picks from the pools at random). Reaction lines must always name the reactor (`{n}` — `desire.mjs` filters on it), keep their action word in the tickle/foot/step pools, and avoid "{he} + verb" constructions so they read right for they/them players. Covered by the new `tests/bound.mjs`.
+
+## 0.34.28 — 2026-12-27
+
+Locks sync between players in the room, including players who join later — and the "Ask to unlock" offer shows up.
+
+- **Joining players see locks at once.** The lock lists were re-sent when they changed and every minute, but a player who joined the room got nothing until a minute happened to pass. Now a hello from anyone new re-announces the lock lists straight away (`plockPeer`, at most one forced announce per 3 seconds), so a joiner sees the locks on people's bodies within seconds instead of up to a minute — the "when someone joins" the code always promised but never did.
+- **Role Latch locks offer "Ask to unlock" again.** On someone else's screen the offer asked "how close is the viewer to *themselves*" (friend lists don't sync between clients), which is always nobody, so a role-locked item showed "You don't hold the key to this one." with no way to ask. The offer is now what the screen always said it would be: anyone may ask, and **the wearer's game decides** — `mayOpen` and `plsetMsg` re-check the role on the wearer's side, so it still can't be faked from the other client.
+- Fixed a stale test expectation: the Cipher Padlock's Overview says "A wrong try adds 15 min" (the test looked for the Code page's longer phrase).
+- Developer note: `who()`'s `byRole` in `41-lock-items.js` no longer calls `roleRankOf(me0)` on the viewer's client; `plockPeer()` sits next to `plockSend()` and is called from the hello case in `09-room.js`. New `tests/plockjoin.mjs` (Amy joins after the lock, must see it well inside the 60 s window). The `securityHolder` sole/owner branch in `who()` has the same viewer-side shape but is display-only and wearer-validated; left alone for now.
+
+## 0.34.27 — 2026-12-27
+
+No more double-narrating a load BnB's Dispensary already narrated.
+
+- When the Dispensary's breed-anywhere books a load (partner on your dose ladder), it says its own load line. Playmates now snapshots the Dispensary's public seed ledger when a load arrives and checks again 4 seconds later: if the count moved, BnB spoke, so the `cum_in` line for that load is skipped. Your body, stats, scene and partner card still update exactly as before. If BnB didn't book it — no Dispensary, breed-anywhere off, or the partner isn't on your ladder — the line is said as before.
+- New setting under **BnB link**: **BnB's breeding lines** — *Yield to BnB* (default) or *Always narrate* (the old behaviour, lines can double).
+- Three extended action lines now name their action, so a fingering line always reads as fingering ("shallow strokes of {his} fingers"), a spank line as a spank ("a measured rhythm of smacks") and a foot line as a foot ("the sole of {t}'s foot"). They were the only lines in their pools that a player (or the test suite's action check) could not recognise; the same call 0.34.25 made for the step lines.
+- Developer note: `seedSnap()`/`seedBooked()` in `11-bridge.js` read only the public `FarmhandDispensary.seed()` (`loads`/`ml`), verified against Dispensary 0.40.0. The delayed check lives in `handleLoad` (`09-room.js`, `bnbWait` map, 4 s window, guarded by `S.on`, `inRoom()` and a room-change check). The fake game has an opt-in fake Dispensary (`player.dispensary`, ledger in `window.__SEED`); covered by `tests/bnb-breed.mjs`. The whole bridge was re-verified against Companion 0.129.0 / Dispensary 0.40.0 this release — see the updated facts in docs/HANDOFF.md §8.
+
+## 0.34.26 — 2026-12-18
+
+Fix the Arcade app: Tic-Tac-Toe wouldn't start and some games had no way back.
+
+- Tic-Tac-Toe (against the phone and pass and play) opened the Arcade menu again instead of the board. The game never recognised its own mode. Room play used the same check, so it is unblocked too.
+- Prompt Dice now has a back button.
+- Inside any game the phone's top-left button says "‹ Arcade" and returns to the Arcade menu. It only goes Home from the menu itself.
+- Going back out of a room game tells your opponent you left.
+- Developer note: `arcadeBack()` feeds the phone's `back` slot. Covered by the new `tests/arcade.mjs`.
+
 ## 0.34.25 — 2026-12-17
 
 Keep the step narration cue clear across the full randomized line pool.

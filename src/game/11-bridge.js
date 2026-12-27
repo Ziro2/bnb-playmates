@@ -67,4 +67,19 @@ function bridgeTick() {
   if (s !== bridge.stage || c !== bridge.cups || a !== bridge.ass) { bridge.stage = s; bridge.cups = c; bridge.ass = a; bridgeNudge(); helloSoon(); }
 }
 
-export { bridge, STUB, realDispensary, companionHere, realStage, realGrow, bridgeStageOut, bridgeGrowOut, bridgeProxy, makeBridgeProxy, mergedDispensary, bridgeInstall, bridgeNudge, bridgeTick };
+// ── 0.34.27: BnB's seed ledger, through the Dispensary's own public API ──
+// When the Dispensary's breed-anywhere books a load it counts it (seed().loads / seed().ml go up). Playmates
+// snapshots the ledger before narrating a load and checks again a few seconds later: if it moved, BnB has
+// already said its own line for this load, so we stay quiet instead of narrating it twice. Public API only.
+function seedSnap() {
+  try {
+    const d = bridge.real, s = d && typeof d.seed === "function" ? d.seed() : null;
+    return s && typeof s === "object" ? { loads: Number(s.loads) || 0, ml: Number(s.ml) || 0 } : null;
+  } catch (e) { return null; }
+}
+function seedBooked(snap) {
+  const s = seedSnap();
+  return !!(s && snap && (s.loads > snap.loads || s.ml > snap.ml));
+}
+
+export { bridge, STUB, realDispensary, companionHere, realStage, realGrow, bridgeStageOut, bridgeGrowOut, bridgeProxy, makeBridgeProxy, mergedDispensary, bridgeInstall, bridgeNudge, bridgeTick, seedSnap, seedBooked };

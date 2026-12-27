@@ -1,6 +1,6 @@
 import { VERSION, W, now } from "../core/00-core.js";
 import { S, ST, keyBlocks, save } from "../core/01-settings.js";
-import { P, amountSay, anaCache, anaWord, anatomy, charOf, chastity, craftText, gameFlat, gamePenis, gameVagina, hasVagina, inRoom, me, nameOfC, plugged, room } from "../game/02-game-helpers.js";
+import { P, amountSay, anaCache, anaWord, anatomy, charOf, chastity, craftText, gameFlat, gamePenis, gameVagina, hasVagina, inRoom, me, nameOfC, plugged, restrictions, room } from "../game/02-game-helpers.js";
 import { ERRS, TRACE, hookState, local, send, setTraceLive, traceFmt, traceLive } from "../interaction/03-talking.js";
 import { HOLES, airTotal, bellyCap, bellyFrac, lactating, liquidTotal, milkCap, ourBellyStage, ourCups, pregProgress, scaleHole } from "../physical/05-body.js";
 import { myToys, toyAct, toyActs, toyFromItem } from "../physical/06-toys.js";
@@ -70,16 +70,25 @@ function bridgeText() {
     "Belly stage: ours " + ourBellyStage() + ", Dispensary " + realStage() + " → sent " + bridgeStageOut(),
     "Cups: ours +" + ourCups() + ", Dispensary +" + (Number(rg.cup) || 0) + " → sent +" + og.cup + " · ass step sent " + og.ass].join("\n");
 }
+// 0.34.29: what Playmates thinks about everyone's restraints (narration uses it to avoid claiming self-touch)
+function boundText() {
+  const one = (C) => { const r = restrictions(C); return nameOfC(C) + ": hands " + (r.hands ? "free" : "BOUND") + ", mouth " + (r.mouth ? "free" : "GAGGED") + (r.pose ? ", pose " + r.pose : "") + (r.why.length ? " (" + r.why.join(", ") + ")" : ""); };
+  const rows = [one(P())];
+  for (const c of room()) if (c && c !== P()) { const r = restrictions(c); if (!r.hands || !r.mouth || r.pose) rows.push(one(c)); }
+  rows.push("Read from worn items (names, craft text, effects) and poses — best effort, because item names differ between asset packs. Bound lines only change narration about your own hands; they never block game actions. If your bindings are not detected, put them on and run /pm bound again, then tell me the item names.");
+  return rows.join("\n");
+}
 function commands() {
   if (typeof W.CommandCombine !== "function") return;
   W.CommandCombine([{
     Tag: "pm",
-    Description: "[status | stats | actions | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | arcade | pet | key | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
+    Description: "[status | stats | actions | bound | mood [sweet|dirty|rough] | recap | ach | plug | unplug | sore | body [auto|pussy|cock|both] | page | phone | arcade | pet | key | tetris | item | update | remote | safeword | out [area] | in | toy <who> <inflate|deflate|squirt|buzz|thrust|pump> | toys | milk | wash [who] | rinse [who] | trace | debug | bridge]: BnB Playmates",
     Action: (args) => {
       const a = String(args || "").trim(), lw = a.toLowerCase();
       let m;
       if (!a || lw === "status") { local(statusText()); return; }
       if (lw === "actions") { const rows = ACTIONS.map((x) => `${x.label}: ${Array.isArray(LINES[x.key]) ? LINES[x.key].length : 0} narration lines`); local(`🎭 Action coverage (${ACTIONS.length} recognized game actions)\n${rows.join("\n")}\nThis counts configured narration variants. Bondage Club item names can vary by asset; run /pm trace while trying an action to confirm what this client detects.`); return; }
+      if (/^(?:bound|restraints?)$/.test(lw)) { local(boundText()); return; }
       if (/^(page|settings|open)$/.test(lw)) { openPage(); return; }
       if (lw === "remote") { openRemote(); return; }
       if (lw === "phone") { openPhone("home"); return; }
@@ -129,7 +138,7 @@ function commands() {
         send("wash", { mode }, who.MemberNumber); local("Washing " + nameOfC(who) + "..."); return;
       }
       if (lw === "milk") { local("Milk: " + amountSay(ST.breast.milk) + " / " + amountSay(milkCap()) + (lactating() ? ", lactating" : ", not lactating")); return; }
-      local("/pm status · stats · actions · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
+      local("/pm status · stats · actions · bound · mood [sweet|dirty|rough] · recap · ach · sore · plug · unplug · body [auto|pussy|cock|both] · debug · bridge · trace [live|clear] · ass [close|reset] · page · safeword · pause · ok · selftest · export [backup] · out [face|chest|tummy|back|thighs|hair] · in · toys · toy <who> <action> · milk · wash [who] · rinse [who]");
     },
   }]);
 }

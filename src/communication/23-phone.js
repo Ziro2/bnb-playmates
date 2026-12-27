@@ -5,7 +5,7 @@ import { esc, openPage } from "../ui/14-page.js";
 import { rcBadge, rcDo, remoteBody, remoteLine, remoteSig } from "./22-remote.js";
 import { petBadge, petBody, petClick, petTick, petTitle } from "../advanced/25-pet.js";
 import { tetrisBody, tetrisClick, tetrisKey, tetrisMount, tetrisStop, tetrisTitle } from "../advanced/26-tetris.js";
-import { arcadeBadge, arcadeBody, arcadeClick, arcadeKey, arcadeMount, arcadeNotify, arcadeStop, arcadeTitle } from "../advanced/27-arcade.js";
+import { arcadeBack, arcadeBadge, arcadeBody, arcadeClick, arcadeKey, arcadeMount, arcadeNotify, arcadeStop, arcadeTitle } from "../advanced/27-arcade.js";
 import { keyBadge, keyBody, keyClick, keyLine, keyTick, keyTitle } from "./30-key.js";
 import { klockClick } from "../physical/31-chastity.js";
 import { gtClick } from "../physical/34-gametoys.js";
@@ -164,7 +164,7 @@ function appBody() {
   if (app === "lovense") return { title: "Lovense", html: irlBody("lov") };
   if (app === "xtoys") return { title: "XToys", html: irlBody("xt") };
   if (app === "tetris") return { title: tetrisTitle(), html: tetrisBody() };
-  if (app === "arcade") return { title: arcadeTitle(), html: arcadeBody() };
+  if (app === "arcade") return { title: arcadeTitle(), html: arcadeBody(), back: arcadeBack() };
   if (app === "remote") return { title: "Remote", html: `<div id="pm-remote">${remoteBody()}</div>` };
   return { title: "", html: "" };
 }

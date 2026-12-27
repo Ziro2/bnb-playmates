@@ -53,6 +53,14 @@ function rebuild(fn) { const base = window["__orig_" + fn] || (window["__orig_" 
 window.bcModSdk = { registerMod: () => ({ hookFunction(fn, p, cb) { (hooks[fn] = hooks[fn] || []).push({ p, cb }); rebuild(fn); return () => {}; } }) };
 window.WASHED = 0; localStorage.setItem("farmhand-messes@1", JSON.stringify([1, 2, 3]));
 window.FarmhandCompanion = { version: "0.98.2" };
+// an optional fake Dispensary (player.dispensary: true) with just enough of the public API for the bridge:
+// window.__SEED is the ledger tests move to pretend BnB's breed-anywhere booked a load
+if (__T.p.dispensary) {
+  window.__SEED = { loads: 0, ml: 0 };
+  window.FarmhandDispensary = Object.freeze({ version: "0.40.0",
+    seed: () => ({ loads: window.__SEED.loads, ml: window.__SEED.ml, held: {} }),
+    seedBelly: () => 0, grow: () => ({ cup: 0, ass: 0, cock: 0, balls: 0 }), dose: () => null, active: () => false });
+}
 bcModSdk.registerMod().hookFunction("ChatRoomMessage", 10, (args, next) => { const d = args[0];
   if (d && d.Type === "Hidden" && d.Content === "FarmhandMsg") { if (d.Sender === 260239 && d.Dictionary.type === "mark" && d.Dictionary.wash) { WASHED++; localStorage.setItem("farmhand-messes@1", "[]"); } return; }
   return next(args); });

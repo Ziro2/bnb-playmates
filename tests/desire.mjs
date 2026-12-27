@@ -22,9 +22,11 @@ try {
   const txt = (a) => (a || []).join(" | ");
   const varied = await pg.evaluate(async () => {
     const random = Math.random; Math.random = () => 0;
-    window.SKEW += 30000;
+    // 40 s clears the headpat cooldown for any roll (cd 25 s × rnd(0.8, 1.3) = up to 32.5 s from the first pat
+    // above, whose roll used the real Math.random); 30 s lost that race ~1 run in 5
+    window.SKEW += 40000;
     act(2, 1, "Pet", "ItemHead"); await wait(30); const first = roomText().join(" ");
-    window.SKEW += 30000;
+    window.SKEW += 40000;
     act(2, 1, "Pet", "ItemHead"); await wait(30); const second = roomText().join(" ");
     Math.random = random; return [first, second];
   });

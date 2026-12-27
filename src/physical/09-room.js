@@ -1,7 +1,7 @@
 import { HOUR, MIN, VERSION, W, clamp, log, now, rnd } from "../core/00-core.js";
-import { plockMsg, plockSend, plsetMsg, plopenMsg, plnoMsg, plalertMsg } from "../game/41-lock-items.js";
+import { plockMsg, plockSend, plockPeer, plsetMsg, plopenMsg, plnoMsg, plalertMsg } from "../game/41-lock-items.js";
 import { S, ST, save } from "../core/01-settings.js";
-import { P, addArousal, allowed, amountSay, anaCache, charOf, chastity, craftText, hasPenis, hasVagina, holeStat, holeWord, inRoom, me, nameOf, nameOfC, parseAmount, partnerHit, plugLabel, plugged, statLog } from "../game/02-game-helpers.js";
+import { P, addArousal, allowed, amountSay, anaCache, charOf, chastity, craftText, hasPenis, hasVagina, holeStat, holeWord, inRoom, me, nameOf, nameOfC, parseAmount, partnerHit, plugLabel, plugged, restrictions, statLog } from "../game/02-game-helpers.js";
 import { local, oops, say, send, traceAdd } from "../interaction/03-talking.js";
 import { LINES, line } from "../interaction/04-lines.js";
 import { HOLES, leakMess, ourBellyStage, ourCups, pregStage } from "./05-body.js";
@@ -9,7 +9,7 @@ import { TOY_WORDS, kindOf, myToys, toyAct, toyActs } from "./06-toys.js";
 import { receiveInside, receiveOn } from "../interaction/07-receiving.js";
 import { gapeUse, toySize } from "./08-stretch-and-clock.js";
 import { washBody } from "./10-washing.js";
-import { bridgeNudge } from "../game/11-bridge.js";
+import { bridgeNudge, seedSnap, seedBooked } from "../game/11-bridge.js";
 import { refreshPage } from "../ui/14-page.js";
 import { statSummary } from "../ui/15-stats-page.js";
 import { ACTIONS, MOODS, MOOD_NAME, actionSeen, lastTouch, mkey, moodWith } from "../advanced/16-moods-actions.js";
@@ -31,6 +31,7 @@ let lastOut = null;                  // what I'm doing to someone: { target, hol
 const lastIn = new Map();            // who's doing it to me: mn → { hole, cum, strap, kind, ml, at }
 const mouthOnMe = new Map();         // mn → when they last licked/kissed my vulva
 const pendingInfer = new Map();      // mn → timeout
+const bnbWait = new Map();           // 0.34.27: "mn:time" → timeout, waiting to see whether BnB's Dispensary narrates the load
 let nextFinish = null;               // { mode: "on", area } set by command
 
 const PEN_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemMouth: "stomach", ItemMouth2: "stomach", ItemMouth3: "stomach" };
@@ -228,7 +229,9 @@ function onMyClimax() {
       said = true;
     } else if (hasPenis(C)) {
       const mood = moodWith(fk || (tb && tb[0]) || 0);
-      const key = ruined ? "cum_ruined" : tb && /hand|mouth/.test(CLIMAX_BY[tb[1].id]) ? CLIMAX_BY[tb[1].id] : dry ? "cum_self_dry" : fk ? "cum_fucked_free" : plugged(C, "butt") ? "cum_self_plug" : "cum_self";
+      // 0.34.29: nobody touched me and my hands are bound → the line must not claim I touched myself
+      const boundSelf = !tb && !fk && !ruined && !restrictions(C).hands;
+      const key = ruined ? "cum_ruined" : tb && /hand|mouth/.test(CLIMAX_BY[tb[1].id]) ? CLIMAX_BY[tb[1].id] : dry ? "cum_self_dry" : fk ? "cum_fucked_free" : plugged(C, "butt") ? "cum_self_plug" : boundSelf ? "cum_self_bound" : "cum_self";
       say(line(mkey(key, mood), me(), { t: fk || (tb && tb[0]), plug: plugLabel(C, "butt") })); said = true;
       leakMess("cum", ["tummy", "thighs"], clamp(ml / 150, 0.6, 2));
     }
@@ -294,7 +297,21 @@ function handleLoad(from, m, inferred) {
   statLog(nameOf(from) + (mode === "in" ? " came in your " + holeWord(hole) + ", " + amountSay(ml) : " came on you") + (m.strap ? " (strap-on)" : "") + (inferred ? "" : ""));
   if (mode === "in") {
     const plug = !!m.plug && hole !== "stomach" && sealHole(hole, from);
-    say(line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : ""));
+    const cumIn = line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
+    // 0.34.27: BnB's Dispensary narrates its own line when breed-anywhere books this load. Snapshot its public
+    // seed ledger and check again in a few seconds: if the count moved, BnB spoke, so we stay quiet (the body,
+    // stats and scene still update either way). No Dispensary, breed-anywhere off, or partner not on your dose
+    // ladder → the ledger doesn't move and the line is said as before, just after the check.
+    const snap = kind === "cum" && S.bnbBreedLines !== "always" ? seedSnap() : null;
+    if (snap) {
+      const room0 = (W.ChatRoomData && W.ChatRoomData.Name) || "", key = from + ":" + now();
+      bnbWait.set(key, setTimeout(() => {
+        bnbWait.delete(key);
+        if (!S.on || !inRoom() || ((W.ChatRoomData && W.ChatRoomData.Name) || "") !== room0) return;
+        if (seedBooked(snap)) traceAdd({ name: "load", src: from, tgt: me() }, "BnB's Dispensary booked this load: its line narrates it, Playmates stays quiet");
+        else say(cumIn);
+      }, 4000));
+    } else say(cumIn);
     receiveInside(hole, ml, from, kind, { quiet: true, potent: m.potent !== false && (!m.strap || m.potent), sireName: nameOf(from) });
     if (plug) statLog(nameOf(from) + " plugged your " + holeWord(hole));
     achCheck();
@@ -315,7 +332,7 @@ function onMsg(m) {
     case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg, pet: cleanPet(m.pet), tet: cleanTet(m.tet), rc: cleanRc(m.rc),
         ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
         sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
-        mood: MOODS.includes(m.mood) ? m.mood : p.mood, moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0 }); anaCache.delete(from); try { klockPeer(from); } catch (e) { /* lock state resync is optional */ } if (m.ask) helloSoon(true); refreshPage(); break;
+        mood: MOODS.includes(m.mood) ? m.mood : p.mood, moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0 }); anaCache.delete(from); try { klockPeer(from); } catch (e) { /* lock state resync is optional */ } try { plockPeer(); } catch (e) { /* padlock list resync is optional */ } if (m.ask) helloSoon(true); refreshPage(); break;
     case "load": handleLoad(from, m, false); break;
     case "mood": if (MOODS.includes(m.mood) && rateOk(from, "mood", 1000)) { p.mood = m.mood; p.moodAt = Math.min(now(), Number(m.at) || now()); if (scene && scene.who[from]) local(nameOf(from) + " set the mood: " + MOOD_NAME[m.mood] + "."); refreshPage(); } break;
     case "splash": if (allowed(from) && S.allowOn && rateOk(from, "splash", 1500)) { const ar = cleanAreas(m.areas); receiveOn(ar.length ? ar : ["face"], clamp(Number(m.ml) || 100, 1, Math.max(10, Number(S.maxLoadMl) || 5000)), typeof m.kind === "string" ? m.kind.slice(0, 12) : "cum"); } break;
@@ -362,5 +379,5 @@ function hello(ask) {
 export function setLastOut(v) { lastOut = v; }
 export function setNextFinish(v) { nextFinish = v; }
 
-export { peers, lastOut, lastIn, mouthOnMe, pendingInfer, nextFinish, PEN_HOLE, CUM_TOY, PEN_ASSETS, PEN_WORD, dictGet, dictTag, activityFacts, penOf, fuckNext, actSeen, actRoughNext, fuckedNow, actText, bodyKey, sceneStats, due, fuckGap, penLines, onActivity, onActivityBody, pentUpX, CLIMAX_BY, touchedBy, onMyClimax, areaWord, onOtherClimax, rateAt, rateOk, TOY_ACTS_OK, cleanToys, cleanAreas, handleLoad, onMsg, helloT, lastHello, helloSoon, hello };
+export { peers, lastOut, lastIn, mouthOnMe, pendingInfer, bnbWait, nextFinish, PEN_HOLE, CUM_TOY, PEN_ASSETS, PEN_WORD, dictGet, dictTag, activityFacts, penOf, fuckNext, actSeen, actRoughNext, fuckedNow, actText, bodyKey, sceneStats, due, fuckGap, penLines, onActivity, onActivityBody, pentUpX, CLIMAX_BY, touchedBy, onMyClimax, areaWord, onOtherClimax, rateAt, rateOk, TOY_ACTS_OK, cleanToys, cleanAreas, handleLoad, onMsg, helloT, lastHello, helloSoon, hello };
 

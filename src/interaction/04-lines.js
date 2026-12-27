@@ -172,5 +172,41 @@ function line(key, who, extra) {
     .replace(/\{plug\}/g, x.plug || "plug").replace(/\{toy\}/g, x.toy || "toy").replace(/\{kind\}/g, x.kind || "cum").replace(/\{by\}/g, x.by || "someone").replace(/\{act\}/g, x.act || "play"), pr);
 }
 
+// ── 0.34.29: more variety in the busiest pools (appended with more(), so earlier lines keep their places) ──
+// NOTE: every cum_in line must contain "cums", "floods" or "empties" — tests/bnb-breed.mjs looks for those words
+// to tell a narrated load from a quiet one. New lines avoid "{he} + verb" so they read right for every pronoun.
+more("cum_in", ["{n} growls low and cums hard, seed jetting deep into {t}'s {hole} in heavy spurts.", "{n} holds {t_him} close and floods {t}'s {hole}, warming it with rope after rope of cum.", "The last thrust sinks deep and {n} empties {his} balls into {t}'s {hole}, hips locked, breeding {t_him} thoroughly.", "{n} shudders once, twice, and cums again, painting the inside of {t}'s {hole} white."]);
+more("cum_on", ["{n} finishes with a groan, cum patterning across {t}'s {area} in thick, hot splatters.", "{n} grips {t_him} and shoots, messy ropes landing on {t_his} {area} and dripping.", "{n} comes over {t}'s {area}, thick ropes of cum hitting skin and sliding down."]);
+more("cum_self", ["{n} spills over, ropes of cum hitting {his} own thigh with a wet slap.", "{n} bucks once and holds, cum spurting in heavy jets down {his} stomach.", "{n} groans at the ceiling and cums, twitching as the last drops stretch."]);
+more("cum_cage", ["Behind the bars, {n}'s cock shakes and drips; the cage catches everything and gives nothing back.", "{n} grinds hips against the unforgiving steel, cum leaking from the bars in a slow, ruining trickle.", "The cage does its job: {n} comes and gets nothing, thick cum pooling inside the bars."]);
+// 0.34.29: climaxing with hands bound — no self-touch claimed (picked in onMyClimax when restrictions() says bound)
+more("cum_self_bound", ["{n} cums with {his} hands pinned, hips snapping against the restraints; it spills down {his} belly with nowhere to be caught.", "Bound fast, {n} shudders through {his} orgasm unable to touch a single thing, and just rides it out, shaking.", "{n} comes with a strained groan against the ropes; cum lands on {his} own skin because {his} hands cannot catch any of it.", "The orgasm wracks {n} helplessly; with {his} hands bound there is nothing to hold and nothing to steer it, wave after wave.", "{n} cums hard against the restraints, breath caught, cum splattering {his} thighs while {his} arms stay exactly where they are."]);
+more("squirt", ["{n} goes taut with a gasp and gushes, hips lifting off the floor as the first wave hits.", "Warmth floods out of {n} in waves, a puddle spreading beneath {his} hips.", "{n} squeezes {his} thighs together, too late; slick keeps running down {his} legs."]);
+more("filled", ["{n} goes quiet and heavy, warmth settling deep in {his} {hole}.", "{n} breathes shallow, slow to believe how full {his} {hole} feels."]);
+more("fuckin_butt", ["Each thrust of {t}'s drives a gasp out of {n}; {his} ass clenches and holds.", "{n} bounces on {t}, ass gripped tight, the slap of skin keeping the rhythm.", "{t} pulls almost out and slams back in; {n}'s head falls back and {his} ass takes it."]);
+more("fuckin_vulva", ["{n} arches as {t} bottoms out, pussy clenching hard around {t_him}.", "{n} meets each thrust halfway, wet sounds sharpening with every stroke.", "{t} keeps a slow, brutal pace while {n}'s lips slick themselves around {t_him}."]);
+more("fuckout_cock", ["{n} fucks into {t} with heavy, deliberate strokes, cock hot and leaking inside.", "{n} grinds slow circles against {t}, balls full and tight, cock straining."]);
+more("fuckout_strap", ["{n} pegs {t} with long drags, hips flat against {t_his} backside.", "{n} works the strap-on deep, steady and possessive, never quite letting go."]);
+more("precum_cage", ["The cage gleams while {n}'s cock drips behind it, a slow varnish of precum on the bars.", "Precum soaks the hair at the base of {n}'s caged cock, drop by helpless drop."]);
+more("precum_free", ["{n}'s cock gleams wet, a clear bead growing at the tip and not falling yet.", "Precum runs down {n}'s shaft in a thin, eager line, soaking more with every twitch."]);
+more("drip", ["Every time {n} moves, cum sloshes and escapes from {his} used {hole}.", "A fat drip lands on the floor beside {n}'s thigh; {his} hole keeps betraying {him}."]);
+more("leak_after", ["Fresh cum can't stay: it churns inside {n}'s {hole} and starts leaking again at once.", "{n} shifts and the fresh load churning inside {him} finds the way out."]);
+more("milked", ["{t} milks {n}'s nipple, rhythm steady, milk running down {t_his} chin.", "Milk flows in a thick stream from {n}'s breast into {t}'s mouth; {t_his} throat works around it."]);
+
+// ── 0.34.29 batch 2: more lines in the plug and toy pools (appended; {plug}/{toy} name the actual item) ──
+more("held", ["Cum churns slowly inside {n}, held past the point of comfort by the {plug}.", "{n} shifts, the {plug} holding everything in, belly tight and insistent."]);
+more("plug_in", ["The {plug} seats itself with a soft, final pop; {n}'s {hole} gives up on closing around it.", "{n} gasps as the last of the {plug} slides home, every drop trapped deep inside."]);
+more("plug_out", ["{n} shudders as the {plug} slides out, {his} {hole} gaping for a second before it remembers."]);
+more("toy_climax", ["The {toy} keeps its rhythm through {n}'s orgasm, milking the climax out of {him}, wave after wave."]);
+more("toy_squirt", ["Warmth erupts around the base of the {toy}; {n} cries out as {his} thighs soak."]);
+more("wet_plug", ["Slick keeps escaping around the {plug}, down {n}'s inner thighs, a slow betrayal."]);
+more("cum_self_plug", ["{n} comes around the {plug}, hips stuttering, cum churning inside instead of spilling."]);
+more("cum_cage_plug", ["The {plug} grinds {n}'s prostate with every pulse; cum oozes from the cage in a thin, ruined thread."]);
+more("squirt_plug", ["Slick floods past the {plug} in waves, soaking {n}'s thighs."]);
+more("toy_leak", ["The {toy} keeps leaking, a slow shine spreading beneath {n}."]);
+more("toy_buzz", ["The {toy} hums against {n}'s insides, the buzz turning {his} knees weak."]);
+more("toy_thrust", ["The {toy} pumps in and out on its own, {n}'s hips jerked along with every stroke."]);
+more("toy_inflate", ["{n}'s {toy} swells another size, {his} belly rounding out with a taut, glossy sheen."]);
+
 export { HOLE_WORD, LINES, more, THEY_VERBS, THEY_RE, fixThey, line };
 
