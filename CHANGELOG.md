@@ -2,6 +2,15 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.30 — 2026-12-28
+
+A **Session Log** tab so you can see exactly what Playmates is doing — and hand it over when something's off.
+
+- New **Diagnostics → Session Log** tab at the bottom of the Playmates menu. One screen with everything the script knows right now: your body and belly, worn and crafted items, restraints on you and everyone bound in the room, Companion/Dispensary bridge state, the last 100 events it watched (who did what to whom, with the item), and any errors this session. Plus a header line with the version, room state, master switch and hook health.
+- **Copy log** puts the whole thing on your clipboard (with a fallback for browsers that block it), **Download log** saves it as a timestamped `.txt`, **Refresh** re-reads everything. Paste the export into a chat and you get precise help instead of guesswork.
+- The activity trace behind `/pm trace` and `/pm debug` now keeps **100** events instead of 30, so a longer session is fully covered.
+- Developer note: the tab is `logHtml()`/`sessionLogText()` in `14-page.js`; it composes the existing `statusText()`/`debugText()`/`boundText()`/`bridgeText()` from `13-commands.js` with `TRACE`/`ERRS`/`hookState` from `03-talking.js` — no new state. `boundText` is now exported from `13-commands.js`. Copy uses `navigator.clipboard` with an `execCommand` textarea fallback; download reuses the Blob/anchor pattern from `36-backup.js`.
+
 ## 0.34.29 — 2026-12-27
 
 Bound-aware narration (no more claiming you're touching yourself when your hands are tied) and a much bigger line pool.

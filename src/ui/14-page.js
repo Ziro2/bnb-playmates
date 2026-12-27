@@ -1,14 +1,14 @@
 import { MOD, VERSION, W, clamp, warn } from "../core/00-core.js";
 import { S, ST, freshStats, keyBlocks, keySettingLocked, save } from "../core/01-settings.js";
-import { P, amountSay, anaCache, anaWord, anatomy, charOf, hasVagina, me, nameOf, plugItem, plugged } from "../game/02-game-helpers.js";
-import { local, send } from "../interaction/03-talking.js";
+import { P, amountSay, anaCache, anaWord, anatomy, charOf, hasVagina, inRoom, me, nameOf, nameOfC, plugItem, plugged, room } from "../game/02-game-helpers.js";
+import { ERRS, TRACE, hookState, local, send, traceFmt } from "../interaction/03-talking.js";
 import { bellyCap, milkCap } from "../physical/05-body.js";
 import { jarState, myToys, toyAct, toyActs } from "../physical/06-toys.js";
 import { gapeClose, gapeLabel, holeName } from "../physical/08-stretch-and-clock.js";
 import { helloSoon, peers, setNextFinish } from "../physical/09-room.js";
 import { washBody, washHtml } from "../physical/10-washing.js";
 import { bridge, bridgeNudge, companionHere, realDispensary } from "../game/11-bridge.js";
-import { safeword } from "./13-commands.js";
+import { boundText, bridgeText, debugText, safeword, statusText } from "./13-commands.js";
 import { resetCard, statsHtml } from "./15-stats-page.js";
 import { MOODS, MOOD_NAME, moodWith, setMood } from "../advanced/16-moods-actions.js";
 import { finishPick } from "../advanced/17-sore-balls-finish.js";
@@ -246,6 +246,7 @@ const NAV = [
   ["MY BODY", [["belly", "Body & Belly", "◉"], ["gape", "Stretch & Soreness", "↗"], ["breasts", "Breasts & Breeding", "♧"]]],
   ["RULES", [["consent", "Consent", "◎"], ["remote", "Remote Control", "▯"], ["safety", "Safety & Backup", "⛨"], ["giving", "Giving", "♢"], ["toys", "Toys", "◇"]]],
   ["MORE", [["items", "Items", "⬡"], ["ach", "Achievements", "☆"], ["stats", "All Stats", "▤"], ["narration", "Narration", "▱"], ["bnb", "BnB Link", "↗"]]],
+  ["DIAGNOSTICS", [["log", "Session Log", "≡"]]],
 ];
 const TABS = NAV.flatMap(([, items]) => items);
 // settings rows: [key, label, help, type, options]
@@ -499,6 +500,7 @@ function pageHtml(t) {
     case "stats": return pageHead("All stats", "Every card in one place. Each one has its own reset.") + statsHtml() + `<div class="pm-btns"><button class="pm-b red" data-do="resetStats">Reset all stats</button><button class="pm-b" data-do="resetStretch">Reset stretch</button></div>`;
     case "narration": return pageHead("Narration") + rowsCard("", ROWS.narration);
     case "bnb": return pageHead("BnB link", "Playmates rides on BnB Farms: the Companion draws your belly, breasts and messes.") + bnbHtml() + rowsCard("", ROWS.bnb);
+    case "log": return logHtml();
     case "search": return searchHtml();
   }
   return "";
@@ -524,6 +526,60 @@ function headHtml() {
     <div class="pm-sp"></div><div class="pm-mood"><span>Mood</span><div class="pm-slider" role="radiogroup" aria-label="Mood"><div class="tr"></div>${MOODS.map((x) => `<button role="radio" aria-checked="${m === x}" class="${m === x ? "on" : ""}" style="${pos[x]}" data-mood="${x}"><i style="background:${MOOD_DOT[x]}"></i>${MOOD_NAME[x]}</button>`).join("")}</div><b class="pm-current-mood">${MOOD_NAME[m] || "Dirty"}</b></div>
     <button class="pm-safe" data-do="safeword"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h9M18 12v4"></path></svg>Safeword</button>
     <button class="pm-close" data-do="phone">Phone</button><button class="pm-close" data-do="close">Close</button></div>`;
+}
+// ── Session log: one detailed, exportable picture of what Playmates is seeing ──
+const LOG_PRE = "white-space:pre-wrap;word-break:break-word;font:12px/1.55 ui-monospace,Consolas,monospace;color:var(--text);background:#170a11;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;max-height:340px;overflow:auto";
+function logPeersHere() { return room().filter((c) => c && peers.has(c.MemberNumber)).map(nameOfC); }
+function logStateText() {
+  const pm = logPeersHere();
+  return "Mood: " + (MOOD_NAME[moodWith(0)] || "Dirty") + " · Playmates in this room: " + (pm.length ? pm.join(", ") : "none") + "\n\n" +
+    statusText() + "\n\n" + debugText() + "\n\n" + boundText() + "\n\n" + bridgeText();
+}
+function sessionLogText() {
+  const L = [];
+  L.push("=== BnB Playmates session log ===");
+  L.push("Version: v" + VERSION + (W.BnBPlaymatesLoader ? " (auto-updating, from " + W.BnBPlaymatesLoader.from + ")" : " (installed copy)"));
+  L.push("Time: " + new Date().toLocaleString());
+  L.push("Master switch: " + (S.on ? "on" : "OFF") + " · in a room: " + (inRoom() ? "yes" : "no") + " · narration: " + S.narrate);
+  L.push("Hooks: sdk=" + hookState.sdk + " room=" + hookState.room + " orgasm=" + hookState.orgasm);
+  L.push(""); L.push("--- STATUS / BODY / ITEMS / SYSTEM ---"); L.push(logStateText());
+  L.push(""); L.push("--- RECENT EVENTS (last " + TRACE.length + ", oldest first) ---");
+  L.push(TRACE.length ? TRACE.map(traceFmt).join("\n") : "(none)");
+  L.push(""); L.push("--- ERRORS ---");
+  L.push(ERRS.length ? ERRS.join("\n") : "(none)");
+  return L.join("\n");
+}
+function logCopyFallback(text, done) {
+  try {
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done();
+  } catch (e) { local("Couldn't copy automatically — use Download log instead.", "#ff8fa3"); }
+}
+function logCopy() {
+  const text = sessionLogText();
+  const done = () => local("Session log copied to the clipboard — paste it to get help.");
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => logCopyFallback(text, done));
+  else logCopyFallback(text, done);
+}
+function logDownload() {
+  const blob = new Blob([sessionLogText()], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "bnb-playmates-session-log-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".txt";
+  document.body.appendChild(a); a.click(); a.remove();
+  local("Session log downloaded.");
+}
+function logHtml() {
+  const pm = logPeersHere();
+  const head = "v" + VERSION + " · " + (inRoom() ? "in a room" : "not in a room") + " · master " + (S.on ? "on" : "OFF") +
+    " · hooks sdk " + (hookState.sdk ? "✓" : "✗") + " / room " + (hookState.room ? "✓" : "✗") + " / orgasm " + (hookState.orgasm ? "✓" : "✗") +
+    (pm.length ? " · Playmates peers: " + pm.join(", ") : " · no other Playmates players here");
+  return pageHead("Session log", "Everything Playmates knows right now, the recent events it saw and any errors. Export it and paste it to get precise help.") +
+    `<div class="pm-btns" style="margin:8px 0"><button class="pm-b" data-do="logCopy">Copy log</button><button class="pm-b" data-do="logDownload">Download log</button><button class="pm-b" data-do="logRefresh">Refresh</button></div>` +
+    `<div class="pm-card"><p class="pm-help">${esc(head)}</p></div>` +
+    `<div class="pm-card"><h3>Right now</h3><pre style="${LOG_PRE}">${esc(logStateText())}</pre></div>` +
+    `<div class="pm-card"><h3>Recent events · last ${TRACE.length}</h3>${TRACE.length ? `<pre style="${LOG_PRE}">${esc(TRACE.map(traceFmt).join("\n"))}</pre>` : `<p class="pm-muted">Nothing yet — do something with another character in a room.</p>`}</div>` +
+    `<div class="pm-card"><h3>Errors</h3>${ERRS.length ? `<pre style="${LOG_PRE}">${esc(ERRS.join("\n"))}</pre>` : `<p class="pm-muted">No errors this session.</p>`}</div>`;
 }
 function navHtml() {
   return NAV.map(([g, items]) => {
@@ -568,6 +624,9 @@ function onBoxClick(e) {
   if (el.dataset.do === "bkSetup") { backupDownload("setup"); return; }
   if (el.dataset.do === "bkBackup") { backupDownload("backup"); return; }
   if (el.dataset.do === "bkLoad") { backupPick(() => { anaCache.clear(); bridgeNudge(); helloSoon(); draw(); }); return; }
+  if (el.dataset.do === "logCopy") { logCopy(); return; }
+  if (el.dataset.do === "logDownload") { logDownload(); return; }
+  if (el.dataset.do === "logRefresh") { draw(); return; }
   if (/^rc[A-Z]/.test(el.dataset.do || "")) { rcDo(el.dataset); draw(); return; }
   if (el.dataset.rtoy) { send("toy", { key: el.dataset.key, act: el.dataset.act }, Number(el.dataset.rtoy)); return; }
   if (el.dataset.wash) { send("wash", { mode: "wash" }, Number(el.dataset.wash)); local("Washing " + nameOf(Number(el.dataset.wash)) + "..."); return; }

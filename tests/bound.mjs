@@ -53,13 +53,21 @@ try {
   const c = await load(browser, { player: { name: "Rex", pussy: "Penis", pron: "HeHim", flat: true }, settings: { ballsOn: false } });
   const r3 = await c.pg.evaluate(async () => {
     const o = { bound: [] };
+    // The climax line fires 350 ms after ActivityOrgasmStart, so the seed covers the whole
+    // window. cum_self legitimately holds finger lines (free hands may catch the load), so an
+    // unseeded draw made the free-hand check a coin flip; seeded, it draws cum_self[0] every time.
+    const random = Math.random; Math.random = () => 0;
     ActivityOrgasmStart(Player); await wait(450); o.free = roomText();
+    Math.random = random;
     Player.Appearance.push({ Asset: { Name: "RopeCuffs", Description: "Rope cuffs", Group: { Name: "ItemHands" }, Effect: [] } });
     for (let i = 0; i < 2; i++) { ActivityOrgasmStart(Player); await wait(450); o.bound.push(...roomText()); window.SKEW += 120000; }
     return o;
   });
   const tf = (r3.free || []).join(" | "), tb = (r3.bound || []).join(" | ");
-  check(/Rex/.test(tf) && /cum|spurt|belly|thighs|stomach|chest/i.test(tf) && !/finger/i.test(tf), "free hands: the normal climax line", tf.slice(0, 300));
+  // The bound-wording exclusion is the real control: if bound detection ever misfires on free
+  // hands, the draw comes from cum_self_bound and one of these words shows up (bare "ropes"
+  // would false-positive on cum_self[0]'s "thick ropes", so it stays out of the list).
+  check(/Rex/.test(tf) && /cum|spurt|belly|thighs|stomach|chest/i.test(tf) && !/finger/i.test(tf) && !/pinned|restraints?|nowhere to be caught|cannot catch|hands bound|arms stay/i.test(tf), "free hands: the normal climax line, never bound wording", tf.slice(0, 300));
   check(/Rex/.test(tb) && !/finger/i.test(tb) && /restraint|ropes|pinned|bound|helpless/i.test(tb), "bound hands: the bound climax line, never cum on the fingers", tb.slice(0, 300));
   check(!c.errors.length, "no page errors", c.errors);
 } finally { await browser.close(); }

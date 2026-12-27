@@ -151,5 +151,5 @@ function safeword() {
   refreshPage();
 }
 
-export { findChar, statusText, debugText, bridgeText, commands, safeword };
+export { findChar, statusText, debugText, bridgeText, boundText, commands, safeword };
 

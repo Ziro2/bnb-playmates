@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.29
+// @version      0.34.30
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.29";
+  var VERSION = "0.34.30";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -182,7 +182,7 @@
   function traceAdd(f, what) {
     const e = { at: now(), name: f.name, src: f.src, tgt: f.tgt, grp: f.grp, asset: (f.assetName || "") + (f.craftName ? ' "' + f.craftName + '"' : ""), what: what || "ignored" };
     TRACE.push(e);
-    if (TRACE.length > 30) TRACE.shift();
+    if (TRACE.length > 100) TRACE.shift();
     if (traceLive) local(traceFmt(e), "#9fc8e8");
     return e;
   }
@@ -6935,7 +6935,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
     ["NOW", [["overview", "Overview", "⌂"], ["room", "Scene & Mood", "◷"], ["partners", "Partners", "♙"]]],
     ["MY BODY", [["belly", "Body & Belly", "◉"], ["gape", "Stretch & Soreness", "↗"], ["breasts", "Breasts & Breeding", "♧"]]],
     ["RULES", [["consent", "Consent", "◎"], ["remote", "Remote Control", "▯"], ["safety", "Safety & Backup", "⛨"], ["giving", "Giving", "♢"], ["toys", "Toys", "◇"]]],
-    ["MORE", [["items", "Items", "⬡"], ["ach", "Achievements", "☆"], ["stats", "All Stats", "▤"], ["narration", "Narration", "▱"], ["bnb", "BnB Link", "↗"]]]
+    ["MORE", [["items", "Items", "⬡"], ["ach", "Achievements", "☆"], ["stats", "All Stats", "▤"], ["narration", "Narration", "▱"], ["bnb", "BnB Link", "↗"]]],
+    ["DIAGNOSTICS", [["log", "Session Log", "≡"]]]
   ];
   var TABS = NAV.flatMap(([, items]) => items);
   var ROWS2 = {
@@ -7203,6 +7204,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
         return pageHead("Narration") + rowsCard("", ROWS2.narration);
       case "bnb":
         return pageHead("BnB link", "Playmates rides on BnB Farms: the Companion draws your belly, breasts and messes.") + bnbHtml() + rowsCard("", ROWS2.bnb);
+      case "log":
+        return logHtml();
       case "search":
         return searchHtml();
     }
@@ -7227,6 +7230,68 @@ This counts configured narration variants. Bondage Club item names can vary by a
     <div class="pm-sp"></div><div class="pm-mood"><span>Mood</span><div class="pm-slider" role="radiogroup" aria-label="Mood"><div class="tr"></div>${MOODS.map((x) => `<button role="radio" aria-checked="${m === x}" class="${m === x ? "on" : ""}" style="${pos2[x]}" data-mood="${x}"><i style="background:${MOOD_DOT[x]}"></i>${MOOD_NAME[x]}</button>`).join("")}</div><b class="pm-current-mood">${MOOD_NAME[m] || "Dirty"}</b></div>
     <button class="pm-safe" data-do="safeword"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="12" r="4"></circle><path d="M12 12h9M18 12v4"></path></svg>Safeword</button>
     <button class="pm-close" data-do="phone">Phone</button><button class="pm-close" data-do="close">Close</button></div>`;
+  }
+  var LOG_PRE = "white-space:pre-wrap;word-break:break-word;font:12px/1.55 ui-monospace,Consolas,monospace;color:var(--text);background:#170a11;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0;max-height:340px;overflow:auto";
+  function logPeersHere() {
+    return room().filter((c) => c && peers.has(c.MemberNumber)).map(nameOfC);
+  }
+  function logStateText() {
+    const pm = logPeersHere();
+    return "Mood: " + (MOOD_NAME[moodWith(0)] || "Dirty") + " · Playmates in this room: " + (pm.length ? pm.join(", ") : "none") + "\n\n" + statusText() + "\n\n" + debugText() + "\n\n" + boundText() + "\n\n" + bridgeText();
+  }
+  function sessionLogText() {
+    const L = [];
+    L.push("=== BnB Playmates session log ===");
+    L.push("Version: v" + VERSION + (W.BnBPlaymatesLoader ? " (auto-updating, from " + W.BnBPlaymatesLoader.from + ")" : " (installed copy)"));
+    L.push("Time: " + (/* @__PURE__ */ new Date()).toLocaleString());
+    L.push("Master switch: " + (S.on ? "on" : "OFF") + " · in a room: " + (inRoom() ? "yes" : "no") + " · narration: " + S.narrate);
+    L.push("Hooks: sdk=" + hookState.sdk + " room=" + hookState.room + " orgasm=" + hookState.orgasm);
+    L.push("");
+    L.push("--- STATUS / BODY / ITEMS / SYSTEM ---");
+    L.push(logStateText());
+    L.push("");
+    L.push("--- RECENT EVENTS (last " + TRACE.length + ", oldest first) ---");
+    L.push(TRACE.length ? TRACE.map(traceFmt).join("\n") : "(none)");
+    L.push("");
+    L.push("--- ERRORS ---");
+    L.push(ERRS.length ? ERRS.join("\n") : "(none)");
+    return L.join("\n");
+  }
+  function logCopyFallback(text, done) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      done();
+    } catch (e) {
+      local("Couldn't copy automatically — use Download log instead.", "#ff8fa3");
+    }
+  }
+  function logCopy() {
+    const text = sessionLogText();
+    const done = () => local("Session log copied to the clipboard — paste it to get help.");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => logCopyFallback(text, done));
+    else logCopyFallback(text, done);
+  }
+  function logDownload() {
+    const blob = new Blob([sessionLogText()], { type: "text/plain" });
+    const a2 = document.createElement("a");
+    a2.href = URL.createObjectURL(blob);
+    a2.download = "bnb-playmates-session-log-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace(/[:T]/g, "-") + ".txt";
+    document.body.appendChild(a2);
+    a2.click();
+    a2.remove();
+    local("Session log downloaded.");
+  }
+  function logHtml() {
+    const pm = logPeersHere();
+    const head2 = "v" + VERSION + " · " + (inRoom() ? "in a room" : "not in a room") + " · master " + (S.on ? "on" : "OFF") + " · hooks sdk " + (hookState.sdk ? "✓" : "✗") + " / room " + (hookState.room ? "✓" : "✗") + " / orgasm " + (hookState.orgasm ? "✓" : "✗") + (pm.length ? " · Playmates peers: " + pm.join(", ") : " · no other Playmates players here");
+    return pageHead("Session log", "Everything Playmates knows right now, the recent events it saw and any errors. Export it and paste it to get precise help.") + `<div class="pm-btns" style="margin:8px 0"><button class="pm-b" data-do="logCopy">Copy log</button><button class="pm-b" data-do="logDownload">Download log</button><button class="pm-b" data-do="logRefresh">Refresh</button></div><div class="pm-card"><p class="pm-help">${esc(head2)}</p></div><div class="pm-card"><h3>Right now</h3><pre style="${LOG_PRE}">${esc(logStateText())}</pre></div><div class="pm-card"><h3>Recent events · last ${TRACE.length}</h3>${TRACE.length ? `<pre style="${LOG_PRE}">${esc(TRACE.map(traceFmt).join("\n"))}</pre>` : `<p class="pm-muted">Nothing yet — do something with another character in a room.</p>`}</div><div class="pm-card"><h3>Errors</h3>${ERRS.length ? `<pre style="${LOG_PRE}">${esc(ERRS.join("\n"))}</pre>` : `<p class="pm-muted">No errors this session.</p>`}</div>`;
   }
   function navHtml() {
     return NAV.map(([g2, items]) => {
@@ -7335,6 +7400,18 @@ This counts configured narration variants. Bondage Club item names can vary by a
         helloSoon();
         draw();
       });
+      return;
+    }
+    if (el.dataset.do === "logCopy") {
+      logCopy();
+      return;
+    }
+    if (el.dataset.do === "logDownload") {
+      logDownload();
+      return;
+    }
+    if (el.dataset.do === "logRefresh") {
+      draw();
       return;
     }
     if (/^rc[A-Z]/.test(el.dataset.do || "")) {
@@ -8267,7 +8344,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     drawPhone();
   }
   var when = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  var logHtml = (log2, n) => log2 && log2.length ? `<div class="ky-note" style="margin-top:6px">${log2.slice(-n).reverse().map((e) => esc(when(e.t) + "  " + e.s)).join("<br>")}</div>` : "";
+  var logHtml2 = (log2, n) => log2 && log2.length ? `<div class="ky-note" style="margin-top:6px">${log2.slice(-n).reverse().map((e) => esc(when(e.t) + "  " + e.s)).join("<br>")}</div>` : "";
   function holdExtras(mn, h) {
     if (!h.anat || !h.rules) return `<div>Chastity and rules: ${esc(h.name)} needs Playmates 0.26 or newer.</div>`;
     const opts = gearOptions(h.anat), cur = h.asset ? opts.find((o) => o.asset === h.asset) : null;
@@ -8291,14 +8368,14 @@ This counts configured narration variants. Bondage Club item names can vary by a
       const adds = (h.deps || []).map((x) => `<span class="ky-note">${esc(x.name)}${main ? ` <button class="dim" data-kl="dep" data-mn="${mn}" data-who="${x.mn}" data-on="0">Remove</button>` : ""}</span>`).join(" ");
       const cand = room2.filter((c) => c !== Number(mn) && !(h.deps || []).some((x) => x.mn === c));
       const detail = more2 ? `<div class="ky-note" style="margin-top:6px">${main && h.hideOk ? `<button data-kl="hide" data-mn="${mn}">${h.hide ? "Show their time" : "Hide their time"}</button>` : ""}${main && h.pinOn ? `<button data-kl="showpin" data-mn="${mn}">${KL.showPin === mn ? "Hide code" : "Show code"}</button><button data-kl="newcode" data-mn="${mn}">New code</button>${KL.showPin === mn ? `<b> ${esc(h.pin || "")}</b>` : ""}` : ""}
-      ${h.pen ? `<div>Penalty: ${h.pen} min per removal or wrong code.</div>` : ""}${main ? holdExtras(mn, h) : ""}${main ? `<div>Others who can open it: ${adds || "none"}</div>${(h.deps || []).length < DEPS_MAX && cand.length ? cand.map((c) => `<button class="dim" data-kl="dep" data-mn="${mn}" data-who="${c}" data-on="1">+ ${esc(nameOf(c))}</button>`).join("") : ""}` : ""}${logHtml(h.log, 6)}</div>` : "";
+      ${h.pen ? `<div>Penalty: ${h.pen} min per removal or wrong code.</div>` : ""}${main ? holdExtras(mn, h) : ""}${main ? `<div>Others who can open it: ${adds || "none"}</div>${(h.deps || []).length < DEPS_MAX && cand.length ? cand.map((c) => `<button class="dim" data-kl="dep" data-mn="${mn}" data-who="${c}" data-on="1">+ ${esc(nameOf(c))}</button>`).join("") : ""}` : ""}${logHtml2(h.log, 6)}</div>` : "";
       return `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${tm}${main ? "" : ", you can open it too"}${h.pend ? ", waiting for it to arrive" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${subs}<button class="dim" data-kl="more" data-mn="${mn}">${more2 ? "Less" : "More"}</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div>${detail}</div>`;
     }).join("")}</div>`);
     if (L) {
       const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn2(L), names2 = [L.holderName].concat((L.deps || []).map((d) => d.name));
       const timeLine = L.end ? L.hide ? `<div class="ky-note">The time is hidden by ${esc(L.holderName)}. It opens when the time is up, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i style="width:${Math.round(frac * 100)}%"></i></div><div class="ky-note">${esc(left(L))} left, or when ${esc(L.holderName)} gives you the key.</div>` : `<div class="ky-note">No time set. Only ${esc(L.holderName)} can open it.</div>`;
       const pinBox = L.pin ? `<div class="ky-note" style="margin-top:6px">${t < (L.pinLock || 0) ? "Locked out of the code for " + esc(dur3(L.pinLock - t)) + "." : "It also opens with the six-digit code " + esc(L.holderName) + " holds."}</div><div><input id="pm-kl-pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Code" aria-label="Six-digit code"><button data-kl="code">Open</button></div>` : "";
-      out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(L.asset ? assetLabel(L.group, L.asset) : gname(L.gear))}</div>${timeLine}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(names2.length > 1 ? names2.join(", ") + " hold the key" : L.holderName + " holds the key")}.${L.pen ? " A removal or wrong code adds " + L.pen + " min" + (L.penAdded || 0 ? " (+" + Math.round(L.penAdded / MIN) + " so far)" : "") + "." : ""}</div><div class="ky-note" style="margin-top:4px">${esc(L.holderName)} picks your chastity. Your own toys: ${L.rules && L.rules.toys ? "allowed" : "not allowed"}. Key, remote and real-toy settings: ${L.rules && L.rules.set ? "open" : "locked"}.</div>${pinBox}${KL.info ? `<div class="ky-info" role="status">${esc(KL.info)}</div>` : ""}${logHtml(L.log, 5)}<button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
+      out.unshift(`<div class="rc-s"><h4>Locked in</h4><div class="ky-big">${esc(L.asset ? assetLabel(L.group, L.asset) : gname(L.gear))}</div>${timeLine}<div class="ky-note">It won't come off any other way${worn0 ? "" : " (it's coming back on)"}. ${esc(names2.length > 1 ? names2.join(", ") + " hold the key" : L.holderName + " holds the key")}.${L.pen ? " A removal or wrong code adds " + L.pen + " min" + (L.penAdded || 0 ? " (+" + Math.round(L.penAdded / MIN) + " so far)" : "") + "." : ""}</div><div class="ky-note" style="margin-top:4px">${esc(L.holderName)} picks your chastity. Your own toys: ${L.rules && L.rules.toys ? "allowed" : "not allowed"}. Key, remote and real-toy settings: ${L.rules && L.rules.set ? "open" : "locked"}.</div>${pinBox}${KL.info ? `<div class="ky-info" role="status">${esc(KL.info)}</div>` : ""}${logHtml2(L.log, 5)}<button class="red" data-kl="safeword">${t < KL.sw ? "Tap again: safeword, open the lock" : "Safeword: open the lock"}</button></div>`);
       return { html: out.join(""), locked: true };
     }
     const s = sel(), a2 = anatomy(P()), gears = [a2.pussy || !a2.cock ? "belt" : null, a2.cock ? "cage" : null].filter(Boolean), who2 = s.holder && !room2.includes(s.holder) ? 0 : s.holder;

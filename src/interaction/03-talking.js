@@ -29,7 +29,7 @@ const traceFmt = (e) => new Date(e.at).toLocaleTimeString() + " " + (e.name || "
   (e.tgt === me() ? "me" : e.tgt ? (nameOf(e.tgt) || "?") + "#" + e.tgt : "-") + " @" + (e.grp || "-") + (e.asset ? " [" + e.asset + "]" : "") + " ⇒ " + e.what;
 function traceAdd(f, what) {
   const e = { at: now(), name: f.name, src: f.src, tgt: f.tgt, grp: f.grp, asset: (f.assetName || "") + (f.craftName ? " \"" + f.craftName + "\"" : ""), what: what || "ignored" };
-  TRACE.push(e); if (TRACE.length > 30) TRACE.shift();
+  TRACE.push(e); if (TRACE.length > 100) TRACE.shift();
   if (traceLive) local(traceFmt(e), "#9fc8e8");
   return e;
 }
