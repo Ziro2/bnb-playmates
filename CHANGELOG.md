@@ -2,6 +2,24 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.28 — 2026-12-27
+
+Locks sync between players in the room, including players who join later — and the "Ask to unlock" offer shows up.
+
+- **Joining players see locks at once.** The lock lists were re-sent when they changed and every minute, but a player who joined the room got nothing until a minute happened to pass. Now a hello from anyone new re-announces the lock lists straight away (`plockPeer`, at most one forced announce per 3 seconds), so a joiner sees the locks on people's bodies within seconds instead of up to a minute — the "when someone joins" the code always promised but never did.
+- **Role Latch locks offer "Ask to unlock" again.** On someone else's screen the offer asked "how close is the viewer to *themselves*" (friend lists don't sync between clients), which is always nobody, so a role-locked item showed "You don't hold the key to this one." with no way to ask. The offer is now what the screen always said it would be: anyone may ask, and **the wearer's game decides** — `mayOpen` and `plsetMsg` re-check the role on the wearer's side, so it still can't be faked from the other client.
+- Fixed a stale test expectation: the Cipher Padlock's Overview says "A wrong try adds 15 min" (the test looked for the Code page's longer phrase).
+- Developer note: `who()`'s `byRole` in `41-lock-items.js` no longer calls `roleRankOf(me0)` on the viewer's client; `plockPeer()` sits next to `plockSend()` and is called from the hello case in `09-room.js`. New `tests/plockjoin.mjs` (Amy joins after the lock, must see it well inside the 60 s window). The `securityHolder` sole/owner branch in `who()` has the same viewer-side shape but is display-only and wearer-validated; left alone for now.
+
+## 0.34.27 — 2026-12-27
+
+No more double-narrating a load BnB's Dispensary already narrated.
+
+- When the Dispensary's breed-anywhere books a load (partner on your dose ladder), it says its own load line. Playmates now snapshots the Dispensary's public seed ledger when a load arrives and checks again 4 seconds later: if the count moved, BnB spoke, so the `cum_in` line for that load is skipped. Your body, stats, scene and partner card still update exactly as before. If BnB didn't book it — no Dispensary, breed-anywhere off, or the partner isn't on your ladder — the line is said as before.
+- New setting under **BnB link**: **BnB's breeding lines** — *Yield to BnB* (default) or *Always narrate* (the old behaviour, lines can double).
+- Three extended action lines now name their action, so a fingering line always reads as fingering ("shallow strokes of {his} fingers"), a spank line as a spank ("a measured rhythm of smacks") and a foot line as a foot ("the sole of {t}'s foot"). They were the only lines in their pools that a player (or the test suite's action check) could not recognise; the same call 0.34.25 made for the step lines.
+- Developer note: `seedSnap()`/`seedBooked()` in `11-bridge.js` read only the public `FarmhandDispensary.seed()` (`loads`/`ml`), verified against Dispensary 0.40.0. The delayed check lives in `handleLoad` (`09-room.js`, `bnbWait` map, 4 s window, guarded by `S.on`, `inRoom()` and a room-change check). The fake game has an opt-in fake Dispensary (`player.dispensary`, ledger in `window.__SEED`); covered by `tests/bnb-breed.mjs`. The whole bridge was re-verified against Companion 0.129.0 / Dispensary 0.40.0 this release — see the updated facts in docs/HANDOFF.md §8.
+
 ## 0.34.26 — 2026-12-18
 
 Fix the Arcade app: Tic-Tac-Toe wouldn't start and some games had no way back.
