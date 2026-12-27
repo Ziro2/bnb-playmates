@@ -34,6 +34,7 @@ const DEFAULTS = {
   fertile: true, contraception: false, conceiveChance: 25, pregDays: 3, litterMax: 1,
   // BnB bridge
   companionFeed: true, bridgeStack: "max",
+  bnbBreedLines: "auto",   // 0.34.27: auto = when BnB's Dispensary books a load it narrates it and Playmates stays quiet; always = narrate both (old behaviour)
   // 0.7: moods, the action table, soreness, balls, finishing
   mood: "dirty", moodAt: 0,
     // remote control (0.11): who may work my crafted toys, and how

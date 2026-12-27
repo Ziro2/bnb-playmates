@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.26
+// @version      0.34.28
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.26";
+  var VERSION = "0.34.28";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -1250,6 +1250,18 @@
       bridgeNudge();
       helloSoon();
     }
+  }
+  function seedSnap() {
+    try {
+      const d = bridge.real, s = d && typeof d.seed === "function" ? d.seed() : null;
+      return s && typeof s === "object" ? { loads: Number(s.loads) || 0, ml: Number(s.ml) || 0 } : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function seedBooked(snap) {
+    const s = seedSnap();
+    return !!(s && snap && (s.loads > snap.loads || s.ml > snap.ml));
   }
 
   // src/interaction/07-receiving.js
@@ -5726,13 +5738,13 @@ ${liquid}
   });
   var EXTRA_ACTION_LINES = {
     act_fist: ["{n} pauses to let {t}'s {hole} adjust, then slowly works {his} fist deeper.", "{n} braces {t}'s hips and rocks {his} fist in a steady rhythm.", "A slick sound fills the room as {n} eases {his} fist out, then presses back in."],
-    act_finger: ["{n} circles {t}'s clit before sliding two fingers back inside.", "{n} curls {his} fingers against a sensitive spot and watches {t}'s reaction.", "{n} changes the rhythm, teasing {t} with shallow strokes before going deeper."],
+    act_finger: ["{n} circles {t}'s clit before sliding two fingers back inside.", "{n} curls {his} fingers against a sensitive spot and watches {t}'s reaction.", "{n} changes the rhythm, teasing {t} with shallow strokes of {his} fingers before going deeper."],
     act_handjob: ["{n} twists {his} wrist on each stroke, teasing the tip before pulling back.", "{n} watches {t}'s face and varies the pressure with every pass.", "{n} runs a thumb over the head, then resumes a slow, even rhythm."],
     act_finger_ass: ["{n} traces the rim first, then eases a slick finger into {t}'s ass.", "{n} presses a thumb against {t}'s hole while {his} fingers work inside.", "{n} slowly withdraws, then sinks {his} fingers back in with a patient curl."],
     act_lick_pussy: ["{n} alternates between teasing licks and slow circles over {t}'s clit.", "{n} holds {t}'s thighs open and explores every sensitive spot with {his} tongue.", "{n} pauses just long enough to make {t} squirm, then dives back between {t_his} thighs."],
     act_suck_cock: ["{n} traces the underside with {his} tongue before taking {t}'s cock back into {his} mouth.", "{n} cups {t}'s balls and sets a slow, deliberate rhythm.", "{n} pulls back to kiss the tip, then takes {t} deeper with a soft hum."],
     act_rim: ["{n} presses {t}'s cheeks apart and traces slow circles around {t_his} hole.", "{n} alternates broad licks with a teasing flick of {his} tongue.", "{n} looks up at {t} while {his} tongue works steadily over {t_his} ass."],
-    act_spank: ["{n} rubs the warm print, then lands another sharp smack.", "{n} alternates hands, keeping a measured rhythm across {t}'s cheeks.", "{n} pauses to admire the color rising on {t}'s ass before another swat."],
+    act_spank: ["{n} rubs the warm print, then lands another sharp smack.", "{n} alternates hands, keeping a measured rhythm of smacks across {t}'s cheeks.", "{n} pauses to admire the color rising on {t}'s ass before another swat."],
     act_nipples: ["{n} brushes {t}'s nipples with {his} knuckles, then pinches gently.", "{n} warms one nipple between {his} fingers while teasing the other with {his} mouth.", "{n} gives each nipple a slow tug, watching {t}'s expression change."],
     act_breasts: ["{n} massages from the sides inward, thumbs sweeping over {t}'s nipples.", "{n} lifts {t}'s breasts and kisses the soft skin beneath them.", "{n} gives one breast a gentle squeeze, then follows with a kiss."],
     act_belly_rub: ["{n} draws lazy circles around {t}'s navel, palm warm against {t_his} skin.", "{n} smooths both hands over {t}'s belly and feels it shift beneath the touch.", "{n} leans close, rubbing {t}'s tummy in a slow, soothing rhythm."],
@@ -5741,7 +5753,7 @@ ${liquid}
     act_kiss: ["{n} brushes a kiss against {t}'s cheek, then finds {t_his} lips again.", "{n} pauses close enough to share a breath before kissing {t} once more.", "{n} tilts {t}'s chin up and leaves a soft kiss at the corner of {t_his} mouth."],
     act_hug: ["{n} rubs {t}'s back in slow circles and holds on a little longer.", "{n} squeezes {t} close, then rests {his} cheek against {t_his} hair.", "{n} sways gently with {t} in {his} arms, warm and unhurried."],
     act_tickle: ["{n} skims {his} fingertips along {t}'s {area}, then darts back to the ticklish spot.", "{n} pauses when {t} squirms, then resumes with a teasing little wiggle of {his} fingers.", "{n} switches sides, chasing another burst of giggles from {t}."],
-    act_footplay: ["{n} presses a thumb into {t}'s arch, then massages each toe in turn.", "{n} warms {t}'s foot between both hands before kissing the heel.", "{n} traces the sole with a fingertip, watching {t} twitch."],
+    act_footplay: ["{n} presses a thumb into {t}'s arch, then massages each toe in turn.", "{n} warms {t}'s foot between both hands before kissing the heel.", "{n} traces the sole of {t}'s foot with a fingertip, watching {t} twitch."],
     act_step: ["{n} shifts {his} weight carefully, keeping steady pressure on {t}'s {area}.", "{n} lifts {his} foot, then plants it again with a controlled press against {t}'s {area}.", "{n} eases off for a beat before stepping back onto {t}'s {area}."]
   };
   for (const [k, extra] of Object.entries(EXTRA_ACTION_LINES)) if (LINES[k]) LINES[k].push(...extra);
@@ -6837,6 +6849,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     bnb: [
       ["companionFeed", "Feed the BnB Companion", "Your belly stage and cups go to the Companion's drawn body (and to everyone in the room with it).", "bool"],
       ["bridgeStack", "With BnB's Dispensary too", "Max: the bigger belly wins. Add: both stack (capped at 4).", "sel", [["max", "Bigger wins"], ["add", "Add together"]]],
+      ["bnbBreedLines", "BnB's breeding lines", "When BnB's Dispensary books a load (its breed-anywhere is on and the partner is on your dose ladder), it narrates the load itself. Yield: Playmates stays quiet about that load instead of saying two things — your body, stats and scenes still update. Always: narrate both, like before.", "sel", [["auto", "Yield to BnB"], ["always", "Always narrate"]]],
       ["updCheck", "Update notices", "Now and then (every 6 hours) read the version and the change list from GitHub, and beep you when a newer version is out or after it has updated. It only downloads two small files from raw.githubusercontent.com and sends nothing about you. Violentmonkey does the actual updating.", "bool"],
       ["pageFonts", "Page fonts", "Load this window's fonts (Bricolage Grotesque, Hanken Grotesk) from Google Fonts. Off: your system fonts are used.", "bool"]
     ]
@@ -8649,10 +8662,10 @@ This counts configured narration variants. Bondage Club item names can vary by a
     const placer = Number(f.it.Property.LockMemberNumber) || 0, self = mineC(f.C), me0 = P() && P().MemberNumber, s = getS(f.mn, f.g), tier = f.lock.tier;
     const viaKey = !self && klockHeld(f.C.MemberNumber);
     const isPlacer = !!placer && placer === me0, listed = !self && tierHas(tier, "holders") && s.nums.includes(me0);
-    const byRole = !self && (tierHas(tier, "sole") || tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(me0) >= ROLE_RANK[s.roleMin]));
+    const byRole = !self && (tierHas(tier, "sole") || tierHas(tier, "roles") && !!s.roleMin);
     const canManageTimer2 = tierHas(tier, "retime") && (isPlacer || listed || byRole);
     const securityHolder = listed || tierHas(tier, "sole") && roleRankOf(me0) >= ROLE_RANK.owner || tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(me0) >= ROLE_RANK[s.roleMin]);
-    return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, canManageTimer: canManageTimer2, canManageProtection: isPlacer || tierHas(tier, "punish") && securityHolder, key: isPlacer || viaKey || listed || byRole, byCode: tierHas(tier, "code") && s.hasCode };
+    return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, canManageTimer: canManageTimer2, canManageProtection: isPlacer || tierHas(tier, "punish") && securityHolder, key: isPlacer || viaKey || listed, byCode: tierHas(tier, "code") && s.hasCode };
   }
   var left2 = (ms) => {
     const m = Math.ceil(ms / 6e4);
@@ -8806,6 +8819,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
   var PLOCK_TTL = 5 * 6e4;
   var mySig = "";
   var myAt = 0;
+  var lastAnnounce = 0;
   var myRemote = /* @__PURE__ */ new Set();
   function locksOn(C2) {
     const out = [];
@@ -8844,6 +8858,13 @@ This counts configured narration variants. Bondage Club item names can vary by a
       myRemote.clear();
       for (const mn of active) myRemote.add(mn);
     } else LI.plSendFailed++;
+  }
+  function plockPeer() {
+    if (!LI.panelOn || !inRoom()) return;
+    const t = now();
+    if (t - lastAnnounce < 3e3) return;
+    lastAnnounce = t;
+    plockSend(true);
   }
   function plockMsg(m, from) {
     if (!LI.panelOn) return;
@@ -9129,6 +9150,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
   var lastIn = /* @__PURE__ */ new Map();
   var mouthOnMe = /* @__PURE__ */ new Map();
   var pendingInfer = /* @__PURE__ */ new Map();
+  var bnbWait = /* @__PURE__ */ new Map();
   var nextFinish = null;
   var PEN_HOLE = { ItemVulva: "vulva", ItemButt: "butt", ItemMouth: "stomach", ItemMouth2: "stomach", ItemMouth3: "stomach" };
   var CUM_TOY = /cum|ejaculat|squirt|breed|seed|load|spurt/;
@@ -9447,7 +9469,17 @@ This counts configured narration variants. Bondage Club item names can vary by a
     statLog(nameOf(from) + (mode === "in" ? " came in your " + holeWord(hole) + ", " + amountSay(ml) : " came on you") + (m.strap ? " (strap-on)" : "") + (inferred ? "" : ""));
     if (mode === "in") {
       const plug = !!m.plug && hole !== "stomach" && sealHole(hole, from);
-      say(line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : ""));
+      const cumIn = line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
+      const snap = kind2 === "cum" && S.bnbBreedLines !== "always" ? seedSnap() : null;
+      if (snap) {
+        const room0 = W.ChatRoomData && W.ChatRoomData.Name || "", key = from + ":" + now();
+        bnbWait.set(key, setTimeout(() => {
+          bnbWait.delete(key);
+          if (!S.on || !inRoom() || (W.ChatRoomData && W.ChatRoomData.Name || "") !== room0) return;
+          if (seedBooked(snap)) traceAdd({ name: "load", src: from, tgt: me() }, "BnB's Dispensary booked this load: its line narrates it, Playmates stays quiet");
+          else say(cumIn);
+        }, 4e3));
+      } else say(cumIn);
       receiveInside(hole, ml, from, kind2, { quiet: true, potent: m.potent !== false && (!m.strap || m.potent), sireName: nameOf(from) });
       if (plug) statLog(nameOf(from) + " plugged your " + holeWord(hole));
       achCheck();
@@ -9484,6 +9516,10 @@ This counts configured narration variants. Bondage Club item names can vary by a
         anaCache.delete(from);
         try {
           klockPeer(from);
+        } catch (e) {
+        }
+        try {
+          plockPeer();
         } catch (e) {
         }
         if (m.ask) helloSoon(true);
@@ -10611,6 +10647,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
     // BnB bridge
     companionFeed: true,
     bridgeStack: "max",
+    bnbBreedLines: "auto",
+    // 0.34.27: auto = when BnB's Dispensary books a load it narrates it and Playmates stays quiet; always = narrate both (old behaviour)
     // 0.7: moods, the action table, soreness, balls, finishing
     mood: "dirty",
     moodAt: 0,

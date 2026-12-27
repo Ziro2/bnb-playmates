@@ -161,6 +161,26 @@ Facts checked against BnB on 2 Dec 2026 (Companion 0.98.2, Dispensary 0.30.2): t
 `grow()` cup/cock/balls and `dose("fillout")`. Messes are saved in localStorage `farmhand-messes@<MN>`. Re-check these
 whenever BnB updates, and if a name changes, fix the bridge only.
 
+Re-checked 27 Dec 2026 (Companion 0.129.0, Dispensary 0.40.0): everything above still holds. The Dispensary is now
+`Object.freeze`d with 18 members (new since 0.30.2: `dosedOf`, `take`, `parasites`, `deedPart`, `nipsInfo`, `holes`,
+`seed`, `carry`) — the Proxy passes them through untouched, and `seedSnap()`/`seedBooked()` (§8b) use `seed()`.
+The Companion's `farmhand-dispensary` listener also accepts `dose` and `nips` detail types, and its mark handler has
+a `rinse` branch (`rinseMarks()`), so `bnbLocalWash(true)` works live now. `FarmhandCompanion` is frozen with 8
+members (`version`, drone/hard/remote prefs) and still has no `wash()`. `BOT_MEMBER` is still 260239 and the
+`farmhand-messes@<MN>` key format is unchanged (built in `acct.js`). Dispensary hole sizes are 1–20 (10 natural),
+not our 1–10 gape scale — scale anything that ever reads `holes()`.
+
+## 8b. Yielding to BnB's breed lines (0.34.27)
+
+When both scripts handle the same load, both used to speak: the Dispensary's breed-anywhere books it and says a
+`load_<hole>` line, and our `cum_in` line said the same thing. Now `handleLoad` (`09-room.js`) snapshots the
+Dispensary's public seed ledger with `seedSnap()` when a cum load goes in (`S.bnbBreedLines !== "always"`), and 4
+seconds later `seedBooked()` checks whether `seed().loads`/`seed().ml` moved: moved → BnB narrated it, we skip our
+line and leave a trace entry; not moved → the line is said. The window covers BnB's 2.5 s `dispLoad` wait; the
+callback is guarded by `S.on`, `inRoom()` and an unchanged room name. Body, stats, scene and partner card are
+untouched either way. Setting `S.bnbBreedLines` (`auto` | `always`), row under *BnB link*. Test: `tests/bnb-breed.mjs`
+(fake game grows an opt-in fake Dispensary with `player.dispensary`, ledger in `window.__SEED`).
+
 ## 9. Washing (`10-washing.js`)
 
 `washBody(mode, by)` tries these in order:
@@ -260,6 +280,24 @@ To lock another kind of item, add an entry to `GEAR`; the rest works on the item
 `36-backup.js`: `PRIVATE` is the one list of settings a shared file may never carry; `backupApply()` type-checks every value against `DEFAULTS`.
 `37-selftest.js`: add a name to `NEED` (script breaks without it) or `NICE` (one feature breaks) when the code starts relying on another game function.
 
+## 14d. Padlock room sync (0.31+; join trigger and the ask offer fixed 0.34.28)
+
+Playmate Locks are real game padlock items (`41-lock-items.js` registers them, `42-lock-screen.js` is the inspect
+screen, `40-lock-tiers.js` is the tier data, `39-locks.js` the shop). Bondage Club does not reliably carry an item's
+custom `Property.LockedBy` to other clients, so every client keeps a **shadow**: `plock` messages carry the sender's
+own lock list (`l`) plus a relay of locks it sees on others (`r`); `applyPlState` patches `LockedBy`,
+`LockMemberNumber` and the `Lock` effect onto the room-side copy, snapshotting the prior state (`plockSnapshot`) so
+expiry restores it. `plockSend` broadcasts on every change (forced) and at least every 60 s; since 0.34.28
+`plockPeer()` also forces an announce the moment a **hello** arrives from a peer (3 s cooldown), so a player who
+joins mid-scene sees locks within seconds instead of up to a minute. Shadow entries expire after 5 min without a
+refresh (`PLOCK_TTL`); `plockTick` re-applies them every 2 s. Who may open is always decided on the **wearer's**
+client (`mayOpen`, `plsetMsg` → `roleRankOf(from)` against the wearer's own lists). The viewer-side `byRole` in
+`who()` is an optimistic offer only — since 0.34.28 it no longer calls `roleRankOf(me0)` on the viewer's client
+(that asked how close the viewer is to *themselves*, always nobody, so "Ask to unlock" never showed on role locks).
+The `securityHolder` sole/owner branch has the same viewer-side shape; it is display-only and wearer-validated.
+Tests: `plocksync.mjs` (two players, settings/code/roles), `plockjoin.mjs` (a late joiner sees the lock fast),
+`lockitems.mjs`, `padlocks.mjs`.
+
 ## 15. Known gaps and next steps
 
 - Activity names for touching in R134 (especially `ItemPenis`/`ItemGlans` and some held-item ones) still need checking
@@ -271,6 +309,8 @@ To lock another kind of item, add an entry to `GEAR`; the rest works on the item
 - Ideas: a partner-side recap exchange (send the other player your numbers), more achievements, tickling and feet
   actions, an aftercare reminder after rough scenes.
 - BnB's drawn body ignores `grow().ass`. Ask BnB for it, and for a public `FarmhandCompanion.wash()`.
-- There's possible double narration with the Dispensary's own "breed me" lines when both handle the same load.
+- ~~There's possible double narration with the Dispensary's own "breed me" lines when both handle the same load.~~
+  Addressed in 0.34.27 for load lines: we yield to the Dispensary's `load_<hole>` narration via its public `seed()`
+  ledger (§8b, `S.bnbBreedLines`). Its ripe/knot/legs-up lines are its own and don't overlap ours; nothing left to do here.
 - Inferred loads (partner without Playmates) use *your* load size setting. A separate "partner load size" setting would be better.
 - Activity names for some held toys in R134 aren't confirmed. Ask testers for `/pm trace` output and add any new names to `penOf`.

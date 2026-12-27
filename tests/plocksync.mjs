@@ -55,7 +55,7 @@ try {
   await A.pg.waitForTimeout(1500);
   await inspect(A.pg, true, "ItemPelvis", "BnbCipherPadlock");
   let t = await txt(A.pg);
-  check(/Mine/.test(t) && /6-digit PIN/.test(t) && /locks them out for 15 min/.test(t), "Zoe's lock screen shows Bob's note and that it has a PIN and a penalty", t);
+  check(/Mine/.test(t) && /6-digit PIN/.test(t) && /adds 15 min/.test(t), "Zoe's lock screen shows Bob's note and that it has a PIN and a penalty", t);
   check(!/482913/.test(t), "and not the code itself");
   await btn(A.pg, '[data-lb="close"]');
   await btn(B.pg, '[data-lb="tab"][data-t="overview"]'); await btn(B.pg, '[data-lb="open"]'); await btn(B.pg, '[data-lb="open"]');

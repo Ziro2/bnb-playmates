@@ -75,6 +75,35 @@ function chastity(C) {
   }
   return { cage, belt, any: cage || belt };
 }
+// ── 0.34.29: restraints ──
+// Bondage Club has no single "is this character bound?" flag, so read the signals that exist: restraint-looking
+// items in the hand/arm/leg/foot slots, unmistakable restraint names or effects anywhere on the body, and poses
+// that hold a character in place. Item names differ per asset pack, so this is best-effort: /pm bound shows
+// exactly what it sees, and when nothing matches the narration behaves exactly like before.
+const BIND_STRONG = /handcuff|shackle|manacle|fetter|hogt(?:ie|ied|y)|straitjacket|shibari|mummy|zip ?tie|captured|suspended/i;
+const BIND_SLOT_WORD = /handcuff|\bcuffs?\b|shackle|manacle|fetter|\brope\b|\bchain\b|\bwire\b|\btape\b|\bbind\b|\bbound\b|restrain|hobbles?|hogt(?:ie|ied|y)|straitjacket|shibari|mummy|zip ?tie/i;
+const GAG_WORD = /\bgags?\b|\bgagged\b|muzzle|bit[- ]?gag|ball[- ]?gag|ring[- ]?gag|panty[- ]?gag/i;
+const BIND_POSE = /hogtie|hobble|mummy|shibari|suspend|straitjacket|captured|\bbound\b|\btied\b/i;
+const HAND_SLOT = /^(?:ItemHands|ItemArms|ItemLegs|ItemFeet)$/;
+const MOUTH_SLOT = /^(?:ItemMouth|ItemMouth2|ItemMouth3|ItemHead|ItemHood)$/;
+function restrictions(C) {
+  const out = { hands: true, mouth: true, pose: "", why: [] };
+  if (!C) return out;
+  const poses = [].concat(C.Pose || []).map((x) => (typeof x === "string" ? x : String((x && (x.Name || (x.Asset && x.Asset.Name))) || ""))).filter(Boolean);
+  const pose = poses.find((p) => BIND_POSE.test(p));
+  if (pose) { out.hands = false; out.pose = pose; out.why.push("pose " + pose); }
+  for (const it of C.Appearance || []) {
+    if (!it || !it.Asset) continue;
+    const g = String((it.Asset.Group && it.Asset.Group.Name) || "");
+    const nm = String(it.Asset.Name || "");
+    const txt = (nm + " " + craftText(it)).toLowerCase();
+    const fx = effectsOf(it).map(String).join(" ").toLowerCase();
+    const label = nm || g;
+    if ((GAG_WORD.test(txt) && MOUTH_SLOT.test(g)) || /gag/.test(fx)) { if (out.mouth) { out.mouth = false; out.why.push("gag " + label); } }
+    if (BIND_STRONG.test(txt) || (BIND_SLOT_WORD.test(txt) && HAND_SLOT.test(g)) || /bind|restrain|cuff|hogtie|hobble/.test(fx)) { if (out.hands) { out.hands = false; out.why.push("bind " + label); } }
+  }
+  return out;
+}
 // a plug seals its hole unless the craft says it is hollow/tunnel/leaky/draining
 const OPEN_PLUG = /\b(?:hollow|tunnel|open ?ended|leaky|drain(?:s|ing)?|unsealed|funnel)\b/;
 const plugItem = (C, hole) => { const g = hole === "vulva" ? "ItemVulva" : hole === "butt" ? "ItemButt" : null; const it = g && inv(C, g); return it && it.Asset ? it : null; };
@@ -155,4 +184,4 @@ function allowed(mn, mode) {
   }
 }
 
-export { P, me, inRoom, room, charOf, nameOfC, nameOf, inv, pronouns, gamePenis, gameVagina, gameFlat, FUTA_WORD, COCK_WORD, PUSSY_WORD, anaCache, anatomy, hasPenis, hasVagina, anaWord, effectsOf, chastity, OPEN_PLUG, plugItem, plugged, plugLabel, holeExposed, crotchBare, nipsBare, arousal, addArousal, craftText, parseAmount, amountSay, statLog, partnerHit, holeStat, holeWord, allowed };
+export { P, me, inRoom, room, charOf, nameOfC, nameOf, inv, pronouns, gamePenis, gameVagina, gameFlat, FUTA_WORD, COCK_WORD, PUSSY_WORD, anaCache, anatomy, hasPenis, hasVagina, anaWord, effectsOf, chastity, restrictions, OPEN_PLUG, plugItem, plugged, plugLabel, holeExposed, crotchBare, nipsBare, arousal, addArousal, craftText, parseAmount, amountSay, statLog, partnerHit, holeStat, holeWord, allowed };
