@@ -37,7 +37,9 @@ const DEFAULTS = {
   companionFeed: true, bridgeStack: "max",
   bnbBreedLines: "auto",   // 0.34.27: auto = when BnB's Dispensary books a load it narrates it and Playmates stays quiet; always = narrate both (old behaviour)
   // 0.7: moods, the action table, soreness, balls, finishing
-  mood: "dirty", moodAt: 0,
+  // 0.34.32: moodSeq is the arrival-order stamp of my last mood pick (one shared counter per client — see moodStamp in 16-moods-actions.js).
+  // moodAt stays as the wall-clock stamp it always was: partners on 0.34.31 and older still read it, and moodWith falls back to it for unstamped peers.
+  mood: "dirty", moodAt: 0, moodSeq: 0,
     // remote control (0.11): who may work my crafted toys, and how
     remoteWho: "friends", remoteActs: ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak"], remoteAllow: [], remoteDeny: [], remoteToyOff: [], remoteCrafter: true, remoteMax: 10, remoteLockFrom: "owner", actLines: true, actExtended: true, actEvery: 20, reactionStyle: "adaptive",
   soreOn: true, soreRecover: "normal",

@@ -1,6 +1,7 @@
 import { HOUR, clamp, now } from "../core/00-core.js";
 import { S, ST } from "../core/01-settings.js";
-import { P, amountSay, anatomy, chastity, holeWord, plugLabel, plugged } from "../game/02-game-helpers.js";
+import { P, amountSay, anatomy, chastity, holeWord, nameOf, plugLabel, plugged } from "../game/02-game-helpers.js";
+import { bridge, realDispensary } from "../game/11-bridge.js";
 import { bellyCap, bellyFrac, lactating, liquidTotal, airTotal, milkCap, ourBellyStage, pregProgress } from "../physical/05-body.js";
 import { pentUpX } from "../physical/09-room.js";
 import { esc } from "../ui/14-page.js";
@@ -128,6 +129,42 @@ const MOOD_THEME = {
   rough: { c: "#d4536e", bg: "rgba(125,31,58,.24)", line: "rgba(212,83,110,.55)", glow: "rgba(190,70,100,.50)", blurb: "Hard and fast. Soreness builds faster, hurts less." },
 };
 
+// ── 0.34.32: the Farm Dispensary card ──
+// What the farm's Dispensary has you on right now, read live through the bridge (whatever the real Dispensary
+// exposes — doses() hands out { id, left } and parasites() { kind, label, by, until }). The dose names below mirror
+// the Dispensary's own labels because doses() only gives ids; anything a newer Dispensary adds shows prettified
+// until it's mapped here. Everything is defensive: a missing method, a wrong shape or a throw just means fewer tags.
+const DOSE_LABEL = {
+  denial: "Denial Serum", sedative: "Sedative", needy: "Needy Nectar", hairtrigger: "Hair Trigger", bitterroot: "Bitterroot",
+  moo: "Moo Juice", hiccup: "Hiccup Fizz", feather: "Featherlight", heat: "Heat", suggestible: "Suggestible",
+  letdown: "Let-Down", fillout: "Fill-Out", airhead: "Airhead Elixir", kit: "Kit", tongue: "Animal Tongue",
+  babble: "Babble Brew", deepthroat: "Deep Throat Drops", rut: "Rut", tender: "Tender", honey: "Honey Tongue",
+  golden: "Golden Hour", musk: "Blue Ribbon Musk", echo: "Echo Elixir", growcup: "Udder Growth", growass: "Booty Growth",
+  gape: "Ass Growth", growcock: "Cock Growth", growballs: "Balls Growth", reducing: "Reducing Serum", weakknees: "Weak Knees",
+  surecatch: "Sure-Catch Serum", seed: "Seed", purge: "Purge",
+};
+const doseLabel = (id) => (typeof DOSE_LABEL[id] === "string" ? DOSE_LABEL[id] : String(id || "").replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())) || "Dose";
+const timeLeft = (ms) => (ms > 0 ? dur(ms) : "any moment");
+function dispensaryCard() {
+  if (!realDispensary()) return "";
+  const d = bridge.real;
+  let doses = [], paras = [];
+  try { const r = typeof d.doses === "function" ? d.doses() : null; doses = (Array.isArray(r) ? r : []).filter((x) => x && x.id != null).slice(0, 8); } catch (e) { /* stand-in or odd build */ }
+  try { const r = typeof d.parasites === "function" ? d.parasites() : null; paras = (Array.isArray(r) ? r : []).filter((x) => x && typeof x === "object").slice(0, 8); } catch (e) { /* no Dispensary */ }
+  const doseTags = doses.map((x) => {
+    let part = "";
+    try { const one = typeof d.dose === "function" ? d.dose(String(x.id)) : null; if (one && one.p) part = one.p === "cup" ? "tits" : String(one.p).slice(0, 12); } catch (e) { /* part is a nicety */ }
+    return `<span class="pm-tag">${esc(doseLabel(String(x.id)) + (part ? " (" + esc(part) + ")" : ""))} · ${esc(timeLeft(Number(x.left) || 0))} left</span>`;
+  }).join("");
+  const paraTags = paras.map((x) => {
+    const by = Number(x.by) > 0 ? " · from " + esc(nameOf(Number(x.by))) : "";
+    return `<span class="pm-tag">${esc(String(x.label || x.kind || "Parasite").slice(0, 40))}${by} · ${esc(timeLeft((Number(x.until) || 0) - now()))} left</span>`;
+  }).join("");
+  const cell = (label, tags, empty) => `<div><span style="font-size:11px;color:var(--muted)">${esc(label)}</span><div style="margin-top:6px">${tags || `<span class="pm-muted">${esc(empty)}</span>`}</div></div>`;
+  return `<section class="pm-dash-card pm-card"><div class="pm-access-head"><div><h3>Farm Dispensary</h3><p>What the farm has you on, read live</p></div><button class="pm-text-link" data-tab="bnb">BnB link ↗</button></div>
+    <div class="pm-vibe" style="grid-template-columns:1fr 1fr;margin-top:10px">${cell("Doses", doseTags, "Nothing dosed right now.")}${cell("Parasites", paraTags, "No parasites in you.")}</div></section>`;
+}
+
 function overviewHtml(silhouetteMode = "subtle") {
   const C = P(), a = anatomy(C), cg = chastity(C), held = liquidTotal() + airTotal();
   const capacity = bellyCap(), fraction = clamp(held / Math.max(1, capacity), 0, 1);
@@ -164,6 +201,7 @@ function overviewHtml(silhouetteMode = "subtle") {
         <button data-tab="room"><span>Current Mood</span><b class="pm-chip pm-chip-mood">${esc(MOOD_NAME[mood] || "Dirty")}</b></button>
         <button data-tab="narration"><span>Desire</span><b class="pm-chip pm-chip-desire">${esc(wish.name)}</b></button>
       </div></section>
+      ${dispensaryCard()}
       <section class="pm-dash-card pm-card pm-access"><div class="pm-access-head"><div><h3>Access &amp; Permission</h3><p>Who can use you</p></div><button class="pm-text-link" data-tab="consent">Consent settings ↗</button></div>${access}</section>
       <div class="pm-bottom-grid">
         <section class="pm-dash-card pm-card"><h3>Next Achievement</h3>${na ? `<div class="pm-ach-title">${esc(na.title)}</div><p>${esc(na.text)} completed</p>${ruler(na.p, "rose")}` : `<div class="pm-ach-title">${achCount()} achievements unlocked</div><p>You've completed every achievement.</p>`}<button class="pm-text-link" data-tab="ach">View achievements →</button></section>

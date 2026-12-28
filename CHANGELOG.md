@@ -2,6 +2,15 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.32 — 2026-12-28
+
+Scene moods that survive a bad clock, and a live Farm Dispensary card on the Overview.
+
+- **The scene's mood no longer depends on anyone's clock.** Which of your mood and your partner's mood a scene runs on is now decided by the order each client *saw* the picks arrive — never by comparing timestamps from two machines. Before, a partner whose clock ran fast could have their mood win forever (every hello re-stamped it, even over a pick you made later), and a partner whose clock ran slow had their newer picks ignored on your side, so the two of you could watch the same scene run in different moods. Now the pick you observed last is the scene's mood. Partners on older versions still work both ways; there's nothing to configure.
+- **A Farm Dispensary card on the Overview.** When BnB's Dispensary is running, the Overview shows what the farm has you on, read live: your active doses (name, the body part for Fill-Out, time left) and any parasites (name, who put them in, time left). Doses a future Dispensary adds show under a prettified name instead of going missing, and a Dispensary that misbehaves degrades to "Nothing dosed right now" instead of breaking the page. No Dispensary → no card.
+
+- Developer note: mood ordering is a shared per-client counter — `moodStamp()` in `16-moods-actions.js`, persisted as `S.moodSeq` for my own pick (`setMood`). The receiver side (`09-room.js` `onMsg`) stamps a peer on every arriving `mood` message, and on a `hello` only when the revealed mood is news *and* the partner actually picked one (`moodAt > 0` is read as a did-they-ever-pick flag, never as a time; a never-picked partner is adopted unstamped so it can't out-rank my pick, and a repeated hello with the same mood no longer re-stamps — that re-stamp was the fast-clock bug). `moodWith` compares stamps, keeping the old clock compare only for unstamped entries; `at`/`moodAt` still ride in the messages for ≤0.34.31 partners. Test: `tests/moodseq.mjs` (both skew directions, the hello re-win regression, and the never-picked case). The card is `dispensaryCard()` in `20-overview.js`, reading `doses()`/`dose()`/`parasites()` off `bridge.real` with every read wrapped; `DOSE_LABEL` mirrors the Dispensary's own id→label set through 0.40.0 with a prettify fallback. The fake game's Dispensary now serves `window.__DOSES`/`window.__PARAS`; test: `tests/dispensary-card.mjs`.
+
 ## 0.34.31 — 2026-12-28
 
 "Only my side" narration by default, a prominent mood display, and a wider line pool.

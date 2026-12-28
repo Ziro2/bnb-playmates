@@ -12,7 +12,7 @@ import { washBody } from "./10-washing.js";
 import { bridgeNudge, seedSnap, seedBooked } from "../game/11-bridge.js";
 import { refreshPage } from "../ui/14-page.js";
 import { statSummary } from "../ui/15-stats-page.js";
-import { ACTIONS, MOODS, MOOD_NAME, actionSeen, lastTouch, mkey, moodWith } from "../advanced/16-moods-actions.js";
+import { ACTIONS, MOODS, MOOD_NAME, actionSeen, lastTouch, mkey, moodStamp, moodWith } from "../advanced/16-moods-actions.js";
 import { ballsDrain, finishPrompt, loadFactor, reactionBand, sealHole, soreAdd, soreOf, soreSpot, sorenessBand } from "../advanced/17-sore-balls-finish.js";
 import { achCheck, scene, sceneAdd, sceneTouch } from "../advanced/18-scene-achievements.js";
 import { desireTouch } from "../advanced/21-desire.js";
@@ -336,10 +336,21 @@ function onMsg(m) {
   switch (m.t) {
     case "hello": Object.assign(p, { ver: String(m.ver || "").slice(0, 16), toys: cleanToys(m.toys), stage: clamp(m.stage | 0, 0, 4), cups: clamp(m.cups | 0, 0, 8), preg: !!m.preg, pet: cleanPet(m.pet), tet: cleanTet(m.tet), rc: cleanRc(m.rc),
         ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
-        sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
-        mood: MOODS.includes(m.mood) ? m.mood : p.mood, moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0 }); anaCache.delete(from); try { klockPeer(from); } catch (e) { /* lock state resync is optional */ } try { plockPeer(); } catch (e) { /* padlock list resync is optional */ } if (m.ask) helloSoon(true); refreshPage(); break;
+        sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "" });
+      // 0.34.32: a hello reveals the partner's current mood. Adopt it only when it's news — re-adopting on every hello
+      // used to re-stamp it, so a partner with a fast clock kept winning the mood even after I changed mine. A partner
+      // who never picked (moodAt 0 = still on the default) is adopted without a stamp and without a moodAt, so it can't
+      // out-rank my pick on either comparison; `moodAt` is read as a "did they ever pick" flag here, never as a time.
+      { const rev = MOODS.includes(m.mood) ? m.mood : null;
+        if (rev && rev !== p.mood) {
+          const picked = Number(m.moodAt) > 0 || !!p.moodSeq;
+          p.mood = rev;
+          p.moodAt = picked ? Math.min(now(), Number(m.moodAt) || now()) : 0;
+          if (picked) p.moodSeq = moodStamp();
+        } }
+      anaCache.delete(from); try { klockPeer(from); } catch (e) { /* lock state resync is optional */ } try { plockPeer(); } catch (e) { /* padlock list resync is optional */ } if (m.ask) helloSoon(true); refreshPage(); break;
     case "load": handleLoad(from, m, false); break;
-    case "mood": if (MOODS.includes(m.mood) && rateOk(from, "mood", 1000)) { p.mood = m.mood; p.moodAt = Math.min(now(), Number(m.at) || now()); if (scene && scene.who[from]) local(nameOf(from) + " set the mood: " + MOOD_NAME[m.mood] + "."); refreshPage(); } break;
+    case "mood": if (MOODS.includes(m.mood) && rateOk(from, "mood", 1000)) { p.mood = m.mood; p.moodSeq = moodStamp(); p.moodAt = now(); if (scene && scene.who[from]) local(nameOf(from) + " set the mood: " + MOOD_NAME[m.mood] + "."); refreshPage(); } break;
     case "splash": if (allowed(from) && S.allowOn && rateOk(from, "splash", 1500)) { const ar = cleanAreas(m.areas); receiveOn(ar.length ? ar : ["face"], clamp(Number(m.ml) || 100, 1, Math.max(10, Number(S.maxLoadMl) || 5000)), typeof m.kind === "string" ? m.kind.slice(0, 12) : "cum"); } break;
     case "wash": {
       if (!rateOk(from, "wash", 3000)) break;

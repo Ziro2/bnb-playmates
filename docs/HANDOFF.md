@@ -139,7 +139,7 @@ Hidden chat messages: `{ Type: "Hidden", Content: "BnBPMMsg", Dictionary: [{ BnB
 | `toy` | `key, act` | use your crafted toy (checked against your consent) |
 | `toyNo` | `why` (consent, none, cant, wash) | refused |
 | `wash` | `mode` | wash me (if you allow it) |
-| `mood` | `mood, at` | I picked a mood (0.8). `hello` also carries `mood, moodAt`; `load` can carry `plug: true` |
+| `mood` | `mood, at` | I picked a mood (0.8). `hello` also carries `mood, moodAt`; `load` can carry `plug: true`. 0.34.32: the receiver orders mood picks by **arrival**, never by `at`/`moodAt` (those are kept for partners on ≤0.34.31; `moodAt > 0` is read as a "did they ever pick" flag only) |
 
 ## 8. The BnB bridge (`11-bridge.js`)
 
@@ -169,6 +169,14 @@ a `rinse` branch (`rinseMarks()`), so `bnbLocalWash(true)` works live now. `Farm
 members (`version`, drone/hard/remote prefs) and still has no `wash()`. `BOT_MEMBER` is still 260239 and the
 `farmhand-messes@<MN>` key format is unchanged (built in `acct.js`). Dispensary hole sizes are 1–20 (10 natural),
 not our 1–10 gape scale — scale anything that ever reads `holes()`.
+
+The Overview's **Farm Dispensary card** (0.34.32, `dispensaryCard()` in `20-overview.js`) reads `doses()`
+(`[{id, left}]`, left in ms), `dose(id)` (`{x, p, left}` — `p` is the Fill-Out part / Tender spot) and `parasites()`
+(`[{kind, label, by, until}]`, `by` a member number, `until` a timestamp) off `bridge.real`, every read wrapped so a
+missing method or a throw degrades to the empty states. `doses()` only hands out ids, so the card carries its own
+id→label map (`DOSE_LABEL`, mirroring the Dispensary's labels through 0.40.0: denial…purge); an unmapped id shows
+prettified. No real Dispensary → the card isn't rendered at all. Test: `tests/dispensary-card.mjs` (the fake game's
+Dispensary serves `window.__DOSES` / `window.__PARAS`).
 
 ## 8b. Yielding to BnB's breed lines (0.34.27)
 
@@ -257,6 +265,15 @@ and `13-commands.js`).
   scene with `mn`: whichever of us picked last (peers send theirs in `hello` and in a `mood` message). `mkey(key, mood)`
   uses `key_sweet` / `key_rough` when that line exists; the plain key is the dirty one. Rough multiplies soreness by 1.4 and
   keeps pleasure up when sore; Sweet multiplies soreness by 0.6.
+- **Mood ordering is arrival order, not clocks (0.34.32).** `S.moodAt`/`p.moodAt` wall-clock stamps are no longer
+  compared: two machines' clocks disagree, and a fast clock made a partner's mood win forever (every `hello` re-stamped
+  it) while a slow clock made their newer picks look old. Instead one shared counter per client (`moodStamp()` in
+  `16-moods-actions.js`, persisted as `S.moodSeq` for my own pick): `setMood`, every arriving `mood` message, and every
+  `hello` that reveals a mood the partner actually picked (`moodAt > 0`) and I haven't seen takes the next number; the
+  higher stamp wins. A repeated hello with the same mood is not news and doesn't re-stamp; a never-picked partner
+  (default mood) is adopted without a stamp so it can't out-rank my pick. `moodWith` keeps the old clock compare only
+  for unstamped peer entries (defensive — can't happen with 0.34.32+ peers). `at`/`moodAt` still ride along in the
+  messages for partners on ≤0.34.31. Test: `tests/moodseq.mjs` (both skew directions + the hello re-win regression).
 - **`ACTIONS`**: one entry per kind of touch: `{ id, grp (zone regex), name (activity regex), who (pussy|cock), key, narr,
   fx: {arousal, sore, soreOn, gape}, stat, belly, care, cd, extended, label }`. Entries marked `extended` are controlled by the Narration → More action responses setting. The first entry that matches the zone, the activity
   and the receiver's body wins, so put specific entries first.

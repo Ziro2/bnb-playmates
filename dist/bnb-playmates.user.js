@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.31
+// @version      0.34.32
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.31";
+  var VERSION = "0.34.32";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -5657,10 +5657,19 @@ ${liquid}
   // src/advanced/16-moods-actions.js
   var MOODS = ["sweet", "dirty", "rough"];
   var MOOD_NAME = { sweet: "Sweet", dirty: "Dirty", rough: "Rough" };
+  var moodSeqN = 0;
+  function moodStamp() {
+    if (!moodSeqN) moodSeqN = Number(S.moodSeq) || 0;
+    return ++moodSeqN;
+  }
   function moodWith(mn) {
     const mine = MOODS.includes(S.mood) ? S.mood : "dirty";
     const p = mn && mn !== me() ? peers.get(mn) : null;
-    if (p && MOODS.includes(p.mood) && (Number(p.moodAt) || 0) > (Number(S.moodAt) || 0)) return p.mood;
+    if (p && MOODS.includes(p.mood)) {
+      const ps = Number(p.moodSeq) || 0;
+      if (ps > (Number(S.moodSeq) || 0)) return p.mood;
+      if (!ps && (Number(p.moodAt) || 0) > (Number(S.moodAt) || 0)) return p.mood;
+    }
     return mine;
   }
   var mkey = (key, mood) => mood && mood !== "dirty" && LINES[key + "_" + mood] ? key + "_" + mood : key;
@@ -5668,6 +5677,7 @@ ${liquid}
     if (!MOODS.includes(m)) return false;
     S.mood = m;
     S.moodAt = now();
+    S.moodSeq = moodStamp();
     save();
     send("mood", { mood: m, at: S.moodAt });
     if (!quiet) local("Mood: " + MOOD_NAME[m] + ". Your scenes with everyone now use " + m + " lines, theirs too.");
@@ -6643,6 +6653,74 @@ This counts configured narration variants. Bondage Club item names can vary by a
     dirty: { c: "#ff7189", bg: "rgba(225,59,92,.13)", line: "rgba(255,113,137,.50)", glow: "rgba(255,113,137,.45)", blurb: "Flirty and explicit — the default." },
     rough: { c: "#d4536e", bg: "rgba(125,31,58,.24)", line: "rgba(212,83,110,.55)", glow: "rgba(190,70,100,.50)", blurb: "Hard and fast. Soreness builds faster, hurts less." }
   };
+  var DOSE_LABEL = {
+    denial: "Denial Serum",
+    sedative: "Sedative",
+    needy: "Needy Nectar",
+    hairtrigger: "Hair Trigger",
+    bitterroot: "Bitterroot",
+    moo: "Moo Juice",
+    hiccup: "Hiccup Fizz",
+    feather: "Featherlight",
+    heat: "Heat",
+    suggestible: "Suggestible",
+    letdown: "Let-Down",
+    fillout: "Fill-Out",
+    airhead: "Airhead Elixir",
+    kit: "Kit",
+    tongue: "Animal Tongue",
+    babble: "Babble Brew",
+    deepthroat: "Deep Throat Drops",
+    rut: "Rut",
+    tender: "Tender",
+    honey: "Honey Tongue",
+    golden: "Golden Hour",
+    musk: "Blue Ribbon Musk",
+    echo: "Echo Elixir",
+    growcup: "Udder Growth",
+    growass: "Booty Growth",
+    gape: "Ass Growth",
+    growcock: "Cock Growth",
+    growballs: "Balls Growth",
+    reducing: "Reducing Serum",
+    weakknees: "Weak Knees",
+    surecatch: "Sure-Catch Serum",
+    seed: "Seed",
+    purge: "Purge"
+  };
+  var doseLabel = (id) => (typeof DOSE_LABEL[id] === "string" ? DOSE_LABEL[id] : String(id || "").replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())) || "Dose";
+  var timeLeft = (ms) => ms > 0 ? dur2(ms) : "any moment";
+  function dispensaryCard() {
+    if (!realDispensary()) return "";
+    const d = bridge.real;
+    let doses = [], paras = [];
+    try {
+      const r = typeof d.doses === "function" ? d.doses() : null;
+      doses = (Array.isArray(r) ? r : []).filter((x) => x && x.id != null).slice(0, 8);
+    } catch (e) {
+    }
+    try {
+      const r = typeof d.parasites === "function" ? d.parasites() : null;
+      paras = (Array.isArray(r) ? r : []).filter((x) => x && typeof x === "object").slice(0, 8);
+    } catch (e) {
+    }
+    const doseTags = doses.map((x) => {
+      let part = "";
+      try {
+        const one = typeof d.dose === "function" ? d.dose(String(x.id)) : null;
+        if (one && one.p) part = one.p === "cup" ? "tits" : String(one.p).slice(0, 12);
+      } catch (e) {
+      }
+      return `<span class="pm-tag">${esc(doseLabel(String(x.id)) + (part ? " (" + esc(part) + ")" : ""))} · ${esc(timeLeft(Number(x.left) || 0))} left</span>`;
+    }).join("");
+    const paraTags = paras.map((x) => {
+      const by = Number(x.by) > 0 ? " · from " + esc(nameOf(Number(x.by))) : "";
+      return `<span class="pm-tag">${esc(String(x.label || x.kind || "Parasite").slice(0, 40))}${by} · ${esc(timeLeft((Number(x.until) || 0) - now()))} left</span>`;
+    }).join("");
+    const cell2 = (label3, tags, empty) => `<div><span style="font-size:11px;color:var(--muted)">${esc(label3)}</span><div style="margin-top:6px">${tags || `<span class="pm-muted">${esc(empty)}</span>`}</div></div>`;
+    return `<section class="pm-dash-card pm-card"><div class="pm-access-head"><div><h3>Farm Dispensary</h3><p>What the farm has you on, read live</p></div><button class="pm-text-link" data-tab="bnb">BnB link ↗</button></div>
+    <div class="pm-vibe" style="grid-template-columns:1fr 1fr;margin-top:10px">${cell2("Doses", doseTags, "Nothing dosed right now.")}${cell2("Parasites", paraTags, "No parasites in you.")}</div></section>`;
+  }
   function overviewHtml(silhouetteMode2 = "subtle") {
     const C2 = P(), a2 = anatomy(C2), cg = chastity(C2), held = liquidTotal() + airTotal();
     const capacity = bellyCap(), fraction = clamp(held / Math.max(1, capacity), 0, 1);
@@ -6679,6 +6757,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
         <button data-tab="room"><span>Current Mood</span><b class="pm-chip pm-chip-mood">${esc(MOOD_NAME[mood] || "Dirty")}</b></button>
         <button data-tab="narration"><span>Desire</span><b class="pm-chip pm-chip-desire">${esc(wish.name)}</b></button>
       </div></section>
+      ${dispensaryCard()}
       <section class="pm-dash-card pm-card pm-access"><div class="pm-access-head"><div><h3>Access &amp; Permission</h3><p>Who can use you</p></div><button class="pm-text-link" data-tab="consent">Consent settings ↗</button></div>${access}</section>
       <div class="pm-bottom-grid">
         <section class="pm-dash-card pm-card"><h3>Next Achievement</h3>${na ? `<div class="pm-ach-title">${esc(na.title)}</div><p>${esc(na.text)} completed</p>${ruler(na.p, "rose")}` : `<div class="pm-ach-title">${achCount()} achievements unlocked</div><p>You've completed every achievement.</p>`}<button class="pm-text-link" data-tab="ach">View achievements →</button></section>
@@ -9826,10 +9905,17 @@ This counts configured narration variants. Bondage Club item names can vary by a
           tet: cleanTet(m.tet),
           rc: cleanRc(m.rc),
           ana: m.ana && typeof m.ana === "object" ? { o: ["auto", "pussy", "cock", "both"].includes(m.ana.o) ? m.ana.o : "auto", b: ["auto", "yes", "no"].includes(m.ana.b) ? m.ana.b : "auto" } : null,
-          sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : "",
-          mood: MOODS.includes(m.mood) ? m.mood : p.mood,
-          moodAt: Math.min(now(), Number(m.moodAt) || 0) || p.moodAt || 0
+          sum: typeof m.sum === "string" ? m.sum.slice(0, 400) : ""
         });
+        {
+          const rev = MOODS.includes(m.mood) ? m.mood : null;
+          if (rev && rev !== p.mood) {
+            const picked = Number(m.moodAt) > 0 || !!p.moodSeq;
+            p.mood = rev;
+            p.moodAt = picked ? Math.min(now(), Number(m.moodAt) || now()) : 0;
+            if (picked) p.moodSeq = moodStamp();
+          }
+        }
         anaCache.delete(from);
         try {
           klockPeer(from);
@@ -9848,7 +9934,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
       case "mood":
         if (MOODS.includes(m.mood) && rateOk(from, "mood", 1e3)) {
           p.mood = m.mood;
-          p.moodAt = Math.min(now(), Number(m.at) || now());
+          p.moodSeq = moodStamp();
+          p.moodAt = now();
           if (scene && scene.who[from]) local(nameOf(from) + " set the mood: " + MOOD_NAME[m.mood] + ".");
           refreshPage();
         }
@@ -11007,8 +11094,11 @@ This counts configured narration variants. Bondage Club item names can vary by a
     bnbBreedLines: "auto",
     // 0.34.27: auto = when BnB's Dispensary books a load it narrates it and Playmates stays quiet; always = narrate both (old behaviour)
     // 0.7: moods, the action table, soreness, balls, finishing
+    // 0.34.32: moodSeq is the arrival-order stamp of my last mood pick (one shared counter per client — see moodStamp in 16-moods-actions.js).
+    // moodAt stays as the wall-clock stamp it always was: partners on 0.34.31 and older still read it, and moodWith falls back to it for unstamped peers.
     mood: "dirty",
     moodAt: 0,
+    moodSeq: 0,
     // remote control (0.11): who may work my crafted toys, and how
     remoteWho: "friends",
     remoteActs: ["buzz", "thrust", "inflate", "deflate", "squirt", "pump", "leak"],

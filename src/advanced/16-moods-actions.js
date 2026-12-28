@@ -20,10 +20,23 @@ import { desireTouch } from "./21-desire.js";
 // ════════════════════════════════════════════════════════════════════════════════════════════════
 const MOODS = ["sweet", "dirty", "rough"];
 const MOOD_NAME = { sweet: "Sweet", dirty: "Dirty", rough: "Rough" };
+// 0.34.32: the scene's mood is decided by ARRIVAL ORDER, not by comparing wall-clock stamps from two machines.
+// Clock comparison broke whenever a partner's clock differed from yours: a fast clock made their pick look like it
+// happened in the future (and every hello re-stamped it, so it kept winning after you changed yours), and a slow
+// clock made their newer pick look old. One counter per client instead: my setMood and every mood observation of a
+// partner (a "mood" message arriving, or a hello revealing a mood they actually picked and I haven't seen) takes the
+// next number, and the higher stamp wins. moodWith keeps the old clock comparison only for peer entries that were
+// never stamped — defensive; with 0.34.32+ peers every adopted mood carries a stamp.
+let moodSeqN = 0;
+function moodStamp() { if (!moodSeqN) moodSeqN = Number(S.moodSeq) || 0; return ++moodSeqN; }
 function moodWith(mn) {
   const mine = MOODS.includes(S.mood) ? S.mood : "dirty";
   const p = mn && mn !== me() ? peers.get(mn) : null;
-  if (p && MOODS.includes(p.mood) && (Number(p.moodAt) || 0) > (Number(S.moodAt) || 0)) return p.mood;
+  if (p && MOODS.includes(p.mood)) {
+    const ps = Number(p.moodSeq) || 0;
+    if (ps > (Number(S.moodSeq) || 0)) return p.mood;
+    if (!ps && (Number(p.moodAt) || 0) > (Number(S.moodAt) || 0)) return p.mood;   // pre-0.34.32 peers: clock compare
+  }
   return mine;
 }
 const mkey = (key, mood) => (mood && mood !== "dirty" && LINES[key + "_" + mood] ? key + "_" + mood : key);
@@ -31,8 +44,8 @@ const mkey = (key, mood) => (mood && mood !== "dirty" && LINES[key + "_" + mood]
 const mline = (key, who, extra, partner) => line(mkey(key, moodWith(partner)), who, extra);
 function setMood(m, quiet) {
   if (!MOODS.includes(m)) return false;
-  S.mood = m; S.moodAt = now(); save();
-  send("mood", { mood: m, at: S.moodAt });
+  S.mood = m; S.moodAt = now(); S.moodSeq = moodStamp(); save();
+  send("mood", { mood: m, at: S.moodAt });   // `at` stays for partners on 0.34.31 and older; 0.34.32+ orders by arrival
   if (!quiet) local("Mood: " + MOOD_NAME[m] + ". Your scenes with everyone now use " + m + " lines, theirs too.");
   return true;
 }
@@ -325,5 +338,5 @@ const MORE_MOOD_LINES = {
 };
 for (const [k, extra] of Object.entries(MORE_MOOD_LINES)) if (LINES[k]) LINES[k].push(...extra);
 
-export { MOODS, MOOD_NAME, moodWith, mkey, mline, setMood, ACTIONS, ZONE_HOLE, actionOf, actNext, lastTouch, careMatters, lastSceneWith, actionSeen, bellyReact };
+export { MOODS, MOOD_NAME, moodWith, moodStamp, mkey, mline, setMood, ACTIONS, ZONE_HOLE, actionOf, actNext, lastTouch, careMatters, lastSceneWith, actionSeen, bellyReact };
 

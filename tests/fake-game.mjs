@@ -57,9 +57,15 @@ window.FarmhandCompanion = { version: "0.98.2" };
 // window.__SEED is the ledger tests move to pretend BnB's breed-anywhere booked a load
 if (__T.p.dispensary) {
   window.__SEED = { loads: 0, ml: 0 };
+  // 0.34.32: the Overview's Farm Dispensary card reads doses()/dose()/parasites() live; tests fill these in
+  window.__DOSES = []; window.__PARAS = [];
   window.FarmhandDispensary = Object.freeze({ version: "0.40.0",
     seed: () => ({ loads: window.__SEED.loads, ml: window.__SEED.ml, held: {} }),
-    seedBelly: () => 0, grow: () => ({ cup: 0, ass: 0, cock: 0, balls: 0 }), dose: () => null, active: () => false });
+    seedBelly: () => 0, grow: () => ({ cup: 0, ass: 0, cock: 0, balls: 0 }),
+    doses: () => window.__DOSES,
+    dose: (id) => { const x = window.__DOSES.find((z) => z && z.id === id); return x ? { x: 1, p: x.p || "", left: x.left } : null; },
+    active: (id) => window.__DOSES.some((z) => z && z.id === id),
+    parasites: () => window.__PARAS });
 }
 bcModSdk.registerMod().hookFunction("ChatRoomMessage", 10, (args, next) => { const d = args[0];
   if (d && d.Type === "Hidden" && d.Content === "FarmhandMsg") { if (d.Sender === 260239 && d.Dictionary.type === "mark" && d.Dictionary.wash) { WASHED++; localStorage.setItem("farmhand-messes@1", "[]"); } return; }
