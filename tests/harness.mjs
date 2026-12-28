@@ -22,7 +22,10 @@ export async function load(browser, opts, wire) {
   await pg.addScriptTag({ content: fakeGame(opts) });
   if (wire) await pg.evaluate(() => { const s = window.ServerSend; window.ServerSend = (t, d) => { s(t, d); if (t === "ChatRoomChat") window.__wire(JSON.parse(JSON.stringify(d))); }; });
   // tests that aren't about the lock screen start with it off, so they land straight on the phone's home screen (opts.settings overrides)
-  if (!(opts && opts.fresh)) await pg.evaluate((o) => { try { localStorage.setItem("BnBPlaymates:" + ((o && o.player && o.player.mn) || 1), JSON.stringify({ s: Object.assign({ phoneLock: false }, (o && o.settings) || {}) })); } catch (e) { /* fine */ } }, opts || {});
+  // narrateNoPM is ON here because tests simulate partners with act() messages — those member numbers never send a
+  // hello, so they aren't "peers" running Playmates, and most tests assert their interactions still get narrated
+  // (the 0.34.31 fallback, which ships OFF as "only my side"). Side-rule tests pass settings:{ narrateNoPM:false }.
+  if (!(opts && opts.fresh)) await pg.evaluate((o) => { try { localStorage.setItem("BnBPlaymates:" + ((o && o.player && o.player.mn) || 1), JSON.stringify({ s: Object.assign({ phoneLock: false, narrateNoPM: true }, (o && o.settings) || {}) })); } catch (e) { /* fine */ } }, opts || {});
   await pg.addScriptTag({ content: SCRIPT });
   await pg.waitForFunction(() => window.CMD, null, { timeout: 20000 });
   await pg.evaluate(() => {

@@ -2,6 +2,16 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.31 — 2026-12-28
+
+"Only my side" narration by default, a prominent mood display, and a wider line pool.
+
+- **Your script now narrates only your own side.** By default each client narrates just what its own player does and what happens to that player — it never speaks for a partner who isn't running Playmates. Turn on **Narration → Narrate partners without Playmates** to get the old behaviour back (your script also narrates a partner's side so the moment isn't silent); it's off by default. Both directions are covered across the three narration points (the act line, the action/body line, and the load line), and your own side is always narrated either way.
+- **Mood is now front and centre.** A large, mood-coloured banner sits at the top of the Overview: a glowing orb in the mood's colour, the mood name at display size, and a one-line blurb. Click it (or press Enter) to jump to Scene & Mood. The always-visible header slider still shows and sets the mood on every tab.
+- **Many more narration lines** (~50 new): more ways to come on the outside, alone and caged; more being-fucked reactions in the ass, pussy and throat; more fucking, pegging and throat-fucking act lines; and more leaking, held and stuffed-belly lines that read how full or how used someone is. Sweet and Rough mood variants were added to the climax and body pools that were missing them (coming while being fucked, coming around a plug, and being throat-fucked). Everything is appended to the existing pools, so the no-repeat system keeps its memory of recent lines.
+
+- Developer note: the side rule gates the three `!peers.has(...)` fallbacks — `penLines`'s `sayAct`/`bodyMine` and `handleLoad`'s `speak` (`09-room.js`) and `actionSeen`'s `narr` (`16-moods-actions.js`) — behind `S.narrateNoPM` (default `false`; `01-settings.js`, row in `14-page.js`). The test harness injects `narrateNoPM: true` so the existing tests that drive partners with `act()` (their member numbers never send a hello, so they aren't "peers") still assert the fallback narration, and `tests/side-rule.mjs` pins both directions across all three gates. Mood variants ride the existing `mkey()` mechanism (`key_sweet`/`key_rough` are used only when they exist), so the new pools are picked by mood with no selection-logic change; the word-ruled pools the tests assert on (`act_finger`/`act_fist`/`act_spank`, `climax_fingers`, `act_lick_pussy_sweet`, the belly lines, `cum_in`) are deliberately left untouched. The Overview banner is `overviewHtml()` in `20-overview.js` (`MOOD_THEME`) with its CSS in `14-page.js`; it's a `data-tab="room"` section with `role="button"`, reusing the page's existing click and keyboard delegation.
+
 ## 0.34.30 — 2026-12-28
 
 A **Session Log** tab so you can see exactly what Playmates is doing — and hand it over when something's off.

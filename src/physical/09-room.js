@@ -123,15 +123,15 @@ function penLines(giver, receiver, pen) {
   if (first) sceneStats(giver, receiver, pen);
   const other = iGive ? receiver : giver, otherHasPM = peers.has(other), mood = moodWith(other);
   sceneTouch(other, (iGive ? "gave " : "took ") + pen.tool + " " + pen.hole);
-  // the act: the giver's script says it; if the giver has no Playmates, the receiver's script does
-  const sayAct = iGive || (iTake && !otherHasPM);
+  // the act: the giver's script says it; if the giver has no Playmates, the receiver's script does (0.34.31: only with opt-in)
+  const sayAct = iGive || (iTake && !otherHasPM && S.narrateNoPM);
   let act = "", phase = "";
   if (sayAct && first) phase = "first";
   else if (sayAct && pen.rough && due(actRoughNext, k, 25000)) phase = "rough";
   if (phase) act = actText(giver, receiver, pen, phase);
-  // the body: the receiver's script says it; if the receiver has no Playmates, the giver's script does
+  // the body: the receiver's script says it; if the receiver has no Playmates, the giver's script does (0.34.31: only with opt-in)
   let body = "", bodyNote = "";
-  const bodyMine = iTake || (iGive && !otherHasPM);
+  const bodyMine = iTake || (iGive && !otherHasPM && S.narrateNoPM);
   if (bodyMine && due(fuckNext, "in:" + k, fuckGap())) {
     const R = charOf(receiver), key = R ? bodyKey(R, pen, iTake) : "";
     if (key) body = line(/_sore$/.test(key) ? key : mkey(key, mood), receiver, { t: giver, hole: pen.hole });
@@ -295,29 +295,34 @@ function handleLoad(from, m, inferred) {
   if (mode === "in") { sceneAdd("loadsIn", 1); sceneAdd("mlIn", ml); } else sceneAdd("mlOn", ml);
   const mood = moodWith(from);
   statLog(nameOf(from) + (mode === "in" ? " came in your " + holeWord(hole) + ", " + amountSay(ml) : " came on you") + (m.strap ? " (strap-on)" : "") + (inferred ? "" : ""));
+  // 0.34.31: "only my side" — don't narrate a partner's load unless they run Playmates (not inferred)
+  // or the user opted in. The body, stats and scene updates below run either way.
+  const speak = !inferred || S.narrateNoPM;
   if (mode === "in") {
     const plug = !!m.plug && hole !== "stomach" && sealHole(hole, from);
-    const cumIn = line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
-    // 0.34.27: BnB's Dispensary narrates its own line when breed-anywhere books this load. Snapshot its public
-    // seed ledger and check again in a few seconds: if the count moved, BnB spoke, so we stay quiet (the body,
-    // stats and scene still update either way). No Dispensary, breed-anywhere off, or partner not on your dose
-    // ladder → the ledger doesn't move and the line is said as before, just after the check.
-    const snap = kind === "cum" && S.bnbBreedLines !== "always" ? seedSnap() : null;
-    if (snap) {
-      const room0 = (W.ChatRoomData && W.ChatRoomData.Name) || "", key = from + ":" + now();
-      bnbWait.set(key, setTimeout(() => {
-        bnbWait.delete(key);
-        if (!S.on || !inRoom() || ((W.ChatRoomData && W.ChatRoomData.Name) || "") !== room0) return;
-        if (seedBooked(snap)) traceAdd({ name: "load", src: from, tgt: me() }, "BnB's Dispensary booked this load: its line narrates it, Playmates stays quiet");
-        else say(cumIn);
-      }, 4000));
-    } else say(cumIn);
+    if (speak) {
+      const cumIn = line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
+      // 0.34.27: BnB's Dispensary narrates its own line when breed-anywhere books this load. Snapshot its public
+      // seed ledger and check again in a few seconds: if the count moved, BnB spoke, so we stay quiet (the body,
+      // stats and scene still update either way). No Dispensary, breed-anywhere off, or partner not on your dose
+      // ladder → the ledger doesn't move and the line is said as before, just after the check.
+      const snap = kind === "cum" && S.bnbBreedLines !== "always" ? seedSnap() : null;
+      if (snap) {
+        const room0 = (W.ChatRoomData && W.ChatRoomData.Name) || "", key = from + ":" + now();
+        bnbWait.set(key, setTimeout(() => {
+          bnbWait.delete(key);
+          if (!S.on || !inRoom() || ((W.ChatRoomData && W.ChatRoomData.Name) || "") !== room0) return;
+          if (seedBooked(snap)) traceAdd({ name: "load", src: from, tgt: me() }, "BnB's Dispensary booked this load: its line narrates it, Playmates stays quiet");
+          else say(cumIn);
+        }, 4000));
+      } else say(cumIn);
+    }
     receiveInside(hole, ml, from, kind, { quiet: true, potent: m.potent !== false && (!m.strap || m.potent), sireName: nameOf(from) });
     if (plug) statLog(nameOf(from) + " plugged your " + holeWord(hole));
     achCheck();
   } else {
     const areas = cleanAreas(m.areas).length ? cleanAreas(m.areas) : ["tummy"];
-    say(line(mkey("cum_on", mood), from, { t: me(), area: areaWord(areas[0]) }));
+    if (speak) say(line(mkey("cum_on", mood), from, { t: me(), area: areaWord(areas[0]) }));
     receiveOn(areas, ml, kind);
   }
   if (inferred) log("inferred load from", from);

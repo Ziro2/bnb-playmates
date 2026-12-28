@@ -120,11 +120,20 @@ function consentOpts() {
 }
 function leader(label, value) { return `<div class="pm-lead"><span>${esc(label)}</span><u></u><b>${esc(value)}</b></div>`; }
 
+// 0.34.31: theming for the prominent Overview mood banner — a colour, tint, glow and one-line blurb per mood.
+// The hue follows the header slider's pink→rose→wine language, lightened so the big name stays readable on the dark card.
+const MOOD_THEME = {
+  sweet: { c: "#f2b5c4", bg: "rgba(242,181,196,.10)", line: "rgba(242,181,196,.45)", glow: "rgba(242,181,196,.40)", blurb: "Slow, tender and caring." },
+  dirty: { c: "#ff7189", bg: "rgba(225,59,92,.13)", line: "rgba(255,113,137,.50)", glow: "rgba(255,113,137,.45)", blurb: "Flirty and explicit — the default." },
+  rough: { c: "#d4536e", bg: "rgba(125,31,58,.24)", line: "rgba(212,83,110,.55)", glow: "rgba(190,70,100,.50)", blurb: "Hard and fast. Soreness builds faster, hurts less." },
+};
+
 function overviewHtml(silhouetteMode = "subtle") {
   const C = P(), a = anatomy(C), cg = chastity(C), held = liquidTotal() + airTotal();
   const capacity = bellyCap(), fraction = clamp(held / Math.max(1, capacity), 0, 1);
   const lvl = ballsLevel(), eta = ballsEta(), load = a.cock ? Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl)) : 0;
   const sore = soreMax(), mood = moodWith(0), wish = desire();
+  const mt = MOOD_THEME[mood] || MOOD_THEME.dirty;
   const chastityLabel = cg.cage ? "Caged" + (cg.belt ? " + belted" : "") : cg.belt ? "Belted" : "Free";
   const plugs = ["butt", "vulva"].filter((h) => (h === "butt" || a.pussy) && plugged(C, h)).map((h) => holeWord(h) + (sealed(h) ? "" : " (" + plugLabel(C, h) + ")"));
   const na = nextAch();
@@ -138,6 +147,11 @@ function overviewHtml(silhouetteMode = "subtle") {
       ${silhouetteMode === "interactive" ? `<p class="pm-interactive-hint">Select a highlighted callout to open its settings.</p>` : ""}
     </section>
     <div class="pm-dashboard-main">
+      <section class="pm-mood-banner" data-tab="room" role="button" tabindex="0" aria-label="Current mood: ${esc(MOOD_NAME[mood] || "Dirty")}. Open Scene and Mood to change it." style="--mood:${mt.c};--moodbg:${mt.bg};--moodline:${mt.line};--moodglow:${mt.glow}">
+        <div class="pm-mood-orb" aria-hidden="true"><i></i></div>
+        <div class="pm-mood-copy"><span class="pm-mood-kicker">Current mood</span><b class="pm-mood-name">${esc(MOOD_NAME[mood] || "Dirty")}</b><small class="pm-mood-blurb">${esc(mt.blurb)}</small></div>
+        <span class="pm-mood-cta" aria-hidden="true">Change ↗</span>
+      </section>
       <section class="pm-status-banner pm-card"><div class="pm-status-head"><i aria-hidden="true"></i><h3>${esc(headline())}</h3></div><div class="pm-status-pills"><button data-tab="belly">◉ Belly</button><button data-tab="giving">↗ Next load</button><button data-tab="room">◌ ${esc(MOOD_NAME[mood] || "Dirty")}</button><button data-tab="narration">✳ ${esc(wish.name)}</button></div></section>
       <section class="pm-dash-card pm-card"><h3>Vitals &amp; Volume</h3><div class="pm-vitals">
         <button class="pm-vital pm-vital-belly" data-tab="belly"><span>Belly</span><strong class="pm-numeric">${esc(litres(held))} / ${esc(litres(capacity))}</strong><i class="pm-meter"><b style="width:${Math.round(fraction * 100)}%"></b></i><small>Stage ${esc(stage)}</small></button>

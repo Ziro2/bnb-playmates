@@ -18,6 +18,10 @@ async function load(browser, opts) {
   await pg.route("http://bc.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<html><body></body></html>" }));
   await pg.goto("http://bc.test/");
   await pg.addScriptTag({ content: fakeGame(opts) });
+  // 0.34.31: narrateNoPM ships OFF ("only my side"), but these tests drive partners with act() messages whose member
+  // numbers never send a hello, so they aren't "peers" and the fallback is what narrates them. Turn it ON here
+  // (opts.settings overrides), merging into any save fake-game already wrote so an old save's state (st) survives.
+  await pg.evaluate((o) => { try { const k = "BnBPlaymates:" + ((o && o.player && o.player.mn) || 1); const cur = JSON.parse(localStorage.getItem(k) || "null") || {}; cur.s = Object.assign({ narrateNoPM: true }, cur.s || {}, (o && o.settings) || {}); localStorage.setItem(k, JSON.stringify(cur)); } catch (e) { /* fine */ } }, opts || {});
   await pg.addScriptTag({ content: SCRIPT });
   await pg.waitForFunction(() => window.CMD, null, { timeout: 20000 });
   await pg.evaluate(() => {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.30
+// @version      0.34.31
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.30";
+  var VERSION = "0.34.31";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -518,6 +518,31 @@
   more("toy_buzz", ["The {toy} hums against {n}'s insides, the buzz turning {his} knees weak."]);
   more("toy_thrust", ["The {toy} pumps in and out on its own, {n}'s hips jerked along with every stroke."]);
   more("toy_inflate", ["{n}'s {toy} swells another size, {his} belly rounding out with a taut, glossy sheen."]);
+  more("cum_on", ["{n} finishes with a grunt, cum patterning in thick ropes across {t}'s {area}.", "{n} keeps {t_him} pinned and shoots, messy seed sliding down {t_his} {area}.", "Warm cum spatters over {t}'s {area}, {n} groaning into the crook of {t_his} neck."]);
+  more("cum_self", ["{n} comes with a shaky breath, cum dotting {his} own stomach and thighs.", "{n} spurs once and holds it, rope after rope landing on {his} belly.", "{n} shudders through the last drops, cum splashing {his} thighs and dripping off."]);
+  more("cum_cage", ["{n} cries out as {his} caged cock spasms, cum leaking through the bars in a thin, ruined trickle.", "The cage holds firm: {n} comes and gets nothing, seed pooling hot behind the steel.", "{n} grinds {his} hips against the unforgiving bars and drips, denied all the way through."]);
+  more("squirt", ["{n} gasps and gushes, slick flooding down {his} thighs in wave after wave.", "Warmth erupts from {n}'s pussy, soaking {his} legs and pooling on the floor beneath {him}.", "{n} buckles as the squirt hits, hips lifting, slick spraying all beneath {him}."]);
+  more("fuckin_butt", ["{n} whimpers as {t} works into {his} ass, every thrust sending a shiver through {him}.", "{n}'s ass clenches and holds around {t}, rocking with each deep stroke.", "{t} sets a brutal pace; {n}'s ass answers with wet, slapping sounds."]);
+  more("fuckin_vulva", ["{n} moans into {t_his} shoulder as {t} fills {his} pussy and drags back out.", "{n}'s pussy squeezes around {t}, slick running down {his} thighs.", "{t} fucks into {n} deep and {n} meets every stroke with a shaky gasp."]);
+  more("act_cock", ["{n} fucks {t}'s {hole} with long, heavy strokes, {his} cock slapping high.", "{n} grips {t_his} ass and drives {his} cock into {t_his} {hole}, deep and rough.", "{n} works {t}'s {hole} into a slick, slopping mess, {his} cock never slowing down."]);
+  more("act_strap", ["{n} pegs {t} with hard, driving strokes of {his} {toy}.", "{n} keeps {t_him} stuffed, the {toy} slamming home every time.", "{n} rocks {his} hips, the {toy} dragging out then pounding back in."]);
+  more("act_throat_cock", ["{n} sets a slow pace, {his} cock working {t_his} throat over and over.", "{n} pulls almost out, then sinks {his} cock back down {t_his} throat."]);
+  more("act_throat", ["{n} keeps the {toy} moving, in and out of {t}'s mouth.", "{n} twists the {toy} deep, holding it at the back of {t_his} throat."]);
+  more("drip", ["Cum runs down {n}'s thigh in a slow, steady line from {his} worked-over {hole}.", "{n} takes one step and cum follows, dripping from {his} {hole}.", "A fat drop lands and another; {n}'s {hole} can't hold what's inside."]);
+  more("held", ["The {plug} does its job: nothing escapes, {n}'s belly tight and sloshing.", "{n} bounces lightly on the {plug}, held full and aching and leaking nothing.", "Every drop stays put behind the {plug}; {n} whimpers with the weight of it."]);
+  more("filled", ["{n} goes soft and heavy, warmth settling deep in {his} {hole}.", "{n} rests a palm on {his} belly, already aware of the weight inside."]);
+  more("full2", ["{n} shifts and {his} belly sloshes, round and heavy."]);
+  more("full3", ["{n}'s stuffed belly gurgles audibly, tight and full."]);
+  more("slosh", ["{n}'s belly sloshes loudly with every move, stuffed with cum."]);
+  more("leak_after", ["Cum slides back out of {n}'s {hole} almost at once, a warm trickle down {his} leg."]);
+  Object.assign(LINES, {
+    cum_fucked_free_sweet: ["{n} sighs and comes softly as {t} keeps moving inside {his} prostate.", "{n} melts into a gentle orgasm with {t}'s rhythm, warm spill across {his} belly."],
+    cum_fucked_free_rough: ["{n} barks and cums hard while {t} pounds {his} prostate, cum splashing {his} gut.", "{n} is jerked off inside by {t}'s brutal pace, coming helplessly over {his} own stomach."],
+    cum_self_plug_sweet: ["{n} comes gently around the {plug}, cum churning warm inside instead of spilling.", "{n} sighs through a soft orgasm, the {plug} holding everything in."],
+    cum_self_plug_rough: ["{n} barks and cums around the {plug}, hips stuttering, nothing let go.", "{n} is squeezed off by the {plug}, orgasm wracking {him} with nowhere to spill."],
+    fuckin_stomach_sweet: ["{n} takes {t} slowly, eyes wet and gasping soft around {him}.", "{n} whimpers as {t} works {t_his} throat, tender about it."],
+    fuckin_stomach_rough: ["{n} gags as {t} hammers {t_his} throat, no pause between the thrusts.", "{n} chokes and drools, fucked down hard with no let-up."]
+  });
 
   // src/advanced/17-sore-balls-finish.js
   var SORE_SPOTS = ["butt", "vulva", "throat", "cheeks"];
@@ -5722,7 +5747,7 @@ ${liquid}
     }
     if (A.extended && S.actExtended === false) return note4 + ", extended action responses off";
     if (!S.on || !S.actLines) return note4 + ", lines off";
-    const narr = A.narr === "receiver" ? iTake || iGive && !peers.has(receiver) : iGive || iTake && !peers.has(giver);
+    const narr = A.narr === "receiver" ? iTake || iGive && !peers.has(receiver) && S.narrateNoPM : iGive || iTake && !peers.has(giver) && S.narrateNoPM;
     const repeats = scene ? Number(scene.acts["got " + A.id]) || 0 : 0;
     const band = iTake && allowed(giver) ? reactionBand(spot, repeats) : "";
     const react = () => {
@@ -6613,11 +6638,17 @@ This counts configured narration variants. Bondage Club item names can vary by a
   function consentOpts() {
     return `<div class="pm-opts">${CONSENT_OPTS.map(([v, t, d]) => `<label class="pm-opt ${S.consentMode === v ? "sel" : ""}"><input type="radio" name="pm-consentMode" data-k="consentMode" value="${v}" ${S.consentMode === v ? "checked" : ""}><i></i><div><b>${t}</b> ${esc(d)}</div></label>`).join("")}</div>`;
   }
+  var MOOD_THEME = {
+    sweet: { c: "#f2b5c4", bg: "rgba(242,181,196,.10)", line: "rgba(242,181,196,.45)", glow: "rgba(242,181,196,.40)", blurb: "Slow, tender and caring." },
+    dirty: { c: "#ff7189", bg: "rgba(225,59,92,.13)", line: "rgba(255,113,137,.50)", glow: "rgba(255,113,137,.45)", blurb: "Flirty and explicit — the default." },
+    rough: { c: "#d4536e", bg: "rgba(125,31,58,.24)", line: "rgba(212,83,110,.55)", glow: "rgba(190,70,100,.50)", blurb: "Hard and fast. Soreness builds faster, hurts less." }
+  };
   function overviewHtml(silhouetteMode2 = "subtle") {
     const C2 = P(), a2 = anatomy(C2), cg = chastity(C2), held = liquidTotal() + airTotal();
     const capacity = bellyCap(), fraction = clamp(held / Math.max(1, capacity), 0, 1);
     const lvl2 = ballsLevel(), eta = ballsEta(), load = a2.cock ? Math.round((Number(S.loadMl) || 120) * pentUpX() * loadFactor(lvl2)) : 0;
     const sore = soreMax(), mood = moodWith(0), wish = desire();
+    const mt = MOOD_THEME[mood] || MOOD_THEME.dirty;
     const chastityLabel = cg.cage ? "Caged" + (cg.belt ? " + belted" : "") : cg.belt ? "Belted" : "Free";
     const plugs = ["butt", "vulva"].filter((h) => (h === "butt" || a2.pussy) && plugged(C2, h)).map((h) => holeWord(h) + (sealed(h) ? "" : " (" + plugLabel(C2, h) + ")"));
     const na = nextAch();
@@ -6631,6 +6662,11 @@ This counts configured narration variants. Bondage Club item names can vary by a
       ${silhouetteMode2 === "interactive" ? `<p class="pm-interactive-hint">Select a highlighted callout to open its settings.</p>` : ""}
     </section>
     <div class="pm-dashboard-main">
+      <section class="pm-mood-banner" data-tab="room" role="button" tabindex="0" aria-label="Current mood: ${esc(MOOD_NAME[mood] || "Dirty")}. Open Scene and Mood to change it." style="--mood:${mt.c};--moodbg:${mt.bg};--moodline:${mt.line};--moodglow:${mt.glow}">
+        <div class="pm-mood-orb" aria-hidden="true"><i></i></div>
+        <div class="pm-mood-copy"><span class="pm-mood-kicker">Current mood</span><b class="pm-mood-name">${esc(MOOD_NAME[mood] || "Dirty")}</b><small class="pm-mood-blurb">${esc(mt.blurb)}</small></div>
+        <span class="pm-mood-cta" aria-hidden="true">Change ↗</span>
+      </section>
       <section class="pm-status-banner pm-card"><div class="pm-status-head"><i aria-hidden="true"></i><h3>${esc(headline())}</h3></div><div class="pm-status-pills"><button data-tab="belly">◉ Belly</button><button data-tab="giving">↗ Next load</button><button data-tab="room">◌ ${esc(MOOD_NAME[mood] || "Dirty")}</button><button data-tab="narration">✳ ${esc(wish.name)}</button></div></section>
       <section class="pm-dash-card pm-card"><h3>Vitals &amp; Volume</h3><div class="pm-vitals">
         <button class="pm-vital pm-vital-belly" data-tab="belly"><span>Belly</span><strong class="pm-numeric">${esc(litres(held))} / ${esc(litres(capacity))}</strong><i class="pm-meter"><b style="width:${Math.round(fraction * 100)}%"></b></i><small>Stage ${esc(stage)}</small></button>
@@ -6886,6 +6922,17 @@ This counts configured narration variants. Bondage Club item names can vary by a
 .pm-form--interactive g[data-tab]:hover text:last-of-type,.pm-form--interactive g[data-tab]:focus text:last-of-type{fill:#ff7189!important;text-decoration:underline}
 .pm-form--interactive g[data-tab]:focus{outline:none;filter:drop-shadow(0 0 5px #e13b5c)}
 .pm-interactive-hint{margin:0;text-align:center;color:var(--muted);font-size:11px}
+.pm-mood-banner{display:flex;align-items:center;gap:16px;padding:15px 18px;cursor:pointer;border:1px solid var(--moodline);border-left:4px solid var(--mood);background:linear-gradient(115deg,var(--moodbg),#21141a 72%)}
+.pm-mood-banner:hover{filter:brightness(1.12)}
+.pm-mood-banner:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pm-mood-orb{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,var(--moodbg),transparent 72%);box-shadow:0 0 20px var(--moodglow),inset 0 0 8px var(--moodglow)}
+.pm-mood-orb i{width:16px;height:16px;border-radius:50%;background:var(--mood);box-shadow:0 0 12px var(--mood)}
+.pm-mood-copy{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pm-mood-kicker{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pm-mood-name{font-family:'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;font-size:26px;line-height:1.15;color:var(--mood)}
+.pm-mood-blurb{font-size:12px;color:var(--muted);line-height:1.35}
+.pm-mood-cta{margin-left:auto;flex:none;color:var(--mood);font-size:12px;font-weight:600;white-space:nowrap;opacity:.9}
+.pm-mood-banner:hover .pm-mood-cta{opacity:1;text-decoration:underline}
 .pm-status-banner{background:linear-gradient(115deg,#32151f,#21141a)!important;border-color:#5a2636!important}
 .pm-status-head{display:flex;align-items:center;gap:10px}.pm-status-head>i{width:8px;height:8px;border-radius:50%;background:#61d49b;box-shadow:0 0 10px #61d49b80;flex:none}
 .pm-status-head h3{font-size:18px!important;line-height:1.3}
@@ -6925,6 +6972,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
 @media (max-width:1024px){.pm-dashboard{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-figure-wrap{min-height:390px}}
 @media (max-width:1024px){#pm-page{width:100vw;height:100vh;left:0;top:0;transform:none;border-radius:0}.pm-dashboard{grid-template-columns:1fr}.pm-figure-wrap{min-height:360px}.pm-form{max-height:440px}#pm-wrap{flex-direction:column}#pm-nav{width:auto;max-height:180px;padding:7px 12px;display:flex;flex-wrap:wrap;gap:3px;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}#pm-nav .pm-nav-group{display:contents}#pm-nav .nh{display:none}#pm-nav button{width:auto;padding:7px 10px}#pm-nav button.on:before{display:none}#pm-body{padding:14px 16px 22px}#pm-head{gap:10px;padding:10px 14px}#pm-head .pm-sp{display:none}}
 @media (max-width:640px){#pm-head{flex-wrap:wrap;min-height:0;padding:10px 12px}.pm-brand{order:0}.pm-find-wrap{order:3;width:100%!important}.pm-mood{order:1;margin-left:auto}.pm-mood .pm-slider{width:148px}.pm-mood .pm-slider button{font-size:10px}.pm-safe{order:2;padding:6px 9px!important;font-size:12px!important}.pm-close{font-size:12px!important}.pm-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-bottom-grid{grid-template-columns:1fr}.pm-vibe{gap:4px}.pm-status-head h3{font-size:15px!important}.pm-figure-wrap{min-height:300px}.pm-form{width:min(100%,340px);max-height:370px}}
+@media (max-width:640px){.pm-mood-banner{padding:12px 14px;gap:12px}.pm-mood-orb{width:38px;height:38px}.pm-mood-orb i{width:13px;height:13px}.pm-mood-name{font-size:21px}.pm-mood-cta{display:none}}
 `;
   var box = null;
   var tab2 = "overview";
@@ -7015,6 +7063,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     ],
     narration: [
       ["narrate", "Narration", "Room: everyone sees the lines. Only me: just you. Off: silent (status still updates).", "sel", [["room", "Room"], ["local", "Only me"], ["off", "Off"]]],
+      ["narrateNoPM", "Narrate partners without Playmates", "By default your script narrates only your own side — what you do and what happens to you. Turn this on and it will also narrate a partner's side when they aren't running Playmates, so the moment isn't silent. Off by default.", "bool"],
       ["ambient", "Ambient lines", "Precum/leaking (chastity aware), drips, sloshing, full breasts.", "bool"],
       ["ambientEvery", "Ambient every (min)", "", "num", [2, 120]],
       ["fuckLines", "Lines while being fucked", "Short lines about your body while someone penetrates you (cage and no cage, per hole).", "bool"],
@@ -9521,13 +9570,13 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (first) sceneStats(giver, receiver, pen);
     const other = iGive ? receiver : giver, otherHasPM = peers.has(other), mood = moodWith(other);
     sceneTouch(other, (iGive ? "gave " : "took ") + pen.tool + " " + pen.hole);
-    const sayAct = iGive || iTake && !otherHasPM;
+    const sayAct = iGive || iTake && !otherHasPM && S.narrateNoPM;
     let act3 = "", phase = "";
     if (sayAct && first) phase = "first";
     else if (sayAct && pen.rough && due(actRoughNext, k, 25e3)) phase = "rough";
     if (phase) act3 = actText(giver, receiver, pen, phase);
     let body = "", bodyNote = "";
-    const bodyMine = iTake || iGive && !otherHasPM;
+    const bodyMine = iTake || iGive && !otherHasPM && S.narrateNoPM;
     if (bodyMine && due(fuckNext, "in:" + k, fuckGap())) {
       const R2 = charOf(receiver), key = R2 ? bodyKey(R2, pen, iTake) : "";
       if (key) body = line(/_sore$/.test(key) ? key : mkey(key, mood), receiver, { t: giver, hole: pen.hole });
@@ -9732,25 +9781,28 @@ This counts configured narration variants. Bondage Club item names can vary by a
     } else sceneAdd("mlOn", ml);
     const mood = moodWith(from);
     statLog(nameOf(from) + (mode === "in" ? " came in your " + holeWord(hole) + ", " + amountSay(ml) : " came on you") + (m.strap ? " (strap-on)" : "") + (inferred ? "" : ""));
+    const speak = !inferred || S.narrateNoPM;
     if (mode === "in") {
       const plug = !!m.plug && hole !== "stomach" && sealHole(hole, from);
-      const cumIn = line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
-      const snap = kind2 === "cum" && S.bnbBreedLines !== "always" ? seedSnap() : null;
-      if (snap) {
-        const room0 = W.ChatRoomData && W.ChatRoomData.Name || "", key = from + ":" + now();
-        bnbWait.set(key, setTimeout(() => {
-          bnbWait.delete(key);
-          if (!S.on || !inRoom() || (W.ChatRoomData && W.ChatRoomData.Name || "") !== room0) return;
-          if (seedBooked(snap)) traceAdd({ name: "load", src: from, tgt: me() }, "BnB's Dispensary booked this load: its line narrates it, Playmates stays quiet");
-          else say(cumIn);
-        }, 4e3));
-      } else say(cumIn);
+      if (speak) {
+        const cumIn = line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
+        const snap = kind2 === "cum" && S.bnbBreedLines !== "always" ? seedSnap() : null;
+        if (snap) {
+          const room0 = W.ChatRoomData && W.ChatRoomData.Name || "", key = from + ":" + now();
+          bnbWait.set(key, setTimeout(() => {
+            bnbWait.delete(key);
+            if (!S.on || !inRoom() || (W.ChatRoomData && W.ChatRoomData.Name || "") !== room0) return;
+            if (seedBooked(snap)) traceAdd({ name: "load", src: from, tgt: me() }, "BnB's Dispensary booked this load: its line narrates it, Playmates stays quiet");
+            else say(cumIn);
+          }, 4e3));
+        } else say(cumIn);
+      }
       receiveInside(hole, ml, from, kind2, { quiet: true, potent: m.potent !== false && (!m.strap || m.potent), sireName: nameOf(from) });
       if (plug) statLog(nameOf(from) + " plugged your " + holeWord(hole));
       achCheck();
     } else {
       const areas = cleanAreas(m.areas).length ? cleanAreas(m.areas) : ["tummy"];
-      say(line(mkey("cum_on", mood), from, { t: me(), area: areaWord(areas[0]) }));
+      if (speak) say(line(mkey("cum_on", mood), from, { t: me(), area: areaWord(areas[0]) }));
       receiveOn(areas, ml, kind2);
     }
     if (inferred) log("inferred load from", from);
@@ -10906,6 +10958,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
     fuckEvery: 40,
     plugLines: true,
     autoEvery: 3,
+    narrateNoPM: false,
+    // 0.34.31: off = "only my side" — never narrate a partner who lacks Playmates. on = the old fallback speaks for them so the moment isn't silent.
     allowWash: true,
     washInk: false,
     washMesses: true,

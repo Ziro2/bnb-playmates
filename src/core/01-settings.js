@@ -19,6 +19,7 @@ const DEFAULTS = {
   narrate: "room",              // room | local | off
   ambient: true, ambientEvery: 8,
   fuckLines: true, fuckEvery: 40, plugLines: true, autoEvery: 3,
+  narrateNoPM: false,            // 0.34.31: off = "only my side" — never narrate a partner who lacks Playmates. on = the old fallback speaks for them so the moment isn't silent.
   allowWash: true, washInk: false, washMesses: true, washBnb: true,
   gapeOn: true, gapeTrain: "normal", gapeRecover: "normal", gapeOpenSpeed: 6, gapeCloseSpeed: 1.5, gapeHurt: true, cockSize: 4, gapeFeed: true,
   // giving

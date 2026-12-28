@@ -208,5 +208,42 @@ more("toy_buzz", ["The {toy} hums against {n}'s insides, the buzz turning {his} 
 more("toy_thrust", ["The {toy} pumps in and out on its own, {n}'s hips jerked along with every stroke."]);
 more("toy_inflate", ["{n}'s {toy} swells another size, {his} belly rounding out with a taut, glossy sheen."]);
 
+// ── 0.34.31: narration overhaul — wider pools so the same moment reads many ways. Appended with more() and
+// Object.assign so earlier lines keep their places (variedLine remembers indices per pair+key). Rules still hold:
+// nothing starts "{he} + verb" (pronoun-safe for he / she / they), and the pools tests assert words on are left
+// alone — act_finger/fist/spank, climax_fingers, act_lick_pussy_sweet and the belly lines keep their wording rules
+// in 16-moods-actions.js. cum_in keeps its "cums/floods/empties" rule. Mood variants (key_sweet / key_rough) are
+// only added for pools the narration actually runs through mkey(), so they get picked up. ──
+// ── cum: more ways to finish on the outside, alone, and caged ──
+more("cum_on", ["{n} finishes with a grunt, cum patterning in thick ropes across {t}'s {area}.", "{n} keeps {t_him} pinned and shoots, messy seed sliding down {t_his} {area}.", "Warm cum spatters over {t}'s {area}, {n} groaning into the crook of {t_his} neck."]);
+more("cum_self", ["{n} comes with a shaky breath, cum dotting {his} own stomach and thighs.", "{n} spurs once and holds it, rope after rope landing on {his} belly.", "{n} shudders through the last drops, cum splashing {his} thighs and dripping off."]);
+more("cum_cage", ["{n} cries out as {his} caged cock spasms, cum leaking through the bars in a thin, ruined trickle.", "The cage holds firm: {n} comes and gets nothing, seed pooling hot behind the steel.", "{n} grinds {his} hips against the unforgiving bars and drips, denied all the way through."]);
+more("squirt", ["{n} gasps and gushes, slick flooding down {his} thighs in wave after wave.", "Warmth erupts from {n}'s pussy, soaking {his} legs and pooling on the floor beneath {him}.", "{n} buckles as the squirt hits, hips lifting, slick spraying all beneath {him}."]);
+// ── being fucked: more body reactions (the pools already split ass / pussy / throat) ──
+more("fuckin_butt", ["{n} whimpers as {t} works into {his} ass, every thrust sending a shiver through {him}.", "{n}'s ass clenches and holds around {t}, rocking with each deep stroke.", "{t} sets a brutal pace; {n}'s ass answers with wet, slapping sounds."]);
+more("fuckin_vulva", ["{n} moans into {t_his} shoulder as {t} fills {his} pussy and drags back out.", "{n}'s pussy squeezes around {t}, slick running down {his} thighs.", "{t} fucks into {n} deep and {n} meets every stroke with a shaky gasp."]);
+// ── the act: more fucking, pegging and throat lines ──
+more("act_cock", ["{n} fucks {t}'s {hole} with long, heavy strokes, {his} cock slapping high.", "{n} grips {t_his} ass and drives {his} cock into {t_his} {hole}, deep and rough.", "{n} works {t}'s {hole} into a slick, slopping mess, {his} cock never slowing down."]);
+more("act_strap", ["{n} pegs {t} with hard, driving strokes of {his} {toy}.", "{n} keeps {t_him} stuffed, the {toy} slamming home every time.", "{n} rocks {his} hips, the {toy} dragging out then pounding back in."]);
+more("act_throat_cock", ["{n} sets a slow pace, {his} cock working {t_his} throat over and over.", "{n} pulls almost out, then sinks {his} cock back down {t_his} throat."]);
+more("act_throat", ["{n} keeps the {toy} moving, in and out of {t}'s mouth.", "{n} twists the {toy} deep, holding it at the back of {t_his} throat."]);
+// ── how full and how used: more leak, held, filled and stuffed-belly lines ──
+more("drip", ["Cum runs down {n}'s thigh in a slow, steady line from {his} worked-over {hole}.", "{n} takes one step and cum follows, dripping from {his} {hole}.", "A fat drop lands and another; {n}'s {hole} can't hold what's inside."]);
+more("held", ["The {plug} does its job: nothing escapes, {n}'s belly tight and sloshing.", "{n} bounces lightly on the {plug}, held full and aching and leaking nothing.", "Every drop stays put behind the {plug}; {n} whimpers with the weight of it."]);
+more("filled", ["{n} goes soft and heavy, warmth settling deep in {his} {hole}.", "{n} rests a palm on {his} belly, already aware of the weight inside."]);
+more("full2", ["{n} shifts and {his} belly sloshes, round and heavy."]);
+more("full3", ["{n}'s stuffed belly gurgles audibly, tight and full."]);
+more("slosh", ["{n}'s belly sloshes loudly with every move, stuffed with cum."]);
+more("leak_after", ["Cum slides back out of {n}'s {hole} almost at once, a warm trickle down {his} leg."]);
+// ── mood variants for the climax and body pools the narration runs through mkey() but had none ──
+Object.assign(LINES, {
+  cum_fucked_free_sweet: ["{n} sighs and comes softly as {t} keeps moving inside {his} prostate.", "{n} melts into a gentle orgasm with {t}'s rhythm, warm spill across {his} belly."],
+  cum_fucked_free_rough: ["{n} barks and cums hard while {t} pounds {his} prostate, cum splashing {his} gut.", "{n} is jerked off inside by {t}'s brutal pace, coming helplessly over {his} own stomach."],
+  cum_self_plug_sweet: ["{n} comes gently around the {plug}, cum churning warm inside instead of spilling.", "{n} sighs through a soft orgasm, the {plug} holding everything in."],
+  cum_self_plug_rough: ["{n} barks and cums around the {plug}, hips stuttering, nothing let go.", "{n} is squeezed off by the {plug}, orgasm wracking {him} with nowhere to spill."],
+  fuckin_stomach_sweet: ["{n} takes {t} slowly, eyes wet and gasping soft around {him}.", "{n} whimpers as {t} works {t_his} throat, tender about it."],
+  fuckin_stomach_rough: ["{n} gags as {t} hammers {t_his} throat, no pause between the thrusts.", "{n} chokes and drools, fucked down hard with no let-up."],
+});
+
 export { HOLE_WORD, LINES, more, THEY_VERBS, THEY_RE, fixThey, line };
 

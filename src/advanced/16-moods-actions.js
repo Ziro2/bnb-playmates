@@ -107,7 +107,9 @@ function actionSeen(f) {
   // the line
   if (A.extended && S.actExtended === false) return note + ", extended action responses off";
   if (!S.on || !S.actLines) return note + ", lines off";
-  const narr = A.narr === "receiver" ? (iTake || (iGive && !peers.has(receiver))) : (iGive || (iTake && !peers.has(giver)));
+  // 0.34.31: the `!peers.has(...)` fallbacks (narrating a partner who lacks Playmates) only fire
+  // when the user opts in; by default each client narrates only its own side.
+  const narr = A.narr === "receiver" ? (iTake || (iGive && !peers.has(receiver) && S.narrateNoPM)) : (iGive || (iTake && !peers.has(giver) && S.narrateNoPM));
   const repeats = scene ? Number(scene.acts["got " + A.id]) || 0 : 0;
   const band = iTake && allowed(giver) ? reactionBand(spot, repeats) : "";
   const react = () => {

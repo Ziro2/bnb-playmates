@@ -199,6 +199,17 @@ const CSS = `
 .pm-form--interactive g[data-tab]:hover text:last-of-type,.pm-form--interactive g[data-tab]:focus text:last-of-type{fill:#ff7189!important;text-decoration:underline}
 .pm-form--interactive g[data-tab]:focus{outline:none;filter:drop-shadow(0 0 5px #e13b5c)}
 .pm-interactive-hint{margin:0;text-align:center;color:var(--muted);font-size:11px}
+.pm-mood-banner{display:flex;align-items:center;gap:16px;padding:15px 18px;cursor:pointer;border:1px solid var(--moodline);border-left:4px solid var(--mood);background:linear-gradient(115deg,var(--moodbg),#21141a 72%)}
+.pm-mood-banner:hover{filter:brightness(1.12)}
+.pm-mood-banner:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pm-mood-orb{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,var(--moodbg),transparent 72%);box-shadow:0 0 20px var(--moodglow),inset 0 0 8px var(--moodglow)}
+.pm-mood-orb i{width:16px;height:16px;border-radius:50%;background:var(--mood);box-shadow:0 0 12px var(--mood)}
+.pm-mood-copy{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pm-mood-kicker{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pm-mood-name{font-family:'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;font-size:26px;line-height:1.15;color:var(--mood)}
+.pm-mood-blurb{font-size:12px;color:var(--muted);line-height:1.35}
+.pm-mood-cta{margin-left:auto;flex:none;color:var(--mood);font-size:12px;font-weight:600;white-space:nowrap;opacity:.9}
+.pm-mood-banner:hover .pm-mood-cta{opacity:1;text-decoration:underline}
 .pm-status-banner{background:linear-gradient(115deg,#32151f,#21141a)!important;border-color:#5a2636!important}
 .pm-status-head{display:flex;align-items:center;gap:10px}.pm-status-head>i{width:8px;height:8px;border-radius:50%;background:#61d49b;box-shadow:0 0 10px #61d49b80;flex:none}
 .pm-status-head h3{font-size:18px!important;line-height:1.3}
@@ -238,6 +249,7 @@ const CSS = `
 @media (max-width:1024px){.pm-dashboard{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-figure-wrap{min-height:390px}}
 @media (max-width:1024px){#pm-page{width:100vw;height:100vh;left:0;top:0;transform:none;border-radius:0}.pm-dashboard{grid-template-columns:1fr}.pm-figure-wrap{min-height:360px}.pm-form{max-height:440px}#pm-wrap{flex-direction:column}#pm-nav{width:auto;max-height:180px;padding:7px 12px;display:flex;flex-wrap:wrap;gap:3px;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}#pm-nav .pm-nav-group{display:contents}#pm-nav .nh{display:none}#pm-nav button{width:auto;padding:7px 10px}#pm-nav button.on:before{display:none}#pm-body{padding:14px 16px 22px}#pm-head{gap:10px;padding:10px 14px}#pm-head .pm-sp{display:none}}
 @media (max-width:640px){#pm-head{flex-wrap:wrap;min-height:0;padding:10px 12px}.pm-brand{order:0}.pm-find-wrap{order:3;width:100%!important}.pm-mood{order:1;margin-left:auto}.pm-mood .pm-slider{width:148px}.pm-mood .pm-slider button{font-size:10px}.pm-safe{order:2;padding:6px 9px!important;font-size:12px!important}.pm-close{font-size:12px!important}.pm-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-dashboard .pm-opts{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-bottom-grid{grid-template-columns:1fr}.pm-vibe{gap:4px}.pm-status-head h3{font-size:15px!important}.pm-figure-wrap{min-height:300px}.pm-form{width:min(100%,340px);max-height:370px}}
+@media (max-width:640px){.pm-mood-banner{padding:12px 14px;gap:12px}.pm-mood-orb{width:38px;height:38px}.pm-mood-orb i{width:13px;height:13px}.pm-mood-name{font-size:21px}.pm-mood-cta{display:none}}
 `;
 let box = null, tab = "overview", query = "", moreOpen = true, silhouetteMode = "subtle";
 // the sidebar: groups of pages
@@ -326,6 +338,7 @@ const ROWS = {
   ],
   narration: [
     ["narrate", "Narration", "Room: everyone sees the lines. Only me: just you. Off: silent (status still updates).", "sel", [["room", "Room"], ["local", "Only me"], ["off", "Off"]]],
+    ["narrateNoPM", "Narrate partners without Playmates", "By default your script narrates only your own side — what you do and what happens to you. Turn this on and it will also narrate a partner's side when they aren't running Playmates, so the moment isn't silent. Off by default.", "bool"],
     ["ambient", "Ambient lines", "Precum/leaking (chastity aware), drips, sloshing, full breasts.", "bool"],
     ["ambientEvery", "Ambient every (min)", "", "num", [2, 120]],
     ["fuckLines", "Lines while being fucked", "Short lines about your body while someone penetrates you (cage and no cage, per hole).", "bool"],
