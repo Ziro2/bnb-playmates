@@ -15,6 +15,7 @@ A very new thing.
 
 - **Shiny feature:** it does a thing.
 - **Other tweak** and some more words.
+- developer note: must never show up on the phone.
 
 **NOTES 0.99.0**
 

@@ -13,8 +13,12 @@ import { local } from "../interaction/03-talking.js";
 //  and Violentmonkey replaces the script when @version there is higher than yours.
 //  A release only counts as a release once package.json AND dist/ on GitHub both have the new version.
 // ═══════════════════════════════════════════════════════════════════════════════
-const RAW = "https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/";
-const WEB = "https://github.com/Ziro2/bnb-playmates/blob/main/CHANGELOG.md";
+// Which branch this build came from. tools/build.mjs stamps __CHANNEL__ into the bundle (default "beta"); run straight from
+// src/ and the literal stays, so the check below falls back to "beta" — the channel this source tree ships on. Version and
+// changelog are read from this channel, so a beta install gets beta's news instead of main's (which can lag behind).
+const CHANNEL = /^(beta|main)$/.test("__CHANNEL__") ? "__CHANNEL__" : "beta";
+const RAW = "https://raw.githubusercontent.com/Ziro2/bnb-playmates/" + CHANNEL + "/";
+const WEB = "https://github.com/Ziro2/bnb-playmates/blob/" + CHANNEL + "/CHANGELOG.md";
 const EVERY = 6 * 3600 * 1000;
 const U = { remote: "", news: [], pending: null, checking: false, at: 0, err: "" };
 
@@ -23,7 +27,8 @@ const cmp = (a, b) => { const x = parse(a), y = parse(b); if (!x || !y) return 0
 const clean = (t, n) => String(t || "").replace(/[\u0000-\u001f\u007f​-‏⁠-⁤]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 
 // CHANGELOG.md → [{ v, head, items: ["Tetris app", ...] }] newest first. Each "## x.y.z" section has a headline sentence and bullets;
-// a bullet's bold lead-in ("- **New Tetris app** on the phone…") is its short title. The "NOTES" part for developers is skipped.
+// a bullet's bold lead-in ("- **New Tetris app** on the phone…") is its short title. The "NOTES" part for developers is skipped, and
+// so is any "- Developer note:" bullet (0.34.33): those are for readers on GitHub, never for the phone's news list.
 function sections(md) {
   const out = []; let cur = null, notes = false;
   for (const raw of String(md || "").replace(/\r/g, "").split("\n")) {
@@ -32,7 +37,7 @@ function sections(md) {
     if (!cur || notes) continue;
     if (/^\*\*NOTES/.test(raw)) { notes = true; continue; }
     const b = /^-\s+(.*)$/.exec(raw);
-    if (b) { const t = /^\*\*(.+?)\*\*/.exec(b[1]); cur.items.push(clean(t ? t[1].replace(/[:.]\s*$/, "") : b[1].split(/[.:]/)[0], 60)); }
+    if (b) { if (/^developer note\b/i.test(b[1])) continue; const t = /^\*\*(.+?)\*\*/.exec(b[1]); cur.items.push(clean(t ? t[1].replace(/[:.]\s*$/, "") : b[1].split(/[.:]/)[0], 60)); }
     else if (!cur.head && raw.trim() && !/^#/.test(raw)) cur.head = clean(raw.replace(/\*\*/g, "").replace(/\.$/, ""), 90);
   }
   return out;

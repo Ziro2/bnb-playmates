@@ -17,6 +17,7 @@ A very new thing.
 
 - **Shiny feature:** it does a thing with a long description that must not appear in the beep.
 - **Other tweak** and some more words.
+- developer note: internals that must never show up in the beep or the chat note.
 - **Evil​ thing**\u0007 with control characters.
 
 **NOTES 0.99.0**
@@ -30,7 +31,7 @@ Older news.
 - **Old feature:** something.
 `;
   await A.pg.route("https://raw.githubusercontent.com/**", (r) => {
-    const u = r.request().url(); state.hits.push(u.split("/main/")[1]);
+    const u = r.request().url(); state.hits.push(u.split("bnb-playmates/")[1]);   // e.g. "beta/package.json" — proves which channel was read
     if (state.fail) return r.abort();
     const h = { "access-control-allow-origin": "*" };
     if (u.endsWith("package.json")) return r.fulfill({ status: 200, headers: h, contentType: "application/json", body: JSON.stringify({ name: "x", version: state.ver }) });
@@ -49,9 +50,9 @@ Older news.
   check(b[0].MemberNumber === 1 && b[0].BeepType === "", "it is an ordinary beep (no hidden type)", b[0]);
   await A.pg.waitForTimeout(16000);
   let t = await chat();
-  check(/0\.99\.0: A very new thing/.test(t) && /• Shiny feature/.test(t) && /Violentmonkey/.test(t) && /CHANGELOG\.md/.test(t), "a longer note in chat lists the news and how to update", t.slice(-500));
+  check(/0\.99\.0: A very new thing/.test(t) && /• Shiny feature/.test(t) && /Violentmonkey/.test(t) && /CHANGELOG\.md/.test(t) && !/developer note/i.test(t), "a longer note in chat lists the news and how to update, and no developer-note bullet", t.slice(-500));
   check(/0\.98\.0: Older news/.test(t), "versions in between are listed too", t.slice(-500));
-  check(state.hits.includes("package.json") && state.hits.includes("CHANGELOG.md") && state.hits.length === 2, "it read only the two small files", state.hits);
+  check(state.hits.includes("beta/package.json") && state.hits.includes("beta/CHANGELOG.md") && state.hits.length === 2, "it read only the two small files, from its own channel (beta), not main", state.hits);
 
   // 2. the same version doesn't beep again on its own; /pm update checks right now
   await A.pg.evaluate(() => CMD.Action("update"));

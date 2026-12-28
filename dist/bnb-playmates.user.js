@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.32
+// @version      0.34.33
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.32";
+  var VERSION = "0.34.33";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -3823,8 +3823,9 @@ ${liquid}
   }
 
   // src/management/27-update.js
-  var RAW = "https://raw.githubusercontent.com/Ziro2/bnb-playmates/main/";
-  var WEB = "https://github.com/Ziro2/bnb-playmates/blob/main/CHANGELOG.md";
+  var CHANNEL = /^(beta|main)$/.test("beta") ? "beta" : "beta";
+  var RAW = "https://raw.githubusercontent.com/Ziro2/bnb-playmates/" + CHANNEL + "/";
+  var WEB = "https://github.com/Ziro2/bnb-playmates/blob/" + CHANNEL + "/CHANGELOG.md";
   var EVERY = 6 * 3600 * 1e3;
   var U = { remote: "", news: [], pending: null, checking: false, at: 0, err: "" };
   var parse = (v) => {
@@ -3856,6 +3857,7 @@ ${liquid}
       }
       const b = /^-\s+(.*)$/.exec(raw);
       if (b) {
+        if (/^developer note\b/i.test(b[1])) continue;
         const t = /^\*\*(.+?)\*\*/.exec(b[1]);
         cur.items.push(clean2(t ? t[1].replace(/[:.]\s*$/, "") : b[1].split(/[.:]/)[0], 60));
       } else if (!cur.head && raw.trim() && !/^#/.test(raw)) cur.head = clean2(raw.replace(/\*\*/g, "").replace(/\.$/, ""), 90);

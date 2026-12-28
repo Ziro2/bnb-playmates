@@ -1,7 +1,9 @@
 // Builds dist/bnb-playmates.user.js from src/ with esbuild.
 //
 // src/main.js imports every part from the folders under src/ (real ES modules with their own imports/exports). esbuild bundles them
-// into one IIFE, the userscript header from src/header.txt goes on top, and __VERSION__ is filled in from package.json.
+// into one IIFE, the userscript header from src/header.txt goes on top, and __VERSION__ is filled in from package.json and
+// __CHANNEL__ from BNB_CHANNEL (default "beta" — the branch this source tree ships on; the update checker reads the version and
+// the changelog from that branch, so beta installs get beta's news). Build a main release with BNB_CHANNEL=main.
 //   node tools/build.mjs           build once
 //   node tools/build.mjs --watch   rebuild whenever something in src/ changes
 import { readFileSync, writeFileSync, mkdirSync, watch } from "node:fs";
@@ -19,6 +21,7 @@ catch (e) { console.error("✗ esbuild isn't installed. Run: npm install"); proc
 
 async function build() {
   const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  const channel = process.env.BNB_CHANNEL === "main" ? "main" : "beta";   // only "beta"/"main" make sense; anything else → beta
   const header = readFileSync(join(ROOT, "src", "header.txt"), "utf8").replace(/__VERSION__/g, version).replace(/\s+$/, "");
   let res;
   try {
@@ -30,7 +33,7 @@ async function build() {
     console.error("✗ build failed:\n" + (e.errors || []).map((x) => "  " + (x.location ? x.location.file + ":" + x.location.line + " " : "") + x.text).join("\n"));
     process.exitCode = 1; return false;
   }
-  const body = res.outputFiles[0].text.replace(/__VERSION__/g, version);
+  const body = res.outputFiles[0].text.replace(/__VERSION__/g, version).replace(/__CHANNEL__/g, channel);
   const out = header + "\n\n" + body;
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, out);
@@ -39,7 +42,7 @@ async function build() {
   // the version has to agree everywhere it appears, or the in-game update check never settles (it compares GitHub's @version with the VERSION inside the code)
   const head = (out.match(/^\/\/ @version\s+(\S+)/m) || [])[1], inner = (out.match(/var VERSION = "([^"]*)"/) || [])[1];
   if (head !== version || inner !== version) { console.error("✗ the version doesn't agree: package.json " + version + ", header " + head + ", code " + inner); process.exitCode = 1; return false; }
-  console.log("✓ built dist/bnb-playmates.user.js v" + version + " (" + Math.round(out.length / 1024) + " KB)");
+  console.log("✓ built dist/bnb-playmates.user.js v" + version + " (" + Math.round(out.length / 1024) + " KB, channel " + channel + ")");
   // the auto-updating loader is copied as it is: it loads whatever dist/bnb-playmates.user.js is newest on GitHub
   const LOADER = join(dirname(OUT), "bnb-playmates.loader.user.js");
   writeFileSync(LOADER, readFileSync(join(ROOT, "src", "loader.user.js"), "utf8"));

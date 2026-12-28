@@ -2,6 +2,15 @@
 
 Every version of BnB Playmates. Newest first. Each version also has developer notes where something works in a way that isn't obvious.
 
+## 0.34.33 — 2026-12-28
+
+The phone's update news now comes from the branch you installed — beta gets beta's changelog.
+
+- **What's new was reading the wrong branch.** The update checker fetched the version and the changelog from `main`, which lags behind `beta`, so the phone's What's new app kept showing main's old list (stuck at 0.34.29 for a while) and the "a new version is out" notices never fired for beta installs. Every build is now stamped with the channel it was built from (beta by default), and the checker reads both small files from that channel: the phone's news, the update beeps and the changelog link all follow the branch you installed. If your What's new looked outdated, it refreshes itself on the first check after this update (within six hours, or straight away with **Check for updates** in the app).
+- **Developer notes stay on GitHub.** "- Developer note:" bullets in the changelog are for readers there; they no longer turn up as news items in the phone's What's new list and beeps.
+
+- Developer note: `tools/build.mjs` fills `__CHANNEL__` in the bundle from `BNB_CHANNEL` (only `"main"` selects main; anything else, including unset, is `"beta"` — the branch this source tree ships on), and `27-update.js` validates the stamp with `/^(beta|main)$/`, falling back to `"beta"` when the file runs unbundled straight from src; `RAW`/`WEB` are built from `CHANNEL`, so the same source can serve either channel. `sections()` now skips `- Developer note` bullets (case-insensitive) on top of the old `**NOTES**` block skip; saved `ST.news` is replaced on the first successful check after the update. Tests: `tests/update.mjs` asserts both files are fetched from `beta/` (not main) and that a developer-note bullet reaches neither the beep nor the chat note; `tests/news.mjs` asserts the same for the What's new app.
+
 ## 0.34.32 — 2026-12-28
 
 Scene moods that survive a bad clock, and a live Farm Dispensary card on the Overview.
