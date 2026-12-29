@@ -1,6 +1,6 @@
 import { W, warn, now } from "../core/00-core.js";
 import { S, ST, save } from "../core/01-settings.js";
-import { ROLE_RANK, have, roleRankOf, tierHas } from "../physical/40-lock-tiers.js";
+import { ROLE_RANK, SETUP_MS, have, roleRankOf, tierHas } from "../physical/40-lock-tiers.js";
 import { hook } from "./12-hooks.js";
 import { P, charOf, inRoom, nameOf } from "./02-game-helpers.js";
 import { local, send } from "../interaction/03-talking.js";
@@ -147,7 +147,7 @@ function cleanS(x) {
   const e = Number(x.end) || 0, c = x.code && typeof x.code === "object" && hashOk(x.code.salt) && hashOk(x.code.h) ? { salt: String(x.code.salt), h: String(x.code.h), type: x.code.type === "pw" ? "pw" : "pin" } : null;
   const nums = (Array.isArray(x.nums) ? x.nums : []).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 1e9).filter((n, i, a) => a.indexOf(n) === i).slice(0, 10);
   const rm = ROLEKEYS.includes(x.roleMin) ? x.roleMin : x.open === "anyone" ? "anyone" : "";   // 0.32 locks said open: "anyone"
-  return { note: String(x.note || "").slice(0, 140), end: e > 0 && e < now() + 31 * 86400000 ? e : 0, hide: !!x.hide, hideSettings: !!x.hideSettings, roleMin: rm, nums,
+  return { may: Array.isArray(x.may) ? x.may.map(Number).filter((n) => n > 0).slice(0, 40) : null, note: String(x.note || "").slice(0, 140), end: e > 0 && e < now() + 31 * 86400000 ? e : 0, hide: !!x.hide, hideSettings: !!x.hideSettings, roleMin: rm, nums,
     code: c, hasCode: !!c || x.hasCode === true, ctype: c ? c.type : x.ctype === "pw" ? "pw" : x.ctype === "pin" ? "pin" : "", pen: PENS.includes(Number(x.pen)) ? Number(x.pen) : 0,
     guard: !!x.guard, guardName: ours(x.guardName) ? x.guardName : "", guardBy: Math.max(0, Number(x.guardBy) || 0), guardAsset: String(x.guardAsset || "").slice(0, 60),
     tamperPenalty: PENS.includes(Number(x.tamperPenalty)) ? Number(x.tamperPenalty) : 0, tamperAlert: x.tamperAlert !== false,
@@ -185,18 +185,16 @@ function who(f) {
   const placer = Number(f.it.Property.LockMemberNumber) || 0, self = mineC(f.C), me0 = P() && P().MemberNumber, s = getS(f.mn, f.g), tier = f.lock.tier;
   const viaKey = !self && klockHeld(f.C.MemberNumber);   // a lock from the Key app: its keyholder opens it through the Key app, so both sides stay in step
   const isPlacer = !!placer && placer === me0, listed = !self && tierHas(tier, "holders") && s.nums.includes(me0);
-  // 0.34.28: a viewer's client can't know how close the viewer is to the wearer (friend lists don't sync), and
-  // roleRankOf(me0) here asked "how close is the viewer to themselves" — always nobody, so the offer never showed.
-  // For role locks the offer is optimistic, as the screen's own text promises ("'s game checks whether you're
-  // close enough"): anyone may ask, and the wearer's game decides — mayOpen and plsetMsg re-check roleRankOf(from)
-  // on the wearer's side, so it can't be faked from here.
-  const byRole = !self && (tierHas(tier, "sole") || (tierHas(tier, "roles") && !!s.roleMin));
-  const canManageTimer = tierHas(tier, "retime") && (isPlacer || listed || byRole);
-  const securityHolder = listed || (tierHas(tier, "sole") && roleRankOf(me0) >= ROLE_RANK.owner) || (tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(me0) >= ROLE_RANK[s.roleMin]));
-  // 0.34.28: `key` means "holds the key" (placer, Key-app holder, listed member number). A role-only viewer
-  // doesn't hold the key — they ask — so byRole is out of `key`; the screen shows its "Ask to unlock" branch
-  // and unlockNow sends the request either way (the wearer's game decides).
-  return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, canManageTimer, canManageProtection: isPlacer || (tierHas(tier, "punish") && securityHolder), key: isPlacer || viaKey || listed, byCode: tierHas(tier, "code") && s.hasCode };
+  // Keyholders are whoever the settings name. The wearer only manages a self-lock during the Vault's setup window,
+  // or (other tiers) while no keyholder has been named.
+  const setupLeft = self && isPlacer && tierHas(tier, "setup") ? Math.max(0, (s.setupAt || now()) + SETUP_MS - now()) : 0;
+  const solo = self && isPlacer && !tierHas(tier, "setup") && !s.nums.length && !s.roleMin;
+  const owns = !self && Number(f.C.Ownership && f.C.Ownership.MemberNumber) === me0;
+  const holder = !self && (isPlacer || listed || ((tierHas(tier, "sole") || tierHas(tier, "setup")) && owns) || (s.may || []).includes(me0));
+  const manage = holder || solo || setupLeft > 0;
+  // s.may is the wearer's own list of who qualifies; without it (older wearer) a role lock still offers "Ask"
+  const byRole = !self && !holder && !s.may && (tierHas(tier, "sole") || (tierHas(tier, "roles") && !!s.roleMin));
+  return { placer, self, me0, viaKey, isPlacer, s, tier, listed, byRole, manage, setupLeft, canManageTimer: manage, canManageProtection: manage, key: manage || viaKey, byCode: tierHas(tier, "code") && s.hasCode };
 }
 const left = (ms) => { const m = Math.ceil(ms / 60000); return m >= 1440 ? Math.floor(m / 1440) + "d " + Math.floor((m % 1440) / 60) + "h" : m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + " min"; };
 const say = (t) => { LI.msg = t; LI.msgAt = now(); local(t); };
@@ -207,10 +205,7 @@ function codeProblem(type, c) { return type === "pw" ? (c.length >= 6 && c.lengt
 // the wearer's game decides who may open: the one who placed it, a listed member number, someone close enough (by role), or the right code
 const LOCKED_OUT = new Map();   // "group:opener" -> until
 function mayOpen(it, s, tier, from, code, g) {
-  if (Number(it.Property.LockMemberNumber) === from) return { ok: true };
-  if (tierHas(tier, "holders") && s.nums.includes(from)) return { ok: true };
-  if (tierHas(tier, "sole") && roleRankOf(from) >= ROLE_RANK.owner) return { ok: true };   // the Sole-Key Padlock: only the placer, and the wearer's owner as a safety
-  if (tierHas(tier, "roles") && s.roleMin && (s.roleMin === "anyone" || roleRankOf(from) >= ROLE_RANK[s.roleMin])) return { ok: true };
+  if (holds(it, s, tier, from)) return { ok: true };
   if (tierHas(tier, "code") && s.code && code) {
     const k = g + ":" + from, until = LOCKED_OUT.get(k) || 0;
     if (now() < until) return { ok: false, why: "wait", wait: Math.ceil((until - now()) / 60000) };
@@ -228,14 +223,17 @@ function mayOpen(it, s, tier, from, code, g) {
   }
   return { ok: false, why: tierHas(tier, "code") && s.code ? "need" : "no" };
 }
-function canManageTimer(it, s, tier, from) {
-  if (Number(it.Property.LockMemberNumber) === from) return true;
-  return tierHas(tier, "retime") && ((tierHas(tier, "holders") && s.nums.includes(from)) ||
-    (tierHas(tier, "roles") && s.roleMin && (s.roleMin === "anyone" || roleRankOf(from) >= ROLE_RANK[s.roleMin])));
+// decided on the wearer's game: does this player hold a key? Never the wearer.
+function holds(it, s, tier, from) {
+  if (!from || (P() && from === P().MemberNumber)) return false;
+  return Number(it.Property.LockMemberNumber) === from || (tierHas(tier, "holders") && s.nums.includes(from)) ||
+    ((tierHas(tier, "sole") || tierHas(tier, "setup")) && roleRankOf(from) >= ROLE_RANK.owner) ||
+    (tierHas(tier, "roles") && !!s.roleMin && (s.roleMin === "anyone" || roleRankOf(from) >= ROLE_RANK[s.roleMin]));
 }
 // the placer saves settings. `d` is the screen's draft; only the options of the tier are used. Returns "" or what was wrong.
 function saveFor(f, d) {
-  const w = who(f); if (!w.isPlacer && !w.canManageTimer && !w.canManageProtection) return "You don't have permission to change these settings.";
+  const w0 = who(f); if (!w0.manage) return "You don't have permission to change these settings.";
+  const w = Object.assign({}, w0, { isPlacer: true });   // every keyholder has the same controls
   const t = w.tier, prev = w.s, k = pkey(f.mn, f.g), pub = {};
   if (w.isPlacer && tierHas(t, "note")) pub.note = String(d.note || "").slice(0, 140);
   if (w.isPlacer && tierHas(t, "roles")) pub.roleMin = ROLEKEYS.includes(d.roleMin) ? d.roleMin : "";
@@ -289,7 +287,8 @@ function unlockNow(f, code) {
   const w = who(f);
   if (w.viaKey) { klockGiveKey(f.C.MemberNumber); say("🔑 You gave " + (f.C.Name || "them") + " the key. It opens when their game answers."); return; }
   if (w.self) {
-    if (w.isPlacer) { if (!unlockSelf(f.g, "")) say("Couldn't open it."); return; }
+    if (w.key) { if (!unlockSelf(f.g, "")) say("Couldn't open it."); return; }
+    if (w.isPlacer) { say("You're locked out. A keyholder can open it, and /pm safeword always frees you."); return; }
     const r = mayOpen(f.it, w.s, w.tier, w.me0, String(code || ""), f.g);
     if (r.ok) { if (!unlockSelf(f.g, "")) say("Couldn't open it."); } else say(refusal(r));
     return;
@@ -308,7 +307,9 @@ const myRemote = new Set();
 function locksOn(C) {
   const out = []; if (!C || !Array.isArray(C.Appearance)) return out;
   for (const it of C.Appearance) if (it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group) {
-    out.push({ g: it.Asset.Group.Name, n: it.Property.LockedBy, by: Number(it.Property.LockMemberNumber) || 0, s: pubS(getS(C.MemberNumber, it.Asset.Group.Name)) });
+    const s = getS(C.MemberNumber, it.Asset.Group.Name);
+    if (C === P()) s.may = (W.ChatRoomCharacter || []).map((c) => Number(c && c.MemberNumber)).filter((n) => holds(it, s, tierOfName(it.Property.LockedBy), n)).slice(0, 40);
+    out.push({ g: it.Asset.Group.Name, n: it.Property.LockedBy, by: Number(it.Property.LockMemberNumber) || 0, s: pubS(s) });
   }
   return out.slice(0, 12);
 }
@@ -420,21 +421,15 @@ function plsetMsg(m, from) {
   const C = P(), g = String(m.g || ""); if (!C || !Array.isArray(C.Appearance) || !/^Item[A-Za-z]{2,40}$/.test(g)) return;
   const it = C.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g && i.Property && ours(i.Property.LockedBy));
   if (!it) return;
-  const k = pkey(C.MemberNumber, g), cur = Object.assign({}, ST.plocks[k] || PLS.get(k) || {}), t = tierOfName(it.Property.LockedBy), raw = m.s && typeof m.s === "object" ? m.s : {}, pub = cleanS(raw);
+  const k = pkey(C.MemberNumber, g), cur = getS(C.MemberNumber, g), t = tierOfName(it.Property.LockedBy), raw = m.s && typeof m.s === "object" ? m.s : {}, pub = cleanS(raw);
   const placer = Number(it.Property.LockMemberNumber) || 0;
-  const listed = tierHas(t, "holders") && cur.nums.includes(from);
-  const byRole = (tierHas(t, "sole") && roleRankOf(from) >= ROLE_RANK.owner) || (tierHas(t, "roles") && cur.roleMin && (cur.roleMin === "anyone" || roleRankOf(from) >= ROLE_RANK[cur.roleMin]));
-  const canManageProtection = from === placer || (tierHas(t, "punish") && (listed || byRole));
-  if (from !== placer && !canManageTimer(it, cur, t, from) && !canManageProtection) return;
-  if (from !== placer) {
-    const n0 = Object.assign({}, cur);
-    if (canManageTimer(it, cur, t, from)) { n0.end = pub.end; n0.hide = pub.hide; }
-    if (canManageProtection) { n0.tamperPenalty = pub.tamperPenalty; n0.tamperAlert = pub.tamperAlert; }
-    if (tierHas(t, "log")) logLock(n0, "Protection settings updated by keyholder");
-    const saved = cleanS(n0); ST.plocks[k] = Object.assign({ by: placer }, saved); plSeal(k, saved); PLS.set(k, pubS(saved)); save(); plockSend(true); return;
-  }
-  const n = cleanS(Object.assign({}, cur, pub, { code: m.clearCode ? null : m.code || cur.code || null, end: tierHas(t, "timer") ? pub.end : 0 }));
-  ST.plocks[k] = Object.assign({ by: from }, n); plSeal(k, n); PLS.set(k, pubS(n)); save(); plockSend(true);
+  if (!holds(it, cur, t, from)) return;
+  const n0 = Object.assign({}, cur);   // copy only what was sent, so the history and setup time survive
+  for (const key of ["note", "roleMin", "nums", "pen", "guard", "guardName", "guardBy", "guardAsset", "tamperPenalty", "tamperAlert", "end", "hide", "hideSettings"]) if (key in raw) n0[key] = pub[key];
+  if (tierHas(t, "code") && (m.clearCode || m.code)) { n0.code = m.clearCode ? null : m.code; n0.hasCode = !m.clearCode; delete ST.plcodes[k]; }
+  const n = cleanS(n0);
+  if (tierHas(t, "log")) logLock(n, "Settings updated by " + nameOf(from));
+  ST.plocks[k] = Object.assign({ by: placer }, n); plSeal(k, n); PLS.set(k, pubS(n)); save(); plockSend(true);
   local("🔒 " + nameOf(from) + " changed the settings on your lock.");
 }
 // someone asks for the lock to be opened: the wearer's game decides
