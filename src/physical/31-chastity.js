@@ -28,7 +28,7 @@ const GEAR = {
   cage: { label: "chastity cage", groups: ["ItemPenis", "ItemVulva"], prefer: ["ChastityCage", "CockCage", "PenisCage", "MetalChastityCage"], re: /cage/i },
 };
 const PRESETS = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY], ["No time", 0]];
-const KL = { sel: null, confirm: false, asking: null, dep: null, more: null, showPin: null, sw: 0, hconf: {}, info: "", sig: "" };
+const KL = { sel: null, confirm: false, asking: null, dep: null, more: null, showPin: null, sw: 0, hconf: {}, info: "", sig: "", seenSeal: false, lostAt: 0, relaxedAt: 0 };
 const dur = (ms) => { const m = Math.max(1, Math.ceil(ms / MIN)); return m >= 2880 ? Math.floor(m / 1440) + " days " + Math.round((m % 1440) / 60) + " h" : m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min"; };
 const gname = (g) => (GEAR[g] || GEAR.belt).label;
 
@@ -92,6 +92,25 @@ function unequip(L) {
 }
 const worn = (L) => { const C = P(), it = C && L && L.group && typeof W.InventoryGet === "function" ? W.InventoryGet(C, L.group) : null; return !!(it && it.Asset && it.Asset.Name === L.asset); };
 
+// ── 0.34 tamper seal ──
+// A snapshot of the parts of the lock that must not be weakened by editing the saved data (a shorter end, a smaller
+// penalty, a weaker gear, …). Resealed at every legitimate mutation; klockTick compares it with the live lock and puts
+// the core back if they disagree. Deliberately EXCLUDES the fields that change on their own: cmds, penAdded, hide,
+// pinBad, pinLock, log, out, tamper, fix.
+const sealCore = (L) => ({ id: L.id, holder: L.holder, holderName: L.holderName, gear: L.gear, group: L.group, asset: L.asset, choice: L.choice ? { group: L.choice.group, asset: L.choice.asset } : null, start: L.start, end: L.end, pen: L.pen || 0, hideOk: !!L.hideOk, pin: L.pin ? { salt: L.pin.salt, h: L.pin.h } : null, lockId: L.lockId || "", rules: { toys: !!(L.rules && L.rules.toys), set: !!(L.rules && L.rules.set) }, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
+// a stable string for the core, so the seal check doesn't depend on object key order
+const sealSig = (c) => JSON.stringify([c.id, c.holder, c.holderName, c.gear, c.group, c.asset, c.choice && [c.choice.group, c.choice.asset], c.start, c.end, c.pen, !!c.hideOk, c.pin && [c.pin.salt, c.pin.h], c.lockId, !!(c.rules && c.rules.toys), !!(c.rules && c.rules.set), (c.deps || []).map((d) => [d.mn, d.name])]);
+const reseal = (L) => { ST.kseal = L ? { id: L.id, core: sealCore(L) } : null; };
+// put the sealed core back onto L (tamper restore). Only the core fields; the excluded ones keep whatever they are.
+function restoreCore(L, c) {
+  L.holder = c.holder; L.holderName = c.holderName; L.gear = c.gear; L.group = c.group; L.asset = c.asset;
+  L.choice = c.choice ? { group: c.choice.group, asset: c.choice.asset } : null;
+  L.start = c.start; L.end = c.end; L.pen = c.pen; L.hideOk = !!c.hideOk;
+  L.pin = c.pin ? { salt: c.pin.salt, h: c.pin.h } : null; L.lockId = c.lockId;
+  L.rules = { toys: !!(c.rules && c.rules.toys), set: !!(c.rules && c.rules.set) };
+  L.deps = (c.deps || []).map((d) => ({ mn: d.mn, name: d.name }));
+}
+
 // ── sending: in the room as a hidden message, otherwise as a friend beep ──
 function kSend(mn, t, data) {
   mn = Number(mn); if (!mn) return false;
@@ -110,7 +129,7 @@ function klockBeep(from, text) {
 // the keyholder may hide the time, and whether the lock also opens with a six-digit code the keyholder holds. None of it touches the safeword.
 const PENS = [["Off", 0], ["10 min", 10], ["30 min", 30], ["1 h", 60]];
 const PEN_CAP = 24 * HOUR, DEPS_MAX = 3;
-const EVT = { gearfail: "couldn't wear the chastity you picked, so the old one stays on", tamper: "took it off, and it went back on", pin: "tried a wrong code", pause: "paused everything for an hour", missed: "didn't answer a safety check-in, so everything was paused" };
+const EVT = { gearfail: "couldn't wear the chastity you picked, so the old one stays on", tamper: "took it off, and it went back on", pin: "tried a wrong code", pause: "paused everything for an hour", missed: "didn't answer a safety check-in, so everything was paused", seal: "changed the saved lock settings, and they were put back" };
 const clip = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 // a small string hash (cyrb53). The code lives in browsers we don't control, so this is a speed bump and not a safe: it keeps the code out of plain sight.
 const cyrb = (str) => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
@@ -130,7 +149,7 @@ function penalize(L, why) {
   if (L.pen && L.end) { add = Math.min(L.pen, Math.max(0, Math.floor((PEN_CAP - (L.penAdded || 0)) / MIN))); if (add > 0) { L.end += add * MIN; L.penAdded = (L.penAdded || 0) + add * MIN; syncKey(L); } }
   logE(L, (why === "pin" ? "Wrong code" : "It came off") + (add ? ": +" + add + " min" : ""));
   tell(L, "kEvt", { e: why, add });
-  if (add) tellState(L);   // so the keyholders see the new end
+  if (add) { reseal(L); tellState(L); }   // the end changed, so the seal must follow; and the keyholders see the new end
   return add;
 }
 function tryPin(code) {
@@ -170,7 +189,7 @@ function startLock(A, m) {
   if (why) { local("Couldn't lock you in: " + why); kSend(A.mn, "kState", { id: A.id, state: "off", why: "it couldn't be put on" }); return false; }
   if (L.lockId) S.locksOwned[L.lockId] = Math.max(0, have(L.lockId) - 1);   // a bought lock is used up
   logE(L, "Locked in; " + L.holderName + " holds the key");
-  ST.klock = L;
+  ST.klock = L; reseal(L);
   ST.key = { start: L.start, end: L.end || L.start + 7 * DAY, begs: 0, lastBeg: 0, notified: false, lock: true, open: !L.end };   // the Key timer follows the lock (and feeds the desire score)
   S.keyHolder = A.mn; S.keyHolderName = L.holderName; save();
   tellState(L);
@@ -180,12 +199,33 @@ function startLock(A, m) {
 }
 function release(why, who) {
   const L = ST.klock; if (!L) return;
-  unequip(L); ST.klock = null; if (ST.key && ST.key.lock) ST.key = null; save();
+  unequip(L); ST.klock = null; reseal(null); KL.relaxedAt = now(); if (ST.key && ST.key.lock) ST.key = null; save();
   for (const mn of targets(L)) kSend(mn, "kState", { id: L.id, state: "off", why, acks: L.cmds || {} });
   local(why === "timer" ? "🔓 Your time is up. The lock opens." : why === "key" ? "🔓 " + (who || "Your keyholder") + " gave you the key. You're free." : why === "code" ? "🔓 The code opened it. You're free." : why === "safeword" ? "🔓 Safeword: the lock is open." : "🔓 The lock is open.");
   try { drawPhone(); } catch (e) { /* closed */ }
 }
-const klockSafeword = () => { KL.asking = null; KL.confirm = false; KL.dep = null; release("safeword"); try { lockItemsSafeword(); } catch (e) { warn("safeword locks:", e); } };
+// worn items that are one of our lock crafts (Craft.Name carries MARK), by group. Used by the safeword cleanup and the
+// 0.34 wipe check (a lock craft still worn with no ST.klock means the saved data was deleted while it was on).
+const wornLockCrafts = () => {
+  const C = P(); if (!C || !Array.isArray(C.Appearance)) return [];
+  const out = [];
+  for (const g of ["ItemPelvis", "ItemPenis", "ItemVulva"]) {
+    const it = typeof W.InventoryGet === "function" ? W.InventoryGet(C, g) : C.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g);
+    if (it && it.Craft && String(it.Craft.Name || "").indexOf(MARK) >= 0) out.push({ g, it });
+  }
+  return out;
+};
+// take every worn lock craft off (safeword): unlock then remove, so an orphan lock comes off even with no ST.klock
+function stripLockCrafts() {
+  const found = wornLockCrafts(); const C = P();
+  for (const { g, it } of found) {
+    try { if (typeof W.InventoryUnlock === "function") W.InventoryUnlock(C, it); } catch (e) { /* fine */ }
+    try { if (typeof W.InventoryRemove === "function") W.InventoryRemove(C, g); } catch (e) { /* fine */ }
+  }
+  if (found.length && C) { try { if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C, true, false); if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C); } catch (e) { /* fine */ } }
+  return found.length;
+}
+const klockSafeword = () => { KL.asking = null; KL.confirm = false; KL.dep = null; release("safeword"); try { stripLockCrafts(); } catch (e) { warn("safeword strip:", e); } try { lockItemsSafeword(); } catch (e) { warn("safeword locks:", e); } };
 
 // ── messages (rooms and beeps both end up here) ──
 function klockMsg(m, from) {
@@ -219,7 +259,7 @@ function klockMsg(m, from) {
       const D = KL.dep;
       if (D && D.mn === from && ok && D.id === id) {
         KL.dep = null;
-        if (m.ok && L.deps.length < DEPS_MAX && !L.deps.some((d) => d.mn === from)) { L.deps.push({ mn: from, name: nameOf(from) }); logE(L, nameOf(from) + " can open it too"); save(); tellState(L); local("🔑 " + nameOf(from) + " can open your lock too."); }
+        if (m.ok && L.deps.length < DEPS_MAX && !L.deps.some((d) => d.mn === from)) { L.deps.push({ mn: from, name: nameOf(from) }); logE(L, nameOf(from) + " can open it too"); reseal(L); save(); tellState(L); local("🔑 " + nameOf(from) + " can open your lock too."); }
         else local(nameOf(from) + " said no.");
       }
       break;
@@ -232,7 +272,7 @@ function klockMsg(m, from) {
       if (m.t === "kAdd") L.end = L.end ? Math.min(L.end + ms, now() + 30 * DAY) : now() + ms;
       else if (L.end) L.end = Math.max(now() + MIN, L.end - ms); else return;
       syncKey(L); logE(L, nameOf(from) + (m.t === "kAdd" ? " added " : " took off ") + dur(ms));
-      save(); tellState(L); local("🔒 " + nameOf(from) + (L.hide ? " changed your time." : " set your time: " + dur(L.end - now()) + " left.")); break;
+      reseal(L); save(); tellState(L); local("🔒 " + nameOf(from) + (L.hide ? " changed your time." : " set your time: " + dur(L.end - now()) + " left.")); break;
     }
     case "kHide": {   // only the main keyholder, and only if the wearer allowed it when she locked in
       if (who !== 2 || !L.hideOk) return;
@@ -247,7 +287,7 @@ function klockMsg(m, from) {
         KL.dep = { mn, id: L.id, at: now() };
         kSend(mn, "kReq", { id: L.id, role: "dep", gear: L.gear, ms: L.end ? Math.max(0, L.end - now()) : 0, pen: L.pen || 0, hideOk: !!L.hideOk, pin: false });
       } else if (L.deps.some((d) => d.mn === mn)) {
-        L.deps = L.deps.filter((d) => d.mn !== mn); kSend(mn, "kState", { id: L.id, state: "off", why: "removed" }); logE(L, nameOf(mn) + " can no longer open it"); save(); tellState(L);
+        L.deps = L.deps.filter((d) => d.mn !== mn); kSend(mn, "kState", { id: L.id, state: "off", why: "removed" }); logE(L, nameOf(mn) + " can no longer open it"); reseal(L); save(); tellState(L);
       }
       break;
     }
@@ -260,18 +300,18 @@ function klockMsg(m, from) {
       const why = equip(L); L.fix = now();
       if (why) { Object.assign(L, was); equip(L); logE(L, "Couldn't wear " + opt.label + ": " + why); tell(L, "kEvt", { e: "gearfail" }); local("🔒 " + nameOf(from) + " picked a " + opt.label + ", but it couldn't go on (" + why + "). The old one stays."); }
       else { logE(L, nameOf(from) + " put you in: " + opt.label); local("🔒 " + nameOf(from) + " put you in a " + opt.label + "."); }
-      save(); tellState(L); break;
+      reseal(L); save(); tellState(L); break;
     }
     case "kRule": {   // the main keyholder sets what you may do while locked
       if (who !== 2) return;
       const r = { toys: !!m.toys, set: !!m.set }, was = L.rules || {};
       if (r.toys === !!was.toys && r.set === !!was.set) return;
       L.rules = r; logE(L, nameOf(from) + ": own toys " + (r.toys ? "allowed" : "not allowed") + ", settings " + (r.set ? "open" : "locked"));
-      save(); tellState(L); local("🔒 " + nameOf(from) + (r.toys !== !!was.toys ? (r.toys ? " lets you play with your own toys again." : " took your own toys away from you.") : r.set ? " lets you change your key and remote settings." : " locked your key and remote settings.")); break;
+      reseal(L); save(); tellState(L); local("🔒 " + nameOf(from) + (r.toys !== !!was.toys ? (r.toys ? " lets you play with your own toys again." : " took your own toys away from you.") : r.set ? " lets you change your key and remote settings." : " locked your key and remote settings.")); break;
     }
     case "kPin": {   // the main keyholder gives a new code (only if the lock has one)
       if (who !== 2 || !L.pin || !/^[a-z0-9]{1,16}$/.test(String(m.salt)) || !/^[a-z0-9]{1,16}$/.test(String(m.h))) return;
-      L.pin = { salt: String(m.salt), h: String(m.h) }; L.pinBad = 0; L.pinLock = 0; logE(L, "New code"); save(); local("🔑 " + nameOf(from) + " changed your code."); break;
+      L.pin = { salt: String(m.salt), h: String(m.h) }; L.pinBad = 0; L.pinLock = 0; logE(L, "New code"); reseal(L); save(); local("🔑 " + nameOf(from) + " changed your code."); break;
     }
     case "kEvt": {   // the wearer tells her keyholders something happened
       const h = ST.kholds[from]; if (!h || h.id !== id || !EVT[m.e] || !rateOk(from, "kEvt:" + m.e, 1500)) return;
@@ -282,7 +322,7 @@ function klockMsg(m, from) {
     case "kState": {   // the wearer tells me how it stands
       const h = ST.kholds[from]; if (!h || h.id !== id) return;
       if (m.state === "on") {
-        const first = !h.ok; h.ok = true; h.end = Number(m.end) || 0; h.seen = now();
+        const first = !h.ok; h.ok = true; h.end = Number(m.end) || 0; h.seen = now(); h.silentNoted = false;
         const ack = m.acks && typeof m.acks === "object" ? Number(m.acks[me()]) : NaN;
         if (h.pend && (!h.pend.op || !m.acks || ack === Number(h.pend.op))) { h.pend = null; h.pendAt = 0; }
         h.hide = !!m.hide; h.hideOk = !!m.hideOk; h.pinOn = !!m.pin; h.pen = PENS.some(([, v]) => v === Number(m.pen)) ? Number(m.pen) : 0;
@@ -291,6 +331,31 @@ function klockMsg(m, from) {
         h.deps = (Array.isArray(m.deps) ? m.deps : []).slice(0, DEPS_MAX).filter((d) => d && Number(d.mn)).map((d) => ({ mn: Number(d.mn), name: clip(d.name, 40) }));
         save(); if (first) local("🔑 " + nameOf(from) + " is locked in. You " + (h.role === "dep" ? "can open it too" : "hold the key") + ".");
       } else { delete ST.kholds[from]; save(); local("🔓 " + nameOf(from) + "'s lock ended (" + clip(m.why || "opened", 40) + ")."); }
+      break;
+    }
+    case "kLost": {   // 0.34: my wearer's saved lock data was wiped while their lock was still on; offer to rebuild it
+      const h = ST.kholds[from];
+      if (!h || !h.ok || h.role === "dep" || !rateOk(from, "kLost", 30000)) return;
+      kSend(from, "kRestore", { id: h.id, gear: h.gear, end: h.end || 0, pen: h.pen || 0, hideOk: !!h.hideOk, salt: h.pinSalt || "", ph: h.pinHash || "", tier: h.tier || "", asset: h.asset || "", deps: (h.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
+      break;
+    }
+    case "kRestore": {   // 0.34: my keyholder says the wiped lock can be rebuilt from what they still hold
+      if (from !== (Number(S.keyHolder) || 0) || ST.klock) return;   // only my current main keyholder, and only when I'm not already locked
+      const gear = m.gear === "cage" ? "cage" : m.gear === "belt" ? "belt" : null; if (!gear) return;
+      const salt = /^[a-z0-9]{1,16}$/.test(String(m.salt)) ? String(m.salt) : "", ph = /^[a-z0-9]{1,16}$/.test(String(m.ph)) ? String(m.ph) : "";
+      const tier = kTier(m.tier), asset = /^[A-Za-z0-9_]{1,60}$/.test(String(m.asset)) ? String(m.asset) : "";
+      const opt = asset ? gearOptions(myAnat()).find((o) => o.asset === asset) : null;
+      const end = Number(m.end) > now() ? Number(m.end) : 0;
+      const deps = (Array.isArray(m.deps) ? m.deps : []).slice(0, DEPS_MAX).filter((d) => d && Number(d.mn) && Number(d.mn) !== me() && Number(d.mn) !== from).map((d) => ({ mn: Number(d.mn), name: clip(d.name, 40) }));
+      const id = Number.isSafeInteger(Number(m.id)) && Number(m.id) > 0 ? Number(m.id) : 100000 + Math.floor(Math.random() * 899999);
+      const L = { id, gear, group: "", asset: "", holder: from, holderName: nameOf(from), start: now(), end, deps, cmds: {}, pen: PENS.some(([, v]) => v === Number(m.pen)) ? Number(m.pen) : 0, penAdded: 0, hideOk: !!m.hideOk, hide: false, pin: salt && ph ? { salt, h: ph } : null, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 1, rules: { toys: false, set: false }, choice: opt ? { group: opt.group, asset: opt.asset } : null, lockId: tier };
+      const why = equip(L);
+      if (why) { kSend(from, "kState", { id: L.id, state: "off", why: "it couldn't be put on" }); local("Couldn't put your lock back: " + why); break; }
+      logE(L, "Your lock was rebuilt from " + L.holderName + "'s key after the saved data was lost");
+      ST.klock = L; reseal(L); KL.seenSeal = true;
+      ST.key = { start: L.start, end: L.end || L.start + 7 * DAY, begs: 0, lastBeg: 0, notified: false, lock: true, open: !L.end };
+      save(); tellState(L);
+      local("🔒 Your lock was put back from " + L.holderName + "'s key. " + (L.end ? "It opens in " + dur(L.end - now()) + "." : "Only " + L.holderName + " can open it.") + " The safeword always opens it.");
       break;
     }
   }
@@ -336,6 +401,20 @@ function klockTick() {
   }
   if (KL.dep && t - KL.dep.at > 3 * MIN) KL.dep = null;
   if (L) {
+    // 0.34 tamper seal: if the saved data was edited to weaken the lock (shorter end, smaller penalty, weaker gear…),
+    // put the sealed core back and tell the keyholders. A missing seal (old save) or a different lock id is adopted
+    // silently instead of alarming.
+    const seal = ST.kseal;
+    if (seal && seal.core && seal.id === L.id) {
+      if (sealSig(sealCore(L)) !== sealSig(seal.core)) {
+        restoreCore(L, seal.core); L.tamper = (L.tamper || 0) + 1;
+        logE(L, "The saved lock settings were tampered with and restored");
+        tell(L, "kEvt", { e: "seal" });
+        local("🔒 Your lock settings were changed in the saved data and put back. " + L.holderName + " has been told.");
+        reseal(L); save();
+      }
+    } else if (!seal || !seal.core) { if (!KL.seenSeal) { KL.seenSeal = true; reseal(L); } }   // seal lost: adopt once, no alarm
+    else reseal(L);   // a different lock got in: re-seal it
     if (L.end && t >= L.end) release("timer");
     else if (t - (stateSentAt.get(L.id) || L.start) >= STATE_HEARTBEAT) tellState(L);
     else if (!worn(L)) {
@@ -345,9 +424,17 @@ function klockTick() {
         if (t - (L.noteAt || 0) > MIN) { L.noteAt = t; local(why ? "🔒 Couldn't put the " + gname(L.gear) + " back on: " + why : "🔒 The lock held: your " + gname(L.gear) + " is back on."); }
       }
     } else if (L.out) { L.out = false; save(); }
+  } else {
+    // 0.34 wipe check: a lock craft still worn but no ST.klock means the saved data was deleted while it was on.
+    // Ask the main keyholder to restore it (they answer kRestore only if they still hold the key). Skipped for 2 min
+    // after a release so a legitimate unlock doesn't false-positive, and rate-limited to about one probe every 2 min.
+    const kh = Number(S.keyHolder) || 0;
+    if (kh && wornLockCrafts().length && t - KL.relaxedAt > 2 * MIN && t - KL.lostAt > 2 * MIN) { KL.lostAt = t; kSend(kh, "kLost", {}); }
   }
   for (const [mn, h] of Object.entries(ST.kholds)) if (!h.ok && t - h.start > 5 * MIN) delete ST.kholds[mn];   // they never finished locking
   for (const [mn, h] of Object.entries(ST.kholds)) if (h.pend && t - (h.pendAt || 0) > 30000) { h.pendAt = t; kSend(Number(mn), h.pend.t, { id: h.id, ms: h.pend.ms || 0, op: h.pend.op }); }
+  // 0.34: a wearer who stops checking in (no heartbeat for 3 min) gets a one-time note for the keyholder
+  for (const [mn, h] of Object.entries(ST.kholds)) if (h.ok && !h.silentNoted && h.seen && t - h.seen > 3 * MIN) { h.silentNoted = true; local("🔑 " + h.name + " hasn't checked in for a while — their lock may have been opened or the data changed."); save(); }
   const sig = (L ? Math.floor(((L.end || 0) - t) / MIN) + "|" + worn(L) + "|" + (L.log || []).length + "|" + !!L.hide + "|" + (L.deps || []).length + "|" + Math.floor(((L.pinLock || 0) - t) / 30000) : "-") + "|" + Object.keys(ST.kreqs).length + "|" + Object.values(ST.kholds).map((h) => Math.floor(((h.end || 0) - t) / MIN) + String(!!h.pend) + (h.log || []).length + !!h.hide + (h.deps || []).length).join(",") + "|" + !!KL.asking;
   const ch = sig !== KL.sig; KL.sig = sig; return ch;
 }
@@ -364,6 +451,9 @@ function klockClick(d) {
   else if (a === "pen") s.pen = PENS.some(([, v]) => v === Number(d.m)) ? Number(d.m) : 0;
   else if (a === "hideok") s.hideOk = !s.hideOk;
   else if (a === "pinon") s.pin = !s.pin;
+  else if (a === "psave") { KL.info = ""; const el = document.getElementById("pm-kl-psave"); const nm = el ? String(el.value || "").trim().slice(0, 40) : ""; if (!nm) KL.info = "Give the preset a name first."; else { const list = S.kpresets || (S.kpresets = []); if (list.length >= 8) KL.info = "Eight presets is the max — delete one first."; else { list.push({ name: nm, gear: s.gear, ms: s.ms, pen: s.pen, hideOk: s.hideOk, pin: s.pin, tier: s.tier }); save(); KL.info = "Saved the preset “" + nm + "”."; } } }
+  else if (a === "pload") { const p = (S.kpresets || [])[Number(d.i)]; if (p) { KL.info = ""; s.gear = p.gear === "cage" ? "cage" : "belt"; s.ms = Math.min(Math.max(0, Number(p.ms) || 0), 40 * 86400000); s.pen = PENS.some(([, v]) => v === Number(p.pen)) ? Number(p.pen) : 0; s.hideOk = !!p.hideOk; s.pin = !!p.pin; const pt = p.tier || ""; if (!pt || owned(pt)) s.tier = pt; } }
+  else if (a === "pdel") { const list = S.kpresets || []; const i = Number(d.i); if (list[i]) { list.splice(i, 1); save(); KL.info = ""; } }
   else if (a === "ask") { KL.info = ""; if (!s.holder) KL.info = "Pick a keyholder first."; else KL.confirm = true; }
   else if (a === "cancel") { KL.confirm = false; KL.asking = null; }
   else if (a === "yes") { KL.confirm = false; KL.info = askLock(); }
@@ -412,7 +502,7 @@ function klockBody() {
     const cand = room.filter((c) => c !== Number(mn) && !(h.deps || []).some((x) => x.mn === c));
     const detail = more ? `<div class="ky-note" style="margin-top:6px">${main && h.hideOk ? `<button data-kl="hide" data-mn="${mn}">${h.hide ? "Show their time" : "Hide their time"}</button>` : ""}${main && h.pinOn ? `<button data-kl="showpin" data-mn="${mn}">${KL.showPin === mn ? "Hide code" : "Show code"}</button><button data-kl="newcode" data-mn="${mn}">New code</button>${KL.showPin === mn ? `<b> ${esc(h.pin || "")}</b>` : ""}` : ""}
       ${h.pen ? `<div>Penalty: ${h.pen} min per removal or wrong code.</div>` : ""}${main ? holdExtras(mn, h) : ""}${main ? `<div>Others who can open it: ${adds || "none"}</div>${(h.deps || []).length < DEPS_MAX && cand.length ? cand.map((c) => `<button class="dim" data-kl="dep" data-mn="${mn}" data-who="${c}" data-on="1">+ ${esc(nameOf(c))}</button>`).join("") : ""}` : ""}${logHtml(h.log, 6)}</div>` : "";
-    return `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${tm}${main ? "" : ", you can open it too"}${h.pend ? ", waiting for it to arrive" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${subs}<button class="dim" data-kl="more" data-mn="${mn}">${more ? "Less" : "More"}</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div>${detail}</div>`;
+    return `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${tm}${main ? "" : ", you can open it too"}${h.pend ? ", waiting for it to arrive" : ""}${h.silentNoted ? ", no check-in for a while" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${subs}<button class="dim" data-kl="more" data-mn="${mn}">${more ? "Less" : "More"}</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div>${detail}</div>`;
   }).join("")}</div>`);
   if (L) {
     const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn(L), names = [L.holderName].concat((L.deps || []).map((d) => d.name));
@@ -423,6 +513,7 @@ function klockBody() {
   }
   const s = sel(), a = anatomy(P()), gears = [a.pussy || !a.cock ? "belt" : null, a.cock ? "cage" : null].filter(Boolean), who = s.holder && !room.includes(s.holder) ? 0 : s.holder;
   const termsTxt = (s.pen ? " Each removal or wrong code adds " + s.pen + " min." : "") + (s.hideOk ? " " + nameOf(who) + " may hide the time." : "") + (s.pin ? " It also opens with a code only " + nameOf(who) + " has." : "");
+  const pres = S.kpresets || [];
   let form;
   if (KL.asking) form = `<div class="rc-s"><h4>Waiting for ${esc(nameOf(KL.asking.mn))}</h4><div class="ky-note">They have to accept before anything is locked.</div><button data-kl="cancel">Cancel</button></div>`;
   else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur(s.ms)) : "with <b>no time set</b>"}.${esc(termsTxt)} ${esc(nameOf(who))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who))} gives you the key. While locked, ${esc(nameOf(who))} can change which chastity you wear and decides whether you may play with your own toys, and your key, remote and real-toy settings are locked. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
@@ -432,6 +523,7 @@ function klockBody() {
     <div class="ky-note" style="margin-top:6px">For how long</div>${PRESETS.map(([l, ms]) => `<button data-kl="time" data-ms="${ms}" class="${s.ms === ms ? "" : "dim"}">${l}</button>`).join("")}
     <div class="ky-note" style="margin-top:6px">Time added each time it comes off or a wrong code is tried</div>${PENS.map(([l, v]) => `<button data-kl="pen" data-m="${v}" class="${s.pen === v ? "" : "dim"}">${l}</button>`).join("")}
     <div class="ky-note" style="margin-top:6px">Extras</div><button data-kl="hideok" class="${s.hideOk ? "" : "dim"}">Keyholder may hide the time: ${s.hideOk ? "on" : "off"}</button><button data-kl="pinon" class="${s.pin ? "" : "dim"}">Opens with a code too: ${s.pin ? "on" : "off"}</button>
+    <div class="ky-note" style="margin-top:6px">Presets</div>${pres.length ? pres.map((p, i) => `<button data-kl="pload" data-i="${i}" title="Fill the form with this preset">${esc(p.name)}</button><button class="dim" data-kl="pdel" data-i="${i}" title="Delete this preset" aria-label="Delete ${esc(p.name)}">✕</button>`).join("") : `<span class="ky-note">None saved. Set the terms above, give them a name, and save.</span>`}<div style="margin-top:4px"><input id="pm-kl-psave" maxlength="40" autocomplete="off" placeholder="Preset name" aria-label="Preset name"><button data-kl="psave">Save these as a preset</button></div>
     <div class="ky-note" style="margin-top:6px">Keyholder (here in the room, running Playmates)</div>${room.length ? room.map((mn) => `<button data-kl="holder" data-mn="${mn}" class="${who === mn ? "" : "dim"}">${esc(nameOf(mn))}</button>`).join("") : `<div class="ky-note">Nobody here is running Playmates.</div>`}
     <div style="margin-top:8px"><button data-kl="ask" ${who ? "" : "disabled"}>Lock me in…</button></div></div>`;
   if (!KL.confirm && who !== s.holder) s.holder = who;

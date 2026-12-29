@@ -12,6 +12,8 @@ const LINES = {
   wet_belt: ["Slick seeps out around the edges of {n}'s chastity belt.", "{n} squirms in {his} belt, wetness trickling down {his} thighs from under the steel."],
   wet_free: ["{n}'s pussy glistens, slick running down {his} inner thighs.", "A wet sheen coats {n}'s swollen lips, {his} arousal impossible to hide."],
   cum_in: ["{n} buries {himself} deep in {t}'s {hole} and cums, pumping {amt} of hot seed inside.", "{n} groans and floods {t}'s {hole}, thick ropes of cum filling {t_him} up.", "With a final thrust {n} empties {his} balls into {t}'s {hole}, holding there until every drop is in."],
+  // 0.34.34: a load into a hole that is ALREADY plugged — the {plug} holds every drop in. Every line still says cums/floods/empties (tests/bnb-breed.mjs scans for those words).
+  cum_in_plug: ["{n} cums deep into {t}'s plugged {hole}, the {plug} already holding the first ropes inside.", "{n} floods every drop into {t}'s blocked {hole}; the {plug} keeps everything exactly where it lands.", "{n} empties into {t}'s sealed {hole}, the load with nowhere to go but to stay.", "{n} grinds deep and cums, {amt} of seed packed in behind the {plug} waiting in {t_his} {hole}."],
   cum_in_strap: ["{n}'s strap-on twitches and pumps {amt} of warm fake cum deep into {t}'s {hole}.", "{n} grinds in deep and the strap-on gushes, flooding {t}'s {hole}."],
   cum_on: ["{n} pulls out and paints {t}'s {area} with thick ropes of cum.", "{n} strokes {himself} over {t} and splatters {t_his} {area} with hot seed.", "{n} pulls free just in time, cum spurting across {t}'s {area}."],
   cum_self: ["{n} cums hard, splattering {his} own belly and thighs.", "{n} shudders as {his} cock spurts across {his} own stomach."],

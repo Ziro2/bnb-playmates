@@ -25,7 +25,9 @@ export async function load(browser, opts, wire) {
   // narrateNoPM is ON here because tests simulate partners with act() messages — those member numbers never send a
   // hello, so they aren't "peers" running Playmates, and most tests assert their interactions still get narrated
   // (the 0.34.31 fallback, which ships OFF as "only my side"). Side-rule tests pass settings:{ narrateNoPM:false }.
-  if (!(opts && opts.fresh)) await pg.evaluate((o) => { try { localStorage.setItem("BnBPlaymates:" + ((o && o.player && o.player.mn) || 1), JSON.stringify({ s: Object.assign({ phoneLock: false, narrateNoPM: true }, (o && o.settings) || {}) })); } catch (e) { /* fine */ } }, opts || {});
+  // opts.st seeds saved runtime state (ST) so a test can start from a pre-tampered / pre-existing blob (runtime ST is
+  // unreachable and window.BnBPlaymates exposes no state). Absent opts.st -> the blob has only `s`, same shape as before.
+  if (!(opts && opts.fresh)) await pg.evaluate((o) => { try { const blob = { s: Object.assign({ phoneLock: false, narrateNoPM: true }, (o && o.settings) || {}) }; if (o && o.st) blob.st = o.st; localStorage.setItem("BnBPlaymates:" + ((o && o.player && o.player.mn) || 1), JSON.stringify(blob)); } catch (e) { /* fine */ } }, opts || {});
   await pg.addScriptTag({ content: SCRIPT });
   await pg.waitForFunction(() => window.CMD, null, { timeout: 20000 });
   await pg.evaluate(() => {

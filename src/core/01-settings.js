@@ -24,7 +24,7 @@ const DEFAULTS = {
   gapeOn: true, gapeTrain: "normal", gapeRecover: "normal", gapeOpenSpeed: 6, gapeCloseSpeed: 1.5, gapeHurt: true, cockSize: 4, gapeFeed: true,
   // giving
   finish: "inside",             // inside | outside | random
-  loadMl: 120, pentUp: true,
+  loadMl: 120, partnerLoadMl: 0, pentUp: true,   // partnerLoadMl: 0.34 — inferred load size for a partner WITHOUT Playmates; 0 = use my own loadMl (09-room.js onOtherClimax)
   squirt: true, squirtMl: 60,
   // belly
   growBelly: true, bellyCap: 2000, drainHalfLife: 40, digestHalfLife: 180,
@@ -57,6 +57,7 @@ const DEFAULTS = {
   itemsOn: true, lockItemsOn: true, itemX: 250, itemY: 470, itemSize: 100, itemOnTop: true, itemPanel: true,
   irlOn: false, irlLov: false, irlXt: false, irlLovIp: "", irlXtId: "", irlCap: 50, irlSec: 10, irlSync: true, irlRemote: false, irlMirror: false,   // 0.21: real toys (33-irl.js)
   locksOwned: {},   // 0.29 the Locks app: padlocks you bought, { id: count } (39-locks.js)
+  kpresets: [], plpresets: [],   // 0.34: saved lock-up presets (Key app, fill sel()) and padlock presets (lock screen, fill the draft). Local only — never sent to the room.
   appsInit: false, appsOn: [],   // 0.26 the Store: which apps are installed (38-store.js)
   ckOn: false, ckEvery: 60, ckGrace: 5,   // 0.25 safety check-in (35-safety.js)
   tetStake: "off", tetGoal: 1000,    // 0.19 Tetris: play for a stake (off | mood | toy) and the score to beat
@@ -83,7 +84,9 @@ const freshState = () => ({
   pet: null,                   // 0.14: the phone pet (see 25-pet.js)
   plcodes: {},   // 0.33: the codes I set on locks I placed, "wearer:group" -> code (only on my side; the wearer only ever gets a salted hash)
   plocks: {},   // 0.32: settings of the Playmates padlocks on me / placed by me (41-lock-items.js)
+  plseal: {},   // 0.34: tamper seal of my padlock settings, "wearer:group" -> { snap }; lets plockTick notice wiped settings while a lock is still worn (41-lock-items.js)
   klock: null, kholds: {}, kreqs: {},   // 0.18: the key lock (see 31-chastity.js)
+  kseal: null,   // 0.34: tamper seal of the key lock { id, core }; klockTick restores the core if saved data is edited to weaken the lock (31-chastity.js)
   news: [],                    // 0.20: the last few changelog entries the update checker saw [{ v, head, items }] (see 32-news.js)
   key: null,                   // 0.17: the Key app timer { start, end, begs, lastBeg, notified } (see 30-key.js)
   tetris: { best: 0, lines: 0, games: 0 },   // 0.15: Tetris on the phone (see 26-tetris.js)
@@ -128,10 +131,57 @@ function klockClean(k) {
     rules: kRules(k.rules), choice: kChoice(k.choice), lockId: kTier(k.lockId),
     deps: kDeps(k.deps), pen: kPen(k.pen), penAdded: Math.min(Math.max(0, Number(k.penAdded) || 0), 86400000), hideOk: !!k.hideOk, hide: !!k.hide && !!k.hideOk, pin: kCode(k.pin), pinBad: Math.min(3, Math.max(0, Number(k.pinBad) || 0)), pinLock: Number(k.pinLock) || 0, log: kLog(k.log, 30), out: !!k.out, tamper: Math.max(0, Number(k.tamper) || 0) };
 }
+// 0.34: the key lock's tamper seal { id, core }. core is the snapshot klockTick puts back when saved data is edited to
+// weaken the lock. Validated field-by-field like klockClean validates a lock; anything off-shape is dropped (null) so
+// klockTick silently re-adopts it instead of trusting a corrupt seal.
+function ksealClean(k) {
+  if (!k || typeof k !== "object" || Array.isArray(k)) return null;
+  const id = Number(k.id); if (!Number.isFinite(id) || id <= 0) return null;
+  const c = k.core; if (!c || typeof c !== "object" || Array.isArray(c)) return null;
+  const holder = Number(c.holder); if (!Number.isInteger(holder) || holder <= 0 || !["belt", "cage"].includes(c.gear) || !Number.isFinite(Number(c.start))) return null;
+  const end = Number(c.end) || 0;
+  return { id, core: { id: Number(c.id) || id, holder, holderName: String(c.holderName || "").slice(0, 40), gear: c.gear, group: String(c.group || "").slice(0, 40), asset: String(c.asset || "").slice(0, 60), choice: kChoice(c.choice), start: Number(c.start), end: end > 0 ? Math.min(end, Date.now() + 40 * 86400000) : 0, pen: kPen(c.pen), hideOk: !!c.hideOk, pin: kCode(c.pin), lockId: kTier(c.lockId), rules: kRules(c.rules), deps: kDeps(c.deps) } };
+}
+// 0.34: the padlock settings' tamper seal, "wearer:group" -> { snap }. It's only a marker that settings existed for this
+// lock, so plockTick can tell "wiped while still worn" from "never had any"; the real restore source is PLS. Kept as a
+// plain object map, entries validated lightly (key shape + a plain object).
+function plsealClean(p) {
+  const out = {}; if (!p || typeof p !== "object" || Array.isArray(p)) return out;
+  for (const [k, v] of Object.entries(p).slice(0, 40)) { if (!/^\d+:Item[A-Za-z]{2,40}$/.test(String(k)) || !v || typeof v !== "object" || Array.isArray(v)) continue; out[k] = v; }
+  return out;
+}
+// 0.34 lock presets (roadmap 8): saved lock-up forms, local only. kpresets mirror the Key app's lock-up form (sel()):
+// gear, time, penalty, hideable, code, tier. plpresets mirror the padlock screen's draft. Both are cleaned field-by-field
+// (name clipped, off-shape entries dropped, values snapped to the same rules the forms use) — the game modules own the
+// real ROLEKEYS/PENS/HRS, mirrored here so this core file never imports them back (that would be a cycle).
+function kpresetsClean(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (const x of list.slice(0, 8)) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) continue;
+    const name = kClip(x.name, 40); if (!name) continue;
+    out.push({ name, gear: x.gear === "cage" ? "cage" : "belt", ms: Math.min(Math.max(0, Number(x.ms) || 0), 40 * 86400000), pen: kPen(x.pen), hideOk: !!x.hideOk, pin: !!x.pin, tier: kTier(x.tier) });
+  }
+  return out;
+}
+const PL_ROLEKEYS = ["", "anyone", "friend", "whitelist", "family", "lover", "owner"], PL_PENS = [0, 5, 15, 30, 60], PL_HRS = [0, 1, 2, 4, 8, 12, 24, 48, 168];
+function plpresetsClean(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (const x of list.slice(0, 8)) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) continue;
+    const name = kClip(x.name, 40); if (!name) continue;
+    const nums = (Array.isArray(x.nums) ? x.nums : []).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 1e9).filter((n, i, a) => a.indexOf(n) === i).slice(0, 10);
+    out.push({ name, note: String(x.note || "").slice(0, 140), roleMin: PL_ROLEKEYS.includes(x.roleMin) ? x.roleMin : "", nums, ctype: x.ctype === "pw" ? "pw" : "pin",
+      pen: PL_PENS.includes(Number(x.pen)) ? Number(x.pen) : 0, hrs: PL_HRS.includes(Number(x.hrs)) ? Number(x.hrs) : 0, hide: !!x.hide, guard: !!x.guard,
+      tamperPenalty: PL_PENS.includes(Number(x.tamperPenalty)) ? Number(x.tamperPenalty) : 0, tamperAlert: x.tamperAlert !== false });
+  }
+  return out;
+}
 function kholdsClean(h) {
   const out = {}; if (!h || typeof h !== "object" || Array.isArray(h)) return out;
   for (const [mn, v] of Object.entries(h).slice(0, 30)) { if (!v || typeof v !== "object" || !Number(mn)) continue; out[mn] = { id: Number(v.id) || 0, name: String(v.name || "").slice(0, 40), gear: v.gear === "cage" ? "cage" : "belt", start: Number(v.start) || Date.now(), end: Number(v.end) || 0, seen: Number(v.seen) || 0, opSeq: Math.max(0, Math.floor(Number(v.opSeq) || 0)), pend: v.pend && ["kOpen", "kAdd", "kSub"].includes(v.pend.t) ? { t: v.pend.t, ms: Number(v.pend.ms) || 0, op: Math.max(0, Math.floor(Number(v.pend.op) || 0)) } : null, pendAt: Number(v.pendAt) || 0, ok: v.ok !== false,
-    role: v.role === "dep" ? "dep" : "holder", pen: kPen(v.pen), hideOk: !!v.hideOk, hide: !!v.hide, pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "", pinSalt: /^[a-z0-9]{1,16}$/.test(String(v.pinSalt)) ? String(v.pinSalt) : "", pinHash: /^[a-z0-9]{1,16}$/.test(String(v.pinHash)) ? String(v.pinHash) : "", pinOn: !!v.pinOn, log: kLog(v.log, 20), deps: kDeps(v.deps), tier: kTier(v.tier), anat: kAnat(v.anat), asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "", rules: v.rules ? kRules(v.rules) : null }; }
+    role: v.role === "dep" ? "dep" : "holder", pen: kPen(v.pen), hideOk: !!v.hideOk, hide: !!v.hide, pin: /^\d{6}$/.test(String(v.pin)) ? String(v.pin) : "", pinSalt: /^[a-z0-9]{1,16}$/.test(String(v.pinSalt)) ? String(v.pinSalt) : "", pinHash: /^[a-z0-9]{1,16}$/.test(String(v.pinHash)) ? String(v.pinHash) : "", pinOn: !!v.pinOn, log: kLog(v.log, 20), deps: kDeps(v.deps), tier: kTier(v.tier), anat: kAnat(v.anat), asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "", rules: v.rules ? kRules(v.rules) : null, silentNoted: !!v.silentNoted }; }
   return out;
 }
 function kreqsClean(r) {
@@ -153,6 +203,7 @@ function loadStore() {
     if (!S.appsInit) { S.appsOn = ["messages", "remote", "key", "pet", "tetris", "lovense", "xtoys", "news"]; S.appsInit = true; }   // everyone who played before the Store keeps all their apps
     { const o = {}; if (S.locksOwned && typeof S.locksOwned === "object") for (const k of Object.keys(S.locksOwned).slice(0, 20)) { const t = kTier(k), n = Math.floor(Number(S.locksOwned[k])); if (t && n > 0) o[t] = Math.min(99, (o[t] || 0) + n); } S.locksOwned = o; }
     S.appsOn = (Array.isArray(S.appsOn) ? S.appsOn : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20));
+    S.kpresets = kpresetsClean(S.kpresets); S.plpresets = plpresetsClean(S.plpresets);   // 0.34 presets: arrays of validated drafts, local only
     const f = freshState();
     ST = Object.assign(f, raw.st || {});
     ST.belly = Object.assign(f.belly, ST.belly || {});
@@ -170,7 +221,7 @@ function loadStore() {
     ST.pet = ST.pet && typeof ST.pet === "object" ? petCleanSaved(ST.pet) : null;
     ST.tetris = tetrisClean(ST.tetris);
     ST.key = keyClean(ST.key);
-    ST.news = (Array.isArray(ST.news) ? ST.news : []).filter((n) => n && typeof n.v === "string").slice(0, 5).map((n) => ({ v: n.v.slice(0, 12), head: String(n.head || "").slice(0, 220), items: (Array.isArray(n.items) ? n.items : []).slice(0, 8).map((x) => String(x).slice(0, 180)) })); ST.klock = klockClean(ST.klock); ST.kholds = kholdsClean(ST.kholds); ST.kreqs = kreqsClean(ST.kreqs);
+    ST.news = (Array.isArray(ST.news) ? ST.news : []).filter((n) => n && typeof n.v === "string").slice(0, 5).map((n) => ({ v: n.v.slice(0, 12), head: String(n.head || "").slice(0, 220), items: (Array.isArray(n.items) ? n.items : []).slice(0, 8).map((x) => String(x).slice(0, 180)) })); ST.klock = klockClean(ST.klock); ST.kholds = kholdsClean(ST.kholds); ST.kreqs = kreqsClean(ST.kreqs); ST.kseal = ksealClean(ST.kseal); ST.plseal = plsealClean(ST.plseal);
     ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
     for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
     // 0.7 / 0.8

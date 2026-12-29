@@ -223,8 +223,10 @@ function onMyClimax() {
       const mood = moodWith(out.target);
       if (peers.has(out.target)) send("load", { hole: out.hole, ml, kind: out.kind || "cum", mode, areas: [area], strap: !!out.strap, potent: out.potent !== false, name: nameOfC(C), plug }, out.target);   // they narrate the result
       else {
-        const key = mode === "in" ? (out.strap ? "cum_in_strap" : dry ? "cum_in_dry" : "cum_in") : "cum_on";
-        say(line(mkey(key, mood), me(), { t: out.target, hole: out.hole, ml, area: areaWord(area) }) + (plug ? " " + line("plug_after", me(), { t: out.target, hole: out.hole }) : ""));
+        const tgtC = charOf(out.target);
+        const tgtPlugged = mode === "in" && !plug && out.hole !== "stomach" && tgtC && plugged(tgtC, out.hole);   // 0.34.34: their hole is already plugged → the load has nowhere to go
+        const key = mode === "in" ? (out.strap ? "cum_in_strap" : dry ? "cum_in_dry" : tgtPlugged ? "cum_in_plug" : "cum_in") : "cum_on";
+        say(line(mkey(key, mood), me(), { t: out.target, hole: out.hole, ml, area: areaWord(area), plug: tgtPlugged ? plugLabel(tgtC, out.hole) : "" }) + (plug ? " " + line("plug_after", me(), { t: out.target, hole: out.hole }) : ""));
       }
       said = true;
     } else if (hasPenis(C)) {
@@ -265,7 +267,7 @@ function onOtherClimax(mn) {
   clearTimeout(pendingInfer.get(mn));
   pendingInfer.set(mn, setTimeout(() => {
     pendingInfer.delete(mn);
-    const ml = pin.strap ? pin.ml : Number(S.loadMl) || 120;
+    const ml = pin.strap ? pin.ml : Number(S.partnerLoadMl) || Number(S.loadMl) || 120;
     handleLoad(mn, { hole: pin.hole, ml, kind: pin.kind || "cum", mode: "in", areas: [], strap: pin.strap, potent: pin.potent !== false }, true);
   }, peers.has(mn) ? 4000 : 1200));
 }
@@ -299,9 +301,10 @@ function handleLoad(from, m, inferred) {
   // or the user opted in. The body, stats and scene updates below run either way.
   const speak = !inferred || S.narrateNoPM;
   if (mode === "in") {
+    const wasPlugged = hole !== "stomach" && plugged(P(), hole);   // 0.34.34: hole already plugged before this load → the cum has nowhere to go (P(), not me() — plugged() compares against the character)
     const plug = !!m.plug && hole !== "stomach" && sealHole(hole, from);
     if (speak) {
-      const cumIn = line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
+      const cumIn = (wasPlugged && !plug ? line(mkey("cum_in_plug", mood), from, { t: me(), hole, ml, plug: plugLabel(P(), hole) }) : line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml })) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
       // 0.34.27: BnB's Dispensary narrates its own line when breed-anywhere books this load. Snapshot its public
       // seed ledger and check again in a few seconds: if the count moved, BnB spoke, so we stay quiet (the body,
       // stats and scene still update either way). No Dispensary, breed-anywhere off, or partner not on your dose
@@ -367,7 +370,7 @@ function onMsg(m) {
     }
     case "petHi": petMsg(m, from); break;
     case "arcade": if (rateOk(from, "arcade", 250)) onArcadeMsg(m, from); break;
-    case "kReq": case "kAck": case "kOpen": case "kAdd": case "kSub": case "kHide": case "kGear": case "kRule": case "kDeputy": case "kPin": case "kEvt": case "kState": klockMsg(m, from); break;
+    case "kReq": case "kAck": case "kOpen": case "kAdd": case "kSub": case "kHide": case "kGear": case "kRule": case "kDeputy": case "kPin": case "kEvt": case "kState": case "kLost": case "kRestore": klockMsg(m, from); break;
     case "plset": if (rateOk(from, "plset", 600)) plsetMsg(m, from); break;
     case "plopen": if (rateOk(from, "plopen", 600)) plopenMsg(m, from); break;
     case "plock": if (rateOk(from, "plock", 800)) plockMsg(m, from); break;

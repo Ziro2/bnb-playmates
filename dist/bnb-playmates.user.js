@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates (RP add-on for BnB Farms)
 // @namespace    bnbplaymates
-// @version      0.34.33
+// @version      0.34.34
 // @description  Player-to-player RP for Bondage Club: narrated sex and touching with moods, cum inside/on, squirting, breeding, belly and breast fullness, stretching, soreness and aftercare, crafted toys, scene recaps, achievements. Piggybacks on BnB Farms' Companion and Dispensary for the drawn body and messes.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
@@ -38,7 +38,7 @@
 (() => {
   // src/core/00-core.js
   var W = window;
-  var VERSION = "0.34.33";
+  var VERSION = "0.34.34";
   var DUPLICATE = !!W.__bnbPlaymates;
   if (!DUPLICATE) W.__bnbPlaymates = VERSION;
   var MOD = "BnBPlaymates";
@@ -292,6 +292,8 @@
     wet_belt: ["Slick seeps out around the edges of {n}'s chastity belt.", "{n} squirms in {his} belt, wetness trickling down {his} thighs from under the steel."],
     wet_free: ["{n}'s pussy glistens, slick running down {his} inner thighs.", "A wet sheen coats {n}'s swollen lips, {his} arousal impossible to hide."],
     cum_in: ["{n} buries {himself} deep in {t}'s {hole} and cums, pumping {amt} of hot seed inside.", "{n} groans and floods {t}'s {hole}, thick ropes of cum filling {t_him} up.", "With a final thrust {n} empties {his} balls into {t}'s {hole}, holding there until every drop is in."],
+    // 0.34.34: a load into a hole that is ALREADY plugged — the {plug} holds every drop in. Every line still says cums/floods/empties (tests/bnb-breed.mjs scans for those words).
+    cum_in_plug: ["{n} cums deep into {t}'s plugged {hole}, the {plug} already holding the first ropes inside.", "{n} floods every drop into {t}'s blocked {hole}; the {plug} keeps everything exactly where it lands.", "{n} empties into {t}'s sealed {hole}, the load with nowhere to go but to stay.", "{n} grinds deep and cums, {amt} of seed packed in behind the {plug} waiting in {t_his} {hole}."],
     cum_in_strap: ["{n}'s strap-on twitches and pumps {amt} of warm fake cum deep into {t}'s {hole}.", "{n} grinds in deep and the strap-on gushes, flooding {t}'s {hole}."],
     cum_on: ["{n} pulls out and paints {t}'s {area} with thick ropes of cum.", "{n} strokes {himself} over {t} and splatters {t_his} {area} with hot seed.", "{n} pulls free just in time, cum spurting across {t}'s {area}."],
     cum_self: ["{n} cums hard, splattering {his} own belly and thighs.", "{n} shudders as {his} cock spurts across {his} own stomach."],
@@ -673,10 +675,10 @@
     sore_throat_bad: ["{n} can barely talk, {his} throat raw and aching.", "{n} coughs, throat fucked raw.", "{n} can barely whisper; the throat is scraped raw and protesting loudly.", "Every swallow is a small punishment; {n}'s ruined throat aches with it."],
     sore_cheeks: ["{n}'s ass cheeks are pink and stinging.", "{n} rubs {his} warm, stinging ass.", "A warm sting spreads across {n}'s cheeks, pink and sensitive.", "{n} shifts, then shifts again; the stinging cheeks refuse to settle."],
     sore_cheeks_bad: ["{n}'s ass is glowing red and covered in handprints.", "{n} can't sit still, {his} ass burning from the spanking.", "{n}'s cheeks burn red and hot, the handprints raised like a map.", "Even air moving across {n}'s sore cheeks stings."],
-    sore_idle_butt: ["{n} shifts carefully, {his} sore ass still throbbing.", "{n} winces as {he} sits down, {his} ass tender."],
-    sore_idle_vulva: ["{n} squirms, {his} well-used pussy still swollen and sore.", "{n} walks a little bow-legged, pussy aching."],
-    sore_idle_throat: ["{n} clears {his} sore throat, voice still rough.", "{n} sips some water for {his} aching throat."],
-    sore_idle_cheeks: ["{n} rubs {his} red, stinging ass.", "{n}'s ass still burns, handprints fading slowly."],
+    sore_idle_butt: ["{n} shifts carefully, {his} sore ass still throbbing.", "{n} winces as {he} sits down, {his} ass tender.", "{n} stands too slow, {his} sore ass reminding {him} of every thrust.", "Every shift of {n}'s weight keeps {his} worked-over ass aching.", "{n} eases down carefully, wincing at the stretch across {his} sore ass."],
+    sore_idle_vulva: ["{n} squirms, {his} well-used pussy still swollen and sore.", "{n} walks a little bow-legged, pussy aching.", "{n} keeps pressing {his} thighs together; the swollen ache won't settle.", "A tender, warm heaviness keeps pulling {n}'s attention between {his} thighs.", "{n} moves slow and careful, {his} overworked pussy too sensitive to ignore."],
+    sore_idle_throat: ["{n} clears {his} sore throat, voice still rough.", "{n} sips some water for {his} aching throat.", "{n} wets {his} lips first; even that leaves the throat scraping.", "Every swallow is something {n} has to think about now.", "{n} keeps {his} voice low and rough, the rawness slow to fade."],
+    sore_idle_cheeks: ["{n} rubs {his} red, stinging ass.", "{n}'s ass still burns, handprints fading slowly.", "{n} can't find a seat that doesn't press {his} stinging cheeks.", "The burn flares over {n}'s cheeks with every careful move.", "{n} reaches back hesitantly, then hisses at the sting of {his} own touch."],
     react_tender: ["{n} winces as the repeated {act} leaves {his} {area} tender; {he} asks {t} to ease up.", "{n} takes a breath and shifts {his} {area}; the {act} is starting to catch up with {him}.", "A flinch escapes {n} with every {act}; {his} {area} is starting to complain about the treatment.", "{n} goes careful under the continued {act}, wincing at each new round."],
     react_sore: ["The {act} has left {n}'s {area} sore, and {he} asks {t} for a slower pace.", "{n} tries to keep going, but {his} {area} aches; {he} asks for a breather.", "The soreness in {n}'s {area} is impossible to ignore now, and the pace suffers for it.", "{n} leans away from the next {act}, wincing; even this much is rubbing sore nerves raw."],
     react_overwhelmed: ["That's enough for a moment: {n} asks {t} to pause while {his} {area} settles.", "{n} pulls back with a wince and clearly asks for a break from the {act}.", "{n} cannot take another round; the {act} has {his} {area} screaming for a break.", "A shaky, honest plea escapes {n}: hands off {his} {area}, at least for a minute."],
@@ -904,6 +906,42 @@
   more("react_aftercare_2", ["{n} melts into {t}'s arms, the care landing straight to {his} core.", "{n} nuzzles into {t}'s touch, flushed and impossibly soft."]);
   more("react_aftercare_3", ["{n} trembles despite the gentleness, still too wound up to settle.", "{n} clings to {t}, breathing shakily, the aftercare the first solid thing all day."]);
   more("react_aftercare_4", ["{n} comes apart quietly in {t}'s arms, tears and trembles, too wrecked to speak.", "{n} holds on like the arms are the only thing keeping {him} upright."]);
+  more("react_3_bound", ["{n} strains toward {t}'s touch, bound hands pinned fast, begging with {his} eyes for more.", "{n} trembles wherever {t} lands and cannot catch {t_his} wrist, cannot hold on, only shake."]);
+  more("react_4_bound", ["{n} cries out at {t}'s touch, bound fast and shaking, with nowhere for any of it to go.", "{n} sobs {t}'s name, wrists tied, utterly desperate, pleading for release with every shaky breath."]);
+  more("react_belt_3_bound", ["{n} whines, pressing {his} body into {t}'s hands, bound arms useless against the unyielding belt.", "{n} strains toward {t}, ropes holding {his} hands fast, the belt keeping every bit of relief out of reach."]);
+  more("react_belt_4_bound", ["{n} pleads with {t}, trembling and wrecked, bound hands shaking, begging for the belt to come off.", "{n} sobs and strains against the restraints, begging for the key with every shaky breath."]);
+  more("react_pat_4_bound", ["{n} nearly breaks down at {t}'s headpats, shaking, bound hands unable to even hold the hand that pats.", "{n} dissolves under the pats, whimpering, unable to catch or keep {t_his} hand, only lean in as far as the ropes allow."]);
+  more("react_kiss_1_bound", ["{n} goes breathless at the kiss, bound hands useless, a soft, flustered sigh as it breaks.", "{n} melts into the kiss, unable to touch, leaning in as far as the restraints allow."]);
+  more("react_kiss_4_bound", ["{n} comes apart in {t}'s kiss, shaking and desperate, bound arms pinned and useless.", "{n} sobs a needy breath between kisses, unable to hold on, only tremble against {t}."]);
+  more("react_hug_2_bound", ["{n} presses close to {t}, squirming, the hug nowhere near enough and {his} bound hands unable to fix it.", "{n} burrows into {t}, a restless sigh escaping, wrists tied and useless for holding on."]);
+  more("react_hug_4_bound", ["{n} nearly collapses into {t}'s arms, shaking and desperate, bound hands dangling useless.", "{n} sobs a needy breath into {t_his} shoulder, unable to clutch back, only tremble."]);
+  more("react_pen_2_bound", ["{n} meets every thrust halfway, need overriding manners, bound hands pinned out of reach.", "{n} shifts eagerly with {t}, a needy whimper escaping, unable to hold on, only rock."]);
+  more("react_pen_3_bound", ["{n} cries out, trembling, every movement from {t} pushing {him} higher with no way to grip or hold.", "{n} shakes with every motion, bound wrists useless, so sensitive it's almost too much."]);
+  more("react_pen_4_bound", ["{n} is shaking and breathless, wrecked, one thrust from falling over the edge with nowhere to hold.", "{n} sobs {t}'s name, bound hands pinned, wound so tight that {his} whole body is begging."]);
+  more("react_hand_4_bound", ["{n} shakes as every touch lands too intensely, bound hands unable to cling or hold.", "{n} presses close to {t}, overwhelmed and begging for relief, wrists tied and useless."]);
+  more("react_fingers_3_bound", ["{n} shudders at each movement, breath breaking into needy little gasps, bound arms unable to clutch or hold.", "{n} lets out a shaky whine, too sensitive to hide how much {t} affects {him}, hands pinned fast."]);
+  more("react_fingers_4_bound", ["{n} shakes in {t}'s arms, overwhelmed by every careful movement, bound hands nowhere near.", "{n} can barely speak, only pleading for release, unable to cling, only tremble."]);
+  more("react_breasts_3_bound", ["{n} shivers under {t}'s hands, every brush sending a flutter through {him}, bound arms useless.", "{n} gasps and trembles, flushed, unable to clutch or hold, only arch in as far as the ropes allow."]);
+  more("react_breasts_4_bound", ["{n} trembles against {t}, breathless and overwhelmed by the attention, bound hands pinned.", "{n} quivers in {t}'s hands, desperate for a pause or more, unable to hold on, only shake."]);
+  more("react_nipples_3_bound", ["{n} trembles and strains toward {t}, breath catching at each touch, bound hands unable to catch or hold.", "{n} whimpers softly, flushed and unusually sensitive, wrists tied fast."]);
+  more("react_nipples_4_bound", ["{n} shakes against {t}, every little touch hitting far too hard, bound arms useless.", "{n} gasps for a moment to breathe, then leans in again, unable to cling, only tremble."]);
+  more("react_belly_2_bound", ["{n} giggles softly as {t}'s hand wanders, squirming just a little, bound hands pinned out of the way.", "{n} shifts under {t}'s wandering hand, wanting it to stay, unable to catch or hold it."]);
+  more("react_belly_4_bound", ["{n} trembles under the gentle touch, unable to hold {t_his} hand in place, only curled toward {t}.", "{n} curls toward {t}, breathless from a simple, soothing rub, bound hands useless."]);
+  more("react_tickle_0_bound", ["{n} bursts into easy giggles as {t} finds a ticklish spot, bound hands unable to catch or stop them.", "{n} laughs and squirms, unable to catch {t_his} hand, the tickle landing everywhere at once."]);
+  more("react_tickle_1_bound", ["{n} giggles and squirms away from {t}'s tickling fingers, bound hands pinned and useless.", "{n} kicks lightly and laughs, unable to catch or guess, the tickle finding {his} spot again."]);
+  more("react_tickle_2_bound", ["{n} twists and laughs, still giggling too hard to protest, bound hands unable to grab or catch.", "{n} squirms helplessly, laughter breaking into breathless gasps, wrists tied fast."]);
+  more("react_tickle_3_bound", ["{n} laughs until {his} sides ache, unable to catch {t_his} hands, breathless and helpless with laughter.", "{n} twists away from {t}, gasps between giggles, bound arms pinned and useless."]);
+  more("react_tickle_4_bound", ["{n} is laughing and shaking, unable to catch {t_his} hands, finally still only when {t} pauses.", "{n} curls up against {t}, breathless from the tickling, bound hands resting useless."]);
+  more("react_foot_3_bound", ["{n} jolts as {t} finds a sensitive spot, then melts back into the massage, bound hands pinned.", "{n} lets out a shaky laugh, foot twitching in {t}'s hands, bound arms unable to grip or hold."]);
+  more("react_foot_4_bound", ["{n} shakes with a breathless laugh, overwhelmed by the attention on {his} feet.", "{n} curls {his} toes and trembles, needing a moment, bound hands unable to cling, only press closer."]);
+  more("react_step_2_bound", ["{n} gasps and squirms slightly under the unexpected weight, bound hands unable to grip or brace.", "{n} arches slightly, reacting to the firm pressure, wrists tied and unable to catch {himself}."]);
+  more("react_step_3_bound", ["{n} winces and gasps, the pressure catching {him} off guard, bound hands unable to grip or push.", "{n} trembles beneath {t}'s foot, asking for a moment to adjust, breath shaky, hands pinned fast."]);
+  more("react_step_4_bound", ["{n} shakes beneath {t} and clearly needs a pause to catch {his} breath, bound arms useless.", "{n} gasps and signals for {t} to ease up, still trembling under the sustained pressure, unable to cling, only endure."]);
+  more("react_oral_2_bound", ["{n} writhes, hips lifting to meet {t}'s mouth, breath coming faster, bound hands pinned.", "{n} gasps, unable to hold on, trying not to rush {t}, bound wrists useless."]);
+  more("react_oral_3_bound", ["{n} shakes as {t}'s mouth works {him}, so sensitive that every flick is torture and bliss, bound hands unable to grip.", "{n} whines {t}'s name, thighs trembling, begging {t_him} not to stop, arms pinned fast."]);
+  more("react_oral_4_bound", ["{n} is shaking apart under {t}'s mouth, begging, nearly sobbing, bound hands unable to grip anything.", "{n} babbles pleas to {t}, wound so tight that one more touch could end it, wrists tied and useless."]);
+  more("react_aftercare_3_bound", ["{n} trembles despite the gentleness, still too wound up to settle, bound arms unable to cling or hold.", "{n} breathes shakily into the care, the aftercare the first solid thing all day, hands pinned fast."]);
+  more("react_aftercare_4_bound", ["{n} comes apart quietly in {t}'s arms, tears and trembles, bound hands unable to hold on.", "{n} trembles, too wrecked to speak, the care the only thing keeping {him} upright."]);
   function dstate() {
     let D = ST.desire;
     if (!D || typeof D !== "object" || Array.isArray(D)) D = ST.desire = {};
@@ -1004,9 +1042,14 @@
     if (Math.random() > [0.3, 0.35, 0.55, 0.75, 0.9][d.tier]) return;
     if (now() < (reactAt[giver] || 0)) return;
     reactAt[giver] = now() + rnd(20, 40) * 1e3;
+    const bnd = !restrictions(me()).hands;
+    const sk = (k2) => bnd && LINES[k2 + "_bound"] ? k2 + "_bound" : k2;
     const keys = [];
-    if (pool && LINES["react_" + pool + "_" + d.tier]) keys.push("react_" + pool + "_" + d.tier);
-    if (d.tier >= 1) keys.push(LINES["react_" + d.ctx + "_" + d.tier] ? "react_" + d.ctx + "_" + d.tier : "react_" + d.tier);
+    if (pool && LINES["react_" + pool + "_" + d.tier]) keys.push(sk("react_" + pool + "_" + d.tier));
+    if (d.tier >= 1) {
+      const base = LINES["react_" + d.ctx + "_" + d.tier] ? "react_" + d.ctx + "_" + d.tier : "react_" + d.tier;
+      keys.push(sk(base));
+    }
     if (!keys.length) return;
     const k = pick(keys);
     setTimeout(() => {
@@ -7109,6 +7152,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     giving: [
       ["finish", "Where I finish", "When you cum while penetrating someone. /pm out [area] overrides it once.", "sel", [["inside", "Inside"], ["outside", "Pull out (on them)"], ["random", "Random"]]],
       ["loadMl", "Load size (mL)", "Your base load. ~5 realistic, 120 porn, 1000+ hyper.", "num", [1, 2e4]],
+      ["partnerLoadMl", "Partner load size (mL)", "How much we guess a partner WITHOUT Playmates came with, when they finish in or on you. 0 = use your own load size above.", "num", [0, 2e4]],
       ["pentUp", "Pent-up loads", "Loads grow the longer since your last orgasm (up to 3x, more in chastity).", "bool"],
       ["squirt", "Squirt when I cum", "If you have a pussy. Licked at the time? It goes in their face.", "bool"],
       ["squirtMl", "Squirt size (mL)", "", "num", [1, 5e3]],
@@ -7791,7 +7835,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     cage: { label: "chastity cage", groups: ["ItemPenis", "ItemVulva"], prefer: ["ChastityCage", "CockCage", "PenisCage", "MetalChastityCage"], re: /cage/i }
   };
   var PRESETS2 = [["1 h", HOUR], ["4 h", 4 * HOUR], ["12 h", 12 * HOUR], ["1 day", DAY], ["3 days", 3 * DAY], ["7 days", 7 * DAY], ["No time", 0]];
-  var KL = { sel: null, confirm: false, asking: null, dep: null, more: null, showPin: null, sw: 0, hconf: {}, info: "", sig: "" };
+  var KL = { sel: null, confirm: false, asking: null, dep: null, more: null, showPin: null, sw: 0, hconf: {}, info: "", sig: "", seenSeal: false, lostAt: 0, relaxedAt: 0 };
   var dur3 = (ms) => {
     const m = Math.max(1, Math.ceil(ms / MIN));
     return m >= 2880 ? Math.floor(m / 1440) + " days " + Math.round(m % 1440 / 60) + " h" : m >= 60 ? Math.floor(m / 60) + " h " + m % 60 + " min" : m + " min";
@@ -7900,6 +7944,27 @@ This counts configured narration variants. Bondage Club item names can vary by a
     const C2 = P(), it = C2 && L && L.group && typeof W.InventoryGet === "function" ? W.InventoryGet(C2, L.group) : null;
     return !!(it && it.Asset && it.Asset.Name === L.asset);
   };
+  var sealCore = (L) => ({ id: L.id, holder: L.holder, holderName: L.holderName, gear: L.gear, group: L.group, asset: L.asset, choice: L.choice ? { group: L.choice.group, asset: L.choice.asset } : null, start: L.start, end: L.end, pen: L.pen || 0, hideOk: !!L.hideOk, pin: L.pin ? { salt: L.pin.salt, h: L.pin.h } : null, lockId: L.lockId || "", rules: { toys: !!(L.rules && L.rules.toys), set: !!(L.rules && L.rules.set) }, deps: (L.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
+  var sealSig = (c) => JSON.stringify([c.id, c.holder, c.holderName, c.gear, c.group, c.asset, c.choice && [c.choice.group, c.choice.asset], c.start, c.end, c.pen, !!c.hideOk, c.pin && [c.pin.salt, c.pin.h], c.lockId, !!(c.rules && c.rules.toys), !!(c.rules && c.rules.set), (c.deps || []).map((d) => [d.mn, d.name])]);
+  var reseal = (L) => {
+    ST.kseal = L ? { id: L.id, core: sealCore(L) } : null;
+  };
+  function restoreCore(L, c) {
+    L.holder = c.holder;
+    L.holderName = c.holderName;
+    L.gear = c.gear;
+    L.group = c.group;
+    L.asset = c.asset;
+    L.choice = c.choice ? { group: c.choice.group, asset: c.choice.asset } : null;
+    L.start = c.start;
+    L.end = c.end;
+    L.pen = c.pen;
+    L.hideOk = !!c.hideOk;
+    L.pin = c.pin ? { salt: c.pin.salt, h: c.pin.h } : null;
+    L.lockId = c.lockId;
+    L.rules = { toys: !!(c.rules && c.rules.toys), set: !!(c.rules && c.rules.set) };
+    L.deps = (c.deps || []).map((d) => ({ mn: d.mn, name: d.name }));
+  }
   function kSend(mn, t, data2) {
     mn = Number(mn);
     if (!mn) return false;
@@ -7931,7 +7996,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
   var PENS = [["Off", 0], ["10 min", 10], ["30 min", 30], ["1 h", 60]];
   var PEN_CAP = 24 * HOUR;
   var DEPS_MAX = 3;
-  var EVT = { gearfail: "couldn't wear the chastity you picked, so the old one stays on", tamper: "took it off, and it went back on", pin: "tried a wrong code", pause: "paused everything for an hour", missed: "didn't answer a safety check-in, so everything was paused" };
+  var EVT = { gearfail: "couldn't wear the chastity you picked, so the old one stays on", tamper: "took it off, and it went back on", pin: "tried a wrong code", pause: "paused everything for an hour", missed: "didn't answer a safety check-in, so everything was paused", seal: "changed the saved lock settings, and they were put back" };
   var clip = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
   var cyrb = (str) => {
     let h1 = 3735928559, h2 = 1103547991;
@@ -7985,7 +8050,10 @@ This counts configured narration variants. Bondage Club item names can vary by a
     }
     logE(L, (why2 === "pin" ? "Wrong code" : "It came off") + (add ? ": +" + add + " min" : ""));
     tell(L, "kEvt", { e: why2, add });
-    if (add) tellState(L);
+    if (add) {
+      reseal(L);
+      tellState(L);
+    }
     return add;
   }
   function tryPin(code) {
@@ -8044,6 +8112,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (L.lockId) S.locksOwned[L.lockId] = Math.max(0, have(L.lockId) - 1);
     logE(L, "Locked in; " + L.holderName + " holds the key");
     ST.klock = L;
+    reseal(L);
     ST.key = { start: L.start, end: L.end || L.start + 7 * DAY, begs: 0, lastBeg: 0, notified: false, lock: true, open: !L.end };
     S.keyHolder = A.mn;
     S.keyHolderName = L.holderName;
@@ -8058,6 +8127,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (!L) return;
     unequip(L);
     ST.klock = null;
+    reseal(null);
+    KL.relaxedAt = now();
     if (ST.key && ST.key.lock) ST.key = null;
     save();
     for (const mn of targets(L)) kSend(mn, "kState", { id: L.id, state: "off", why: why2, acks: L.cmds || {} });
@@ -8067,11 +8138,48 @@ This counts configured narration variants. Bondage Club item names can vary by a
     } catch (e) {
     }
   }
+  var wornLockCrafts = () => {
+    const C2 = P();
+    if (!C2 || !Array.isArray(C2.Appearance)) return [];
+    const out = [];
+    for (const g2 of ["ItemPelvis", "ItemPenis", "ItemVulva"]) {
+      const it = typeof W.InventoryGet === "function" ? W.InventoryGet(C2, g2) : C2.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g2);
+      if (it && it.Craft && String(it.Craft.Name || "").indexOf(MARK) >= 0) out.push({ g: g2, it });
+    }
+    return out;
+  };
+  function stripLockCrafts() {
+    const found = wornLockCrafts();
+    const C2 = P();
+    for (const { g: g2, it } of found) {
+      try {
+        if (typeof W.InventoryUnlock === "function") W.InventoryUnlock(C2, it);
+      } catch (e) {
+      }
+      try {
+        if (typeof W.InventoryRemove === "function") W.InventoryRemove(C2, g2);
+      } catch (e) {
+      }
+    }
+    if (found.length && C2) {
+      try {
+        if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C2, true, false);
+        if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
+      } catch (e) {
+      }
+    }
+    return found.length;
+  }
   var klockSafeword = () => {
     KL.asking = null;
     KL.confirm = false;
     KL.dep = null;
     release("safeword");
+    try {
+      stripLockCrafts();
+    } catch (e) {
+      warn("safeword strip:", e);
+    }
     try {
       lockItemsSafeword();
     } catch (e) {
@@ -8138,6 +8246,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
           if (m.ok && L.deps.length < DEPS_MAX && !L.deps.some((d) => d.mn === from)) {
             L.deps.push({ mn: from, name: nameOf(from) });
             logE(L, nameOf(from) + " can open it too");
+            reseal(L);
             save();
             tellState(L);
             local("🔑 " + nameOf(from) + " can open your lock too.");
@@ -8162,6 +8271,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
         else return;
         syncKey(L);
         logE(L, nameOf(from) + (m.t === "kAdd" ? " added " : " took off ") + dur3(ms));
+        reseal(L);
         save();
         tellState(L);
         local("🔒 " + nameOf(from) + (L.hide ? " changed your time." : " set your time: " + dur3(L.end - now()) + " left."));
@@ -8188,6 +8298,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
           L.deps = L.deps.filter((d) => d.mn !== mn);
           kSend(mn, "kState", { id: L.id, state: "off", why: "removed" });
           logE(L, nameOf(mn) + " can no longer open it");
+          reseal(L);
           save();
           tellState(L);
         }
@@ -8216,6 +8327,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
           logE(L, nameOf(from) + " put you in: " + opt.label);
           local("🔒 " + nameOf(from) + " put you in a " + opt.label + ".");
         }
+        reseal(L);
         save();
         tellState(L);
         break;
@@ -8226,6 +8338,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
         if (r.toys === !!was.toys && r.set === !!was.set) return;
         L.rules = r;
         logE(L, nameOf(from) + ": own toys " + (r.toys ? "allowed" : "not allowed") + ", settings " + (r.set ? "open" : "locked"));
+        reseal(L);
         save();
         tellState(L);
         local("🔒 " + nameOf(from) + (r.toys !== !!was.toys ? r.toys ? " lets you play with your own toys again." : " took your own toys away from you." : r.set ? " lets you change your key and remote settings." : " locked your key and remote settings."));
@@ -8237,6 +8350,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
         L.pinBad = 0;
         L.pinLock = 0;
         logE(L, "New code");
+        reseal(L);
         save();
         local("🔑 " + nameOf(from) + " changed your code.");
         break;
@@ -8258,6 +8372,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
           h.ok = true;
           h.end = Number(m.end) || 0;
           h.seen = now();
+          h.silentNoted = false;
           const ack = m.acks && typeof m.acks === "object" ? Number(m.acks[me()]) : NaN;
           if (h.pend && (!h.pend.op || !m.acks || ack === Number(h.pend.op))) {
             h.pend = null;
@@ -8280,6 +8395,39 @@ This counts configured narration variants. Bondage Club item names can vary by a
           save();
           local("🔓 " + nameOf(from) + "'s lock ended (" + clip(m.why || "opened", 40) + ").");
         }
+        break;
+      }
+      case "kLost": {
+        const h = ST.kholds[from];
+        if (!h || !h.ok || h.role === "dep" || !rateOk(from, "kLost", 3e4)) return;
+        kSend(from, "kRestore", { id: h.id, gear: h.gear, end: h.end || 0, pen: h.pen || 0, hideOk: !!h.hideOk, salt: h.pinSalt || "", ph: h.pinHash || "", tier: h.tier || "", asset: h.asset || "", deps: (h.deps || []).map((d) => ({ mn: d.mn, name: d.name })) });
+        break;
+      }
+      case "kRestore": {
+        if (from !== (Number(S.keyHolder) || 0) || ST.klock) return;
+        const gear = m.gear === "cage" ? "cage" : m.gear === "belt" ? "belt" : null;
+        if (!gear) return;
+        const salt = /^[a-z0-9]{1,16}$/.test(String(m.salt)) ? String(m.salt) : "", ph = /^[a-z0-9]{1,16}$/.test(String(m.ph)) ? String(m.ph) : "";
+        const tier = kTier(m.tier), asset = /^[A-Za-z0-9_]{1,60}$/.test(String(m.asset)) ? String(m.asset) : "";
+        const opt = asset ? gearOptions(myAnat()).find((o) => o.asset === asset) : null;
+        const end = Number(m.end) > now() ? Number(m.end) : 0;
+        const deps = (Array.isArray(m.deps) ? m.deps : []).slice(0, DEPS_MAX).filter((d) => d && Number(d.mn) && Number(d.mn) !== me() && Number(d.mn) !== from).map((d) => ({ mn: Number(d.mn), name: clip(d.name, 40) }));
+        const id2 = Number.isSafeInteger(Number(m.id)) && Number(m.id) > 0 ? Number(m.id) : 1e5 + Math.floor(Math.random() * 899999);
+        const L2 = { id: id2, gear, group: "", asset: "", holder: from, holderName: nameOf(from), start: now(), end, deps, cmds: {}, pen: PENS.some(([, v]) => v === Number(m.pen)) ? Number(m.pen) : 0, penAdded: 0, hideOk: !!m.hideOk, hide: false, pin: salt && ph ? { salt, h: ph } : null, pinBad: 0, pinLock: 0, log: [], out: false, tamper: 1, rules: { toys: false, set: false }, choice: opt ? { group: opt.group, asset: opt.asset } : null, lockId: tier };
+        const why2 = equip(L2);
+        if (why2) {
+          kSend(from, "kState", { id: L2.id, state: "off", why: "it couldn't be put on" });
+          local("Couldn't put your lock back: " + why2);
+          break;
+        }
+        logE(L2, "Your lock was rebuilt from " + L2.holderName + "'s key after the saved data was lost");
+        ST.klock = L2;
+        reseal(L2);
+        KL.seenSeal = true;
+        ST.key = { start: L2.start, end: L2.end || L2.start + 7 * DAY, begs: 0, lastBeg: 0, notified: false, lock: true, open: !L2.end };
+        save();
+        tellState(L2);
+        local("🔒 Your lock was put back from " + L2.holderName + "'s key. " + (L2.end ? "It opens in " + dur3(L2.end - now()) + "." : "Only " + L2.holderName + " can open it.") + " The safeword always opens it.");
         break;
       }
     }
@@ -8350,6 +8498,23 @@ This counts configured narration variants. Bondage Club item names can vary by a
     }
     if (KL.dep && t - KL.dep.at > 3 * MIN) KL.dep = null;
     if (L) {
+      const seal = ST.kseal;
+      if (seal && seal.core && seal.id === L.id) {
+        if (sealSig(sealCore(L)) !== sealSig(seal.core)) {
+          restoreCore(L, seal.core);
+          L.tamper = (L.tamper || 0) + 1;
+          logE(L, "The saved lock settings were tampered with and restored");
+          tell(L, "kEvt", { e: "seal" });
+          local("🔒 Your lock settings were changed in the saved data and put back. " + L.holderName + " has been told.");
+          reseal(L);
+          save();
+        }
+      } else if (!seal || !seal.core) {
+        if (!KL.seenSeal) {
+          KL.seenSeal = true;
+          reseal(L);
+        }
+      } else reseal(L);
       if (L.end && t >= L.end) release("timer");
       else if (t - (stateSentAt.get(L.id) || L.start) >= STATE_HEARTBEAT) tellState(L);
       else if (!worn2(L)) {
@@ -8372,11 +8537,22 @@ This counts configured narration variants. Bondage Club item names can vary by a
         L.out = false;
         save();
       }
+    } else {
+      const kh = Number(S.keyHolder) || 0;
+      if (kh && wornLockCrafts().length && t - KL.relaxedAt > 2 * MIN && t - KL.lostAt > 2 * MIN) {
+        KL.lostAt = t;
+        kSend(kh, "kLost", {});
+      }
     }
     for (const [mn, h] of Object.entries(ST.kholds)) if (!h.ok && t - h.start > 5 * MIN) delete ST.kholds[mn];
     for (const [mn, h] of Object.entries(ST.kholds)) if (h.pend && t - (h.pendAt || 0) > 3e4) {
       h.pendAt = t;
       kSend(Number(mn), h.pend.t, { id: h.id, ms: h.pend.ms || 0, op: h.pend.op });
+    }
+    for (const [mn, h] of Object.entries(ST.kholds)) if (h.ok && !h.silentNoted && h.seen && t - h.seen > 3 * MIN) {
+      h.silentNoted = true;
+      local("🔑 " + h.name + " hasn't checked in for a while — their lock may have been opened or the data changed.");
+      save();
     }
     const sig = (L ? Math.floor(((L.end || 0) - t) / MIN) + "|" + worn2(L) + "|" + (L.log || []).length + "|" + !!L.hide + "|" + (L.deps || []).length + "|" + Math.floor(((L.pinLock || 0) - t) / 3e4) : "-") + "|" + Object.keys(ST.kreqs).length + "|" + Object.values(ST.kholds).map((h) => Math.floor(((h.end || 0) - t) / MIN) + String(!!h.pend) + (h.log || []).length + !!h.hide + (h.deps || []).length).join(",") + "|" + !!KL.asking;
     const ch = sig !== KL.sig;
@@ -8405,7 +8581,41 @@ This counts configured narration variants. Bondage Club item names can vary by a
     else if (a2 === "pen") s.pen = PENS.some(([, v]) => v === Number(d.m)) ? Number(d.m) : 0;
     else if (a2 === "hideok") s.hideOk = !s.hideOk;
     else if (a2 === "pinon") s.pin = !s.pin;
-    else if (a2 === "ask") {
+    else if (a2 === "psave") {
+      KL.info = "";
+      const el = document.getElementById("pm-kl-psave");
+      const nm2 = el ? String(el.value || "").trim().slice(0, 40) : "";
+      if (!nm2) KL.info = "Give the preset a name first.";
+      else {
+        const list = S.kpresets || (S.kpresets = []);
+        if (list.length >= 8) KL.info = "Eight presets is the max — delete one first.";
+        else {
+          list.push({ name: nm2, gear: s.gear, ms: s.ms, pen: s.pen, hideOk: s.hideOk, pin: s.pin, tier: s.tier });
+          save();
+          KL.info = "Saved the preset “" + nm2 + "”.";
+        }
+      }
+    } else if (a2 === "pload") {
+      const p = (S.kpresets || [])[Number(d.i)];
+      if (p) {
+        KL.info = "";
+        s.gear = p.gear === "cage" ? "cage" : "belt";
+        s.ms = Math.min(Math.max(0, Number(p.ms) || 0), 40 * 864e5);
+        s.pen = PENS.some(([, v]) => v === Number(p.pen)) ? Number(p.pen) : 0;
+        s.hideOk = !!p.hideOk;
+        s.pin = !!p.pin;
+        const pt = p.tier || "";
+        if (!pt || owned(pt)) s.tier = pt;
+      }
+    } else if (a2 === "pdel") {
+      const list = S.kpresets || [];
+      const i = Number(d.i);
+      if (list[i]) {
+        list.splice(i, 1);
+        save();
+        KL.info = "";
+      }
+    } else if (a2 === "ask") {
       KL.info = "";
       if (!s.holder) KL.info = "Pick a keyholder first.";
       else KL.confirm = true;
@@ -8499,7 +8709,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
       const cand = room2.filter((c) => c !== Number(mn) && !(h.deps || []).some((x) => x.mn === c));
       const detail = more2 ? `<div class="ky-note" style="margin-top:6px">${main && h.hideOk ? `<button data-kl="hide" data-mn="${mn}">${h.hide ? "Show their time" : "Hide their time"}</button>` : ""}${main && h.pinOn ? `<button data-kl="showpin" data-mn="${mn}">${KL.showPin === mn ? "Hide code" : "Show code"}</button><button data-kl="newcode" data-mn="${mn}">New code</button>${KL.showPin === mn ? `<b> ${esc(h.pin || "")}</b>` : ""}` : ""}
       ${h.pen ? `<div>Penalty: ${h.pen} min per removal or wrong code.</div>` : ""}${main ? holdExtras(mn, h) : ""}${main ? `<div>Others who can open it: ${adds || "none"}</div>${(h.deps || []).length < DEPS_MAX && cand.length ? cand.map((c) => `<button class="dim" data-kl="dep" data-mn="${mn}" data-who="${c}" data-on="1">+ ${esc(nameOf(c))}</button>`).join("") : ""}` : ""}${logHtml2(h.log, 6)}</div>` : "";
-      return `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${tm}${main ? "" : ", you can open it too"}${h.pend ? ", waiting for it to arrive" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${subs}<button class="dim" data-kl="more" data-mn="${mn}">${more2 ? "Less" : "More"}</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div>${detail}</div>`;
+      return `<div style="margin:6px 0"><b>${esc(h.name)}</b> <span class="ky-note">${esc(gname(h.gear))}, ${tm}${main ? "" : ", you can open it too"}${h.pend ? ", waiting for it to arrive" : ""}${h.silentNoted ? ", no check-in for a while" : ""}</span><div><button data-kl="give" data-mn="${mn}">${KL.hconf[mn] && t < KL.hconf[mn] ? "Tap again to give the key" : "Give the key"}</button><button data-kl="add" data-mn="${mn}" data-ms="${HOUR}">+1 h</button><button data-kl="add" data-mn="${mn}" data-ms="${6 * HOUR}">+6 h</button><button data-kl="add" data-mn="${mn}" data-ms="${DAY}">+1 day</button>${subs}<button class="dim" data-kl="more" data-mn="${mn}">${more2 ? "Less" : "More"}</button>${h.pend ? `<button class="dim" data-kl="forget" data-mn="${mn}">Forget</button>` : ""}</div>${detail}</div>`;
     }).join("")}</div>`);
     if (L) {
       const frac = L.end ? clamp((t - L.start) / (L.end - L.start), 0, 1) : 0, worn0 = worn2(L), names2 = [L.holderName].concat((L.deps || []).map((d) => d.name));
@@ -8510,6 +8720,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     }
     const s = sel(), a2 = anatomy(P()), gears = [a2.pussy || !a2.cock ? "belt" : null, a2.cock ? "cage" : null].filter(Boolean), who2 = s.holder && !room2.includes(s.holder) ? 0 : s.holder;
     const termsTxt = (s.pen ? " Each removal or wrong code adds " + s.pen + " min." : "") + (s.hideOk ? " " + nameOf(who2) + " may hide the time." : "") + (s.pin ? " It also opens with a code only " + nameOf(who2) + " has." : "");
+    const pres = S.kpresets || [];
     let form;
     if (KL.asking) form = `<div class="rc-s"><h4>Waiting for ${esc(nameOf(KL.asking.mn))}</h4><div class="ky-note">They have to accept before anything is locked.</div><button data-kl="cancel">Cancel</button></div>`;
     else if (KL.confirm) form = `<div class="rc-s"><h4>Lock yourself in?</h4><div class="ky-note">A ${esc(gname(s.gear))} will go on and a padlock will lock it, ${s.ms ? "for " + esc(dur3(s.ms)) : "with <b>no time set</b>"}.${esc(termsTxt)} ${esc(nameOf(who2))} has to accept first. After that it only comes off when ${s.ms ? "the time is up or " : ""}${esc(nameOf(who2))} gives you the key. While locked, ${esc(nameOf(who2))} can change which chastity you wear and decides whether you may play with your own toys, and your key, remote and real-toy settings are locked. The safeword always opens it.</div><button class="red" data-kl="yes">Yes, lock me in</button><button data-kl="cancel">Cancel</button></div>`;
@@ -8519,6 +8730,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     <div class="ky-note" style="margin-top:6px">For how long</div>${PRESETS2.map(([l, ms]) => `<button data-kl="time" data-ms="${ms}" class="${s.ms === ms ? "" : "dim"}">${l}</button>`).join("")}
     <div class="ky-note" style="margin-top:6px">Time added each time it comes off or a wrong code is tried</div>${PENS.map(([l, v]) => `<button data-kl="pen" data-m="${v}" class="${s.pen === v ? "" : "dim"}">${l}</button>`).join("")}
     <div class="ky-note" style="margin-top:6px">Extras</div><button data-kl="hideok" class="${s.hideOk ? "" : "dim"}">Keyholder may hide the time: ${s.hideOk ? "on" : "off"}</button><button data-kl="pinon" class="${s.pin ? "" : "dim"}">Opens with a code too: ${s.pin ? "on" : "off"}</button>
+    <div class="ky-note" style="margin-top:6px">Presets</div>${pres.length ? pres.map((p, i) => `<button data-kl="pload" data-i="${i}" title="Fill the form with this preset">${esc(p.name)}</button><button class="dim" data-kl="pdel" data-i="${i}" title="Delete this preset" aria-label="Delete ${esc(p.name)}">✕</button>`).join("") : `<span class="ky-note">None saved. Set the terms above, give them a name, and save.</span>`}<div style="margin-top:4px"><input id="pm-kl-psave" maxlength="40" autocomplete="off" placeholder="Preset name" aria-label="Preset name"><button data-kl="psave">Save these as a preset</button></div>
     <div class="ky-note" style="margin-top:6px">Keyholder (here in the room, running Playmates)</div>${room2.length ? room2.map((mn) => `<button data-kl="holder" data-mn="${mn}" class="${who2 === mn ? "" : "dim"}">${esc(nameOf(mn))}</button>`).join("") : `<div class="ky-note">Nobody here is running Playmates.</div>`}
     <div style="margin-top:8px"><button data-kl="ask" ${who2 ? "" : "disabled"}>Lock me in…</button></div></div>`;
     if (!KL.confirm && who2 !== s.holder) s.holder = who2;
@@ -8620,7 +8832,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
   function draftOf(f, w) {
     if (!LS.draft) {
       const s = w.s;
-      LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings, guard: s.guard, tamperPenalty: s.tamperPenalty, tamperAlert: s.tamperAlert };
+      const fresh4 = w.self && !(ST.plocks && ST.plocks[pkey(f.mn, f.g)]);
+      LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings, guard: fresh4 ? true : s.guard, tamperPenalty: s.tamperPenalty, tamperAlert: s.tamperAlert };
     }
     return LS.draft;
   }
@@ -8654,10 +8867,15 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (!act3) act3 = `<div class="lb-r col">${w.self ? "You can't open this yourself. " + (w.placer ? nm(w.placer) : "Whoever placed it") + " can, and the safeword (/pm safeword) always frees you." : "You don't hold the key to this one."}</div>`;
     return h + head("Unlock") + card(act3);
   }
+  function plPresetsRow() {
+    const list = S.plpresets || [];
+    return head("Presets") + card((list.length ? list.map((p, i) => `<button data-lb="plapply" data-i="${i}" title="Fill the settings with this preset">${esc(p.name)}</button><button class="dim" data-lb="pldel" data-i="${i}" title="Delete this preset" aria-label="Delete ${esc(p.name)}">✕</button>`).join("") : `<div class="lb-r col"><span class="lb-sub">None saved yet. Fill in the settings, give them a name, and save them as a preset.</span></div>`) + `<div class="lb-r col"><span class="k">Save what's filled in as a preset</span><input id="lb-presave" maxlength="40" placeholder="Preset name" autocomplete="off"><button data-lb="plpsave">Save preset</button></div>`);
+  }
   function editable(f, w, what) {
     const d = draftOf(f, w), t = w.tier, k = pkey(f.mn, f.g), pl = ST.plcodes && ST.plcodes[k] || "";
     const sel2 = (key, opts, cur) => `<select data-d="${key}">${opts.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${n}</option>`).join("")}</select>`;
     let h = "";
+    if (what === "access" || what === "code" || what === "timer" || what === "protection" || what === "note") h += plPresetsRow();
     if (what === "access") {
       if (tierHas(t, "sole")) h += head("Sole key") + card(ctl("Who may open it", "Only the person who placed it and the wearer's owner") + '<div class="lb-r col">If the placer is not on the wearer’s whitelist, the wearer must accept when the placer asks to open it.</div>');
       if (tierHas(t, "roles")) h += head("Role with the key") + card(ctl("Who may open it", sel2("roleMin", ROLE_OPTS, d.roleMin))) + `<div class="lb-sub" style="margin:6px 4px 0">The wearer's game checks how close they are to the wearer: friend, whitelist, family, lover, then owner.</div>`;
@@ -8738,6 +8956,46 @@ This counts configured narration variants. Bondage Club item names can vary by a
         unlockNow(f, c ? c.value : "");
         LS.key = "";
         render2();
+      } else if (a2 === "plpsave") {
+        const inp = document.getElementById("lb-presave");
+        const pname = inp ? String(inp.value || "").trim().slice(0, 40) : "";
+        if (!pname) {
+          LI.msg = "Give the preset a name first.";
+          LI.msgAt = now();
+        } else {
+          const list = S.plpresets || (S.plpresets = []);
+          if (list.length >= 8) {
+            LI.msg = "Eight presets is the max — delete one first.";
+            LI.msgAt = now();
+          } else {
+            const dr = draftOf(f, w);
+            list.push({ name: pname, note: String(dr.note || "").slice(0, 140), roleMin: dr.roleMin || "", nums: String(dr.nums || "").split(/[^0-9]+/).filter(Boolean).map(Number), ctype: dr.ctype === "pw" ? "pw" : "pin", pen: Number(dr.pen) || 0, hrs: dr.hrs == null ? 0 : Number(dr.hrs), hide: !!dr.hide, guard: !!dr.guard, tamperPenalty: Number(dr.tamperPenalty) || 0, tamperAlert: dr.tamperAlert !== false });
+            save();
+            LI.msg = "Saved the preset " + pname + ".";
+            LI.msgAt = now();
+          }
+        }
+        LS.key = "";
+        render2();
+      } else if (a2 === "plapply") {
+        const p = (S.plpresets || [])[Number(b.dataset.i)];
+        if (p) {
+          const cur = LS.draft;
+          LS.draft = { note: p.note || "", roleMin: p.roleMin || "", nums: (p.nums || []).join(", "), ctype: p.ctype || "pin", newCode: "", clearCode: false, pen: p.pen || 0, hrs: p.hrs != null ? Number(p.hrs) : null, hide: !!p.hide, hideSettings: cur ? !!cur.hideSettings : !!(w && w.s && w.s.hideSettings), guard: !!p.guard, tamperPenalty: p.tamperPenalty || 0, tamperAlert: p.tamperAlert !== false };
+          LI.msg = "Applied the preset " + p.name + ". Check it, then press Save changes.";
+          LI.msgAt = now();
+        }
+        LS.key = "";
+        render2();
+      } else if (a2 === "pldel") {
+        const list = S.plpresets || [];
+        const i = Number(b.dataset.i);
+        if (list[i]) {
+          list.splice(i, 1);
+          save();
+        }
+        LS.key = "";
+        render2();
       }
     });
     const upd = (e) => {
@@ -8804,7 +9062,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE },
     { tier: "vault", name: "BnbSovereignVault", desc: "Sovereign Vault", art: ART_SOLE }
   ];
-  var LI = { plSent: 0, plSendFailed: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
+  var LI = { plSent: 0, plSendFailed: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false, wipeNoted: /* @__PURE__ */ new Set() };
   var ours = (n) => ITEMS.some((x) => x.name === n);
   var reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM2, GROUP, n);
   function lockItemsInit() {
@@ -9034,6 +9292,14 @@ This counts configured narration variants. Bondage Club item names can vary by a
     return o;
   };
   var PLS = /* @__PURE__ */ new Map();
+  var plSnap = (s) => ({ end: s.end || 0, guard: !!s.guard, guardName: s.guardName || "", guardBy: s.guardBy || 0, hasCode: !!s.hasCode, code: s.code ? { salt: s.code.salt, h: s.code.h } : null, pen: s.pen || 0, tamperPenalty: s.tamperPenalty || 0, tamperAlert: s.tamperAlert !== false, roleMin: s.roleMin || "", nums: (s.nums || []).slice() });
+  var plSeal = (k, s) => {
+    if (ST.plseal && s) ST.plseal[k] = { snap: plSnap(s) };
+  };
+  var plUnseal = (k) => {
+    if (ST.plseal) delete ST.plseal[k];
+  };
+  var isKeyCraft = (it) => !!(it && it.Craft && String(it.Craft.Name || "").indexOf("Playmates lock") >= 0);
   var getS = (mn, g2) => {
     const k = pkey(mn, g2), mine = P() && P().MemberNumber === mn;
     return cleanS(mine && ST.plocks && ST.plocks[k] || PLS.get(k) || ST.plocks && ST.plocks[k] || null);
@@ -9094,6 +9360,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
           const key = pkey(P().MemberNumber, g2), current = Object.assign({}, ST.plocks[key] || {}, s);
           if (tierHas(tier, "log")) logLock(current, "Wrong code; penalty added");
           ST.plocks[key] = current;
+          plSeal(key, current);
           PLS.set(key, pubS(current));
           save();
           plockSend(true);
@@ -9152,6 +9419,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
       if (tierHas(t, "setup") && !n.setupAt) n.setupAt = now();
       if (tierHas(t, "log") && (w.isPlacer || w.canManageProtection)) logLock(n, "Settings updated");
       ST.plocks[k] = Object.assign({ by: w.placer }, n);
+      plSeal(k, n);
       PLS.set(k, pubS(n));
       save();
       plockSend(true);
@@ -9174,6 +9442,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     try {
       W.InventoryUnlock(C2, it);
       delete ST.plocks[pkey(C2.MemberNumber, g2)];
+      plUnseal(pkey(C2.MemberNumber, g2));
       delete ST.plcodes[pkey(C2.MemberNumber, g2)];
       PLS.delete(pkey(C2.MemberNumber, g2));
       save();
@@ -9386,6 +9655,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
       if (tierHas(t, "log")) logLock(n0, "Protection settings updated by keyholder");
       const saved2 = cleanS(n0);
       ST.plocks[k] = Object.assign({ by: placer }, saved2);
+      plSeal(k, saved2);
       PLS.set(k, pubS(saved2));
       save();
       plockSend(true);
@@ -9393,10 +9663,19 @@ This counts configured narration variants. Bondage Club item names can vary by a
     }
     const n = cleanS(Object.assign({}, cur, pub, { code: m.clearCode ? null : m.code || cur.code || null, end: tierHas(t, "timer") ? pub.end : 0 }));
     ST.plocks[k] = Object.assign({ by: from }, n);
+    plSeal(k, n);
     PLS.set(k, pubS(n));
     save();
     plockSend(true);
     local("🔒 " + nameOf(from) + " changed the settings on your lock.");
+  }
+  function refuseLog(C2, g2, tier, from, why2) {
+    if (!tierHas(tier, "log")) return;
+    const s = ST.plocks && ST.plocks[pkey(C2.MemberNumber, g2)];
+    if (s && s && typeof s === "object") {
+      logLock(s, "Refused " + nameOf(from) + "'s attempt (" + why2 + ")");
+      save();
+    }
   }
   function plopenMsg(m, from) {
     const C2 = P(), g2 = String(m.g || "");
@@ -9405,6 +9684,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (!it) return;
     const tier = tierOfName(it.Property.LockedBy), placer = Number(it.Property.LockMemberNumber) || 0;
     if (tierHas(tier, "sole") && from === placer && roleRankOf(from) < ROLE_RANK.whitelist && !(typeof W.confirm === "function" && W.confirm(nameOf(from) + " placed this Sole-Key lock and is asking to open it. Allow this request?"))) {
+      refuseLog(C2, g2, tier, from, "no");
       send("plno", { g: g2, why: "no" }, from);
       local("🔒 You refused " + nameOf(from) + "'s Sole-Key request.");
       return;
@@ -9412,6 +9692,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     const r = mayOpen(it, getS(C2.MemberNumber, g2), tier, from, String(m.code || "").slice(0, 32), g2);
     if (r.ok) unlockSelf(g2, nameOf(from));
     else {
+      refuseLog(C2, g2, tier, from, r.why);
       send("plno", { g: g2, why: r.why, wait: r.wait || 0 }, from);
       local("🔒 " + nameOf(from) + " tried to open your lock and was refused.");
     }
@@ -9450,6 +9731,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
         if (tierHas(tierOfName(name), "timer") && n.tamperPenalty && n.end) n.end = Math.min(now() + 30 * 864e5, n.end + n.tamperPenalty * 6e4);
         if (tierHas(tierOfName(name), "log")) logLock(n, "Removed without unlocking; lock restored");
         ST.plocks[key] = Object.assign({ by: n.guardBy }, n);
+        plSeal(key, n);
         PLS.set(key, pubS(n));
         save();
         changed = true;
@@ -9481,8 +9763,23 @@ This counts configured narration variants. Bondage Club item names can vary by a
     const C0 = P();
     if (C0 && Array.isArray(C0.Appearance)) for (const it of C0.Appearance) {
       if (!(it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group)) continue;
-      const k = pkey(C0.MemberNumber, it.Asset.Group.Name), tier = tierOfName(it.Property.LockedBy);
-      let s = getS(C0.MemberNumber, it.Asset.Group.Name);
+      const k = pkey(C0.MemberNumber, it.Asset.Group.Name), tier = tierOfName(it.Property.LockedBy), g2 = it.Asset.Group.Name;
+      if (!isKeyCraft(it) && !ST.plocks[k] && !(ST.plseal && ST.plseal[k])) {
+        const relayed = PLS.get(k);
+        if (relayed) {
+          const saved2 = cleanS(relayed);
+          ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) || 0 }, saved2);
+          plSeal(k, saved2);
+          if (tierHas(tier, "log")) logLock(ST.plocks[k], "Settings restored after the saved data was wiped");
+          local("🔒 Your lock settings were put back from the room after the saved data was lost.");
+          if (saved2.guard && ours(saved2.guardName) && saved2.tamperAlert) for (const target of guardTargets(C0, saved2, saved2.guardBy || Number(it.Property.LockMemberNumber) || 0)) send("plalert", { g: g2, lock: (ITEMS.find((x) => x.name === saved2.guardName) || {}).desc || "Playmates lock" }, target);
+          save();
+        } else if (!LI.wipeNoted.has(k)) {
+          LI.wipeNoted.add(k);
+          local("🔒 Your " + ((ITEMS.find((x) => x.name === it.Property.LockedBy) || {}).desc || "Playmates lock") + " is still on, but its saved settings are gone.");
+        }
+      }
+      let s = getS(C0.MemberNumber, g2);
       if (tierHas(tier, "setup") && !s.setupAt) {
         s.setupAt = now();
         ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) || 0 }, s);
@@ -9490,7 +9787,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
       }
       if (tierHas(tier, "timer") && s.end && now() >= s.end) {
         local("⏳ The timer ran out.");
-        unlockSelf(it.Asset.Group.Name, "");
+        unlockSelf(g2, "");
       }
     }
     restoreGuardedLocks(C0);
@@ -9526,6 +9823,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     }
     if (n) {
       for (const k of Object.keys(ST.plocks || {})) delete ST.plocks[k];
+      for (const k of Object.keys(ST.plseal || {})) delete ST.plseal[k];
       PLS.clear();
       save();
       try {
@@ -9775,8 +10073,10 @@ This counts configured narration variants. Bondage Club item names can vary by a
         const mood = moodWith(out.target);
         if (peers.has(out.target)) send("load", { hole: out.hole, ml, kind: out.kind || "cum", mode, areas: [area], strap: !!out.strap, potent: out.potent !== false, name: nameOfC(C2), plug }, out.target);
         else {
-          const key = mode === "in" ? out.strap ? "cum_in_strap" : dry ? "cum_in_dry" : "cum_in" : "cum_on";
-          say(line(mkey(key, mood), me(), { t: out.target, hole: out.hole, ml, area: areaWord(area) }) + (plug ? " " + line("plug_after", me(), { t: out.target, hole: out.hole }) : ""));
+          const tgtC = charOf(out.target);
+          const tgtPlugged = mode === "in" && !plug && out.hole !== "stomach" && tgtC && plugged(tgtC, out.hole);
+          const key = mode === "in" ? out.strap ? "cum_in_strap" : dry ? "cum_in_dry" : tgtPlugged ? "cum_in_plug" : "cum_in" : "cum_on";
+          say(line(mkey(key, mood), me(), { t: out.target, hole: out.hole, ml, area: areaWord(area), plug: tgtPlugged ? plugLabel(tgtC, out.hole) : "" }) + (plug ? " " + line("plug_after", me(), { t: out.target, hole: out.hole }) : ""));
         }
         said = true;
       } else if (hasPenis(C2)) {
@@ -9822,7 +10122,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     clearTimeout(pendingInfer.get(mn));
     pendingInfer.set(mn, setTimeout(() => {
       pendingInfer.delete(mn);
-      const ml = pin.strap ? pin.ml : Number(S.loadMl) || 120;
+      const ml = pin.strap ? pin.ml : Number(S.partnerLoadMl) || Number(S.loadMl) || 120;
       handleLoad(mn, { hole: pin.hole, ml, kind: pin.kind || "cum", mode: "in", areas: [], strap: pin.strap, potent: pin.potent !== false }, true);
     }, peers.has(mn) ? 4e3 : 1200));
   }
@@ -9864,9 +10164,10 @@ This counts configured narration variants. Bondage Club item names can vary by a
     statLog(nameOf(from) + (mode === "in" ? " came in your " + holeWord(hole) + ", " + amountSay(ml) : " came on you") + (m.strap ? " (strap-on)" : "") + (inferred ? "" : ""));
     const speak = !inferred || S.narrateNoPM;
     if (mode === "in") {
+      const wasPlugged = hole !== "stomach" && plugged(P(), hole);
       const plug = !!m.plug && hole !== "stomach" && sealHole(hole, from);
       if (speak) {
-        const cumIn = line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml }) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
+        const cumIn = (wasPlugged && !plug ? line(mkey("cum_in_plug", mood), from, { t: me(), hole, ml, plug: plugLabel(P(), hole) }) : line(mkey(m.strap ? "cum_in_strap" : "cum_in", mood), from, { t: me(), hole, ml })) + (plug ? " " + line("plug_after", from, { t: me(), hole }) : "");
         const snap = kind2 === "cum" && S.bnbBreedLines !== "always" ? seedSnap() : null;
         if (snap) {
           const room0 = W.ChatRoomData && W.ChatRoomData.Name || "", key = from + ":" + now();
@@ -9994,6 +10295,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
       case "kPin":
       case "kEvt":
       case "kState":
+      case "kLost":
+      case "kRestore":
         klockMsg(m, from);
         break;
       case "plset":
@@ -11065,7 +11368,9 @@ This counts configured narration variants. Bondage Club item names can vary by a
     finish: "inside",
     // inside | outside | random
     loadMl: 120,
+    partnerLoadMl: 0,
     pentUp: true,
+    // partnerLoadMl: 0.34 — inferred load size for a partner WITHOUT Playmates; 0 = use my own loadMl (09-room.js onOtherClimax)
     squirt: true,
     squirtMl: 60,
     // belly
@@ -11162,6 +11467,9 @@ This counts configured narration variants. Bondage Club item names can vary by a
     // 0.21: real toys (33-irl.js)
     locksOwned: {},
     // 0.29 the Locks app: padlocks you bought, { id: count } (39-locks.js)
+    kpresets: [],
+    plpresets: [],
+    // 0.34: saved lock-up presets (Key app, fill sel()) and padlock presets (lock screen, fill the draft). Local only — never sent to the room.
     appsInit: false,
     appsOn: [],
     // 0.26 the Store: which apps are installed (38-store.js)
@@ -11255,10 +11563,14 @@ This counts configured narration variants. Bondage Club item names can vary by a
     // 0.33: the codes I set on locks I placed, "wearer:group" -> code (only on my side; the wearer only ever gets a salted hash)
     plocks: {},
     // 0.32: settings of the Playmates padlocks on me / placed by me (41-lock-items.js)
+    plseal: {},
+    // 0.34: tamper seal of my padlock settings, "wearer:group" -> { snap }; lets plockTick notice wiped settings while a lock is still worn (41-lock-items.js)
     klock: null,
     kholds: {},
     kreqs: {},
     // 0.18: the key lock (see 31-chastity.js)
+    kseal: null,
+    // 0.34: tamper seal of the key lock { id, core }; klockTick restores the core if saved data is edited to weaken the lock (31-chastity.js)
     news: [],
     // 0.20: the last few changelog entries the update checker saw [{ v, head, items }] (see 32-news.js)
     key: null,
@@ -11348,6 +11660,64 @@ This counts configured narration variants. Bondage Club item names can vary by a
       tamper: Math.max(0, Number(k.tamper) || 0)
     };
   }
+  function ksealClean(k) {
+    if (!k || typeof k !== "object" || Array.isArray(k)) return null;
+    const id = Number(k.id);
+    if (!Number.isFinite(id) || id <= 0) return null;
+    const c = k.core;
+    if (!c || typeof c !== "object" || Array.isArray(c)) return null;
+    const holder = Number(c.holder);
+    if (!Number.isInteger(holder) || holder <= 0 || !["belt", "cage"].includes(c.gear) || !Number.isFinite(Number(c.start))) return null;
+    const end = Number(c.end) || 0;
+    return { id, core: { id: Number(c.id) || id, holder, holderName: String(c.holderName || "").slice(0, 40), gear: c.gear, group: String(c.group || "").slice(0, 40), asset: String(c.asset || "").slice(0, 60), choice: kChoice(c.choice), start: Number(c.start), end: end > 0 ? Math.min(end, Date.now() + 40 * 864e5) : 0, pen: kPen(c.pen), hideOk: !!c.hideOk, pin: kCode(c.pin), lockId: kTier(c.lockId), rules: kRules(c.rules), deps: kDeps(c.deps) } };
+  }
+  function plsealClean(p) {
+    const out = {};
+    if (!p || typeof p !== "object" || Array.isArray(p)) return out;
+    for (const [k, v] of Object.entries(p).slice(0, 40)) {
+      if (!/^\d+:Item[A-Za-z]{2,40}$/.test(String(k)) || !v || typeof v !== "object" || Array.isArray(v)) continue;
+      out[k] = v;
+    }
+    return out;
+  }
+  function kpresetsClean(list) {
+    const out = [];
+    if (!Array.isArray(list)) return out;
+    for (const x of list.slice(0, 8)) {
+      if (!x || typeof x !== "object" || Array.isArray(x)) continue;
+      const name = kClip(x.name, 40);
+      if (!name) continue;
+      out.push({ name, gear: x.gear === "cage" ? "cage" : "belt", ms: Math.min(Math.max(0, Number(x.ms) || 0), 40 * 864e5), pen: kPen(x.pen), hideOk: !!x.hideOk, pin: !!x.pin, tier: kTier(x.tier) });
+    }
+    return out;
+  }
+  var PL_ROLEKEYS = ["", "anyone", "friend", "whitelist", "family", "lover", "owner"];
+  var PL_PENS = [0, 5, 15, 30, 60];
+  var PL_HRS = [0, 1, 2, 4, 8, 12, 24, 48, 168];
+  function plpresetsClean(list) {
+    const out = [];
+    if (!Array.isArray(list)) return out;
+    for (const x of list.slice(0, 8)) {
+      if (!x || typeof x !== "object" || Array.isArray(x)) continue;
+      const name = kClip(x.name, 40);
+      if (!name) continue;
+      const nums = (Array.isArray(x.nums) ? x.nums : []).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 1e9).filter((n, i, a2) => a2.indexOf(n) === i).slice(0, 10);
+      out.push({
+        name,
+        note: String(x.note || "").slice(0, 140),
+        roleMin: PL_ROLEKEYS.includes(x.roleMin) ? x.roleMin : "",
+        nums,
+        ctype: x.ctype === "pw" ? "pw" : "pin",
+        pen: PL_PENS.includes(Number(x.pen)) ? Number(x.pen) : 0,
+        hrs: PL_HRS.includes(Number(x.hrs)) ? Number(x.hrs) : 0,
+        hide: !!x.hide,
+        guard: !!x.guard,
+        tamperPenalty: PL_PENS.includes(Number(x.tamperPenalty)) ? Number(x.tamperPenalty) : 0,
+        tamperAlert: x.tamperAlert !== false
+      });
+    }
+    return out;
+  }
   function kholdsClean(h) {
     const out = {};
     if (!h || typeof h !== "object" || Array.isArray(h)) return out;
@@ -11377,7 +11747,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
         tier: kTier(v.tier),
         anat: kAnat(v.anat),
         asset: /^[A-Za-z0-9_]{1,60}$/.test(String(v.asset)) ? String(v.asset) : "",
-        rules: v.rules ? kRules(v.rules) : null
+        rules: v.rules ? kRules(v.rules) : null,
+        silentNoted: !!v.silentNoted
       };
     }
     return out;
@@ -11422,6 +11793,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
         S.locksOwned = o;
       }
       S.appsOn = (Array.isArray(S.appsOn) ? S.appsOn : []).filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 20));
+      S.kpresets = kpresetsClean(S.kpresets);
+      S.plpresets = plpresetsClean(S.plpresets);
       const f = freshState();
       ST = Object.assign(f, raw.st || {});
       ST.belly = Object.assign(f.belly, ST.belly || {});
@@ -11443,6 +11816,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
       ST.klock = klockClean(ST.klock);
       ST.kholds = kholdsClean(ST.kholds);
       ST.kreqs = kreqsClean(ST.kreqs);
+      ST.kseal = ksealClean(ST.kseal);
+      ST.plseal = plsealClean(ST.plseal);
       ST.remote = Object.assign(freshRemote(), ST.remote && typeof ST.remote === "object" ? ST.remote : {});
       for (const k of ["holds", "grants", "asks"]) if (!ST.remote[k] || typeof ST.remote[k] !== "object" || Array.isArray(ST.remote[k])) ST.remote[k] = {};
       ST.sore = Object.assign(f.sore, ST.sore && typeof ST.sore === "object" ? ST.sore : {});

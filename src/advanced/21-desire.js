@@ -241,6 +241,47 @@ more("react_aftercare_2", ["{n} melts into {t}'s arms, the care landing straight
 more("react_aftercare_3", ["{n} trembles despite the gentleness, still too wound up to settle.", "{n} clings to {t}, breathing shakily, the aftercare the first solid thing all day."]);
 more("react_aftercare_4", ["{n} comes apart quietly in {t}'s arms, tears and trembles, too wrecked to speak.", "{n} holds on like the arms are the only thing keeping {him} upright."]);
 
+// ── 0.34.34: bound-hand react variants — a character whose hands are tied never narrates grabbing,
+// clutching, catching or clinging. desireTouch swaps each react key to its "_bound" pool when that
+// pool exists (same pattern as the ambient want_/lock_ swap in desireTick). Every line names {n},
+// avoids "{he} + verb", and the tickle / foot / step pools keep their action words. ──
+more("react_3_bound", ["{n} strains toward {t}'s touch, bound hands pinned fast, begging with {his} eyes for more.", "{n} trembles wherever {t} lands and cannot catch {t_his} wrist, cannot hold on, only shake."]);
+more("react_4_bound", ["{n} cries out at {t}'s touch, bound fast and shaking, with nowhere for any of it to go.", "{n} sobs {t}'s name, wrists tied, utterly desperate, pleading for release with every shaky breath."]);
+more("react_belt_3_bound", ["{n} whines, pressing {his} body into {t}'s hands, bound arms useless against the unyielding belt.", "{n} strains toward {t}, ropes holding {his} hands fast, the belt keeping every bit of relief out of reach."]);
+more("react_belt_4_bound", ["{n} pleads with {t}, trembling and wrecked, bound hands shaking, begging for the belt to come off.", "{n} sobs and strains against the restraints, begging for the key with every shaky breath."]);
+more("react_pat_4_bound", ["{n} nearly breaks down at {t}'s headpats, shaking, bound hands unable to even hold the hand that pats.", "{n} dissolves under the pats, whimpering, unable to catch or keep {t_his} hand, only lean in as far as the ropes allow."]);
+more("react_kiss_1_bound", ["{n} goes breathless at the kiss, bound hands useless, a soft, flustered sigh as it breaks.", "{n} melts into the kiss, unable to touch, leaning in as far as the restraints allow."]);
+more("react_kiss_4_bound", ["{n} comes apart in {t}'s kiss, shaking and desperate, bound arms pinned and useless.", "{n} sobs a needy breath between kisses, unable to hold on, only tremble against {t}."]);
+more("react_hug_2_bound", ["{n} presses close to {t}, squirming, the hug nowhere near enough and {his} bound hands unable to fix it.", "{n} burrows into {t}, a restless sigh escaping, wrists tied and useless for holding on."]);
+more("react_hug_4_bound", ["{n} nearly collapses into {t}'s arms, shaking and desperate, bound hands dangling useless.", "{n} sobs a needy breath into {t_his} shoulder, unable to clutch back, only tremble."]);
+more("react_pen_2_bound", ["{n} meets every thrust halfway, need overriding manners, bound hands pinned out of reach.", "{n} shifts eagerly with {t}, a needy whimper escaping, unable to hold on, only rock."]);
+more("react_pen_3_bound", ["{n} cries out, trembling, every movement from {t} pushing {him} higher with no way to grip or hold.", "{n} shakes with every motion, bound wrists useless, so sensitive it's almost too much."]);
+more("react_pen_4_bound", ["{n} is shaking and breathless, wrecked, one thrust from falling over the edge with nowhere to hold.", "{n} sobs {t}'s name, bound hands pinned, wound so tight that {his} whole body is begging."]);
+more("react_hand_4_bound", ["{n} shakes as every touch lands too intensely, bound hands unable to cling or hold.", "{n} presses close to {t}, overwhelmed and begging for relief, wrists tied and useless."]);
+more("react_fingers_3_bound", ["{n} shudders at each movement, breath breaking into needy little gasps, bound arms unable to clutch or hold.", "{n} lets out a shaky whine, too sensitive to hide how much {t} affects {him}, hands pinned fast."]);
+more("react_fingers_4_bound", ["{n} shakes in {t}'s arms, overwhelmed by every careful movement, bound hands nowhere near.", "{n} can barely speak, only pleading for release, unable to cling, only tremble."]);
+more("react_breasts_3_bound", ["{n} shivers under {t}'s hands, every brush sending a flutter through {him}, bound arms useless.", "{n} gasps and trembles, flushed, unable to clutch or hold, only arch in as far as the ropes allow."]);
+more("react_breasts_4_bound", ["{n} trembles against {t}, breathless and overwhelmed by the attention, bound hands pinned.", "{n} quivers in {t}'s hands, desperate for a pause or more, unable to hold on, only shake."]);
+more("react_nipples_3_bound", ["{n} trembles and strains toward {t}, breath catching at each touch, bound hands unable to catch or hold.", "{n} whimpers softly, flushed and unusually sensitive, wrists tied fast."]);
+more("react_nipples_4_bound", ["{n} shakes against {t}, every little touch hitting far too hard, bound arms useless.", "{n} gasps for a moment to breathe, then leans in again, unable to cling, only tremble."]);
+more("react_belly_2_bound", ["{n} giggles softly as {t}'s hand wanders, squirming just a little, bound hands pinned out of the way.", "{n} shifts under {t}'s wandering hand, wanting it to stay, unable to catch or hold it."]);
+more("react_belly_4_bound", ["{n} trembles under the gentle touch, unable to hold {t_his} hand in place, only curled toward {t}.", "{n} curls toward {t}, breathless from a simple, soothing rub, bound hands useless."]);
+more("react_tickle_0_bound", ["{n} bursts into easy giggles as {t} finds a ticklish spot, bound hands unable to catch or stop them.", "{n} laughs and squirms, unable to catch {t_his} hand, the tickle landing everywhere at once."]);
+more("react_tickle_1_bound", ["{n} giggles and squirms away from {t}'s tickling fingers, bound hands pinned and useless.", "{n} kicks lightly and laughs, unable to catch or guess, the tickle finding {his} spot again."]);
+more("react_tickle_2_bound", ["{n} twists and laughs, still giggling too hard to protest, bound hands unable to grab or catch.", "{n} squirms helplessly, laughter breaking into breathless gasps, wrists tied fast."]);
+more("react_tickle_3_bound", ["{n} laughs until {his} sides ache, unable to catch {t_his} hands, breathless and helpless with laughter.", "{n} twists away from {t}, gasps between giggles, bound arms pinned and useless."]);
+more("react_tickle_4_bound", ["{n} is laughing and shaking, unable to catch {t_his} hands, finally still only when {t} pauses.", "{n} curls up against {t}, breathless from the tickling, bound hands resting useless."]);
+more("react_foot_3_bound", ["{n} jolts as {t} finds a sensitive spot, then melts back into the massage, bound hands pinned.", "{n} lets out a shaky laugh, foot twitching in {t}'s hands, bound arms unable to grip or hold."]);
+more("react_foot_4_bound", ["{n} shakes with a breathless laugh, overwhelmed by the attention on {his} feet.", "{n} curls {his} toes and trembles, needing a moment, bound hands unable to cling, only press closer."]);
+more("react_step_2_bound", ["{n} gasps and squirms slightly under the unexpected weight, bound hands unable to grip or brace.", "{n} arches slightly, reacting to the firm pressure, wrists tied and unable to catch {himself}."]);
+more("react_step_3_bound", ["{n} winces and gasps, the pressure catching {him} off guard, bound hands unable to grip or push.", "{n} trembles beneath {t}'s foot, asking for a moment to adjust, breath shaky, hands pinned fast."]);
+more("react_step_4_bound", ["{n} shakes beneath {t} and clearly needs a pause to catch {his} breath, bound arms useless.", "{n} gasps and signals for {t} to ease up, still trembling under the sustained pressure, unable to cling, only endure."]);
+more("react_oral_2_bound", ["{n} writhes, hips lifting to meet {t}'s mouth, breath coming faster, bound hands pinned.", "{n} gasps, unable to hold on, trying not to rush {t}, bound wrists useless."]);
+more("react_oral_3_bound", ["{n} shakes as {t}'s mouth works {him}, so sensitive that every flick is torture and bliss, bound hands unable to grip.", "{n} whines {t}'s name, thighs trembling, begging {t_him} not to stop, arms pinned fast."]);
+more("react_oral_4_bound", ["{n} is shaking apart under {t}'s mouth, begging, nearly sobbing, bound hands unable to grip anything.", "{n} babbles pleas to {t}, wound so tight that one more touch could end it, wrists tied and useless."]);
+more("react_aftercare_3_bound", ["{n} trembles despite the gentleness, still too wound up to settle, bound arms unable to cling or hold.", "{n} breathes shakily into the care, the aftercare the first solid thing all day, hands pinned fast."]);
+more("react_aftercare_4_bound", ["{n} comes apart quietly in {t}'s arms, tears and trembles, bound hands unable to hold on.", "{n} trembles, too wrecked to speak, the care the only thing keeping {him} upright."]);
+
 function dstate() {
   let D = ST.desire;
   if (!D || typeof D !== "object" || Array.isArray(D)) D = ST.desire = {};
@@ -322,9 +363,13 @@ function desireTouch(giver, id) {
   if (Math.random() > [0.3, 0.35, 0.55, 0.75, 0.9][d.tier]) return;
   if (now() < (reactAt[giver] || 0)) return;
   reactAt[giver] = now() + rnd(20, 40) * 1000;
+  // 0.34.34: bound hands never narrate grabbing/clinging — each react key swaps to its "_bound"
+  // variant when that pool exists (same pattern as the ambient swap in desireTick above).
+  const bnd = !restrictions(me()).hands;
+  const sk = (k) => (bnd && LINES[k + "_bound"] ? k + "_bound" : k);
   const keys = [];
-  if (pool && LINES["react_" + pool + "_" + d.tier]) keys.push("react_" + pool + "_" + d.tier);
-  if (d.tier >= 1) keys.push(LINES["react_" + d.ctx + "_" + d.tier] ? "react_" + d.ctx + "_" + d.tier : "react_" + d.tier);
+  if (pool && LINES["react_" + pool + "_" + d.tier]) keys.push(sk("react_" + pool + "_" + d.tier));
+  if (d.tier >= 1) { const base = LINES["react_" + d.ctx + "_" + d.tier] ? "react_" + d.ctx + "_" + d.tier : "react_" + d.tier; keys.push(sk(base)); }
   if (!keys.length) return;
   const k = pick(keys);
   // a moment after the touch itself, so the reaction reads after the line for the action

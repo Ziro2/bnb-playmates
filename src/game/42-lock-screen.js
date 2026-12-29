@@ -1,5 +1,5 @@
 import { W, now, warn } from "../core/00-core.js";
-import { ST } from "../core/01-settings.js";
+import { S, ST, save } from "../core/01-settings.js";
 import { ROLE_NAME, tierHas } from "../physical/40-lock-tiers.js";
 import { nameOf } from "./02-game-helpers.js";
 import { esc } from "../ui/14-page.js";
@@ -71,7 +71,10 @@ function closeLockScreen(fromFallback) {
 }
 const tabsFor = (t) => TABS.filter(([id]) => id === "overview" || (id === "access" && (tierHas(t, "roles") || tierHas(t, "holders") || tierHas(t, "sole"))) || (id === "code" && tierHas(t, "code")) || (id === "timer" && tierHas(t, "timer")) || (id === "protection" && tierHas(t, "guard")) || (id === "setup" && tierHas(t, "setup")) || (id === "history" && tierHas(t, "log")) || (id === "note" && tierHas(t, "note")));
 function draftOf(f, w) {
-  if (!LS.draft) { const s = w.s; LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings, guard: s.guard, tamperPenalty: s.tamperPenalty, tamperAlert: s.tamperAlert }; }
+  // 0.34: a brand-new placement (the wearer's own lock, nothing saved yet) defaults its anti-removal guard ON. ST.plocks
+  // only ever lives on the wearer's device, so the check is scoped to w.self — a placer editing a lock they set on
+  // someone else keeps the real (relayed) guard value instead of being forced to true.
+  if (!LS.draft) { const s = w.s; const fresh = w.self && !(ST.plocks && ST.plocks[pkey(f.mn, f.g)]); LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings, guard: fresh ? true : s.guard, tamperPenalty: s.tamperPenalty, tamperAlert: s.tamperAlert }; }
   return LS.draft;
 }
 // card pieces
@@ -105,10 +108,17 @@ function overview(f, w) {
   if (!act) act = `<div class="lb-r col">${w.self ? "You can't open this yourself. " + (w.placer ? nm(w.placer) : "Whoever placed it") + " can, and the safeword (/pm safeword) always frees you." : "You don't hold the key to this one."}</div>`;
   return h + head("Unlock") + card(act);
 }
+// 0.34: padlock presets (S.plpresets) — named drafts of the lock screen's editable fields, local only. Shown on the
+// editable tabs; "apply" fills LS.draft (then you review it and press "Save changes" like any edit).
+function plPresetsRow() {
+  const list = S.plpresets || [];
+  return head("Presets") + card((list.length ? list.map((p, i) => `<button data-lb="plapply" data-i="${i}" title="Fill the settings with this preset">${esc(p.name)}</button><button class="dim" data-lb="pldel" data-i="${i}" title="Delete this preset" aria-label="Delete ${esc(p.name)}">✕</button>`).join("") : `<div class="lb-r col"><span class="lb-sub">None saved yet. Fill in the settings, give them a name, and save them as a preset.</span></div>`) + `<div class="lb-r col"><span class="k">Save what's filled in as a preset</span><input id="lb-presave" maxlength="40" placeholder="Preset name" autocomplete="off"><button data-lb="plpsave">Save preset</button></div>`);
+}
 function editable(f, w, what) {
   const d = draftOf(f, w), t = w.tier, k = pkey(f.mn, f.g), pl = (ST.plcodes && ST.plcodes[k]) || "";
   const sel = (key, opts, cur) => `<select data-d="${key}">${opts.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${n}</option>`).join("")}</select>`;
   let h = "";
+  if (what === "access" || what === "code" || what === "timer" || what === "protection" || what === "note") h += plPresetsRow();
   if (what === "access") {
     if (tierHas(t, "sole")) h += head("Sole key") + card(ctl("Who may open it", "Only the person who placed it and the wearer's owner") + '<div class="lb-r col">If the placer is not on the wearer’s whitelist, the wearer must accept when the placer asks to open it.</div>');
     if (tierHas(t, "roles")) h += head("Role with the key") + card(ctl("Who may open it", sel("roleMin", ROLE_OPTS, d.roleMin))) + `<div class="lb-sub" style="margin:6px 4px 0">The wearer's game checks how close they are to the wearer: friend, whitelist, family, lover, then owner.</div>`;
@@ -164,6 +174,9 @@ function wire(el) {
     else if (a === "save") { const bad = saveFor(f, draftOf(f, w)); if (bad) { LI.msg = bad; LI.msgAt = now(); } else LS.draft = null; LS.key = ""; render(); }
     else if (a === "open") { if (now() < LS.conf) { LS.conf = 0; unlockNow(f, ""); } else LS.conf = now() + 5000; LS.key = ""; render(); }
     else if (a === "opencode") { const c = el.querySelector("#lb-code"); unlockNow(f, c ? c.value : ""); LS.key = ""; render(); }
+    else if (a === "plpsave") { const inp = document.getElementById("lb-presave"); const pname = inp ? String(inp.value || "").trim().slice(0, 40) : ""; if (!pname) { LI.msg = "Give the preset a name first."; LI.msgAt = now(); } else { const list = S.plpresets || (S.plpresets = []); if (list.length >= 8) { LI.msg = "Eight presets is the max — delete one first."; LI.msgAt = now(); } else { const dr = draftOf(f, w); list.push({ name: pname, note: String(dr.note || "").slice(0, 140), roleMin: dr.roleMin || "", nums: String(dr.nums || "").split(/[^0-9]+/).filter(Boolean).map(Number), ctype: dr.ctype === "pw" ? "pw" : "pin", pen: Number(dr.pen) || 0, hrs: dr.hrs == null ? 0 : Number(dr.hrs), hide: !!dr.hide, guard: !!dr.guard, tamperPenalty: Number(dr.tamperPenalty) || 0, tamperAlert: dr.tamperAlert !== false }); save(); LI.msg = "Saved the preset " + pname + "."; LI.msgAt = now(); } } LS.key = ""; render(); }
+    else if (a === "plapply") { const p = (S.plpresets || [])[Number(b.dataset.i)]; if (p) { const cur = LS.draft; LS.draft = { note: p.note || "", roleMin: p.roleMin || "", nums: (p.nums || []).join(", "), ctype: p.ctype || "pin", newCode: "", clearCode: false, pen: p.pen || 0, hrs: p.hrs != null ? Number(p.hrs) : null, hide: !!p.hide, hideSettings: cur ? !!cur.hideSettings : !!(w && w.s && w.s.hideSettings), guard: !!p.guard, tamperPenalty: p.tamperPenalty || 0, tamperAlert: p.tamperAlert !== false }; LI.msg = "Applied the preset " + p.name + ". Check it, then press Save changes."; LI.msgAt = now(); } LS.key = ""; render(); }
+    else if (a === "pldel") { const list = S.plpresets || []; const i = Number(b.dataset.i); if (list[i]) { list.splice(i, 1); save(); } LS.key = ""; render(); }
   });
   const upd = (e) => {
     const t = e.target, k = t && t.dataset && t.dataset.d; if (!k || !LS.f) return;

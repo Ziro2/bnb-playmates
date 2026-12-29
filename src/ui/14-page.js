@@ -303,6 +303,7 @@ const ROWS = {
   giving: [
     ["finish", "Where I finish", "When you cum while penetrating someone. /pm out [area] overrides it once.", "sel", [["inside", "Inside"], ["outside", "Pull out (on them)"], ["random", "Random"]]],
     ["loadMl", "Load size (mL)", "Your base load. ~5 realistic, 120 porn, 1000+ hyper.", "num", [1, 20000]],
+    ["partnerLoadMl", "Partner load size (mL)", "How much we guess a partner WITHOUT Playmates came with, when they finish in or on you. 0 = use your own load size above.", "num", [0, 20000]],
     ["pentUp", "Pent-up loads", "Loads grow the longer since your last orgasm (up to 3x, more in chastity).", "bool"],
     ["squirt", "Squirt when I cum", "If you have a pussy. Licked at the time? It goes in their face.", "bool"],
     ["squirtMl", "Squirt size (mL)", "", "num", [1, 5000]],

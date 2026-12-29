@@ -24,7 +24,7 @@ const ITEMS = [
   { tier: "sole", name: "BnbSolePadlock", desc: "Sole-Key Padlock", art: ART_SOLE },
   { tier: "vault", name: "BnbSovereignVault", desc: "Sovereign Vault", art: ART_SOLE },
 ];
-const LI = { plSent: 0, plSendFailed: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false };
+const LI = { plSent: 0, plSendFailed: 0, plGot: 0, prevHooked: false, prevDrew: 0, imgHooked: false, imgAsked: 0, imgLast: "", domHooked: false, domFixed: 0, mo: null, done: false, why: "", ok: {}, seeded: 0, panelOn: false, shown: 0, msg: "", msgAt: 0, hooked: false, wipeNoted: new Set() };
 const ours = (n) => ITEMS.some((x) => x.name === n);
 const reg = (n) => typeof W.AssetGet === "function" && !!W.AssetGet(FAM, GROUP, n);
 
@@ -156,6 +156,15 @@ function cleanS(x) {
 function logLock(s, text) { s.log = (s.log || []).concat({ t: now(), s: String(text).slice(0, 100) }).slice(-20); }
 const pubS = (s) => { const o = Object.assign({}, s); delete o.code; return o; };   // what the room sees: never the code's hash
 const PLS = new Map();   // "wearer:group" -> settings seen (mine are in ST.plocks too)
+// 0.34: the padlock settings' tamper seal. ST.plseal["wearer:group"] = { snap }; the snap covers the settings that
+// matter for tamper detection. Resealed whenever the settings change legitimately; plockTick notices when they're gone
+// while the lock is still worn (the saved data was wiped).
+const plSnap = (s) => ({ end: s.end || 0, guard: !!s.guard, guardName: s.guardName || "", guardBy: s.guardBy || 0, hasCode: !!s.hasCode, code: s.code ? { salt: s.code.salt, h: s.code.h } : null, pen: s.pen || 0, tamperPenalty: s.tamperPenalty || 0, tamperAlert: s.tamperAlert !== false, roleMin: s.roleMin || "", nums: (s.nums || []).slice() });
+const plSeal = (k, s) => { if (ST.plseal && s) ST.plseal[k] = { snap: plSnap(s) }; };
+const plUnseal = (k) => { if (ST.plseal) delete ST.plseal[k]; };
+// a worn item that is the Key app's lock craft (Craft.Name carries the marker). Its guard lives in 31-chastity.js
+// (ST.kseal + the kLost/kRestore probe), so the padlock wipe check here must leave it alone.
+const isKeyCraft = (it) => !!(it && it.Craft && String(it.Craft.Name || "").indexOf("Playmates lock") >= 0);
 // on my own locks the full settings (with the code's hash) are in ST.plocks; for everyone else's, what the room was told (never the code)
 const getS = (mn, g) => { const k = pkey(mn, g), mine = P() && P().MemberNumber === mn; return cleanS((mine && ST.plocks && ST.plocks[k]) || PLS.get(k) || (ST.plocks && ST.plocks[k]) || null); };
 const mineC = (C) => C === P() || C.ID === 0;
@@ -212,7 +221,7 @@ function mayOpen(it, s, tier, from, code, g) {
         s.end += s.pen * 60000;
         const key = pkey(P().MemberNumber, g), current = Object.assign({}, ST.plocks[key] || {}, s);
         if (tierHas(tier, "log")) logLock(current, "Wrong code; penalty added");
-        ST.plocks[key] = current; PLS.set(key, pubS(current)); save(); plockSend(true);
+        ST.plocks[key] = current; plSeal(key, current); PLS.set(key, pubS(current)); save(); plockSend(true);
       }
     }
     return { ok: false, why: "code", wait: s.pen };
@@ -255,7 +264,7 @@ function saveFor(f, d) {
     const cur = Object.assign({}, ST.plocks[k] || {}), n = cleanS(Object.assign({}, cur, pub, { code: clear ? null : code || cur.code || null }));
     if (tierHas(t, "setup") && !n.setupAt) n.setupAt = now();
     if (tierHas(t, "log") && (w.isPlacer || w.canManageProtection)) logLock(n, "Settings updated");
-    ST.plocks[k] = Object.assign({ by: w.placer }, n); PLS.set(k, pubS(n)); save(); plockSend(true);
+    ST.plocks[k] = Object.assign({ by: w.placer }, n); plSeal(k, n); PLS.set(k, pubS(n)); save(); plockSend(true);
   } else {
     const n = cleanS(Object.assign({}, prev, pub, { hasCode: clear ? false : !!code || prev.hasCode, ctype: code ? code.type : prev.ctype }));
     if (tierHas(t, "log") && (w.isPlacer || w.canManageProtection)) logLock(n, "Settings updated");
@@ -270,7 +279,7 @@ function unlockSelf(g, byName) {
   const it = C.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g && i.Property && ours(i.Property.LockedBy)); if (!it) return false;
   const nm = ITEMS.find((x) => x.name === it.Property.LockedBy);
   try {
-    W.InventoryUnlock(C, it); delete ST.plocks[pkey(C.MemberNumber, g)]; delete ST.plcodes[pkey(C.MemberNumber, g)]; PLS.delete(pkey(C.MemberNumber, g)); save();
+    W.InventoryUnlock(C, it); delete ST.plocks[pkey(C.MemberNumber, g)]; plUnseal(pkey(C.MemberNumber, g)); delete ST.plcodes[pkey(C.MemberNumber, g)]; PLS.delete(pkey(C.MemberNumber, g)); save();
     if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C, true, false);
     if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C);
     plockSend(true); local("🔓 " + (byName ? byName + " opened" : "Opened") + " your " + (nm ? nm.desc : "lock") + "."); return true;
@@ -422,24 +431,32 @@ function plsetMsg(m, from) {
     if (canManageTimer(it, cur, t, from)) { n0.end = pub.end; n0.hide = pub.hide; }
     if (canManageProtection) { n0.tamperPenalty = pub.tamperPenalty; n0.tamperAlert = pub.tamperAlert; }
     if (tierHas(t, "log")) logLock(n0, "Protection settings updated by keyholder");
-    const saved = cleanS(n0); ST.plocks[k] = Object.assign({ by: placer }, saved); PLS.set(k, pubS(saved)); save(); plockSend(true); return;
+    const saved = cleanS(n0); ST.plocks[k] = Object.assign({ by: placer }, saved); plSeal(k, saved); PLS.set(k, pubS(saved)); save(); plockSend(true); return;
   }
   const n = cleanS(Object.assign({}, cur, pub, { code: m.clearCode ? null : m.code || cur.code || null, end: tierHas(t, "timer") ? pub.end : 0 }));
-  ST.plocks[k] = Object.assign({ by: from }, n); PLS.set(k, pubS(n)); save(); plockSend(true);
+  ST.plocks[k] = Object.assign({ by: from }, n); plSeal(k, n); PLS.set(k, pubS(n)); save(); plockSend(true);
   local("🔒 " + nameOf(from) + " changed the settings on your lock.");
 }
 // someone asks for the lock to be opened: the wearer's game decides
+// 0.34 refusal audit: when the wearer refuses an unlock attempt on a log tier, write it onto the wearer's own saved
+// settings (the object in ST.plocks, so the entry persists). No saved settings (wiped) -> nothing to write to.
+function refuseLog(C, g, tier, from, why) {
+  if (!tierHas(tier, "log")) return;
+  const s = ST.plocks && ST.plocks[pkey(C.MemberNumber, g)];
+  if (s && s && typeof s === "object") { logLock(s, "Refused " + nameOf(from) + "'s attempt (" + why + ")"); save(); }
+}
 function plopenMsg(m, from) {
   const C = P(), g = String(m.g || ""); if (!C || !Array.isArray(C.Appearance)) return;
   const it = C.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g && i.Property && ours(i.Property.LockedBy)); if (!it) return;
   const tier = tierOfName(it.Property.LockedBy), placer = Number(it.Property.LockMemberNumber) || 0;
   if (tierHas(tier, "sole") && from === placer && roleRankOf(from) < ROLE_RANK.whitelist &&
       !(typeof W.confirm === "function" && W.confirm(nameOf(from) + " placed this Sole-Key lock and is asking to open it. Allow this request?"))) {
+    refuseLog(C, g, tier, from, "no");
     send("plno", { g, why: "no" }, from); local("🔒 You refused " + nameOf(from) + "'s Sole-Key request."); return;
   }
   const r = mayOpen(it, getS(C.MemberNumber, g), tier, from, String(m.code || "").slice(0, 32), g);
   if (r.ok) unlockSelf(g, nameOf(from));
-  else { send("plno", { g, why: r.why, wait: r.wait || 0 }, from); local("🔒 " + nameOf(from) + " tried to open your lock and was refused."); }
+  else { refuseLog(C, g, tier, from, r.why); send("plno", { g, why: r.why, wait: r.wait || 0 }, from); local("🔒 " + nameOf(from) + " tried to open your lock and was refused."); }
 }
 // the wearer's game said no
 function plnoMsg(m, from) { say("🔒 " + nameOf(from) + "'s lock: " + refusal({ why: String(m.why || "no"), wait: Math.min(1440, Number(m.wait) || 0) })); }
@@ -470,7 +487,7 @@ function restoreGuardedLocks(C) {
       const n = cleanS(Object.assign({}, saved, { guard: true, guardName: name, guardBy: by || Number(C.MemberNumber) }));
       if (tierHas(tierOfName(name), "timer") && n.tamperPenalty && n.end) n.end = Math.min(now() + 30 * 86400000, n.end + n.tamperPenalty * 60000);
       if (tierHas(tierOfName(name), "log")) logLock(n, "Removed without unlocking; lock restored");
-      ST.plocks[key] = Object.assign({ by: n.guardBy }, n); PLS.set(key, pubS(n)); save(); changed = true;
+      ST.plocks[key] = Object.assign({ by: n.guardBy }, n); plSeal(key, n); PLS.set(key, pubS(n)); save(); changed = true;
       const lock = ITEMS.find((x) => x.name === name);
       if (lock && tierHas(lock.tier, "punish") && n.tamperAlert) for (const target of guardTargets(C, n, n.guardBy)) send("plalert", { g, lock: lock.desc }, target);
       local("🛡️ A removed " + (lock ? lock.desc : "Playmates lock") + " was restored.");
@@ -485,9 +502,24 @@ function plockTick() {
   const C0 = P();   // my own timers
   if (C0 && Array.isArray(C0.Appearance)) for (const it of C0.Appearance) {
     if (!(it && it.Property && ours(it.Property.LockedBy) && it.Asset && it.Asset.Group)) continue;
-    const k = pkey(C0.MemberNumber, it.Asset.Group.Name), tier = tierOfName(it.Property.LockedBy); let s = getS(C0.MemberNumber, it.Asset.Group.Name);
+    const k = pkey(C0.MemberNumber, it.Asset.Group.Name), tier = tierOfName(it.Property.LockedBy), g = it.Asset.Group.Name;
+    // 0.34 wipe check (before anything reads the settings): the lock is worn but its saved settings are gone (both
+    // ST.plocks[k] and ST.plseal[k] missing) — the saved data was wiped while it was on. The Key app's own craft
+    // (isKeyCraft) is left to 31-chastity.js. Restore from PLS if the room still carries the settings; else one note.
+    if (!isKeyCraft(it) && !ST.plocks[k] && !(ST.plseal && ST.plseal[k])) {
+      const relayed = PLS.get(k);
+      if (relayed) {
+        const saved = cleanS(relayed);
+        ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) || 0 }, saved); plSeal(k, saved);
+        if (tierHas(tier, "log")) logLock(ST.plocks[k], "Settings restored after the saved data was wiped");
+        local("🔒 Your lock settings were put back from the room after the saved data was lost.");
+        if (saved.guard && ours(saved.guardName) && saved.tamperAlert) for (const target of guardTargets(C0, saved, saved.guardBy || Number(it.Property.LockMemberNumber) || 0)) send("plalert", { g, lock: (ITEMS.find((x) => x.name === saved.guardName) || {}).desc || "Playmates lock" }, target);
+        save();
+      } else if (!LI.wipeNoted.has(k)) { LI.wipeNoted.add(k); local("🔒 Your " + ((ITEMS.find((x) => x.name === it.Property.LockedBy) || {}).desc || "Playmates lock") + " is still on, but its saved settings are gone."); }
+    }
+    let s = getS(C0.MemberNumber, g);
     if (tierHas(tier, "setup") && !s.setupAt) { s.setupAt = now(); ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) || 0 }, s); save(); }
-    if (tierHas(tier, "timer") && s.end && now() >= s.end) { local("⏳ The timer ran out."); unlockSelf(it.Asset.Group.Name, ""); }
+    if (tierHas(tier, "timer") && s.end && now() >= s.end) { local("⏳ The timer ran out."); unlockSelf(g, ""); }
   }
   restoreGuardedLocks(C0);
   plockSend();
@@ -501,6 +533,6 @@ function lockItemsSafeword() {
   for (const it of C.Appearance) {
     if (it && it.Property && ours(it.Property.LockedBy)) { try { W.InventoryUnlock(C, it); n++; } catch (e) { warn("safeword unlock:", e); } }
   }
-  if (n) { for (const k of Object.keys(ST.plocks || {})) delete ST.plocks[k]; PLS.clear(); save(); try { if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C, true, false); if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C); } catch (e) { /* fine */ } local("🔓 Safeword: " + n + " Playmates lock" + (n === 1 ? "" : "s") + " opened."); }
+  if (n) { for (const k of Object.keys(ST.plocks || {})) delete ST.plocks[k]; for (const k of Object.keys(ST.plseal || {})) delete ST.plseal[k]; PLS.clear(); save(); try { if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C, true, false); if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C); } catch (e) { /* fine */ } local("🔓 Safeword: " + n + " Playmates lock" + (n === 1 ? "" : "s") + " opened."); }
   return n;
 }
