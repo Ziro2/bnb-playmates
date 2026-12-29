@@ -53,6 +53,7 @@ const CSS = `#pm-lockbox{--bg:#14060d;--card:#240d18;--row:#31111f;--ink:#fff0f4
 @media (max-width:760px){#pm-lockbox .ls-shell{display:block;overflow:auto;width:100%;height:100%;border-radius:0;padding:18px}#pm-lockbox .ls-side,#pm-lockbox .ls-main{overflow:visible}#pm-lockbox .ls-main{padding-top:16px}#pm-lockbox .ls-dial{width:170px;height:170px}#pm-lockbox .ls-dial img{width:95px;height:95px}}
 @media (prefers-reduced-motion:reduce){#pm-lockbox *{animation:none!important;transition:none!important}}`;
 const fkey = (f) => f.mn + ":" + f.g;
+const clock = (ms) => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
 const itemName = (f) => (f.it.Asset && (f.it.Asset.Description || f.it.Asset.Name)) || "item";
 
 function openLockScreen(f) {
@@ -90,10 +91,10 @@ function overview(f, w) {
   const hasTimer = tierHas(t, "timer"), hasCode = tierHas(t, "code");
   let rows = kv("Placed by", w.placer ? nm(w.placer) + " (" + w.placer + ")" : "Unknown") + kv("Lock", esc(f.lock.desc));
   if (tierHas(t, "roles")) rows += kv("Role with the key", roleText(w));
-  const hidden = tierHas(t, "hidden") && s.hideSettings && !w.isPlacer;
+  const hidden = tierHas(t, "hidden") && s.hideSettings && w.self && !w.manage;
   if (hidden) rows = kv("Placed by", w.placer ? nm(w.placer) + " (" + w.placer + ")" : "Unknown") + kv("Lock", esc(f.lock.desc)) + kv("Settings", "Hidden by the placer");
   if (!hidden && tierHas(t, "holders") && s.nums.length) rows += kv("Keyholders", s.nums.map((n) => "#" + n).join(", "));
-  if (!hidden && hasTimer) rows += kv("Unlock time", s.hide && !w.isPlacer ? "Hidden" : s.end ? left(Math.max(0, s.end - now())) + " left" : "No timer");
+  if (!hidden && hasTimer) rows += kv("Unlock time", s.hide && w.self && !w.manage ? "Hidden" : s.end ? left(Math.max(0, s.end - now())) + " left" : "No timer");
   if (!hidden && hasCode) rows += kv("Combination", s.hasCode ? (s.ctype === "pw" ? "Password" : "6-digit PIN") : "None") + (s.hasCode && s.pen ? kv("Penalty", "A wrong try adds " + s.pen + " min") : "");
   if (w.self && L && !w.viaKey) rows += kv("Key held by", esc(L.holderName || "Your keyholder") + " (Key app)");
   let h = head("Status") + card(rows);
@@ -105,8 +106,8 @@ function overview(f, w) {
   let act = "";
   if (w.key) act += `<button class="lb-btn ${sure ? "red" : ""}" data-lb="open">${sure ? "Tap again to unlock" : "Unlock"}</button>`;
   else if (w.byRole) act += `<button class="lb-btn ${sure ? "red" : ""}" data-lb="open">${sure ? "Tap again to ask" : "Ask to unlock"}</button><div class="lb-r col"><span class="lb-sub">${esc(name)}'s game checks whether you're close enough.</span></div>`;
-  if (w.byCode && !w.isPlacer) act += `<div class="lb-r col"><span class="k">${s.ctype === "pw" ? "Password" : "6-digit PIN"}</span><input id="lb-code" autocomplete="off" maxlength="32" placeholder="${s.ctype === "pw" ? "the password" : "000000"}"></div><button class="lb-btn" data-lb="opencode">Unlock with the code</button>`;
-  if (!act) act = `<div class="lb-r col">${w.self ? "You can't open this yourself. " + (w.placer ? nm(w.placer) : "Whoever placed it") + " can, and the safeword (/pm safeword) always frees you." : "You don't hold the key to this one."}</div>`;
+  if (w.byCode && !w.key && !(w.self && w.isPlacer)) act += `<div class="lb-r col"><span class="k">${s.ctype === "pw" ? "Password" : "6-digit PIN"}</span><input id="lb-code" autocomplete="off" maxlength="32" placeholder="${s.ctype === "pw" ? "the password" : "000000"}"></div><button class="lb-btn" data-lb="opencode">Unlock with the code</button>`;
+  if (!act) act = `<div class="lb-r col">${w.self ? "You're locked out. Only someone the settings give a key to can open it. The safeword (/pm safeword) always frees you." : "You don't hold the key to this one."}</div>`;
   return h + head("Unlock") + card(act);
 }
 // 0.34: padlock presets (S.plpresets) — named drafts of the lock screen's editable fields, local only. Shown on the
@@ -116,6 +117,7 @@ function plPresetsRow() {
   return head("Presets") + card((list.length ? list.map((p, i) => `<button data-lb="plapply" data-i="${i}" title="Fill the settings with this preset">${esc(p.name)}</button><button class="dim" data-lb="pldel" data-i="${i}" title="Delete this preset" aria-label="Delete ${esc(p.name)}">✕</button>`).join("") : `<div class="lb-r col"><span class="lb-sub">None saved yet. Fill in the settings, give them a name, and save them as a preset.</span></div>`) + `<div class="lb-r col"><span class="k">Save what's filled in as a preset</span><input id="lb-presave" maxlength="40" placeholder="Preset name" autocomplete="off"><button data-lb="plpsave">Save preset</button></div>`);
 }
 function editable(f, w, what) {
+  w = Object.assign({}, w, { isPlacer: true });   // whoever can edit gets every control
   const d = draftOf(f, w), t = w.tier, k = pkey(f.mn, f.g), pl = (ST.plcodes && ST.plcodes[k]) || "";
   const sel = (key, opts, cur) => `<select data-d="${key}">${opts.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${n}</option>`).join("")}</select>`;
   let h = "";
@@ -135,7 +137,7 @@ function editable(f, w, what) {
   } else if (what === "protection") {
     h += head("Anti-removal") + card((w.isPlacer ? ctl("Restore the lock if it is removed", `<input type="checkbox" data-d="guard"${d.guard ? " checked" : ""}>`) : kv("Restore if removed", d.guard ? "Enabled" : "Disabled")) + '<div class="lb-r col"><span class="lb-sub">The wearer’s Playmates client checks the lock and puts it back if it disappears. This is best-effort client-side protection; the safeword still opens it.</span></div>');
     if (tierHas(t, "punish")) h += head("Tamper consequences") + card((w.canManageProtection ? (tierHas(t, "timer") ? ctl("Add to an active timer", sel("tamperPenalty", PEN_OPTS, d.tamperPenalty)) : kv("Timer penalty", "This lock has no countdown timer")) + ctl("Alert keyholders when it is restored", `<input type="checkbox" data-d="tamperAlert"${d.tamperAlert ? " checked" : ""}>`) : kv("Timer penalty", d.tamperPenalty ? d.tamperPenalty + " minutes when an active timer is set" : "None") + kv("Keyholder alert", d.tamperAlert ? "On" : "Off")) + '<div class="lb-r col"><span class="lb-sub">Only authorized keyholders can change these consequences. Alerts go to the placer and keyholders currently in the room.</span></div>');
-  } else if (what === "setup") h += head("Setup window") + card('<div class="lb-r col">When you place this lock on yourself, finish setup within five minutes.</div>');
+  } else if (what === "setup") h += head("Setup window") + card('<div class="lb-r col">Finish setup before the countdown ends. After that you are locked out.</div>');
   else if (what === "history") h += head("Recent changes") + card('<div class="lb-r col">' + ((w.s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + '</div>');
   else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
   if (what === "access" && tierHas(t, "sole") && !tierHas(t, "roles") && !tierHas(t, "holders")) return h + presets;
@@ -145,7 +147,7 @@ function readonly(w, what) {
   const s = w.s;
   if (what === "access") return tierHas(w.tier, "sole") ? head("Sole key") + card(kv("Who may open it", "Only the person who placed it and the wearer's owner") + '<div class="lb-r col">If the placer is not on the wearer’s whitelist, the wearer must accept when the placer asks to open it.</div>') : head("Role with the key") + card(kv("Who may open it", roleText(w))) + (s.nums.length ? head("Keyholders") + card(kv("Member numbers", s.nums.map((n) => "#" + n).join(", "))) : "");
   if (what === "code") return head("Combination") + card(kv("Code", s.hasCode ? (s.ctype === "pw" ? "Password" : "6-digit PIN") : "None") + (s.hasCode ? kv("Penalty", s.pen ? "A wrong try locks them out for " + s.pen + " min" : "None") : ""));
-  if (what === "timer") return head("Timer") + card(kv("Unlock time", s.end ? (s.hide ? "Hidden" : left(Math.max(0, s.end - now())) + " left") : "No timer"));
+  if (what === "timer") return head("Timer") + card(kv("Unlock time", s.end ? (s.hide && w.self && !w.manage ? "Hidden" : left(Math.max(0, s.end - now())) + " left") : "No timer"));
   if (what === "setup") return head("Setup window") + card('<div class="lb-r col">' + (s.setupAt && now() < s.setupAt + 5 * 60000 ? "Setup is open." : "The 5-minute setup window is closed.") + '</div>');
   if (what === "history") return head("Recent changes") + card('<div class="lb-r col">' + ((s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + '</div>');
   if (what === "protection") return head("Lock protection") + card(kv("Restore if removed", s.guard ? "Enabled" : "Disabled") + (tierHas(w.tier, "punish") ? kv("Timer penalty", s.tamperPenalty ? s.tamperPenalty + " minutes" : "None") + kv("Keyholder alert", s.tamperAlert ? "On" : "Off") : ""));
@@ -153,21 +155,21 @@ function readonly(w, what) {
 }
 const ACCENT = { role: "#ff9ab3", cipher: "#8fd8ff", chrono: "#ff6f91", sole: "#f0c674", vault: "#c9a0ff" };
 function html() {
-  const f = LS.f, w = who(f), s0 = w.s, secret = tierHas(w.tier, "hidden") && s0.hideSettings && !w.isPlacer;
+  const f = LS.f, w = who(f), s0 = w.s, secret = tierHas(w.tier, "hidden") && s0.hideSettings && w.self && !w.manage;
   const tabs = secret ? TABS.filter(([id]) => id === "overview" || (id === "note" && tierHas(w.tier, "note"))) : tabsFor(w.tier), name = f.C.Name || nameOf(f.C.MemberNumber);
   if (!tabs.some(([id]) => id === LS.tab)) LS.tab = "overview";
-  const editing = w.isPlacer || (LS.tab === "timer" && w.canManageTimer) || (LS.tab === "protection" && w.canManageProtection);
+  const editing = w.manage;
   // the overview is split in two: the unlock actions sit under the lock, everything else is the "Status" row
   const all = overview(f, w), cut = all.lastIndexOf(head("Unlock")), status = all.slice(0, cut), unlock = all.slice(cut + head("Unlock").length);
   const body = LS.tab === "overview" ? status : editing ? editable(f, w, LS.tab) : readonly(w, LS.tab);
   const msg = LI.msg && now() - LI.msgAt < 15000 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
   const timed = !secret && tierHas(w.tier, "timer") && s0.end;
-  const time = !timed ? "Locked" : s0.hide && !w.isPlacer ? "Time hidden" : left(Math.max(0, s0.end - now()));
+  const time = w.setupLeft ? clock(w.setupLeft) : !timed ? "Locked" : s0.hide && w.self && !w.manage ? "Time hidden" : left(Math.max(0, s0.end - now()));
   const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
   return `<div class="ls-shell" style="--accent:${ACCENT[w.tier] || "#ff6f91"}"><button class="ls-x" data-lb="close" aria-label="Close">✕</button>
     <aside class="ls-side"><b class="ls-name">${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small>
       <div class="ls-dial"><img src="${esc(f.lock.art)}" alt=""></div>
-      <div class="ls-time">${time}</div><small>${timed ? "until it opens by itself" : "until someone with a way in opens it"}</small>
+      <div class="ls-time">${time}</div><small>${w.setupLeft ? "left to set up, then you are locked out" : timed ? "until it opens by itself" : "until someone with a way in opens it"}</small>
       <div class="ls-act">${unlock}</div></aside>
     <main class="ls-main">${msg}${tabs.map(([id, n]) => `<section class="ls-sec${LS.tab === id ? " on" : ""}"><div class="ls-nav"><button data-lb="tab" data-t="${id}" aria-expanded="${LS.tab === id}"><span>${n}</span><i aria-hidden="true">${LS.tab === id ? "−" : "+"}</i></button></div>${LS.tab === id ? `<div class="ls-body${LS.anim ? " in" : ""}">${body}</div>` : ""}</section>`).join("")}</main></div>`;
 }
@@ -175,7 +177,9 @@ function render() {
   const el = W.document.getElementById("pm-lockbox"); if (!el || !LS.f) return;
   const h = html(); if (h === LS.key) return;
   const at = [".ls-shell", ".ls-main"].map((q) => { const n = el.querySelector(q); return n ? n.scrollTop : 0; });
+  const typed = ["lb-presave", "lb-code"].map((id) => { const n = el.querySelector("#" + id); return [id, n ? n.value : ""]; });
   el.innerHTML = h; LS.key = h; LS.anim = false;
+  for (const [id, v] of typed) { const n = el.querySelector("#" + id); if (n && v) n.value = v; }
   [".ls-shell", ".ls-main"].forEach((q, i) => { const n = el.querySelector(q); if (n) n.scrollTop = at[i]; });
 }
 function wire(el) {
