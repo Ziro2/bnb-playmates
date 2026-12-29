@@ -12,7 +12,7 @@ import { ITEMS, LI, focusNow, getS, left, pkey, saveFor, unlockNow, who } from "
 //  penalty), Timer, Note. The one who placed the lock edits; everyone else reads. Edits are kept in a draft and saved together with "Save changes".
 //  Which pages a lock has comes from its tier (tierHas in 40-lock-tiers.js), so a Role Latch never shows a code and a Cipher Padlock never shows roles.
 // ════════════════════════════════════════════════════════════════════════════════════════════════
-const LS = { f: null, tab: "overview", draft: null, conf: 0, key: "", dis: "" };
+const LS = { f: null, tab: "overview", draft: null, conf: 0, key: "", dis: "", anim: false };
 const ROLE_OPTS = [["", "Nobody by role"], ["anyone", "Anyone running Playmates"], ["friend", "Friends and closer"], ["whitelist", "Whitelisted people and closer"], ["family", "Family and closer"], ["lover", "Lovers and closer"], ["owner", "Only my owner"]];
 const PEN_OPTS = [[0, "No penalty"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]];
 const HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"], [24, "1 day"], [48, "2 days"], [168, "7 days"]];
@@ -20,37 +20,38 @@ const HRS = [[0, "No timer"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8,
 const TABS = [["overview", "Overview", "🔒"], ["access", "Keyholders", "👥"], ["code", "Code", "🔢"], ["timer", "Lock & timer", "⏳"], ["protection", "Protection", "🛡️"], ["setup", "Setup", "⌛"], ["history", "History", "▤"], ["note", "Note", "📝"]];
 const TITLE = { overview: "Overview", access: "Keyholders", code: "Code", timer: "Lock & timer", protection: "Lock protection", setup: "Setup window", history: "Lock history", note: "Note" };
 // Match the Playmates settings window: wine-black canvas, rose accents, gold focus and divider lines.
-const CSS = `#pm-lockbox{--bg:#1d0e15;--ink:#f7e9ec;--text:#ead3d8;--muted:#d9bcc3;--dim:#a98893;--soft:#c9a7b1;--line:#3d1d29;--line2:#4a2430;--dot:#6a3a47;--pink:#f2b5c4;--rose:#c8566f;--wine:#7d1f3a;--gold:#e8c86a;--sel:#2e1520;--red:#b44a5f;--redink:#ffc2c2;position:fixed;inset:0;z-index:2147483000;color:var(--ink);font:15px/1.45 'Hanken Grotesk',system-ui,sans-serif;background:#000b;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center}
+const CSS = `#pm-lockbox{--bg:#14060d;--card:#240d18;--row:#31111f;--ink:#fff0f4;--dim:#c799a8;--line:#57283b;--accent:#ff6f91;--gold:#f0c674;position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;color:var(--ink);font:15px/1.5 'Outfit','Hanken Grotesk',system-ui,sans-serif;background:#000b;backdrop-filter:blur(3px)}
 #pm-lockbox *{box-sizing:border-box}
-#pm-lockbox .ls-shell{position:relative;display:flex;width:min(1180px,96vw);height:min(760px,94vh);overflow:hidden;border:1px solid var(--line2);border-radius:22px;background:var(--bg);box-shadow:0 18px 60px #000c}
-#pm-lockbox .ls-shell:after{content:"";position:absolute;inset:8px;border:1px dashed #5a2f3b;border-radius:16px;pointer-events:none}
-#pm-lockbox .ls-side{width:236px;flex:none;border-right:1px solid var(--line);padding:14px 14px 20px 20px;overflow:auto;background:linear-gradient(145deg,#211019,var(--bg))}
-#pm-lockbox .ls-who{display:flex;gap:10px;align-items:center;padding:4px 6px 16px;border-bottom:1px solid var(--line);margin-bottom:9px}#pm-lockbox .ls-img{width:44px;height:44px;object-fit:contain;padding:4px;border:1px solid var(--line2);border-radius:11px;background:#2a1019}
-#pm-lockbox .ls-who b{display:block;font:700 17px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.02em;color:#fff}#pm-lockbox .ls-who small{display:block;color:var(--dim);font-size:12px;margin-top:3px;line-height:1.35}
-#pm-lockbox .ls-nav button{all:unset;display:flex;align-items:center;gap:10px;position:relative;width:100%;margin:0 0 2px;padding:8px 10px;border-radius:6px;color:var(--text);font:15px 'Hanken Grotesk',system-ui,sans-serif;cursor:pointer;box-sizing:border-box;white-space:nowrap;transition:background .15s,color .15s}
-#pm-lockbox .ls-nav button.on{color:#fff;font-weight:600;background:var(--sel)}#pm-lockbox .ls-nav button.on:before{content:"";position:absolute;left:0;top:9px;width:3px;height:16px;background:var(--gold);border-radius:2px}#pm-lockbox .ls-nav button:hover{background:#26111a;color:#fff}
-#pm-lockbox .ls-ic{width:20px;display:grid;place-items:center;font-size:14px;color:var(--soft);flex:none}#pm-lockbox .ls-nav button.on .ls-ic{color:var(--pink)}
-#pm-lockbox .ls-main{flex:1;min-width:0;overflow:auto;padding:28px 40px 42px 32px;position:relative;background:var(--bg)}
-#pm-lockbox .ls-in{max-width:880px;margin:0 auto}
-#pm-lockbox h1{margin:0 48px 20px 0;padding-bottom:13px;border-bottom:1px solid var(--line);font:700 30px/1.1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.02em;color:#fff}
-#pm-lockbox .ls-x{position:absolute;top:17px;right:28px;width:36px;height:36px;border-radius:999px;border:1.5px solid var(--dot);background:transparent;color:var(--text);font-size:16px;cursor:pointer}#pm-lockbox .ls-x:hover{border-color:var(--pink);color:#fff;background:#26111a}
-#pm-lockbox .lb-h{margin:22px 0 5px 0;font:700 19px/1.2 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.01em;color:#fff}
-#pm-lockbox .lb-c{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible}
-#pm-lockbox .lb-r{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);min-height:42px}#pm-lockbox .lb-r:first-child{border-top:0}
-#pm-lockbox .lb-r .k{color:var(--text)}#pm-lockbox .lb-r .v{color:#fff;text-align:right;min-width:0}#pm-lockbox .lb-r.dim .k{color:var(--dim)}
-#pm-lockbox .lb-r.col{display:block}#pm-lockbox .lb-sub{color:var(--muted);font-size:13px;margin-top:3px}
+#pm-lockbox .ls-shell{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:minmax(0,1fr);gap:24px;width:min(880px,96vw);height:min(660px,94vh);overflow:hidden;padding:24px;border-radius:36px;background:var(--card);box-shadow:0 30px 80px #000c,0 0 0 1px #ff6f9144}
+#pm-lockbox .ls-side{display:flex;flex-direction:column;align-items:center;text-align:center;overflow:auto;min-height:0}
+#pm-lockbox .ls-name{font-size:25px;line-height:1.2}#pm-lockbox small{color:var(--dim);font-size:13px}
+#pm-lockbox .ls-dial{flex:none;width:220px;height:220px;margin:18px 0 12px;border-radius:50%;border:9px solid var(--accent);display:grid;place-items:center;box-shadow:0 0 40px -12px var(--accent),inset 0 0 40px -18px var(--accent)}
+#pm-lockbox .ls-dial img{width:125px;height:125px;object-fit:contain;animation:lb-breathe 4s ease-in-out infinite}
+#pm-lockbox .ls-time{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums}
+#pm-lockbox .ls-act{width:100%;margin-top:12px}#pm-lockbox .ls-act .lb-c{border:0}
+#pm-lockbox .ls-main{overflow:auto;min-height:0;padding:44px 2px 2px}
+#pm-lockbox .ls-sec{background:var(--row);border-radius:20px;margin-bottom:10px}
+#pm-lockbox .ls-nav>button{all:unset;display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;padding:0 18px;border-radius:20px;cursor:pointer;font-weight:600;box-sizing:border-box}
+#pm-lockbox .ls-nav>button i{font-style:normal;font-size:20px;color:var(--accent)}
+#pm-lockbox .ls-body{padding:0 18px 14px}#pm-lockbox .ls-body.in{animation:lb-in .35s cubic-bezier(.2,.9,.3,1.2)}
+#pm-lockbox .ls-x{position:absolute;top:16px;right:20px;z-index:1;width:36px;height:36px;border-radius:50%;border:0;background:var(--row);color:var(--ink);cursor:pointer}
+#pm-lockbox .lb-h{margin:12px 0 2px;font-weight:600;color:var(--accent)}#pm-lockbox .lb-h:empty{margin:6px 0 0}
+#pm-lockbox .lb-r{display:flex;gap:14px;align-items:center;justify-content:space-between;min-height:42px;padding:8px 0;border-top:1px solid var(--line)}#pm-lockbox .lb-r:first-child{border-top:0}
+#pm-lockbox .lb-r .k{color:var(--dim)}#pm-lockbox .lb-r .v{text-align:right;min-width:0}#pm-lockbox .lb-r.col{display:block}#pm-lockbox .lb-sub{color:var(--dim);font-size:13px}
 #pm-lockbox .yes{color:#a8e0b8;font-weight:700}#pm-lockbox .no{color:var(--dim)}
-#pm-lockbox input,#pm-lockbox select{max-width:60%;min-width:140px;padding:5px 2px;border-radius:0;background:transparent;color:#fff;border:0;border-bottom:1.5px solid var(--dot);font:14px 'Hanken Grotesk',system-ui,sans-serif}
-#pm-lockbox select option{background:var(--bg);color:var(--ink)}#pm-lockbox input:focus,#pm-lockbox select:focus{outline:none;border-bottom-color:var(--gold)}#pm-lockbox input[type=checkbox]{accent-color:var(--rose)}
-#pm-lockbox .lb-r.col input{max-width:100%;width:100%;margin-top:6px}#pm-lockbox input[type=checkbox]{min-width:0;width:20px;height:20px}
-#pm-lockbox .lb-btn{display:block;width:100%;margin:8px 0;padding:8px 16px;border:1.5px solid var(--dot);border-radius:999px;background:transparent;color:var(--text);font:600 14px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-#pm-lockbox .lb-btn:first-child{border-top:1.5px solid var(--dot)}#pm-lockbox .lb-btn:hover:not(:disabled){border-color:var(--pink);color:#fff;background:var(--sel)}#pm-lockbox .lb-btn:disabled{opacity:.5;cursor:default}#pm-lockbox .lb-btn.red{border-color:var(--red);color:var(--redink)}#pm-lockbox .lb-btn.save{border-color:var(--rose);color:var(--pink)}
-#pm-lockbox .lb-toast{margin:0 0 14px;padding:11px 14px;border-radius:12px;background:#2e1520;border:1px solid var(--rose);color:var(--ink)}
+#pm-lockbox input,#pm-lockbox select{max-width:100%;min-width:130px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit}
+#pm-lockbox .lb-r.col input{width:100%;margin-top:6px}#pm-lockbox input[type=checkbox]{min-width:0;width:22px;height:22px;accent-color:var(--accent)}
+#pm-lockbox .lb-c>button,#pm-lockbox .lb-r.col button{font:inherit;cursor:pointer;margin:6px 6px 0 0;min-height:40px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);transition:transform .2s}
+#pm-lockbox button:active:not(:disabled){transform:scale(.96)}
+#pm-lockbox .lb-c>.lb-btn{display:block;width:100%;margin:6px 0 0;min-height:52px;font-weight:600}
+#pm-lockbox .lb-c>.lb-btn.save{border:0;background:var(--accent);color:#1a0710}
+#pm-lockbox .lb-c>.lb-btn.red{border-color:var(--accent);background:linear-gradient(90deg,#d93f6b,#d93f6b) left/100% 100% no-repeat,var(--bg);animation:lb-drain 5s linear forwards}
+#pm-lockbox .lb-toast{margin:0 0 10px;padding:11px 14px;border-radius:14px;border:1px solid var(--accent)}
 #pm-lockbox .lb-code{font:700 17px ui-monospace,monospace;letter-spacing:.12em}
 #pm-lockbox button:focus-visible,#pm-lockbox input:focus-visible,#pm-lockbox select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-@media (max-width:760px){#pm-lockbox{align-items:stretch;justify-content:stretch;background:var(--bg)}#pm-lockbox .ls-shell{width:100%;height:100%;border:0;border-radius:0}#pm-lockbox .ls-shell:after{display:none}#pm-lockbox .ls-side{width:auto;padding:10px 16px 6px;border-right:0;border-bottom:1px solid var(--line)}#pm-lockbox .ls-who{padding-bottom:8px;margin-bottom:5px}#pm-lockbox .ls-nav{display:flex;flex-wrap:wrap;gap:2px}#pm-lockbox .ls-nav button{width:auto;padding:6px 10px;font-size:14px}#pm-lockbox .ls-nav button.on:before{display:none}#pm-lockbox .ls-main{padding:14px 20px 28px}#pm-lockbox .ls-x{right:18px}}
-@media (max-width:430px){#pm-lockbox .ls-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}#pm-lockbox .ls-nav button{flex:none;padding:6px 8px;font-size:12px;gap:6px}#pm-lockbox .ls-ic{width:17px}#pm-lockbox .lb-r{align-items:flex-start;flex-wrap:wrap}#pm-lockbox .lb-r .v{margin-left:auto}#pm-lockbox input,#pm-lockbox select{max-width:100%;min-width:120px}}
-@media (prefers-reduced-motion:reduce){#pm-lockbox *,#pm-lockbox *::before,#pm-lockbox *::after{transition:none!important}}`;
+@keyframes lb-breathe{50%{transform:scale(1.07)}}@keyframes lb-in{from{opacity:0;transform:translateY(-8px)}}@keyframes lb-drain{to{background-size:0 100%}}
+@media (max-width:760px){#pm-lockbox .ls-shell{display:block;overflow:auto;width:100%;height:100%;border-radius:0;padding:18px}#pm-lockbox .ls-side,#pm-lockbox .ls-main{overflow:visible}#pm-lockbox .ls-main{padding-top:16px}#pm-lockbox .ls-dial{width:170px;height:170px}#pm-lockbox .ls-dial img{width:95px;height:95px}}
+@media (prefers-reduced-motion:reduce){#pm-lockbox *{animation:none!important;transition:none!important}}`;
 const fkey = (f) => f.mn + ":" + f.g;
 const itemName = (f) => (f.it.Asset && (f.it.Asset.Description || f.it.Asset.Name)) || "item";
 
@@ -118,7 +119,7 @@ function editable(f, w, what) {
   const d = draftOf(f, w), t = w.tier, k = pkey(f.mn, f.g), pl = (ST.plcodes && ST.plcodes[k]) || "";
   const sel = (key, opts, cur) => `<select data-d="${key}">${opts.map(([v, n]) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${n}</option>`).join("")}</select>`;
   let h = "";
-  if (what === "access" || what === "code" || what === "timer" || what === "protection" || what === "note") h += plPresetsRow();
+  const presets = ["access", "code", "timer", "protection", "note"].includes(what) ? plPresetsRow() : "";
   if (what === "access") {
     if (tierHas(t, "sole")) h += head("Sole key") + card(ctl("Who may open it", "Only the person who placed it and the wearer's owner") + '<div class="lb-r col">If the placer is not on the wearer’s whitelist, the wearer must accept when the placer asks to open it.</div>');
     if (tierHas(t, "roles")) h += head("Role with the key") + card(ctl("Who may open it", sel("roleMin", ROLE_OPTS, d.roleMin))) + `<div class="lb-sub" style="margin:6px 4px 0">The wearer's game checks how close they are to the wearer: friend, whitelist, family, lover, then owner.</div>`;
@@ -137,8 +138,8 @@ function editable(f, w, what) {
   } else if (what === "setup") h += head("Setup window") + card('<div class="lb-r col">When you place this lock on yourself, finish setup within five minutes.</div>');
   else if (what === "history") h += head("Recent changes") + card('<div class="lb-r col">' + ((w.s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + '</div>');
   else h += head("Note") + card(`<div class="lb-r col"><span class="k">Shown to anyone who looks at the lock</span><input data-d="note" maxlength="140" value="${esc(d.note)}"></div>`);
-  if (what === "access" && tierHas(t, "sole") && !tierHas(t, "roles") && !tierHas(t, "holders")) return h;
-  return h + head("") + card(`<button class="lb-btn save" data-lb="save">Save changes</button>`);
+  if (what === "access" && tierHas(t, "sole") && !tierHas(t, "roles") && !tierHas(t, "holders")) return h + presets;
+  return h + head("") + card(`<button class="lb-btn save" data-lb="save">Save changes</button>`) + presets;
 }
 function readonly(w, what) {
   const s = w.s;
@@ -150,19 +151,32 @@ function readonly(w, what) {
   if (what === "protection") return head("Lock protection") + card(kv("Restore if removed", s.guard ? "Enabled" : "Disabled") + (tierHas(w.tier, "punish") ? kv("Timer penalty", s.tamperPenalty ? s.tamperPenalty + " minutes" : "None") + kv("Keyholder alert", s.tamperAlert ? "On" : "Off") : ""));
   return head("Note") + card(`<div class="lb-r col">${s.note ? "“" + esc(s.note) + "”" : "No note."}</div>`);
 }
+const ACCENT = { role: "#ff9ab3", cipher: "#8fd8ff", chrono: "#ff6f91", sole: "#f0c674", vault: "#c9a0ff" };
 function html() {
-  const f = LS.f, w = who(f), tabs = tierHas(w.tier, "hidden") && w.s.hideSettings && !w.isPlacer ? TABS.filter(([id]) => id === "overview" || (id === "note" && tierHas(w.tier, "note"))) : tabsFor(w.tier), name = f.C.Name || nameOf(f.C.MemberNumber);
+  const f = LS.f, w = who(f), s0 = w.s, secret = tierHas(w.tier, "hidden") && s0.hideSettings && !w.isPlacer;
+  const tabs = secret ? TABS.filter(([id]) => id === "overview" || (id === "note" && tierHas(w.tier, "note"))) : tabsFor(w.tier), name = f.C.Name || nameOf(f.C.MemberNumber);
   if (!tabs.some(([id]) => id === LS.tab)) LS.tab = "overview";
-  const body = LS.tab === "overview" ? overview(f, w) : (w.isPlacer || (LS.tab === "timer" && w.canManageTimer) || (LS.tab === "protection" && w.canManageProtection)) ? editable(f, w, LS.tab) : readonly(w, LS.tab);
+  const editing = w.isPlacer || (LS.tab === "timer" && w.canManageTimer) || (LS.tab === "protection" && w.canManageProtection);
+  // the overview is split in two: the unlock actions sit under the lock, everything else is the "Status" row
+  const all = overview(f, w), cut = all.lastIndexOf(head("Unlock")), status = all.slice(0, cut), unlock = all.slice(cut + head("Unlock").length);
+  const body = LS.tab === "overview" ? status : editing ? editable(f, w, LS.tab) : readonly(w, LS.tab);
   const msg = LI.msg && now() - LI.msgAt < 15000 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
+  const timed = !secret && tierHas(w.tier, "timer") && s0.end;
+  const time = !timed ? "Locked" : s0.hide && !w.isPlacer ? "Time hidden" : left(Math.max(0, s0.end - now()));
   const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
-  return `<div class="ls-shell"><aside class="ls-side"><div class="ls-who"><img class="ls-img" src="${esc(f.lock.art)}" alt=""><div><b>${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small></div></div>
-    <nav class="ls-nav" aria-label="Lock pages">${tabs.map(([id, n, ic]) => `<button data-lb="tab" data-t="${id}" class="${LS.tab === id ? "on" : ""}"><span class="ls-ic">${ic}</span>${n}</button>`).join("")}</nav></aside>
-    <main class="ls-main"><button class="ls-x" data-lb="close" aria-label="Close">✕</button><div class="ls-in"><h1>${TITLE[LS.tab]}</h1>${msg}${body}</div></main></div>`;
+  return `<div class="ls-shell" style="--accent:${ACCENT[w.tier] || "#ff6f91"}"><button class="ls-x" data-lb="close" aria-label="Close">✕</button>
+    <aside class="ls-side"><b class="ls-name">${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small>
+      <div class="ls-dial"><img src="${esc(f.lock.art)}" alt=""></div>
+      <div class="ls-time">${time}</div><small>${timed ? "until it opens by itself" : "until someone with a way in opens it"}</small>
+      <div class="ls-act">${unlock}</div></aside>
+    <main class="ls-main">${msg}${tabs.map(([id, n]) => `<section class="ls-sec${LS.tab === id ? " on" : ""}"><div class="ls-nav"><button data-lb="tab" data-t="${id}" aria-expanded="${LS.tab === id}"><span>${n}</span><i aria-hidden="true">${LS.tab === id ? "−" : "+"}</i></button></div>${LS.tab === id ? `<div class="ls-body${LS.anim ? " in" : ""}">${body}</div>` : ""}</section>`).join("")}</main></div>`;
 }
 function render() {
   const el = W.document.getElementById("pm-lockbox"); if (!el || !LS.f) return;
-  const h = html(); if (h === LS.key) return; el.innerHTML = h; LS.key = h;
+  const h = html(); if (h === LS.key) return;
+  const at = [".ls-shell", ".ls-main"].map((q) => { const n = el.querySelector(q); return n ? n.scrollTop : 0; });
+  el.innerHTML = h; LS.key = h; LS.anim = false;
+  [".ls-shell", ".ls-main"].forEach((q, i) => { const n = el.querySelector(q); if (n) n.scrollTop = at[i]; });
 }
 function wire(el) {
   el.addEventListener("click", (e) => {
@@ -170,7 +184,7 @@ function wire(el) {
     const b = e.target.closest ? e.target.closest("button") : null; if (!b || b.disabled || !LS.f) return;
     const f = LS.f, a = b.dataset.lb, w = who(f);
     if (a === "close") closeLockScreen();
-    else if (a === "tab") { LS.tab = String(b.dataset.t); LS.key = ""; render(); }
+    else if (a === "tab") { LS.anim = LS.tab !== String(b.dataset.t); LS.tab = String(b.dataset.t); LS.key = ""; render(); }
     else if (a === "save") { const bad = saveFor(f, draftOf(f, w)); if (bad) { LI.msg = bad; LI.msgAt = now(); } else LS.draft = null; LS.key = ""; render(); }
     else if (a === "open") { if (now() < LS.conf) { LS.conf = 0; unlockNow(f, ""); } else LS.conf = now() + 5000; LS.key = ""; render(); }
     else if (a === "opencode") { const c = el.querySelector("#lb-code"); unlockNow(f, c ? c.value : ""); LS.key = ""; render(); }
