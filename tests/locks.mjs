@@ -40,7 +40,7 @@ try {
   await click(A.pg, '#pm-phone .ph-back[data-home]'); await click(A.pg, '#pm-phone [data-app="locks"]');
   let t = await body(A.pg);
   check(/\$120/.test(t) && /Role Latch/.test(t) && /Cipher Padlock/.test(t) && /Chrono Padlock/.test(t) && /Sole-Key Padlock/.test(t) && /Sovereign Vault/.test(t) && /Exclusive Padlock/.test(t), "the Lockshop shows your money, the five locks and what they go on as", t.slice(0, 500));
-  check(/Countdown timer/.test(t) && /Penalty time/.test(t) && /5-minute setup window/.test(t), "each lock lists the options it has");
+  check(/Countdown timer/.test(t) && /Penalty time/.test(t) && /2-minute setup window/.test(t), "each lock lists the options it has");
 
   // buying takes two taps
   await click(A.pg, '#pm-phone [data-lk="buy"][data-id="chrono"]');

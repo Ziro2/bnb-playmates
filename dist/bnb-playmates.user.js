@@ -56,7 +56,7 @@
   var now = () => Date.now();
 
   // src/physical/40-lock-tiers.js
-  var SETUP_MS = 5 * 6e4;
+  var SETUP_MS = 2 * 6e4;
   var ROLE_RANK = { anyone: 0, friend: 1, whitelist: 2, family: 3, lover: 4, owner: 5 };
   var ROLE_NAME = { anyone: "Anyone running Playmates", friend: "Friends", whitelist: "Whitelisted people", family: "Family", lover: "Lovers", owner: "Owner" };
   function roleRankOf(mn) {
@@ -83,7 +83,7 @@
     note: "Inspectable note",
     hidden: "Hide settings from the wearer (placer stays visible)",
     log: "Action history on the lock",
-    setup: "5-minute setup window when you lock yourself",
+    setup: "2-minute setup window when you lock yourself",
     guard: "Optional anti-removal relock",
     punish: "Configurable tamper punishments for the Sole-Key and Vault",
     sole: "Only the placer opens it (the wearer's owner can as a safety)"
@@ -131,7 +131,7 @@
       price: 150,
       bc: "HighSecurityPadlock",
       opts: ["roles", "holders", "code", "timer", "retime", "pen", "note", "hidden", "log", "setup", "guard", "punish"],
-      blurb: "Roles, keyholders, code, timer, retiming, penalties, note, hidden settings, history, optional relocking and configurable tamper punishments. Self-locks have a 5-minute setup window.",
+      blurb: "Roles, keyholders, code, timer, retiming, penalties, note, hidden settings, history, optional relocking and configurable tamper punishments. Self-locks have a 2-minute setup window.",
       t: { ms: DAYS(7), pen: 30, hideOk: true, pin: true }
     }
   ];
@@ -8837,7 +8837,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (!LS.draft) {
       const s = w.s;
       const fresh4 = w.self && !(ST.plocks && ST.plocks[pkey(f.mn, f.g)]);
-      LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings, guard: fresh4 ? true : s.guard, tamperPenalty: s.tamperPenalty, tamperAlert: s.tamperAlert };
+      LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings, guard: fresh4 || !s.lockName && !s.guardName ? true : s.guard, tamperPenalty: s.tamperPenalty, tamperAlert: s.tamperAlert };
     }
     return LS.draft;
   }
@@ -8862,7 +8862,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     let ways = kv("With the key", w.key || w.byRole ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', w.key || w.byRole ? "" : "dim");
     if (hasTimer) ways += kv("When the timer ends", s.end ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', s.end ? "" : "dim");
     if (hasCode) ways += kv("With the combination", s.hasCode ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', s.hasCode ? "" : "dim");
-    h += head("Ways to unlock") + card(ways);
+    if (!hidden) h += head("Ways to unlock") + card(ways);
     if (s.note) h += head("Note") + card(`<div class="lb-r col">“${esc(s.note)}”</div>`);
     let act3 = "";
     if (w.key) act3 += `<button class="lb-btn ${sure ? "red" : ""}" data-lb="open">${sure ? "Tap again to unlock" : "Unlock"}</button>`;
@@ -8904,7 +8904,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (what === "access") return tierHas(w.tier, "sole") ? head("Sole key") + card(kv("Who may open it", "Only the person who placed it and the wearer's owner") + '<div class="lb-r col">If the placer is not on the wearer’s whitelist, the wearer must accept when the placer asks to open it.</div>') : head("Role with the key") + card(kv("Who may open it", roleText(w))) + (s.nums.length ? head("Keyholders") + card(kv("Member numbers", s.nums.map((n) => "#" + n).join(", "))) : "");
     if (what === "code") return head("Combination") + card(kv("Code", s.hasCode ? s.ctype === "pw" ? "Password" : "6-digit PIN" : "None") + (s.hasCode ? kv("Penalty", s.pen ? "A wrong try locks them out for " + s.pen + " min" : "None") : ""));
     if (what === "timer") return head("Timer") + card(kv("Unlock time", s.end ? s.hide && w.self && !w.manage ? "Hidden" : left2(Math.max(0, s.end - now())) + " left" : "No timer"));
-    if (what === "setup") return head("Setup window") + card('<div class="lb-r col">' + (s.setupAt && now() < s.setupAt + 5 * 6e4 ? "Setup is open." : "The 5-minute setup window is closed.") + "</div>");
+    if (what === "setup") return head("Setup window") + card('<div class="lb-r col">' + (s.setupAt && now() < s.setupAt + SETUP_MS ? "Setup is open." : "The 2-minute setup window is closed.") + "</div>");
     if (what === "history") return head("Recent changes") + card('<div class="lb-r col">' + ((s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + "</div>");
     if (what === "protection") return head("Lock protection") + card(kv("Restore if removed", s.guard ? "Enabled" : "Disabled") + (tierHas(w.tier, "punish") ? kv("Timer penalty", s.tamperPenalty ? s.tamperPenalty + " minutes" : "None") + kv("Keyholder alert", s.tamperAlert ? "On" : "Off") : ""));
     return head("Note") + card(`<div class="lb-r col">${s.note ? "“" + esc(s.note) + "”" : "No note."}</div>`);
@@ -8919,12 +8919,13 @@ This counts configured narration variants. Bondage Club item names can vary by a
     const body = LS.tab === "overview" ? status : editing ? editable(f, w, LS.tab) : readonly(w, LS.tab);
     const msg = LI.msg && now() - LI.msgAt < 15e3 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
     const timed = !secret && tierHas(w.tier, "timer") && s0.end;
-    const time = w.setupLeft ? clock2(w.setupLeft) : !timed ? "Locked" : s0.hide && w.self && !w.manage ? "Time hidden" : left2(Math.max(0, s0.end - now()));
+    const open = tierHas(w.tier, "setup") && w.placer === f.mn && s0.setupAt ? Math.max(0, s0.setupAt + SETUP_MS - now()) : 0, win = w.setupLeft || open;
+    const time = win ? clock2(win) : !timed ? "Locked" : s0.hide && w.self && !w.manage ? "Time hidden" : left2(Math.max(0, s0.end - now()));
     const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
     return `<div class="ls-shell" style="--accent:${ACCENT[w.tier] || "#ff6f91"}"><button class="ls-x" data-lb="close" aria-label="Close">✕</button>
     <aside class="ls-side"><b class="ls-name">${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small>
       <div class="ls-dial"><img src="${esc(f.lock.art)}" alt=""></div>
-      <div class="ls-time">${time}</div><small>${w.setupLeft ? "left to set up, then you are locked out" : timed ? "until it opens by itself" : "until someone with a way in opens it"}</small>
+      <div class="ls-time">${time}</div><small>${w.setupLeft ? "left to set up, then you are locked out" : win ? "until the wearer is locked out" : timed ? "until it opens by itself" : "until someone with a way in opens it"}</small>
       <div class="ls-act">${unlock}</div></aside>
     <main class="ls-main">${msg}${tabs.map(([id, n]) => `<section class="ls-sec${LS.tab === id ? " on" : ""}"><div class="ls-nav"><button data-lb="tab" data-t="${id}" aria-expanded="${LS.tab === id}"><span>${n}</span><i aria-hidden="true">${LS.tab === id ? "−" : "+"}</i></button></div>${LS.tab === id ? `<div class="ls-body${LS.anim ? " in" : ""}">${body}</div>` : ""}</section>`).join("")}</main></div>`;
   }
@@ -9310,6 +9311,8 @@ This counts configured narration variants. Bondage Club item names can vary by a
       guardName: ours(x.guardName) ? x.guardName : "",
       guardBy: Math.max(0, Number(x.guardBy) || 0),
       guardAsset: String(x.guardAsset || "").slice(0, 60),
+      guardColor: [].concat(x.guardColor || []).slice(0, 12).map((v) => String(v).slice(0, 20)),
+      lockName: ours(x.lockName) ? x.lockName : "",
       tamperPenalty: PENS2.includes(Number(x.tamperPenalty)) ? Number(x.tamperPenalty) : 0,
       tamperAlert: x.tamperAlert !== false,
       setupAt: Math.max(0, Number(x.setupAt) || 0),
@@ -9338,6 +9341,22 @@ This counts configured narration variants. Bondage Club item names can vary by a
     return cleanS(mine && ST.plocks && ST.plocks[k] || PLS.get(k) || ST.plocks && ST.plocks[k] || null);
   };
   var mineC = (C2) => C2 === P() || C2.ID === 0;
+  function adopt(C2, it) {
+    if (isKeyCraft(it)) return;
+    const g2 = it.Asset.Group.Name, k = pkey(C2.MemberNumber, g2), name = it.Property.LockedBy, old = ST.plocks[k];
+    if (old && (old.lockName === name || old.guard)) return;
+    if (old && !old.lockName) {
+      old.lockName = name;
+      save();
+      return;
+    }
+    const by = Number(it.Property.LockMemberNumber) || 0;
+    const n = cleanS(Object.assign({}, old ? {} : PLS.get(k), { lockName: name, guard: true, guardName: name, guardBy: by || Number(C2.MemberNumber), guardAsset: it.Asset.Name, guardColor: it.Color, setupAt: now() }));
+    ST.plocks[k] = Object.assign({ by }, n);
+    plSeal(k, n);
+    PLS.set(k, pubS(n));
+    save();
+  }
   function lockFrom(a2, b) {
     const C2 = W.CurrentCharacter;
     if (!C2) return null;
@@ -9428,7 +9447,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
       pub.guardBy = 0;
       pub.guardAsset = "";
     }
-    if (tierHas(t, "setup") && w.self && prev.setupAt && now() >= prev.setupAt + 5 * 6e4) return "The 5-minute setup window has ended.";
+    if (tierHas(t, "setup") && w.self && prev.setupAt && now() >= prev.setupAt + SETUP_MS) return "The 2-minute setup window has ended.";
     const nums = String(d.nums || "").split(/[^0-9]+/).filter(Boolean).map(Number);
     pub.nums = w.isPlacer && tierHas(t, "holders") ? nums : prev.nums;
     pub.end = tierHas(t, "timer") && d.hrs !== null && d.hrs !== void 0 && (w.isPlacer || w.canManageTimer) ? Number(d.hrs) ? now() + Number(d.hrs) * 36e5 : 0 : prev.end;
@@ -9480,6 +9499,11 @@ This counts configured narration variants. Bondage Club item names can vary by a
       delete ST.plcodes[pkey(C2.MemberNumber, g2)];
       PLS.delete(pkey(C2.MemberNumber, g2));
       save();
+      RELEASED.set(g2, now());
+      for (const e of [...PL.values(), ...PR.values()]) if (!e.mn || e.mn === C2.MemberNumber) {
+        e.l = e.l.filter((x) => x.g !== g2);
+        e.applied.delete(g2);
+      }
       if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C2, true, false);
       if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
       plockSend(true);
@@ -9517,6 +9541,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
   }
   var PL = /* @__PURE__ */ new Map();
   var PR = /* @__PURE__ */ new Map();
+  var RELEASED = /* @__PURE__ */ new Map();
   var PLOCK_TTL = 5 * 6e4;
   var mySig = "";
   var myAt = 0;
@@ -9586,11 +9611,14 @@ This counts configured narration variants. Bondage Club item names can vary by a
       if (!mn || mn === from || !Array.isArray(state.l)) continue;
       const remoteOld = PR.get(from + ":" + mn), remoteLocks = valid(state.l);
       if (!remoteLocks.length && !(remoteOld && remoteOld.l.length)) continue;
-      if (remoteOld) {
-        for (const x of remoteOld.l) if (!remoteLocks.some((y) => y.g === x.g)) PLS.delete(pkey(mn, x.g));
+      const mine = mn === Number(P() && P().MemberNumber), told = (g2) => !!PL.get(mn) && PL.get(mn).l.some((y) => y.g === g2);
+      if (!mine && remoteOld) {
+        for (const x of remoteOld.l) if (!told(x.g) && !remoteLocks.some((y) => y.g === x.g)) PLS.delete(pkey(mn, x.g));
       }
-      for (const x of remoteLocks) PLS.set(pkey(mn, x.g), x.s);
-      const key = from + ":" + mn, entry = { mn, l: remoteLocks, at: now(), applied: remoteOld ? remoteOld.applied : /* @__PURE__ */ new Map() };
+      if (!mine) {
+        for (const x of remoteLocks) if (!told(x.g)) PLS.set(pkey(mn, x.g), x.s);
+      }
+      const key = from + ":" + mn, entry = { mn, from, l: remoteLocks, at: now(), applied: remoteOld ? remoteOld.applied : /* @__PURE__ */ new Map() };
       PR.set(key, entry);
       applyPlState(mn, entry);
     }
@@ -9629,6 +9657,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (!e || !C2 || !Array.isArray(C2.Appearance) || typeof W.InventoryGet !== "function") return;
     let ch = false;
     for (const x of e.l) {
+      if (C2 === P() && (e.from !== x.by || now() - (RELEASED.get(x.g) || 0) < 15e3)) continue;
       const it = W.InventoryGet(C2, x.g);
       if (!it) continue;
       let s = e.applied.get(x.g);
@@ -9649,7 +9678,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     for (const [g2, s] of [...e.applied]) {
       if (e.l.some((x) => x.g === g2)) continue;
       e.applied.delete(g2);
-      if (restorePlock(s)) ch = true;
+      if (C2 !== P() && restorePlock(s)) ch = true;
     }
     if (ch) {
       if (typeof W.CharacterRefresh === "function") {
@@ -9676,6 +9705,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (!C2 || !Array.isArray(C2.Appearance) || !/^Item[A-Za-z]{2,40}$/.test(g2)) return;
     const it = C2.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g2 && i.Property && ours(i.Property.LockedBy));
     if (!it) return;
+    adopt(C2, it);
     const k = pkey(C2.MemberNumber, g2), cur = getS(C2.MemberNumber, g2), t = tierOfName(it.Property.LockedBy), raw = m.s && typeof m.s === "object" ? m.s : {}, pub = cleanS(raw);
     const placer = Number(it.Property.LockMemberNumber) || 0;
     if (!holds(it, cur, t, from)) return;
@@ -9708,6 +9738,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (!C2 || !Array.isArray(C2.Appearance)) return;
     const it = C2.Appearance.find((i) => i && i.Asset && i.Asset.Group && i.Asset.Group.Name === g2 && i.Property && ours(i.Property.LockedBy));
     if (!it) return;
+    adopt(C2, it);
     const tier = tierOfName(it.Property.LockedBy), placer = Number(it.Property.LockMemberNumber) || 0;
     if (tierHas(tier, "sole") && from === placer && roleRankOf(from) < ROLE_RANK.whitelist && !(typeof W.confirm === "function" && W.confirm(nameOf(from) + " placed this Sole-Key lock and is asking to open it. Allow this request?"))) {
       refuseLog(C2, g2, tier, from, "no");
@@ -9747,9 +9778,15 @@ This counts configured narration variants. Bondage Club item names can vary by a
       if (cut < 1 || mn !== Number(C2.MemberNumber) || !/^Item[A-Za-z]{2,40}$/.test(g2)) continue;
       const saved2 = raw && typeof raw === "object" ? raw : {}, s = cleanS(saved2), name = s.guardName, by = s.guardBy || Number(saved2.by) || 0;
       if (!s.guard || !ours(name)) continue;
-      const it = C2.Appearance.find((x) => x && x.Asset && x.Asset.Group && x.Asset.Group.Name === g2);
-      if (!it || it.Property && it.Property.LockedBy === name && Number(it.Property.LockMemberNumber) === by && Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")) continue;
+      let it = C2.Appearance.find((x) => x && x.Asset && x.Asset.Group && x.Asset.Group.Name === g2);
+      if (it && it.Property && it.Property.LockedBy === name && Number(it.Property.LockMemberNumber) === by && Array.isArray(it.Property.Effect) && it.Property.Effect.includes("Lock")) continue;
       try {
+        if (s.guardAsset && (!it || it.Asset.Name !== s.guardAsset && !(it.Property && it.Property.LockedBy))) {
+          if (typeof W.InventoryWear !== "function") continue;
+          W.InventoryWear(C2, s.guardAsset, g2, s.guardColor.length > 1 ? s.guardColor : s.guardColor[0]);
+          it = W.InventoryGet(C2, g2);
+        }
+        if (!it) continue;
         W.InventoryLock(C2, it, name, by || Number(C2.MemberNumber), false);
         const current = W.InventoryGet(C2, g2) || it;
         if (!current.Property || current.Property.LockedBy !== name) continue;
@@ -9792,7 +9829,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
       const k = pkey(C0.MemberNumber, it.Asset.Group.Name), tier = tierOfName(it.Property.LockedBy), g2 = it.Asset.Group.Name;
       if (!isKeyCraft(it) && !ST.plocks[k] && !(ST.plseal && ST.plseal[k])) {
         const relayed = PLS.get(k);
-        if (relayed) {
+        if (relayed && relayed.lockName) {
           const saved2 = cleanS(relayed);
           ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) || 0 }, saved2);
           plSeal(k, saved2);
@@ -9805,8 +9842,9 @@ This counts configured narration variants. Bondage Club item names can vary by a
           local("🔒 Your " + ((ITEMS.find((x) => x.name === it.Property.LockedBy) || {}).desc || "Playmates lock") + " is still on, but its saved settings are gone.");
         }
       }
+      adopt(C0, it);
       let s = getS(C0.MemberNumber, g2);
-      if (tierHas(tier, "setup") && !s.setupAt) {
+      if (tierHas(tier, "setup") && !s.setupAt && !isKeyCraft(it)) {
         s.setupAt = now();
         ST.plocks[k] = Object.assign({ by: Number(it.Property.LockMemberNumber) || 0 }, s);
         save();
@@ -9847,11 +9885,13 @@ This counts configured narration variants. Bondage Club item names can vary by a
         }
       }
     }
+    for (const k of Object.keys(ST.plocks || {})) delete ST.plocks[k];
+    for (const k of Object.keys(ST.plseal || {})) delete ST.plseal[k];
+    PLS.clear();
+    PL.clear();
+    PR.clear();
+    save();
     if (n) {
-      for (const k of Object.keys(ST.plocks || {})) delete ST.plocks[k];
-      for (const k of Object.keys(ST.plseal || {})) delete ST.plseal[k];
-      PLS.clear();
-      save();
       try {
         if (typeof W.CharacterRefresh === "function") W.CharacterRefresh(C2, true, false);
         if (typeof W.ChatRoomCharacterUpdate === "function" && inRoom()) W.ChatRoomCharacterUpdate(C2);
@@ -10950,7 +10990,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
       }
     }, (ms || 1200) + 60);
   };
-  function adopt(name) {
+  function adopt2(name) {
     if (P2()) return;
     name = String(name || "").replace(/[<>&"]/g, "").trim().slice(0, 14) || "Mochi";
     ST.pet = fresh3(name, ui.kind);
@@ -11104,7 +11144,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
         break;
       case "adopt": {
         const i = document.getElementById("pm-pet-name");
-        adopt(i ? i.value : "");
+        adopt2(i ? i.value : "");
         break;
       }
       case "hi":

@@ -1,6 +1,6 @@
 import { W, now, warn } from "../core/00-core.js";
 import { S, ST, save } from "../core/01-settings.js";
-import { ROLE_NAME, tierHas } from "../physical/40-lock-tiers.js";
+import { ROLE_NAME, SETUP_MS, tierHas } from "../physical/40-lock-tiers.js";
 import { nameOf } from "./02-game-helpers.js";
 import { esc } from "../ui/14-page.js";
 import { ITEMS, LI, focusNow, getS, left, pkey, saveFor, unlockNow, who } from "./41-lock-items.js";
@@ -76,7 +76,7 @@ function draftOf(f, w) {
   // 0.34: a brand-new placement (the wearer's own lock, nothing saved yet) defaults its anti-removal guard ON. ST.plocks
   // only ever lives on the wearer's device, so the check is scoped to w.self — a placer editing a lock they set on
   // someone else keeps the real (relayed) guard value instead of being forced to true.
-  if (!LS.draft) { const s = w.s; const fresh = w.self && !(ST.plocks && ST.plocks[pkey(f.mn, f.g)]); LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings, guard: fresh ? true : s.guard, tamperPenalty: s.tamperPenalty, tamperAlert: s.tamperAlert }; }
+  if (!LS.draft) { const s = w.s; const fresh = w.self && !(ST.plocks && ST.plocks[pkey(f.mn, f.g)]); LS.draft = { note: s.note, roleMin: s.roleMin, nums: s.nums.join(", "), ctype: s.ctype || "pin", newCode: "", clearCode: false, pen: s.pen, hrs: null, hide: s.hide, hideSettings: s.hideSettings, guard: fresh || !s.lockName && !s.guardName ? true : s.guard, tamperPenalty: s.tamperPenalty, tamperAlert: s.tamperAlert }; }
   return LS.draft;
 }
 // card pieces
@@ -101,7 +101,7 @@ function overview(f, w) {
   let ways = kv("With the key", w.key || w.byRole ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', w.key || w.byRole ? "" : "dim");
   if (hasTimer) ways += kv("When the timer ends", s.end ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', s.end ? "" : "dim");
   if (hasCode) ways += kv("With the combination", s.hasCode ? '<span class="yes">✓</span>' : '<span class="no">✕</span>', s.hasCode ? "" : "dim");
-  h += head("Ways to unlock") + card(ways);
+  if (!hidden) h += head("Ways to unlock") + card(ways);
   if (s.note) h += head("Note") + card(`<div class="lb-r col">“${esc(s.note)}”</div>`);
   let act = "";
   if (w.key) act += `<button class="lb-btn ${sure ? "red" : ""}" data-lb="open">${sure ? "Tap again to unlock" : "Unlock"}</button>`;
@@ -148,7 +148,7 @@ function readonly(w, what) {
   if (what === "access") return tierHas(w.tier, "sole") ? head("Sole key") + card(kv("Who may open it", "Only the person who placed it and the wearer's owner") + '<div class="lb-r col">If the placer is not on the wearer’s whitelist, the wearer must accept when the placer asks to open it.</div>') : head("Role with the key") + card(kv("Who may open it", roleText(w))) + (s.nums.length ? head("Keyholders") + card(kv("Member numbers", s.nums.map((n) => "#" + n).join(", "))) : "");
   if (what === "code") return head("Combination") + card(kv("Code", s.hasCode ? (s.ctype === "pw" ? "Password" : "6-digit PIN") : "None") + (s.hasCode ? kv("Penalty", s.pen ? "A wrong try locks them out for " + s.pen + " min" : "None") : ""));
   if (what === "timer") return head("Timer") + card(kv("Unlock time", s.end ? (s.hide && w.self && !w.manage ? "Hidden" : left(Math.max(0, s.end - now())) + " left") : "No timer"));
-  if (what === "setup") return head("Setup window") + card('<div class="lb-r col">' + (s.setupAt && now() < s.setupAt + 5 * 60000 ? "Setup is open." : "The 5-minute setup window is closed.") + '</div>');
+  if (what === "setup") return head("Setup window") + card('<div class="lb-r col">' + (s.setupAt && now() < s.setupAt + SETUP_MS ? "Setup is open." : "The 2-minute setup window is closed.") + '</div>');
   if (what === "history") return head("Recent changes") + card('<div class="lb-r col">' + ((s.log || []).slice().reverse().map((e) => esc(e.s)).join("<br>") || "No changes recorded yet.") + '</div>');
   if (what === "protection") return head("Lock protection") + card(kv("Restore if removed", s.guard ? "Enabled" : "Disabled") + (tierHas(w.tier, "punish") ? kv("Timer penalty", s.tamperPenalty ? s.tamperPenalty + " minutes" : "None") + kv("Keyholder alert", s.tamperAlert ? "On" : "Off") : ""));
   return head("Note") + card(`<div class="lb-r col">${s.note ? "“" + esc(s.note) + "”" : "No note."}</div>`);
@@ -164,12 +164,14 @@ function html() {
   const body = LS.tab === "overview" ? status : editing ? editable(f, w, LS.tab) : readonly(w, LS.tab);
   const msg = LI.msg && now() - LI.msgAt < 15000 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
   const timed = !secret && tierHas(w.tier, "timer") && s0.end;
-  const time = w.setupLeft ? clock(w.setupLeft) : !timed ? "Locked" : s0.hide && w.self && !w.manage ? "Time hidden" : left(Math.max(0, s0.end - now()));
+  // everyone sees the Vault's window count down when the wearer put it on themselves
+  const open = tierHas(w.tier, "setup") && w.placer === f.mn && s0.setupAt ? Math.max(0, s0.setupAt + SETUP_MS - now()) : 0, win = w.setupLeft || open;
+  const time = win ? clock(win) : !timed ? "Locked" : s0.hide && w.self && !w.manage ? "Time hidden" : left(Math.max(0, s0.end - now()));
   const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
   return `<div class="ls-shell" style="--accent:${ACCENT[w.tier] || "#ff6f91"}"><button class="ls-x" data-lb="close" aria-label="Close">✕</button>
     <aside class="ls-side"><b class="ls-name">${esc(f.lock.desc)}</b><small>${who0} · ${esc(itemName(f))}</small>
       <div class="ls-dial"><img src="${esc(f.lock.art)}" alt=""></div>
-      <div class="ls-time">${time}</div><small>${w.setupLeft ? "left to set up, then you are locked out" : timed ? "until it opens by itself" : "until someone with a way in opens it"}</small>
+      <div class="ls-time">${time}</div><small>${w.setupLeft ? "left to set up, then you are locked out" : win ? "until the wearer is locked out" : timed ? "until it opens by itself" : "until someone with a way in opens it"}</small>
       <div class="ls-act">${unlock}</div></aside>
     <main class="ls-main">${msg}${tabs.map(([id, n]) => `<section class="ls-sec${LS.tab === id ? " on" : ""}"><div class="ls-nav"><button data-lb="tab" data-t="${id}" aria-expanded="${LS.tab === id}"><span>${n}</span><i aria-hidden="true">${LS.tab === id ? "−" : "+"}</i></button></div>${LS.tab === id ? `<div class="ls-body${LS.anim ? " in" : ""}">${body}</div>` : ""}</section>`).join("")}</main></div>`;
 }

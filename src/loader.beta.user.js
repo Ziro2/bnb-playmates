@@ -18,6 +18,8 @@
 // @match        *://bondage-asia.com/*
 // @match        *://*.bondageprojects.com/*
 // @match        *://bondageprojects.com/*
+// @grant        none
+// ==/UserScript==
 
 // Beta loader: on every game load it asks GitHub which commit the `beta` branch points at and pins the download
 // to that commit, skipping GitHub's 5-minute raw cache. It never falls back to main or release.
@@ -116,5 +118,3 @@
   }
   main();
 })();
-
-
