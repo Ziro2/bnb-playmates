@@ -18,6 +18,7 @@
 // @match        *://bondage-asia.com/*
 // @match        *://*.bondageprojects.com/*
 // @match        *://bondageprojects.com/*
+// @grant        none
 // ==/UserScript==
 
 // How it works (1.2.2): on every game load it asks GitHub which commit the `release` branch points at, then uses
