@@ -32,6 +32,9 @@ const ICON = {
   tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
   arcade: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M10 10v4M15 10h.01M17 12h.01M14 15h.01"/>'),
   phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
+  home: SVG('<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/>'),
+  grid: SVG('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>'),
+  finger: SVG('<path d="M7 5.500a8 8 0 0 1 13 6.500c0 2-.2 3.500-.6 5M4 9a8 8 0 0 0 .3 8M8 20c1-2 1.300-4.500 1.300-8a2.700 2.700 0 0 1 5.400 0c0 3.500-.6 6.500-1.800 9M12 12c0 4-.8 7-2 9"/>'),
   dock: SVG('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M14 5v14"/>'),
   lock: SVG('<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'),
 };
@@ -161,6 +164,44 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--bg2:#140910;--card:#211119;-
 @keyframes pm-glow{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.08);opacity:1}}
 @keyframes pm-pulse{0%,100%{transform:scale(.94);opacity:.55}50%{transform:scale(1.14);opacity:.95}}
 @keyframes pm-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+#pm-phone .ph-screen{background:radial-gradient(90% 45% at 15% 25%,#5b2a8a66,transparent 70%),radial-gradient(80% 40% at 100% 62%,#c8305a55,transparent 70%),#100a16}
+#pm-phone[data-mood] .ph-home,#pm-phone[data-mood] .ph-lock{background:none}
+#pm-phone .ph-ring-wrap{width:150px;height:150px;margin:auto 0}
+#pm-phone.dock .ph-ring-wrap{width:80px;height:80px;margin:0}
+#pm-phone .ph-ring{border:3px solid transparent;background:linear-gradient(#150c1e,#150c1e) padding-box,linear-gradient(120deg,#a678ff,#ff5c7a) border-box;box-shadow:-10px 0 34px #8b5cf699,10px 0 34px #ff4d6d88}
+#pm-phone .ph-ring:after{inset:-14px;border:1px solid #c79bff44;animation:none}
+#pm-phone .ph-ring-core{width:90px;height:90px;background:none;border:0;box-shadow:none}
+#pm-phone .ph-ring-core svg{width:58px;height:58px;color:#e9b8e0}
+#pm-phone .ph-note,#pm-phone .ph-card,#pm-phone .ph-fold{background:#ffffff0f;border:1px solid #ffffff1f;border-radius:16px;backdrop-filter:blur(12px)}
+#pm-phone .ph-slide{all:unset;position:relative;box-sizing:border-box;width:100%;height:52px;flex:none;margin-top:auto;padding:4px;border-radius:99px;background:#ffffff14;border:1px solid #ffffff22;cursor:grab;touch-action:none;text-align:center}
+#pm-phone .ph-slide span{line-height:42px;color:#e8dcea}
+#pm-phone .ph-knob{position:absolute;left:4px;top:4px;width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#a678ff,#ff5c7a);font:400 26px/40px system-ui;color:#fff;font-style:normal;box-shadow:0 0 16px #c06cf0aa}
+#pm-phone .ph-slide:focus-visible{outline:2px solid var(--pink)}
+#pm-phone .ph-head{display:flex;justify-content:space-between;align-items:center;text-align:left}
+#pm-phone .ph-head b{display:block;font-size:30px;line-height:1.1}
+#pm-phone .ph-head span{color:var(--muted);font-size:12px}
+#pm-phone .ph-live{font:600 11px system-ui;padding:4px 10px;border-radius:99px;background:#1f9d5533;color:#7ee2a8;border:1px solid #7ee2a855}
+#pm-phone .ph-live.off{color:#e8c86a;background:#e8c86a22;border-color:#e8c86a55}
+#pm-phone .ph-card{flex:none}
+#pm-phone h5,#pm-phone summary span{margin:0 0 4px;font:600 11px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#pm-phone .ph-macs{display:flex;gap:8px}
+#pm-phone .ph-mac{all:unset;position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;border-radius:12px;background:#ffffff10;border:1px solid #ffffff1c;cursor:pointer;font-size:11px;transition:transform .12s,box-shadow .12s}
+#pm-phone .ph-mac svg{width:24px;height:24px}
+#pm-phone .ph-mac:hover,#pm-phone .ph-mac:focus-visible{box-shadow:0 0 14px #a678ff88;border-color:#a678ff}
+#pm-phone .ph-mac:active{transform:scale(.93)}
+#pm-phone .ph-range{display:flex;align-items:center;gap:10px}
+#pm-phone .ph-range input{flex:1;accent-color:#c56be0}
+#pm-phone .ph-fold{flex:none;padding:10px 14px}
+#pm-phone summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}
+#pm-phone summary b:after{content:" ⌄";color:var(--dim)}
+#pm-phone .ph-fold div{padding-top:8px;color:var(--muted);font-size:13px}
+#pm-phone .ph-go{all:unset;cursor:pointer;color:#d7b3ff;font-weight:600}
+#pm-phone .ph-title{margin:4px 0}
+#pm-phone .ph-nav{flex:none;display:flex;border-top:1px solid #ffffff18;background:#0006}
+#pm-phone .ph-nav button{all:unset;position:relative;flex:1;display:flex;flex-direction:column;align-items:center;padding:7px 0 2px;cursor:pointer;color:var(--dim);font-size:10px;border-top:2px solid transparent}
+#pm-phone .ph-nav button.on{color:#fff;border-top-color:#b37bff}
+#pm-phone .ph-nav button:focus-visible{outline:2px solid var(--pink)}
+#pm-phone .ph-nav svg{width:21px;height:21px}
 @media (prefers-reduced-motion:reduce){#pm-phone *,#pm-phone-btn{transition:none!important;animation:none!important}}`;
 
 let pbox = null, btn = null, app = "home", lastHome = "", drag = null, lastRemote = "", lastAsk = 0, unlockT = 0;
@@ -169,25 +210,37 @@ const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute:
 const dateLine = () => new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
 const badgeHtml = (n) => (n > 0 ? `<i class="ph-bd">${n > 9 ? "9+" : n}</i>` : "");
 
+const open = new Set();
+const macro = (id) => { const a = APPS.find((x) => x.id === id); return `<button class="ph-mac" data-app="${id}">${ICON[id]}${badgeHtml(a.badge())}<span>${esc(a.name)}</span></button>`; };
+const fold = (id, title, line, body) => `<details class="ph-fold" data-fold="${id}" ${open.has(id) ? "open" : ""}><summary><span>${title}</span><b>${esc(line)}</b></summary><div>${body}</div></details>`;
+const go = (id, text) => (installed(id) ? `<button class="ph-go" data-app="${id}">${text}</button>` : "");
 function homeHtml() {
   let want = "-"; try { want = desire().name; } catch (e) { /* not in game yet */ }
+  const macros = ["remote", "messages", "key", "locks"].filter(installed).map(macro).join("");
+  const live = S.irlOn && (S.irlLov || S.irlXt), cap = Math.min(100, Math.max(10, Number(S.irlCap) || 50));
+  const slider = live ? `<div class="ph-card"><h5>Real toy limit</h5><label class="ph-range"><input type="range" data-cap="1" min="10" max="100" step="5" value="${cap}" aria-label="Strongest real toy level"><b>${cap}%</b></label></div>` : "";
+  return `<div class="ph-home"><div class="ph-head"><div><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div><i class="ph-live${dndOn() ? " off" : ""}">${dndOn() ? "Do not disturb" : "Available"}</i></div>
+    ${macros ? `<div class="ph-card"><h5>Quick actions</h5><div class="ph-macs">${macros}</div></div>` : ""}${slider}
+    ${fold("desire", "Desire", want, "How worked up you are right now.")}
+    ${fold("remote", "Remote", remoteLine(), go("remote", "Open Remote") || "Install Remote from the Store.")}
+    ${fold("key", "Key", keyLine(), go("key", "Open Key") || "Install Key from the Store.")}</div>`;
+}
+function appsHtml() {
   const apps = shown().map((a) => `<button class="ph-app" data-app="${a.id}" aria-label="${esc(a.name)}${a.badge() ? ", " + a.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a.id]}${badgeHtml(a.badge())}</span>${esc(a.name)}</button>`).join("");
-  const quick = ["messages", "remote", "key"].filter(installed).map((id) => {
-    const a = APPS.find((x) => x.id === id);
-    return a ? `<button class="ph-qbtn" data-app="${a.id}">${esc(a.name)}${badgeHtml(a.badge())}</button>` : "";
-  }).join("");
-  return `<div class="ph-home"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
-    ${quick ? `<div class="ph-quick">${quick}</div>` : ""}
-    <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div><div><span>Key</span><b>${esc(keyLine())}</b></div></div>
-    <div class="ph-grid">${apps}</div></div>`;
+  return `<div class="ph-home"><h4 class="ph-title">All apps</h4><div class="ph-grid">${apps}</div></div>`;
+}
+function navHtml() {
+  const tab = (id, icon, name, n) => `<button ${id === "home" ? 'data-home="1"' : id === "apps" ? 'data-nav="apps"' : `data-app="${id}"`} class="${app === id ? "on" : ""}" aria-label="${name}">${ICON[icon]}${badgeHtml(n)}<span>${name}</span></button>`;
+  const rest = shown().filter((a) => a.id !== "remote" && a.id !== "messages").reduce((n, a) => n + (Number(a.badge()) || 0), 0);
+  return `<nav class="ph-nav">${tab("home", "home", "Home", 0)}${tab("remote", "remote", "Remote", rcBadge())}${tab("messages", "messages", "Messages", msgBadge())}${tab("apps", "grid", "Apps", rest)}</nav>`;
 }
 const NOTE_TXT = { messages: (n) => n + " new message" + (n === 1 ? "" : "s"), remote: () => "Someone is asking to use your remote", pet: () => "Your pet needs you", key: () => "Your key timer has run out", news: () => "A new version is listed in What's new" };
 function lockHtml() {
   const rows = shown().filter((a) => a.badge() > 0).map((a) => { const n = a.badge(), t = NOTE_TXT[a.id] ? NOTE_TXT[a.id](n) : a.name + ": " + n + " waiting"; return `<button class="ph-note" data-app="${a.id}"><b>${esc(a.name)}</b><span>${esc(t)}</span></button>`; }).join("");
   return `<div class="ph-lock"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
-    <div class="ph-ring-wrap" aria-hidden="true"><span class="ph-ring-halo"></span><span class="ph-ring"></span><span class="ph-ring-core">${ICON.lock}</span></div>
+    <div class="ph-ring-wrap" aria-hidden="true"><span class="ph-ring-halo"></span><span class="ph-ring"></span><span class="ph-ring-core">${ICON.finger}</span></div>
     ${dndOn() ? `<div class="ph-dnd">Do not disturb</div>` : ""}
-    <div class="ph-notes">${rows || `<div class="ph-none">Nothing new</div>`}</div><button class="ph-unlock" data-unlock="1">Unlock</button></div>`;
+    <div class="ph-notes">${rows || `<div class="ph-none">Nothing new</div>`}</div><button class="ph-slide" data-unlock="1" aria-label="Unlock"><i class="ph-knob">›</i><span>Slide to unlock</span></button></div>`;
 }
 const wall = () => (S.phoneWall === false ? "" : ["sweet", "dirty", "rough"].includes(S.mood) ? S.mood : "dirty");
 function appBody() {
@@ -208,10 +261,11 @@ function phoneHtml() {
   let view;
   if (app === "home") view = homeHtml();
   else if (app === "lock") view = lockHtml();
+  else if (app === "apps") view = appsHtml();
   else { const a = appBody(); view = `<div class="ph-bar"><button class="ph-back" ${a.back ? a.back.attr : 'data-home="1"'}>${esc(a.back ? a.back.label : "‹ Home")}</button><b>${esc(a.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a.html}</div>${a.foot || ""}`; }
   const md = modeOf();
   return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><div class="ph-st-r"><button type="button" class="ph-mode" data-mode="1" title="Switch between Phone and Companion Dock">${ICON.dock}<span>${md === "dock" ? "Phone" : "Dock"}</span></button></div></div>
-    <div class="ph-view">${view}</div><button class="ph-pill" ${app === "home" || app === "lock" ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
+    <div class="ph-view">${view}</div>${app === "lock" || msgInThread() && app === "messages" || app === "tetris" || app === "arcade" ? "" : navHtml()}<button class="ph-pill" ${["home", "lock", "apps"].includes(app) ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
 }
 function drawPhone() {
   if (pbox) {
@@ -219,7 +273,7 @@ function drawPhone() {
     const drafts = ["pm-msg-in", "pm-nick-in"].map((id) => { const el = pbox.querySelector("#" + id); return el ? { id, v: el.value, th: el.dataset.th, focus: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd } : null; }).filter(Boolean);
     const html = phoneHtml(); pbox.dataset.mood = wall();
     pbox.classList.toggle("dock", modeOf() === "dock");
-    pbox.innerHTML = html; if (app === "tetris") tetrisMount(pbox); else tetrisStop(); if (app === "arcade") arcadeMount(pbox); else arcadeStop(); lastHome = app === "home" || app === "lock" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
+    pbox.innerHTML = html; if (app === "tetris") tetrisMount(pbox); else tetrisStop(); if (app === "arcade") arcadeMount(pbox); else arcadeStop(); lastHome = ["home", "lock", "apps"].includes(app) ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
     const b = pbox.querySelector(".ph-body"); if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
     for (const dr of drafts) { const ni = pbox.querySelector("#" + dr.id); if (ni && ni.dataset.th === dr.th) { ni.value = dr.v; if (dr.focus && !ni.disabled) { ni.focus(); try { ni.setSelectionRange(dr.s, dr.e); } catch (x) { /* fine */ } } } }
   }
@@ -238,14 +292,24 @@ function triggerUnlock(targetApp) {
     drawPhone();
   }, 240);
 }
+function slide(e) {
+  const track = e.target.closest(".ph-slide"); if (!track) return;
+  const knob = track.querySelector(".ph-knob"), x0 = e.clientX, max = track.clientWidth - knob.offsetWidth - 8;
+  let x = 0;
+  const move = (m) => { x = Math.min(max, Math.max(0, m.clientX - x0)); knob.style.transform = `translateX(${x}px)`; };
+  const end = () => { for (const [n, f] of on) window.removeEventListener(n, f); if (x > max * 0.75) triggerUnlock("home"); else knob.style.transform = ""; };
+  const on = [["pointermove", move], ["pointerup", end], ["pointercancel", end]];
+  for (const [n, f] of on) window.addEventListener(n, f);
+}
 function onPhoneClick(e) {
   const el = e.target.closest("button"); if (!el) return;
+  if (el.dataset.nav) { storeLeave(); locksLeave(); app = "apps"; drawPhone(); return; }
+  if (el.dataset.unlock) { if (!e.detail) triggerUnlock("home"); return; }
   if (el.dataset.mode) { S.phoneMode = modeOf() === "dock" ? "phone" : "dock"; save(); drawPhone(); return; }
   if (el.dataset.arc) { arcadeClick(el.dataset, pbox, drawPhone); return; }
   if (el.dataset.tet) { tetrisClick(e, el.dataset); return; }
   if (el.dataset.close) { closePhone(); return; }
   if (el.dataset.home) { app = "home"; drawPhone(); return; }
-  if (el.dataset.unlock) { triggerUnlock("home"); return; }
   if (el.dataset.msg) { msgClick(el.dataset); return; }
   if (el.dataset.gt) { gtClick(el.dataset); return; }
   if (el.dataset.kt) { keyClick(el.dataset); return; }
@@ -278,6 +342,10 @@ function openPhone(which) {
   pbox = document.createElement("div"); pbox.id = "pm-phone"; pbox.setAttribute("role", "dialog"); pbox.setAttribute("aria-label", "Playmates phone");
   pbox.addEventListener("click", onPhoneClick);
   pbox.addEventListener("keydown", (e) => { if (app === "tetris" && tetrisKey(e)) { e.preventDefault(); return; } if (app === "arcade" && arcadeKey(e, pbox, drawPhone)) return; if (e.key === "Enter" && e.target && (e.target.id === "pm-msg-in" || e.target.id === "pm-nick-in") && !e.isComposing) { e.preventDefault(); msgEnter(e.target.id); } else if (e.key === "Enter" && e.target && e.target.id === "pm-irl-in" && !e.isComposing) { e.preventDefault(); irlClick({ irl: "save", k: e.target.dataset.irlIn }, app); } else if (e.key === "Enter" && e.target && e.target.id === "pm-kl-pin" && !e.isComposing) { e.preventDefault(); klockClick({ kl: "code" }); } else if (e.key === "Enter" && e.target && e.target.id === "pm-pet-name" && !e.isComposing) { e.preventDefault(); petClick({ pet: "adopt" }); drawPhone(); } });
+  pbox.addEventListener("toggle", (e) => { const id = e.target.dataset.fold; if (!id) return; if (e.target.open) open.add(id); else open.delete(id); }, true);
+  pbox.addEventListener("input", (e) => { if (e.target.dataset.cap) e.target.nextElementSibling.textContent = e.target.value + "%"; });
+  pbox.addEventListener("change", (e) => { if (e.target.dataset.cap) irlClick({ irl: "cap", n: e.target.value }, "lovense"); });
+  pbox.addEventListener("pointerdown", slide);
   arcadeNotify(() => { if (pbox && app === "arcade") drawPhone(); });
   for (const ev of ["keydown", "keyup", "wheel"]) pbox.addEventListener(ev, (e) => e.stopPropagation());
   document.body.appendChild(pbox); drawPhone(); placeButton();
@@ -331,7 +399,7 @@ function phoneSync() {
   if (pbox) {
     for (const t of pbox.querySelectorAll(".ph-time")) t.textContent = clock();
     if (pbox.dataset.mood !== wall()) pbox.dataset.mood = wall();
-    if (app === "home" || app === "lock") { const html = phoneHtml().replace(/<(b|span) class="ph-time">[^<]*</g, "<"); if (html !== lastHome) drawPhone(); }
+    if (["home", "lock", "apps"].includes(app)) { const html = phoneHtml().replace(/<(b|span) class="ph-time">[^<]*</g, "<"); if (html !== lastHome) drawPhone(); }
   }
 }
 const phoneState = () => ({ open: !!pbox, app });
