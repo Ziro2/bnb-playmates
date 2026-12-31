@@ -2609,8 +2609,8 @@ ${liquid}
   function localAiMove() {
     const g2 = tttState();
     if (!g2 || g2.mode !== "ai" || g2.turn !== "o" || g2.over) return;
-    const open = g2.board.map((v, i) => v ? -1 : i).filter((i) => i >= 0);
-    if (!open.length) return;
+    const open2 = g2.board.map((v, i) => v ? -1 : i).filter((i) => i >= 0);
+    if (!open2.length) return;
     let move2;
     if (g2.level === "hard") {
       const minimax = (b, p) => {
@@ -2627,14 +2627,14 @@ ${liquid}
         }).filter((v) => v !== null);
         return p === "o" ? Math.max(...vals) : Math.min(...vals);
       };
-      move2 = open.map((i) => {
+      move2 = open2.map((i) => {
         g2.board[i] = "o";
         const v = minimax(g2.board, "x");
         g2.board[i] = "";
         return { i, v };
       }).sort((a2, b) => b.v - a2.v)[0].i;
     } else {
-      const find = (p) => open.find((i) => {
+      const find = (p) => open2.find((i) => {
         g2.board[i] = p;
         const w = result(g2.board) === p;
         g2.board[i] = "";
@@ -2642,7 +2642,7 @@ ${liquid}
       });
       move2 = find("o");
       if (move2 == null) move2 = find("x");
-      if (move2 == null) move2 = pick(open);
+      if (move2 == null) move2 = pick(open2);
     }
     applyTttMove(move2, "o");
   }
@@ -4221,6 +4221,9 @@ ${liquid}
     tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
     arcade: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M10 10v4M15 10h.01M17 12h.01M14 15h.01"/>'),
     phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
+    home: SVG('<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/>'),
+    grid: SVG('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>'),
+    finger: SVG('<path d="M7 5.500a8 8 0 0 1 13 6.500c0 2-.2 3.500-.6 5M4 9a8 8 0 0 0 .3 8M8 20c1-2 1.300-4.500 1.300-8a2.700 2.700 0 0 1 5.400 0c0 3.500-.6 6.500-1.800 9M12 12c0 4-.8 7-2 9"/>'),
     dock: SVG('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M14 5v14"/>'),
     lock: SVG('<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>')
   };
@@ -4352,6 +4355,44 @@ ${liquid}
 @keyframes pm-glow{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.08);opacity:1}}
 @keyframes pm-pulse{0%,100%{transform:scale(.94);opacity:.55}50%{transform:scale(1.14);opacity:.95}}
 @keyframes pm-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+#pm-phone .ph-screen{background:radial-gradient(90% 45% at 15% 25%,#5b2a8a66,transparent 70%),radial-gradient(80% 40% at 100% 62%,#c8305a55,transparent 70%),#100a16}
+#pm-phone[data-mood] .ph-home,#pm-phone[data-mood] .ph-lock{background:none}
+#pm-phone .ph-ring-wrap{width:150px;height:150px;margin:auto 0}
+#pm-phone.dock .ph-ring-wrap{width:80px;height:80px;margin:0}
+#pm-phone .ph-ring{border:3px solid transparent;background:linear-gradient(#150c1e,#150c1e) padding-box,linear-gradient(120deg,#a678ff,#ff5c7a) border-box;box-shadow:-10px 0 34px #8b5cf699,10px 0 34px #ff4d6d88}
+#pm-phone .ph-ring:after{inset:-14px;border:1px solid #c79bff44;animation:none}
+#pm-phone .ph-ring-core{width:90px;height:90px;background:none;border:0;box-shadow:none}
+#pm-phone .ph-ring-core svg{width:58px;height:58px;color:#e9b8e0}
+#pm-phone .ph-note,#pm-phone .ph-card,#pm-phone .ph-fold{background:#ffffff0f;border:1px solid #ffffff1f;border-radius:16px;backdrop-filter:blur(12px)}
+#pm-phone .ph-slide{all:unset;position:relative;box-sizing:border-box;width:100%;height:52px;flex:none;margin-top:auto;padding:4px;border-radius:99px;background:#ffffff14;border:1px solid #ffffff22;cursor:grab;touch-action:none;text-align:center}
+#pm-phone .ph-slide span{line-height:42px;color:#e8dcea}
+#pm-phone .ph-knob{position:absolute;left:4px;top:4px;width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#a678ff,#ff5c7a);font:400 26px/40px system-ui;color:#fff;font-style:normal;box-shadow:0 0 16px #c06cf0aa}
+#pm-phone .ph-slide:focus-visible{outline:2px solid var(--pink)}
+#pm-phone .ph-head{display:flex;justify-content:space-between;align-items:center;text-align:left}
+#pm-phone .ph-head b{display:block;font-size:30px;line-height:1.1}
+#pm-phone .ph-head span{color:var(--muted);font-size:12px}
+#pm-phone .ph-live{font:600 11px system-ui;padding:4px 10px;border-radius:99px;background:#1f9d5533;color:#7ee2a8;border:1px solid #7ee2a855}
+#pm-phone .ph-live.off{color:#e8c86a;background:#e8c86a22;border-color:#e8c86a55}
+#pm-phone .ph-card{flex:none}
+#pm-phone h5,#pm-phone summary span{margin:0 0 4px;font:600 11px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#pm-phone .ph-macs{display:flex;gap:8px}
+#pm-phone .ph-mac{all:unset;position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;border-radius:12px;background:#ffffff10;border:1px solid #ffffff1c;cursor:pointer;font-size:11px;transition:transform .12s,box-shadow .12s}
+#pm-phone .ph-mac svg{width:24px;height:24px}
+#pm-phone .ph-mac:hover,#pm-phone .ph-mac:focus-visible{box-shadow:0 0 14px #a678ff88;border-color:#a678ff}
+#pm-phone .ph-mac:active{transform:scale(.93)}
+#pm-phone .ph-range{display:flex;align-items:center;gap:10px}
+#pm-phone .ph-range input{flex:1;accent-color:#c56be0}
+#pm-phone .ph-fold{flex:none;padding:10px 14px}
+#pm-phone summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}
+#pm-phone summary b:after{content:" ⌄";color:var(--dim)}
+#pm-phone .ph-fold div{padding-top:8px;color:var(--muted);font-size:13px}
+#pm-phone .ph-go{all:unset;cursor:pointer;color:#d7b3ff;font-weight:600}
+#pm-phone .ph-title{margin:4px 0}
+#pm-phone .ph-nav{flex:none;display:flex;border-top:1px solid #ffffff18;background:#0006}
+#pm-phone .ph-nav button{all:unset;position:relative;flex:1;display:flex;flex-direction:column;align-items:center;padding:7px 0 2px;cursor:pointer;color:var(--dim);font-size:10px;border-top:2px solid transparent}
+#pm-phone .ph-nav button.on{color:#fff;border-top-color:#b37bff}
+#pm-phone .ph-nav button:focus-visible{outline:2px solid var(--pink)}
+#pm-phone .ph-nav svg{width:21px;height:21px}
 @media (prefers-reduced-motion:reduce){#pm-phone *,#pm-phone-btn{transition:none!important;animation:none!important}}`;
   var pbox = null;
   var btn = null;
@@ -4373,21 +4414,36 @@ ${liquid}
   var clock = () => (/* @__PURE__ */ new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   var dateLine = () => (/* @__PURE__ */ new Date()).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   var badgeHtml = (n) => n > 0 ? `<i class="ph-bd">${n > 9 ? "9+" : n}</i>` : "";
+  var open = /* @__PURE__ */ new Set();
+  var macro = (id) => {
+    const a2 = APPS.find((x) => x.id === id);
+    return `<button class="ph-mac" data-app="${id}">${ICON[id]}${badgeHtml(a2.badge())}<span>${esc(a2.name)}</span></button>`;
+  };
+  var fold = (id, title, line2, body) => `<details class="ph-fold" data-fold="${id}" ${open.has(id) ? "open" : ""}><summary><span>${title}</span><b>${esc(line2)}</b></summary><div>${body}</div></details>`;
+  var go = (id, text) => installed(id) ? `<button class="ph-go" data-app="${id}">${text}</button>` : "";
   function homeHtml2() {
     let want = "-";
     try {
       want = desire().name;
     } catch (e) {
     }
+    const macros = ["remote", "messages", "key", "locks"].filter(installed).map(macro).join("");
+    const live = S.irlOn && (S.irlLov || S.irlXt), cap2 = Math.min(100, Math.max(10, Number(S.irlCap) || 50));
+    const slider = live ? `<div class="ph-card"><h5>Real toy limit</h5><label class="ph-range"><input type="range" data-cap="1" min="10" max="100" step="5" value="${cap2}" aria-label="Strongest real toy level"><b>${cap2}%</b></label></div>` : "";
+    return `<div class="ph-home"><div class="ph-head"><div><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div><i class="ph-live${dndOn() ? " off" : ""}">${dndOn() ? "Do not disturb" : "Available"}</i></div>
+    ${macros ? `<div class="ph-card"><h5>Quick actions</h5><div class="ph-macs">${macros}</div></div>` : ""}${slider}
+    ${fold("desire", "Desire", want, "How worked up you are right now.")}
+    ${fold("remote", "Remote", remoteLine(), go("remote", "Open Remote") || "Install Remote from the Store.")}
+    ${fold("key", "Key", keyLine(), go("key", "Open Key") || "Install Key from the Store.")}</div>`;
+  }
+  function appsHtml() {
     const apps = shown().map((a2) => `<button class="ph-app" data-app="${a2.id}" aria-label="${esc(a2.name)}${a2.badge() ? ", " + a2.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a2.id]}${badgeHtml(a2.badge())}</span>${esc(a2.name)}</button>`).join("");
-    const quick = ["messages", "remote", "key"].filter(installed).map((id) => {
-      const a2 = APPS.find((x) => x.id === id);
-      return a2 ? `<button class="ph-qbtn" data-app="${a2.id}">${esc(a2.name)}${badgeHtml(a2.badge())}</button>` : "";
-    }).join("");
-    return `<div class="ph-home"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
-    ${quick ? `<div class="ph-quick">${quick}</div>` : ""}
-    <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div><div><span>Key</span><b>${esc(keyLine())}</b></div></div>
-    <div class="ph-grid">${apps}</div></div>`;
+    return `<div class="ph-home"><h4 class="ph-title">All apps</h4><div class="ph-grid">${apps}</div></div>`;
+  }
+  function navHtml() {
+    const tab3 = (id, icon, name, n) => `<button ${id === "home" ? 'data-home="1"' : id === "apps" ? 'data-nav="apps"' : `data-app="${id}"`} class="${app === id ? "on" : ""}" aria-label="${name}">${ICON[icon]}${badgeHtml(n)}<span>${name}</span></button>`;
+    const rest = shown().filter((a2) => a2.id !== "remote" && a2.id !== "messages").reduce((n, a2) => n + (Number(a2.badge()) || 0), 0);
+    return `<nav class="ph-nav">${tab3("home", "home", "Home", 0)}${tab3("remote", "remote", "Remote", rcBadge())}${tab3("messages", "messages", "Messages", msgBadge())}${tab3("apps", "grid", "Apps", rest)}</nav>`;
   }
   var NOTE_TXT = { messages: (n) => n + " new message" + (n === 1 ? "" : "s"), remote: () => "Someone is asking to use your remote", pet: () => "Your pet needs you", key: () => "Your key timer has run out", news: () => "A new version is listed in What's new" };
   function lockHtml() {
@@ -4396,9 +4452,9 @@ ${liquid}
       return `<button class="ph-note" data-app="${a2.id}"><b>${esc(a2.name)}</b><span>${esc(t)}</span></button>`;
     }).join("");
     return `<div class="ph-lock"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
-    <div class="ph-ring-wrap" aria-hidden="true"><span class="ph-ring-halo"></span><span class="ph-ring"></span><span class="ph-ring-core">${ICON.lock}</span></div>
+    <div class="ph-ring-wrap" aria-hidden="true"><span class="ph-ring-halo"></span><span class="ph-ring"></span><span class="ph-ring-core">${ICON.finger}</span></div>
     ${dndOn() ? `<div class="ph-dnd">Do not disturb</div>` : ""}
-    <div class="ph-notes">${rows || `<div class="ph-none">Nothing new</div>`}</div><button class="ph-unlock" data-unlock="1">Unlock</button></div>`;
+    <div class="ph-notes">${rows || `<div class="ph-none">Nothing new</div>`}</div><button class="ph-slide" data-unlock="1" aria-label="Unlock"><i class="ph-knob">›</i><span>Slide to unlock</span></button></div>`;
   }
   var wall = () => S.phoneWall === false ? "" : ["sweet", "dirty", "rough"].includes(S.mood) ? S.mood : "dirty";
   function appBody() {
@@ -4419,13 +4475,14 @@ ${liquid}
     let view;
     if (app === "home") view = homeHtml2();
     else if (app === "lock") view = lockHtml();
+    else if (app === "apps") view = appsHtml();
     else {
       const a2 = appBody();
       view = `<div class="ph-bar"><button class="ph-back" ${a2.back ? a2.back.attr : 'data-home="1"'}>${esc(a2.back ? a2.back.label : "‹ Home")}</button><b>${esc(a2.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a2.html}</div>${a2.foot || ""}`;
     }
     const md = modeOf();
     return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><div class="ph-st-r"><button type="button" class="ph-mode" data-mode="1" title="Switch between Phone and Companion Dock">${ICON.dock}<span>${md === "dock" ? "Phone" : "Dock"}</span></button></div></div>
-    <div class="ph-view">${view}</div><button class="ph-pill" ${app === "home" || app === "lock" ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
+    <div class="ph-view">${view}</div>${app === "lock" || msgInThread() && app === "messages" || app === "tetris" || app === "arcade" ? "" : navHtml()}<button class="ph-pill" ${["home", "lock", "apps"].includes(app) ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
   }
   function drawPhone() {
     if (pbox) {
@@ -4442,7 +4499,7 @@ ${liquid}
       else tetrisStop();
       if (app === "arcade") arcadeMount(pbox);
       else arcadeStop();
-      lastHome = app === "home" || app === "lock" ? html2.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
+      lastHome = ["home", "lock", "apps"].includes(app) ? html2.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
       const b = pbox.querySelector(".ph-body");
       if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
       for (const dr of drafts) {
@@ -4478,9 +4535,37 @@ ${liquid}
       drawPhone();
     }, 240);
   }
+  function slide(e) {
+    const track = e.target.closest(".ph-slide");
+    if (!track) return;
+    const knob = track.querySelector(".ph-knob"), x0 = e.clientX, max = track.clientWidth - knob.offsetWidth - 8;
+    let x = 0;
+    const move2 = (m) => {
+      x = Math.min(max, Math.max(0, m.clientX - x0));
+      knob.style.transform = `translateX(${x}px)`;
+    };
+    const end = () => {
+      for (const [n, f] of on) window.removeEventListener(n, f);
+      if (x > max * 0.75) triggerUnlock("home");
+      else knob.style.transform = "";
+    };
+    const on = [["pointermove", move2], ["pointerup", end], ["pointercancel", end]];
+    for (const [n, f] of on) window.addEventListener(n, f);
+  }
   function onPhoneClick(e) {
     const el = e.target.closest("button");
     if (!el) return;
+    if (el.dataset.nav) {
+      storeLeave();
+      locksLeave();
+      app = "apps";
+      drawPhone();
+      return;
+    }
+    if (el.dataset.unlock) {
+      if (!e.detail) triggerUnlock("home");
+      return;
+    }
     if (el.dataset.mode) {
       S.phoneMode = modeOf() === "dock" ? "phone" : "dock";
       save();
@@ -4502,10 +4587,6 @@ ${liquid}
     if (el.dataset.home) {
       app = "home";
       drawPhone();
-      return;
-    }
-    if (el.dataset.unlock) {
-      triggerUnlock("home");
       return;
     }
     if (el.dataset.msg) {
@@ -4621,6 +4702,19 @@ ${liquid}
         drawPhone();
       }
     });
+    pbox.addEventListener("toggle", (e) => {
+      const id = e.target.dataset.fold;
+      if (!id) return;
+      if (e.target.open) open.add(id);
+      else open.delete(id);
+    }, true);
+    pbox.addEventListener("input", (e) => {
+      if (e.target.dataset.cap) e.target.nextElementSibling.textContent = e.target.value + "%";
+    });
+    pbox.addEventListener("change", (e) => {
+      if (e.target.dataset.cap) irlClick({ irl: "cap", n: e.target.value }, "lovense");
+    });
+    pbox.addEventListener("pointerdown", slide);
     arcadeNotify(() => {
       if (pbox && app === "arcade") drawPhone();
     });
@@ -4735,7 +4829,7 @@ ${liquid}
     if (pbox) {
       for (const t of pbox.querySelectorAll(".ph-time")) t.textContent = clock();
       if (pbox.dataset.mood !== wall()) pbox.dataset.mood = wall();
-      if (app === "home" || app === "lock") {
+      if (["home", "lock", "apps"].includes(app)) {
         const html2 = phoneHtml().replace(/<(b|span) class="ph-time">[^<]*</g, "<");
         if (html2 !== lastHome) drawPhone();
       }
@@ -7546,7 +7640,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     const head2 = "v" + VERSION + " · " + (inRoom() ? "in a room" : "not in a room") + " · master " + (S.on ? "on" : "OFF") + " · hooks sdk " + (hookState.sdk ? "✓" : "✗") + " / room " + (hookState.room ? "✓" : "✗") + " / orgasm " + (hookState.orgasm ? "✓" : "✗") + (pm.length ? " · Playmates peers: " + pm.join(", ") : " · no other Playmates players here");
     return pageHead("Session log", "Everything Playmates knows right now, the recent events it saw and any errors. Export it and paste it to get precise help.") + `<div class="pm-btns" style="margin:8px 0"><button class="pm-b" data-do="logCopy">Copy log</button><button class="pm-b" data-do="logDownload">Download log</button><button class="pm-b" data-do="logRefresh">Refresh</button></div><div class="pm-card"><p class="pm-help">${esc(head2)}</p></div><div class="pm-card"><h3>Right now</h3><pre style="${LOG_PRE}">${esc(logStateText())}</pre></div><div class="pm-card"><h3>Recent events · last ${TRACE.length}</h3>${TRACE.length ? `<pre style="${LOG_PRE}">${esc(TRACE.map(traceFmt).join("\n"))}</pre>` : `<p class="pm-muted">Nothing yet — do something with another character in a room.</p>`}</div><div class="pm-card"><h3>Errors</h3>${ERRS.length ? `<pre style="${LOG_PRE}">${esc(ERRS.join("\n"))}</pre>` : `<p class="pm-muted">No errors this session.</p>`}</div>`;
   }
-  function navHtml() {
+  function navHtml2() {
     return NAV.map(([g2, items]) => {
       if (g2 === "MORE") return `<div class="pm-nav-group"><button class="pm-nav-toggle" data-nav-toggle="more" aria-expanded="${moreOpen}"><span>${esc(g2)}</span><span class="pm-nav-icon" aria-hidden="true">${moreOpen ? "⌄" : "›"}</span></button>${moreOpen ? items.map(([id, l, icon]) => `<button data-tab="${id}" class="${tab2 === id ? "on" : ""}"><span class="pm-nav-icon" aria-hidden="true">${icon}</span>${esc(l)}</button>`).join("") : ""}</div>`;
       return `<div class="pm-nav-group"><div class="nh">${esc(g2)}</div>${items.map(([id, l, icon]) => `<button data-tab="${id}" class="${tab2 === id ? "on" : ""}"><span class="pm-nav-icon" aria-hidden="true">${icon}</span>${esc(l)}</button>`).join("")}</div>`;
@@ -7557,7 +7651,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     if (tab2 === "search" && !query.trim()) tab2 = "overview";
     const scroll = box.querySelector("#pm-body") ? box.querySelector("#pm-body").scrollTop : 0;
     const find = box.querySelector("#pm-find"), hadFocus = find && document.activeElement === find, caret = find ? find.selectionStart : 0;
-    box.innerHTML = GRAIN + `<div class="pm-dash"></div>` + headHtml() + `<div id="pm-wrap"><div id="pm-nav">${navHtml()}</div><div id="pm-body">${pageHtml(tab2)}</div></div>`;
+    box.innerHTML = GRAIN + `<div class="pm-dash"></div>` + headHtml() + `<div id="pm-wrap"><div id="pm-nav">${navHtml2()}</div><div id="pm-body">${pageHtml(tab2)}</div></div>`;
     box.querySelector("#pm-body").scrollTop = scroll;
     fadeCheck();
     if (hadFocus) {
@@ -8998,7 +9092,7 @@ This counts configured narration variants. Bondage Club item names can vary by a
     const body = LS.tab === "overview" ? status : editing ? editable(f, w, LS.tab) : readonly(w, LS.tab);
     const msg = LI.msg && now() - LI.msgAt < 15e3 ? `<div class="lb-toast" role="status">${esc(LI.msg)}</div>` : "";
     const timed = !secret && tierHas(w.tier, "timer") && s0.end;
-    const open = tierHas(w.tier, "setup") && w.placer === f.mn && s0.setupAt ? Math.max(0, s0.setupAt + SETUP_MS - now()) : 0, win = w.setupLeft || open;
+    const open2 = tierHas(w.tier, "setup") && w.placer === f.mn && s0.setupAt ? Math.max(0, s0.setupAt + SETUP_MS - now()) : 0, win = w.setupLeft || open2;
     const time = win ? clock2(win) : !timed ? "Locked" : s0.hide && w.self && !w.manage ? "Time hidden" : left2(Math.max(0, s0.end - now()));
     const who0 = w.self ? "You (" + f.mn + ")" : esc(name) + " (" + f.mn + ")";
     return `<div class="ls-shell" style="--accent:${ACCENT[w.tier] || "#ff6f91"}"><button class="ls-x" data-lb="close" aria-label="Close">✕</button>
