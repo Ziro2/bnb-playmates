@@ -39,6 +39,8 @@ const ICON = {
   tetris: SVG('<rect x="4" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="15" y="13.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="8" width="5.5" height="5.5" rx="1"/><rect x="4" y="2.5" width="5.5" height="5.5" rx="1"/>'),
   arcade: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M10 10v4M15 10h.01M17 12h.01M14 15h.01"/>'),
   phone: SVG('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>'),
+  dock: SVG('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M14 5v14"/>'),
+  lock: SVG('<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'),
 };
 const APPS = [
   { id: "store", name: "Store", badge: () => storeWaiting(appBadge) },
@@ -56,32 +58,57 @@ const APPS = [
 ];
 const appBadge = (id) => { const a = APPS.find((x) => x.id === id); return a ? a.badge() : 0; };
 const shown = () => APPS.filter((a) => installed(a.id));
+const modeOf = () => (S.phoneMode === "dock" ? "dock" : "phone");
 const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
 #pm-phone *{box-sizing:border-box}
-#pm-phone{position:fixed;right:16px;bottom:16px;width:min(320px,calc(100vw - 24px));height:min(640px,calc(100vh - 32px));z-index:2147483001;background:#0d0408;border-radius:42px;padding:8px;box-shadow:0 0 0 2px #3a1d29,inset 0 0 0 1px #5a2f3b,0 18px 54px #000d}
-#pm-phone .ph-screen{position:relative;height:100%;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(165deg,#3b1627 0%,#1d0e15 52%,#12060a 100%)}
-#pm-phone .ph-status{position:relative;flex:none;height:38px;display:flex;align-items:center;justify-content:space-between;padding:6px 18px 0;font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f2d3da}
+#pm-phone{position:fixed;right:16px;bottom:16px;width:min(324px,calc(100vw - 24px));height:min(640px,calc(100vh - 32px));z-index:2147483001;background:#0d0408;border-radius:42px;padding:8px;box-shadow:0 0 0 2px #3a1d29,inset 0 0 0 1px #5a2f3b,0 18px 54px #000d;transition:width .22s ease,height .22s ease,border-radius .22s ease,padding .22s ease;animation:pm-ph-in .2s ease-out}
+#pm-phone.dock{width:min(380px,calc(100vw - 24px));height:min(430px,calc(100vh - 32px));border-radius:24px;padding:6px}
+#pm-phone .ph-screen{position:relative;height:100%;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(165deg,#3b1627 0%,#1d0e15 52%,#12060a 100%);transition:border-radius .22s ease}
+#pm-phone.dock .ph-screen{border-radius:19px}
+#pm-phone .ph-status{position:relative;flex:none;height:38px;display:flex;align-items:center;justify-content:space-between;padding:6px 16px 0;font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f2d3da}
+#pm-phone.dock .ph-status{height:34px;padding:2px 12px 0;background:#ffffff08;border-bottom:1px solid #ffffff12}
 #pm-phone .ph-notch{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:84px;height:21px;border-radius:12px;background:#0d0408}
+#pm-phone.dock .ph-notch{display:none}
+#pm-phone .ph-st-r{display:flex;align-items:center;gap:6px;z-index:1}
+#pm-phone .ph-mode{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff1c;color:#f7e9ec;font-size:11px;font-weight:600}
+#pm-phone .ph-mode:hover,#pm-phone .ph-mode:focus-visible{border-color:var(--pink);background:#ffffff22}
+#pm-phone .ph-mode svg{width:13px;height:13px}
 #pm-phone .ph-view{flex:1;min-height:0;display:flex;flex-direction:column}
-#pm-phone .ph-home{flex:1;min-height:0;overflow:auto;padding:8px 20px 12px;display:flex;flex-direction:column;gap:16px}
-#pm-phone .ph-clock{padding-top:6px}
+#pm-phone .ph-home{flex:1;min-height:0;overflow:auto;padding:8px 18px 12px;display:flex;flex-direction:column;gap:14px}
+#pm-phone.dock .ph-home{gap:10px;padding:10px 14px}
+#pm-phone .ph-clock{padding-top:4px;display:flex;flex-direction:column}
+#pm-phone.dock .ph-clock{flex-direction:row;align-items:baseline;justify-content:space-between;padding-top:0}
 #pm-phone[data-mood=sweet] .ph-home,#pm-phone[data-mood=sweet] .ph-lock{background:radial-gradient(130% 60% at 50% 0%,#f2b5c44d,transparent 72%)}
 #pm-phone[data-mood=dirty] .ph-home,#pm-phone[data-mood=dirty] .ph-lock{background:radial-gradient(130% 60% at 50% 0%,#c8566f55,transparent 72%)}
 #pm-phone[data-mood=rough] .ph-home,#pm-phone[data-mood=rough] .ph-lock{background:radial-gradient(130% 60% at 50% 0%,#a3203f77,transparent 72%)}
-#pm-phone .ph-lock{flex:1;min-height:0;overflow:auto;padding:8px 20px 12px;display:flex;flex-direction:column;gap:14px}
+#pm-phone .ph-lock{flex:1;min-height:0;overflow:auto;padding:8px 18px 12px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+#pm-phone .ph-ring-wrap{position:relative;width:88px;height:88px;display:grid;place-items:center;margin:2px 0}
+#pm-phone .ph-ring{position:absolute;inset:0;border-radius:50%;border:2px solid #f2b5c488;box-shadow:0 0 22px #c8566f66,inset 0 0 14px #f2b5c433;animation:pm-glow 2.2s ease-in-out infinite}
+#pm-phone .ph-ring:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px dashed #e8c86a55;animation:pm-spin 9s linear infinite}
+#pm-phone .ph-ring-core{position:relative;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#c8566f44,#3b1627aa);border:1px solid #f2b5c466;color:#fff}
+#pm-phone .ph-ring-core svg{width:24px;height:24px}
+#pm-phone.unlocking .ph-ring{transform:scale(1.35);opacity:0;transition:transform .32s ease-out,opacity .32s ease-out}
+#pm-phone.unlocking .ph-screen{filter:brightness(1.12);transition:filter .3s ease}
 #pm-phone .ph-dnd{color:#e8c86a;font-size:12px}
-#pm-phone .ph-notes{display:flex;flex-direction:column;gap:8px}
-#pm-phone .ph-note{all:unset;display:block;cursor:pointer;background:#ffffff12;border-radius:14px;padding:9px 12px}
+#pm-phone .ph-notes{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}
+#pm-phone .ph-note{all:unset;display:block;cursor:pointer;background:#ffffff12;border:1px solid #ffffff14;border-radius:14px;padding:9px 12px}
+#pm-phone .ph-note:hover{border-color:#ffffff30}
 #pm-phone .ph-note:focus-visible,#pm-phone .ph-unlock:focus-visible{outline:2px solid #f2b5c4;outline-offset:2px}
 #pm-phone .ph-note b{display:block;color:#fff;font-size:12px}
 #pm-phone .ph-note span,#pm-phone .ph-none{color:var(--muted);font-size:13px}
-#pm-phone .ph-unlock{all:unset;cursor:pointer;margin-top:auto;text-align:center;padding:10px;border-radius:14px;border:1.5px solid var(--pink);color:#fff;font-weight:600}
-#pm-phone .ph-clock b{display:block;font:700 46px/1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff;letter-spacing:-.02em}
+#pm-phone .ph-unlock{all:unset;cursor:pointer;width:100%;margin-top:auto;text-align:center;padding:10px;border-radius:14px;border:1.5px solid var(--pink);background:linear-gradient(145deg,#c8566f33,#7a2e4433);color:#fff;font-weight:600;transition:background .15s,transform .12s}
+#pm-phone .ph-unlock:hover{background:linear-gradient(145deg,#c8566f55,#7a2e4455);transform:translateY(-1px)}
+#pm-phone .ph-clock b{display:block;font:700 44px/1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff;letter-spacing:-.02em}
+#pm-phone.dock .ph-clock b{font-size:28px}
 #pm-phone .ph-clock span{color:var(--muted);font-size:13px}
+#pm-phone .ph-quick{display:flex;gap:6px;flex-wrap:wrap}
+#pm-phone .ph-qbtn{all:unset;position:relative;cursor:pointer;flex:1;min-width:74px;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;border-radius:14px;background:#ffffff12;border:1px solid #ffffff16;color:#fff;font-size:12px;font-weight:600}
+#pm-phone .ph-qbtn:hover,#pm-phone .ph-qbtn:focus-visible{border-color:var(--pink);background:#ffffff1e}
 #pm-phone .ph-card{background:#ffffff0d;border:1px solid #ffffff14;border-radius:18px;padding:11px 14px;display:flex;flex-direction:column;gap:4px;font-size:13px}
 #pm-phone .ph-card div{display:flex;justify-content:space-between;gap:10px}
 #pm-phone .ph-card span{color:var(--dim)}#pm-phone .ph-card b{color:var(--ink);font-weight:600;text-align:right}
-#pm-phone .ph-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px}
+#pm-phone .ph-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px}
+#pm-phone.dock .ph-grid{grid-template-columns:repeat(6,1fr);gap:10px 4px}
 #pm-phone .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 #pm-phone .ph-ico{position:relative;width:54px;height:54px;border-radius:16px;display:grid;place-items:center;color:#fff;box-shadow:0 6px 14px #0008,inset 0 1px 0 #ffffff30;transition:transform .12s}
 #pm-phone .ph-app:hover .ph-ico,#pm-phone .ph-app:focus-visible .ph-ico{transform:translateY(-2px) scale(1.04)}
@@ -130,9 +157,12 @@ const CSS = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;
 #pm-phone-btn:hover{opacity:1;transform:scale(1.06)}
 #pm-phone-btn:focus-visible{outline:2px solid #f2b5c4;outline-offset:2px}
 #pm-phone-btn svg{width:24px;height:24px}
-@media (prefers-reduced-motion:reduce){#pm-phone *,#pm-phone-btn{transition:none!important}}`;
+@keyframes pm-ph-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes pm-glow{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.08);opacity:1}}
+@keyframes pm-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#pm-phone *,#pm-phone-btn{transition:none!important;animation:none!important}}`;
 
-let pbox = null, btn = null, app = "home", lastHome = "", drag = null, lastRemote = "", lastAsk = 0;
+let pbox = null, btn = null, app = "home", lastHome = "", drag = null, lastRemote = "", lastAsk = 0, unlockT = 0;
 // opening the Remote app asks everyone here to say hello again (at most every 20 s), so the list is fresh
 function askAround() { if (Date.now() - lastAsk > 20000) { lastAsk = Date.now(); try { hello(true); } catch (e) { /* not in a room */ } } }
 const clock = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -142,7 +172,12 @@ const badgeHtml = (n) => (n > 0 ? `<i class="ph-bd">${n > 9 ? "9+" : n}</i>` : "
 function homeHtml() {
   let want = "-"; try { want = desire().name; } catch (e) { /* not in game yet */ }
   const apps = shown().map((a) => `<button class="ph-app" data-app="${a.id}" aria-label="${esc(a.name)}${a.badge() ? ", " + a.badge() + " waiting" : ""}"><span class="ph-ico">${ICON[a.id]}${badgeHtml(a.badge())}</span>${esc(a.name)}</button>`).join("");
+  const quick = ["messages", "remote", "key"].filter(installed).map((id) => {
+    const a = APPS.find((x) => x.id === id);
+    return a ? `<button class="ph-qbtn" data-app="${a.id}">${esc(a.name)}${badgeHtml(a.badge())}</button>` : "";
+  }).join("");
   return `<div class="ph-home"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
+    ${quick ? `<div class="ph-quick">${quick}</div>` : ""}
     <div class="ph-card"><div><span>Desire</span><b>${esc(want)}</b></div><div><span>Remote</span><b>${esc(remoteLine())}</b></div><div><span>Key</span><b>${esc(keyLine())}</b></div></div>
     <div class="ph-grid">${apps}</div></div>`;
 }
@@ -150,7 +185,9 @@ function homeHtml() {
 const NOTE_TXT = { messages: (n) => n + " new message" + (n === 1 ? "" : "s"), remote: () => "Someone is asking to use your remote", pet: () => "Your pet needs you", key: () => "Your key timer has run out", news: () => "A new version is listed in What's new" };
 function lockHtml() {
   const rows = shown().filter((a) => a.badge() > 0).map((a) => { const n = a.badge(), t = NOTE_TXT[a.id] ? NOTE_TXT[a.id](n) : a.name + ": " + n + " waiting"; return `<button class="ph-note" data-app="${a.id}"><b>${esc(a.name)}</b><span>${esc(t)}</span></button>`; }).join("");
-  return `<div class="ph-lock"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>${dndOn() ? `<div class="ph-dnd">Do not disturb</div>` : ""}
+  return `<div class="ph-lock"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
+    <div class="ph-ring-wrap" aria-hidden="true"><span class="ph-ring"></span><span class="ph-ring-core">${ICON.lock}</span></div>
+    ${dndOn() ? `<div class="ph-dnd">Do not disturb</div>` : ""}
     <div class="ph-notes">${rows || `<div class="ph-none">Nothing new</div>`}</div><button class="ph-unlock" data-unlock="1">Unlock</button></div>`;
 }
 const wall = () => (S.phoneWall === false ? "" : ["sweet", "dirty", "rough"].includes(S.mood) ? S.mood : "dirty");
@@ -173,7 +210,8 @@ function phoneHtml() {
   if (app === "home") view = homeHtml();
   else if (app === "lock") view = lockHtml();
   else { const a = appBody(); view = `<div class="ph-bar"><button class="ph-back" ${a.back ? a.back.attr : 'data-home="1"'}>${esc(a.back ? a.back.label : "‹ Home")}</button><b>${esc(a.title)}</b><span class="ph-sp"></span></div><div class="ph-body">${a.html}</div>${a.foot || ""}`; }
-  return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><span></span></div>
+  const md = modeOf();
+  return `<div class="ph-screen"><div class="ph-status"><span class="ph-time">${esc(clock())}</span><i class="ph-notch"></i><div class="ph-st-r"><button type="button" class="ph-mode" data-mode="1" title="Switch between Phone and Companion Dock">${ICON.dock}<span>${md === "dock" ? "Phone" : "Dock"}</span></button></div></div>
     <div class="ph-view">${view}</div><button class="ph-pill" ${app === "home" || app === "lock" ? 'data-close="1" aria-label="Close phone"' : 'data-home="1" aria-label="Home"'}></button></div>`;
 }
 function drawPhone() {
@@ -181,14 +219,29 @@ function drawPhone() {
     const keep = pbox.querySelector(".ph-body"), top = keep ? keep.scrollTop : 0, atBottom = keep ? keep.scrollHeight - keep.scrollTop - keep.clientHeight < 40 : true;
     const drafts = ["pm-msg-in", "pm-nick-in"].map((id) => { const el = pbox.querySelector("#" + id); return el ? { id, v: el.value, th: el.dataset.th, focus: document.activeElement === el, s: el.selectionStart, e: el.selectionEnd } : null; }).filter(Boolean);   // don't lose a half-typed message or nickname
     const html = phoneHtml(); pbox.dataset.mood = wall();
+    pbox.classList.toggle("dock", modeOf() === "dock");
     pbox.innerHTML = html; if (app === "tetris") tetrisMount(pbox); else tetrisStop(); if (app === "arcade") arcadeMount(pbox); else arcadeStop(); lastHome = app === "home" || app === "lock" ? html.replace(/<(b|span) class="ph-time">[^<]*</g, "<") : "";
     const b = pbox.querySelector(".ph-body"); if (b) b.scrollTop = app === "messages" && msgInThread() && (msgStick() || atBottom) ? b.scrollHeight : top;
     for (const dr of drafts) { const ni = pbox.querySelector("#" + dr.id); if (ni && ni.dataset.th === dr.th) { ni.value = dr.v; if (dr.focus && !ni.disabled) { ni.focus(); try { ni.setSelectionRange(dr.s, dr.e); } catch (x) { /* fine */ } } } }
   }
   syncBadge();
 }
+function triggerUnlock(targetApp) {
+  if (!pbox || app !== "lock") { app = targetApp || "home"; drawPhone(); return; }
+  clearTimeout(unlockT);
+  pbox.classList.add("unlocking");
+  unlockT = setTimeout(() => {
+    if (!pbox) return;
+    pbox.classList.remove("unlocking");
+    app = targetApp ? route(targetApp) : "home";
+    if (app === "messages") msgOpened();
+    if (app === "remote") askAround();
+    drawPhone();
+  }, 240);
+}
 function onPhoneClick(e) {
   const el = e.target.closest("button"); if (!el) return;
+  if (el.dataset.mode) { S.phoneMode = modeOf() === "dock" ? "phone" : "dock"; save(); drawPhone(); return; }
   if (el.dataset.arc) { arcadeClick(el.dataset, pbox, drawPhone); return; }
   if (el.dataset.tet) { tetrisClick(e, el.dataset); return; }
   if (el.dataset.close) { closePhone(); return; }
