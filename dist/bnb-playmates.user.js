@@ -4244,52 +4244,58 @@ ${liquid}
   };
   var shown = () => APPS.filter((a2) => installed(a2.id));
   var modeOf = () => S.phoneMode === "dock" ? "dock" : "phone";
-  var CSS4 = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
+  var CSS4 = `#pm-phone,#pm-phone-btn{--bg:#1d0e15;--bg2:#140910;--card:#211119;--card2:#2a1520;--ink:#f7e9ec;--muted:#d9bcc3;--dim:#a98893;--line:#4a2430;--line2:#5e2e3d;--pink:#f2b5c4;--rose:#c8566f;--wine:#7a2e44;--gold:#e8c86a;--red:#b44a5f;font:14px/1.4 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)}
 #pm-phone *{box-sizing:border-box}
-#pm-phone{position:fixed;right:16px;bottom:16px;width:min(324px,calc(100vw - 24px));height:min(640px,calc(100vh - 32px));z-index:2147483001;background:#0d0408;border-radius:42px;padding:8px;box-shadow:0 0 0 2px #3a1d29,inset 0 0 0 1px #5a2f3b,0 18px 54px #000d;transition:width .22s ease,height .22s ease,border-radius .22s ease,padding .22s ease;animation:pm-ph-in .2s ease-out}
-#pm-phone.dock{width:min(380px,calc(100vw - 24px));height:min(430px,calc(100vh - 32px));border-radius:24px;padding:6px}
-#pm-phone .ph-screen{position:relative;height:100%;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(165deg,#3b1627 0%,#1d0e15 52%,#12060a 100%);transition:border-radius .22s ease}
+#pm-phone{position:fixed;right:16px;bottom:16px;width:min(332px,calc(100vw - 24px));height:min(660px,calc(100vh - 32px));z-index:2147483001;background:linear-gradient(170deg,#1b0b12,#090306);border-radius:44px;padding:8px;box-shadow:0 0 0 2px #3b1c28,inset 0 0 0 1px #633342,0 20px 60px #000d;transition:width .24s cubic-bezier(.22,1,.36,1),height .24s cubic-bezier(.22,1,.36,1),border-radius .24s cubic-bezier(.22,1,.36,1),padding .24s cubic-bezier(.22,1,.36,1);animation:pm-ph-in .22s ease-out}
+#pm-phone.dock{width:min(410px,calc(100vw - 24px));height:min(470px,calc(100vh - 32px));border-radius:24px;padding:6px}
+#pm-phone .ph-screen{position:relative;height:100%;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(168deg,#3a1526 0%,#1b0c13 54%,#0e0509 100%);transition:border-radius .24s cubic-bezier(.22,1,.36,1)}
 #pm-phone.dock .ph-screen{border-radius:19px}
-#pm-phone .ph-status{position:relative;flex:none;height:38px;display:flex;align-items:center;justify-content:space-between;padding:6px 16px 0;font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f2d3da}
-#pm-phone.dock .ph-status{height:34px;padding:2px 12px 0;background:#ffffff08;border-bottom:1px solid #ffffff12}
-#pm-phone .ph-notch{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:84px;height:21px;border-radius:12px;background:#0d0408}
+#pm-phone .ph-status{position:relative;flex:none;height:38px;display:flex;align-items:center;justify-content:space-between;padding:6px 16px 0;font:600 12px 'Hanken Grotesk',system-ui,sans-serif;color:#f5dbe1}
+#pm-phone.dock .ph-status{height:36px;padding:2px 12px 0;background:#ffffff09;border-bottom:1px solid #ffffff14}
+#pm-phone .ph-notch{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:84px;height:21px;border-radius:12px;background:#090306}
 #pm-phone.dock .ph-notch{display:none}
 #pm-phone .ph-st-r{display:flex;align-items:center;gap:6px;z-index:1}
-#pm-phone .ph-mode{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff1c;color:#f7e9ec;font-size:11px;font-weight:600}
-#pm-phone .ph-mode:hover,#pm-phone .ph-mode:focus-visible{border-color:var(--pink);background:#ffffff22}
+#pm-phone .ph-mode{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff22;color:#fff;font-size:11px;font-weight:600}
+#pm-phone .ph-mode:hover,#pm-phone .ph-mode:focus-visible{border-color:var(--pink);background:#c8566f33}
 #pm-phone .ph-mode svg{width:13px;height:13px}
-#pm-phone .ph-view{flex:1;min-height:0;display:flex;flex-direction:column}
+#pm-phone .ph-view{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
 #pm-phone .ph-home{flex:1;min-height:0;overflow:auto;padding:8px 18px 12px;display:flex;flex-direction:column;gap:14px}
 #pm-phone.dock .ph-home{gap:10px;padding:10px 14px}
 #pm-phone .ph-clock{padding-top:4px;display:flex;flex-direction:column}
 #pm-phone.dock .ph-clock{flex-direction:row;align-items:baseline;justify-content:space-between;padding-top:0}
-#pm-phone[data-mood=sweet] .ph-home,#pm-phone[data-mood=sweet] .ph-lock{background:radial-gradient(130% 60% at 50% 0%,#f2b5c44d,transparent 72%)}
-#pm-phone[data-mood=dirty] .ph-home,#pm-phone[data-mood=dirty] .ph-lock{background:radial-gradient(130% 60% at 50% 0%,#c8566f55,transparent 72%)}
-#pm-phone[data-mood=rough] .ph-home,#pm-phone[data-mood=rough] .ph-lock{background:radial-gradient(130% 60% at 50% 0%,#a3203f77,transparent 72%)}
-#pm-phone .ph-lock{flex:1;min-height:0;overflow:auto;padding:8px 18px 12px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
-#pm-phone .ph-ring-wrap{position:relative;width:88px;height:88px;display:grid;place-items:center;margin:2px 0}
-#pm-phone .ph-ring{position:absolute;inset:0;border-radius:50%;border:2px solid #f2b5c488;box-shadow:0 0 22px #c8566f66,inset 0 0 14px #f2b5c433;animation:pm-glow 2.2s ease-in-out infinite}
-#pm-phone .ph-ring:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px dashed #e8c86a55;animation:pm-spin 9s linear infinite}
-#pm-phone .ph-ring-core{position:relative;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#c8566f44,#3b1627aa);border:1px solid #f2b5c466;color:#fff}
+#pm-phone[data-mood=sweet] .ph-home,#pm-phone[data-mood=sweet] .ph-lock{background:radial-gradient(135% 65% at 50% 0%,#f2b5c452,transparent 72%)}
+#pm-phone[data-mood=dirty] .ph-home,#pm-phone[data-mood=dirty] .ph-lock{background:radial-gradient(135% 65% at 50% 0%,#c8566f5e,transparent 72%)}
+#pm-phone[data-mood=rough] .ph-home,#pm-phone[data-mood=rough] .ph-lock{background:radial-gradient(135% 65% at 50% 0%,#a8224280,transparent 72%)}
+#pm-phone .ph-lock{position:relative;flex:1;min-height:0;overflow:auto;padding:10px 18px 14px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+#pm-phone.dock .ph-lock{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;text-align:left;gap:10px}
+#pm-phone .ph-ring-wrap{position:relative;width:96px;height:96px;display:grid;place-items:center;margin:4px 0;flex:none}
+#pm-phone.dock .ph-ring-wrap{width:76px;height:76px;margin:0}
+#pm-phone .ph-ring-halo{position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,#f2b5c42b 0%,#c8566f14 55%,transparent 75%);animation:pm-pulse 2.6s ease-in-out infinite}
+#pm-phone .ph-ring{position:absolute;inset:0;border-radius:50%;border:2px solid #f2b5c499;box-shadow:0 0 24px #c8566f77,inset 0 0 16px #f2b5c43a;animation:pm-glow 2.2s ease-in-out infinite}
+#pm-phone .ph-ring:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1.5px dashed #e8c86a77;animation:pm-spin 10s linear infinite}
+#pm-phone .ph-ring-core{position:relative;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#d6647e66,#3b1627cc);border:1.5px solid #f2b5c488;color:#fff;box-shadow:0 6px 18px #0008}
 #pm-phone .ph-ring-core svg{width:24px;height:24px}
-#pm-phone.unlocking .ph-ring{transform:scale(1.35);opacity:0;transition:transform .32s ease-out,opacity .32s ease-out}
-#pm-phone.unlocking .ph-screen{filter:brightness(1.12);transition:filter .3s ease}
-#pm-phone .ph-dnd{color:#e8c86a;font-size:12px}
+#pm-phone.unlocking .ph-ring{transform:scale(1.45);opacity:0;transition:transform .34s cubic-bezier(.16,1,.3,1),opacity .34s ease-out}
+#pm-phone.unlocking .ph-ring-halo{transform:scale(1.65);opacity:0;transition:transform .34s ease-out,opacity .34s ease-out}
+#pm-phone.unlocking .ph-lock{opacity:0;transform:translateY(-8px) scale(.97);transition:opacity .28s ease-out,transform .28s ease-out}
+#pm-phone.unlocking .ph-screen{filter:brightness(1.14);transition:filter .3s ease}
+#pm-phone .ph-dnd{color:#e8c86a;font-size:12px;width:100%}
 #pm-phone .ph-notes{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}
-#pm-phone .ph-note{all:unset;display:block;cursor:pointer;background:#ffffff12;border:1px solid #ffffff14;border-radius:14px;padding:9px 12px}
-#pm-phone .ph-note:hover{border-color:#ffffff30}
+#pm-phone.dock .ph-notes{flex:1;min-width:190px}
+#pm-phone .ph-note{all:unset;display:block;cursor:pointer;background:#ffffff12;border:1px solid #ffffff18;border-radius:14px;padding:9px 12px;transition:border-color .15s,background .15s}
+#pm-phone .ph-note:hover{border-color:#f2b5c466;background:#ffffff1c}
 #pm-phone .ph-note:focus-visible,#pm-phone .ph-unlock:focus-visible{outline:2px solid #f2b5c4;outline-offset:2px}
 #pm-phone .ph-note b{display:block;color:#fff;font-size:12px}
 #pm-phone .ph-note span,#pm-phone .ph-none{color:var(--muted);font-size:13px}
-#pm-phone .ph-unlock{all:unset;cursor:pointer;width:100%;margin-top:auto;text-align:center;padding:10px;border-radius:14px;border:1.5px solid var(--pink);background:linear-gradient(145deg,#c8566f33,#7a2e4433);color:#fff;font-weight:600;transition:background .15s,transform .12s}
-#pm-phone .ph-unlock:hover{background:linear-gradient(145deg,#c8566f55,#7a2e4455);transform:translateY(-1px)}
+#pm-phone .ph-unlock{all:unset;cursor:pointer;width:100%;margin-top:auto;text-align:center;padding:10px 14px;border-radius:15px;border:1.5px solid var(--pink);background:linear-gradient(145deg,#c8566f44,#7a2e4444);color:#fff;font-weight:600;box-shadow:0 0 18px #c8566f2b;transition:background .15s,transform .12s,box-shadow .15s}
+#pm-phone .ph-unlock:hover{background:linear-gradient(145deg,#c8566f66,#7a2e4466);box-shadow:0 0 24px #f2b5c444;transform:translateY(-1px)}
 #pm-phone .ph-clock b{display:block;font:700 44px/1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff;letter-spacing:-.02em}
 #pm-phone.dock .ph-clock b{font-size:28px}
 #pm-phone .ph-clock span{color:var(--muted);font-size:13px}
 #pm-phone .ph-quick{display:flex;gap:6px;flex-wrap:wrap}
-#pm-phone .ph-qbtn{all:unset;position:relative;cursor:pointer;flex:1;min-width:74px;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;border-radius:14px;background:#ffffff12;border:1px solid #ffffff16;color:#fff;font-size:12px;font-weight:600}
-#pm-phone .ph-qbtn:hover,#pm-phone .ph-qbtn:focus-visible{border-color:var(--pink);background:#ffffff1e}
-#pm-phone .ph-card{background:#ffffff0d;border:1px solid #ffffff14;border-radius:18px;padding:11px 14px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+#pm-phone .ph-qbtn{all:unset;position:relative;cursor:pointer;flex:1;min-width:74px;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;border-radius:14px;background:#ffffff12;border:1px solid #ffffff18;color:#fff;font-size:12px;font-weight:600;transition:border-color .15s,background .15s}
+#pm-phone .ph-qbtn:hover,#pm-phone .ph-qbtn:focus-visible{border-color:var(--pink);background:#ffffff20}
+#pm-phone .ph-card{background:#ffffff0e;border:1px solid #ffffff16;border-radius:18px;padding:11px 14px;display:flex;flex-direction:column;gap:4px;font-size:13px}
 #pm-phone .ph-card div{display:flex;justify-content:space-between;gap:10px}
 #pm-phone .ph-card span{color:var(--dim)}#pm-phone .ph-card b{color:var(--ink);font-weight:600;text-align:right}
 #pm-phone .ph-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px}
@@ -4321,11 +4327,11 @@ ${liquid}
 #pm-phone .ph-app[data-app=arcade] .ph-ico{background:linear-gradient(145deg,#ec7595,#8b3659)}
 #pm-phone .ph-app[data-app=settings] .ph-ico{background:linear-gradient(145deg,#7d5a8c,#3d2447)}
 #pm-phone .ph-bd,#pm-phone-btn .ph-bd{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e8c86a;color:#2a1018;font:700 11px/19px 'Hanken Grotesk',system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #1d0e15}
-#pm-phone .ph-bar{flex:none;display:flex;align-items:center;gap:8px;padding:2px 14px 8px}
+#pm-phone .ph-bar{flex:none;display:flex;align-items:center;gap:8px;padding:4px 14px 8px;border-bottom:1px solid #ffffff10}
 #pm-phone .ph-bar b{flex:1;text-align:center;font:700 16px 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;color:#fff}
 #pm-phone .ph-back{all:unset;cursor:pointer;color:var(--pink);font-weight:600;font-size:14px;min-width:56px;padding:2px 0}
 #pm-phone .ph-sp{min-width:56px}
-#pm-phone .ph-body{flex:1;min-height:0;overflow:auto;padding:4px 16px 14px;display:flex;flex-direction:column;gap:10px}
+#pm-phone .ph-body{flex:1;min-height:0;overflow:auto;padding:8px 16px 14px;display:flex;flex-direction:column;gap:10px}
 #pm-phone .ph-home,#pm-phone .ph-body{scrollbar-width:thin;scrollbar-color:var(--rose) transparent}
 #pm-phone .ph-body .rc-s{border-top:1px solid var(--line);padding-top:10px}
 #pm-phone .ph-body .rc-s h4{margin:0 0 6px;font-size:14px;color:#fff}
@@ -4344,6 +4350,7 @@ ${liquid}
 #pm-phone-btn svg{width:24px;height:24px}
 @keyframes pm-ph-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes pm-glow{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.08);opacity:1}}
+@keyframes pm-pulse{0%,100%{transform:scale(.94);opacity:.55}50%{transform:scale(1.14);opacity:.95}}
 @keyframes pm-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#pm-phone *,#pm-phone-btn{transition:none!important;animation:none!important}}`;
   var pbox = null;
@@ -4353,6 +4360,7 @@ ${liquid}
   var drag = null;
   var lastRemote = "";
   var lastAsk = 0;
+  var unlockT = 0;
   function askAround() {
     if (Date.now() - lastAsk > 2e4) {
       lastAsk = Date.now();
@@ -4388,7 +4396,7 @@ ${liquid}
       return `<button class="ph-note" data-app="${a2.id}"><b>${esc(a2.name)}</b><span>${esc(t)}</span></button>`;
     }).join("");
     return `<div class="ph-lock"><div class="ph-clock"><b class="ph-time">${esc(clock())}</b><span>${esc(dateLine())}</span></div>
-    <div class="ph-ring-wrap" aria-hidden="true"><span class="ph-ring"></span><span class="ph-ring-core">${ICON.lock}</span></div>
+    <div class="ph-ring-wrap" aria-hidden="true"><span class="ph-ring-halo"></span><span class="ph-ring"></span><span class="ph-ring-core">${ICON.lock}</span></div>
     ${dndOn() ? `<div class="ph-dnd">Do not disturb</div>` : ""}
     <div class="ph-notes">${rows || `<div class="ph-none">Nothing new</div>`}</div><button class="ph-unlock" data-unlock="1">Unlock</button></div>`;
   }
@@ -4453,6 +4461,23 @@ ${liquid}
     }
     syncBadge();
   }
+  function triggerUnlock(targetApp) {
+    if (!pbox || app !== "lock") {
+      app = targetApp || "home";
+      drawPhone();
+      return;
+    }
+    clearTimeout(unlockT);
+    pbox.classList.add("unlocking");
+    unlockT = setTimeout(() => {
+      if (!pbox) return;
+      pbox.classList.remove("unlocking");
+      app = targetApp ? route(targetApp) : "home";
+      if (app === "messages") msgOpened();
+      if (app === "remote") askAround();
+      drawPhone();
+    }, 240);
+  }
   function onPhoneClick(e) {
     const el = e.target.closest("button");
     if (!el) return;
@@ -4474,9 +4499,13 @@ ${liquid}
       closePhone();
       return;
     }
-    if (el.dataset.home || el.dataset.unlock) {
+    if (el.dataset.home) {
       app = "home";
       drawPhone();
+      return;
+    }
+    if (el.dataset.unlock) {
+      triggerUnlock("home");
       return;
     }
     if (el.dataset.msg) {
@@ -4524,6 +4553,10 @@ ${liquid}
     if (el.dataset.app) {
       if (app === "store" && el.dataset.app !== "store") storeLeave();
       if (app === "locks" && el.dataset.app !== "locks") locksLeave();
+      if (app === "lock") {
+        triggerUnlock(el.dataset.app);
+        return;
+      }
       app = route(el.dataset.app);
       if (app === "messages") msgOpened();
       if (app === "remote") askAround();
@@ -4597,6 +4630,7 @@ ${liquid}
     placeButton();
   }
   function closePhone() {
+    clearTimeout(unlockT);
     tetrisStop();
     arcadeStop();
     if (pbox) {
