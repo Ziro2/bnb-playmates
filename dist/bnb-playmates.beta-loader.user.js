@@ -54,7 +54,7 @@
   async function newest() {
     for (const branch of ["beta"]) {
       try {
-        const sha = (await get(API + branch, { headers: { Accept: "application/vnd.github.sha" } })).trim();
+        const sha = (await get(API + branch + "?t=" + Date.now(), { headers: { Accept: "application/vnd.github.sha" } })).trim();
         if (/^[0-9a-f]{40}$/.test(sha)) return { ref: sha, label: branch + " " + sha.slice(0, 7), sha };
       } catch (e) {
         if (e.status === 404 || e.status === 422) continue;   // no such branch yet
