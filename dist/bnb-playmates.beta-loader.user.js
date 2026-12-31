@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BnB Playmates Beta (auto-updating)
 // @namespace    bnbplaymates-beta-loader
-// @version      1.0.0
+// @version      1.0.1
 // @description  Loads the newest tested BnB Playmates beta every time you open the game. Keep this OR the stable auto-updating script, never both.
 // @author       Ziro2
 // @homepageURL  https://github.com/Ziro2/bnb-playmates
